@@ -17,15 +17,28 @@ type NavItem =
   | {
       key: NavItemKey;
       label: string;
+      shortLabel: string;
       to: string;
       type: 'internal';
     }
   | {
       key: NavItemKey;
       label: string;
+      shortLabel: string;
       href: string;
       type: 'external';
     };
+
+function NavLabel({ label, shortLabel }: { label: string; shortLabel: string }) {
+  return (
+    <>
+      <span className="errl-nav-label errl-nav-label--full">{label}</span>
+      <span className="errl-nav-label errl-nav-label--short" aria-hidden="true">
+        {shortLabel}
+      </span>
+    </>
+  );
+}
 
 export default function PortalHeader({ activeKey }: PortalHeaderProps) {
   // Landing page is at root, not under /portal
@@ -59,10 +72,22 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
   })();
 
   const navItems: NavItem[] = [
-    { key: 'forum', label: 'Forum', href: 'https://forum.errl.wtf', type: 'external' },
-    { key: 'about', label: 'About', href: resolvePortalPageUrl('pages/about/index.html'), type: 'external' },
-    { key: 'gallery', label: 'Gallery', href: resolvePortalPageUrl('pages/gallery/index.html'), type: 'external' },
-    { key: 'studio', label: 'Studio', to: '/', type: 'internal' },
+    { key: 'forum', label: 'Forum', shortLabel: 'F', href: 'https://forum.errl.wtf', type: 'external' },
+    {
+      key: 'about',
+      label: 'About',
+      shortLabel: 'A',
+      href: resolvePortalPageUrl('pages/about/index.html'),
+      type: 'external',
+    },
+    {
+      key: 'gallery',
+      label: 'Gallery',
+      shortLabel: 'G',
+      href: resolvePortalPageUrl('pages/gallery/index.html'),
+      type: 'external',
+    },
+    { key: 'studio', label: 'Studio', shortLabel: 'S', to: '/', type: 'internal' },
   ];
   const visibleNavItems = navItems;
 
@@ -85,8 +110,14 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
 
             if (item.type === 'internal') {
               return (
-                <Link key={item.key} to={item.to} className={className} aria-current={isActive ? 'page' : undefined}>
-                  {item.label}
+                <Link
+                  key={item.key}
+                  to={item.to}
+                  className={className}
+                  aria-label={item.label}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  <NavLabel label={item.label} shortLabel={item.shortLabel} />
                 </Link>
               );
             }
@@ -96,6 +127,7 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
                 key={item.key}
                 href={item.href}
                 className={className}
+                aria-label={item.label}
                 onClick={(e) => {
                   if (item.key === 'forum') {
                     e.preventDefault();
@@ -104,7 +136,7 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
                   }
                 }}
               >
-                {item.label}
+                <NavLabel label={item.label} shortLabel={item.shortLabel} />
               </a>
             );
           })}

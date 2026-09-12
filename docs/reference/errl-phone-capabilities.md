@@ -1,6 +1,6 @@
 # Errl Phone: capabilities and extension guide
 
-**Status:** Current as of 2026-05-28  
+**Status:** Current as of 2026-07-02  
 **Audience:** Implementers extending the landing “Errl Phone” control panel, WebGL layer, or related tests.
 
 This document describes behaviors added or hardened in the Errl Phone / portal UX work (reliability, copy, CTA, layers). It is the durable reference; session detail lives in `05-Logs/Daily/2026-04-22-cursor-notes.md`.
@@ -34,14 +34,24 @@ When adding features, name which layer in UI copy to avoid “nothing happens”
 
 ## Scene tab (cinematic nav + metaball bus)
 
-**Requires** `?dev=1` (or long-press unlock on Errl) to open the phone. Implementation: [`scene-phone-controls.ts`](../../src/apps/landing/scripts/scene-phone-controls.ts), [`sceneControls.ts`](../../src/apps/landing/scene/bridge/sceneControls.ts).
+**Requires** `?dev=1` (or unlock gesture on Errl) to open the phone. Implementation: [`scene-phone-controls.ts`](../../src/apps/landing/scripts/scene-phone-controls.ts), [`sceneControls.ts`](../../src/apps/landing/scene/bridge/sceneControls.ts).
+
+### Phone unlock (discoverability)
+
+| Input | Gesture |
+|-------|---------|
+| Touch / pen | **Double-tap** Errl (within ~350ms, 12px drift max) |
+| Mouse | **Long-press** ~800ms on Errl |
+| Dev | `?dev=1` skips gesture |
+
+Config: [`scene-defaults.json`](../../src/apps/landing/config/scene-defaults.json) → `devPhoneUnlock`. Code: [`dev-phone-unlock.js`](../../src/apps/landing/scripts/dev-phone-unlock.js).
 
 | Concern | Behavior |
 |---------|----------|
-| **Nav render mode** | `dom` (default DOM bubbles) vs `metaball` (CSS orb nav via `MetaballNavLinks`). Metaball enables `?scene3d=1` and reloads. URL flag wins over stored bundle. |
+| **Nav render mode** | **Metaball** is the product default (layout migration v2). Legacy DOM only via `?dom=1`. Scene tab DOM toggle hidden. |
 | **Nav tab (DOM)** | Orbit/radius/skins disabled while metaball is active; notice points to Scene tab. |
 | **`window.errlSceneControls`** | Read/write `bundle.scene` (metaball shader + sculpture physics). Event: `errl:scene-controls-changed`. |
-| **Scene presets** | **Portal** (DOM + ambient RB), **Metaball** (SDF nav + stronger merge/bloom), **Atmospheric** (slow drift + vignette). Confirm dialog; panel **Back** can undo via history. |
+| **Scene presets** | **Portal**, **Metaball**, **Atmospheric** — all use metaball nav. Confirm dialog; panel **Back** can undo via history. |
 | **Metaball lab** | `/fx/metaball-lab/` shares [`MetaballNavCanvas.tsx`](../../src/apps/landing/scene/effects/MetaballNavCanvas.tsx) and the same control bus. |
 
 **Body classes:** `errl-nav-mode-dom` | `errl-nav-mode-metaball` (+ `errl-scene-3d-nav` when metaball).
@@ -82,7 +92,9 @@ When adding features, name which layer in UI copy to avoid “nothing happens”
 | Key | Purpose |
 |-----|--------|
 | `errl_pin_tour_dismissed_v2` | Pin tab tour banner dismissed; **`v2`** re-shows the expanded copy once for users who only had `v1` stored. |
-| `errl_phone_expanded_v1`, `errl_phone_expanded_pos_v1`, `errl_phone_min` | Phone expand/minimize/position (existing). |
+| `errl_portal_settings_v1` | Scene bundle; `version: 2` forces metaball nav on upgrade |
+| `errl_dev_unlock_v1` | Phone unlocked via gesture or persists after first unlock |
+| `errl_phone_expanded_v1`, `errl_phone_expanded_pos_v1`, `errl_phone_min` | Expand/minimize (position no longer restored across loads) |
 | `errl_rb_score_state_v3` | Rising Bubbles scoring state (`session`, `lifetime`, `high`, mode meta). |
 | `errl_rb_mode_scores_v2`, `errl_rb_mode_high_v2`, `errl_rb_collect_high_v1` | Legacy keys read once by migration into `v3`. |
 
@@ -104,8 +116,9 @@ When changing tour or CTA copy, bump a version in the key if you need a one-time
 
 ## Tests
 
-- Primary spec: [`tests/errl-phone-controls.spec.ts`](../../tests/errl-phone-controls.spec.ts) — includes Burst (wait for GL readiness), a11y label not truncated, CTA node smoke, tabs, RB/Nav/Hue/GLB, etc.
-- **Note:** Full Playwright runs need the Vite dev server stable; `ERR_CONNECTION_REFUSED` in long runs usually means the server stopped—re-run or narrow with `-g`.
+- [`tests/scene-prewarm.spec.ts`](../../tests/scene-prewarm.spec.ts) — Enter gate, layout migration
+- [`tests/errl-phone-unlock.spec.ts`](../../tests/errl-phone-unlock.spec.ts) — desktop long-press unlock
+- Run: `npm run portal:test`
 
 ---
 

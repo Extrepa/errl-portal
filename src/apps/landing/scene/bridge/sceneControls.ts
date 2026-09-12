@@ -6,9 +6,34 @@ import {
   type SceneSculptureSettings,
   type SceneSettings,
 } from '../sceneTypes';
+import { PORTAL_LAYOUT_VERSION } from '../portalVersion';
 
 export const SCENE_CONTROLS_EVENT = 'errl:scene-controls-changed';
 const SETTINGS_KEY = 'errl_portal_settings_v1';
+
+function migrateStoredBundle(): void {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const bundle = JSON.parse(raw) as { version?: number; scene?: unknown; ui?: unknown };
+    const storedVer = bundle.version ?? 1;
+    if (storedVer >= PORTAL_LAYOUT_VERSION) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const domOverride = params.get('dom') === '1' || params.get('scene3d') === '0';
+    if (!domOverride) {
+      bundle.scene = normalizeSceneSettings({
+        ...(typeof bundle.scene === 'object' && bundle.scene ? bundle.scene : {}),
+        navRenderMode: 'metaball',
+      });
+    }
+    bundle.version = PORTAL_LAYOUT_VERSION;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
+    if (params.get('debug') === 'migrate') {
+      console.info('[errl] layout migration v' + PORTAL_LAYOUT_VERSION + ' applied');
+    }
+  } catch (_) {}
+}
 
 type Listener = (settings: SceneSettings) => void;
 const listeners = new Set<Listener>();
@@ -16,6 +41,7 @@ const listeners = new Set<Listener>();
 let cached: SceneSettings = { ...DEFAULT_SCENE_SETTINGS, metaball: { ...DEFAULT_SCENE_SETTINGS.metaball }, sculpture: { ...DEFAULT_SCENE_SETTINGS.sculpture } };
 
 function readFromStorage(): SceneSettings {
+  migrateStoredBundle();
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return normalizeSceneSettings(null);
@@ -31,7 +57,7 @@ function writeToStorage(settings: SceneSettings) {
     const raw = localStorage.getItem(SETTINGS_KEY);
     const bundle = raw ? JSON.parse(raw) : { version: 1, ui: {} };
     bundle.scene = settings;
-    bundle.version = 1;
+    bundle.version = PORTAL_LAYOUT_VERSION;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
   } catch (_) {}
 }

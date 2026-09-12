@@ -31,7 +31,6 @@ These pages are built and deployed, but they are reference labs, demos, or legac
 | `static/pages/fx/metaball-lab/` | `/fx/metaball-lab/` | Shader lab — **related** to landing metaball nav but isolated entry |
 | `static/pages/studio/svg-colorer/` | `/studio/svg-colorer/` | SVG color tool |
 | `static/pages/studio/limewire-simulator/` | `/studio/limewire-simulator/` | Nostalgia demo |
-| `static/pages/games/` | `/games/` | Unity game embeds (external build copy) |
 | `static/pages/assets/` | `/assets/` | Asset browser |
 | `static/pages/about/` | `/about/` | About copy + Lenis scroll |
 | `static/pages/gallery/` | `/gallery/` | Gallery shell; R3F work also in `src/apps/gallery/` |

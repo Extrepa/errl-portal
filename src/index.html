@@ -143,14 +143,6 @@
     <!-- Expand button (desktop) -->
     <div id="phone-expand-button" title="Expand (desktop drag)">⤡</div>
 
-    <!-- Original header (hidden, kept for drag functionality) -->
-    <div class="panel-header" id="errlPhoneHeader" title="Drag to move" style="display:none;">
-      <div class="panel-title">ERRL PHONE</div>
-      <div class="panel-mode">
-        <button id="phoneMinToggle" title="Minimize">–</button>
-      </div>
-    </div>
-
     <!-- Tabs at top -->
     <div class="panel-tabs" id="panelTabs" role="tablist" aria-label="Errl phone control tabs">
       <button data-tab="hud" class="tab tab-icon active" title="Heads-up: burst, presets, audio, accessibility, and scene tint" aria-label="Heads-up (HUD): quick actions, audio, accessibility, and scene tint" role="tab" type="button"><span class="label">HUD</span></button>
@@ -464,20 +456,20 @@
     </div>
 
     <div class="panel-section" data-tab="scene">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; nav mode (DOM iridescent bubbles vs 3D CSS orbs), presets, orbit physics, and glow. Long-press <strong>Errl</strong> ~2s to open this panel. Shader march/bloom sliders tune the <a href="/fx/metaball-lab/">metaball lab</a>; <strong>Glow</strong> also affects landing 3D orbs.</p>
-      <div class="sectionLabel" title="How navigation is rendered">Nav render mode</div>
-      <div class="sliderRow" style="flex-wrap:wrap; gap:8px;">
-        <button type="button" id="sceneNavModeDom" class="mini-reset" aria-pressed="true">DOM bubbles</button>
-        <button type="button" id="sceneNavModeMetaball" class="mini-reset" aria-pressed="false">Metaball SDF</button>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; metaball nav presets, orbit physics, and glow. Double-tap <strong>Errl</strong> on mobile (hold on desktop) to open this panel. Shader march/bloom sliders tune the <a href="/fx/metaball-lab/">metaball lab</a>; <strong>Glow</strong> also affects landing 3D orbs.</p>
+      <div class="sectionLabel" title="How navigation is rendered" hidden>Nav render mode</div>
+      <div id="sceneNavModeRow" class="sliderRow" style="flex-wrap:wrap; gap:8px;" hidden>
+        <button type="button" id="sceneNavModeDom" class="mini-reset" aria-pressed="false" hidden>DOM bubbles</button>
+        <button type="button" id="sceneNavModeMetaball" class="mini-reset" aria-pressed="true">Metaball SDF</button>
         <button type="button" id="sceneOpenMetaballLab" class="mini-reset" style="margin-left:auto">Metaball lab</button>
       </div>
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35;">
-        <span>3D orbit is the default. Use <code>?dom=1</code> for legacy DOM bubbles. Nav tab controls are disabled while metaball is active.</span>
+        <span>3D metaball orbit is the default. Use <code>?dom=1</code> for legacy DOM bubbles. Nav tab controls are disabled while metaball is active.</span>
       </div>
       <div class="sectionDivider"></div>
       <div class="sectionLabel" title="One-click cinematic bundles">Scene presets</div>
       <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
-        <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="DOM nav + ambient RB">Portal</button>
+        <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="Metaball nav + ambient RB">Portal</button>
         <button type="button" id="scenePresetMetaball" class="mini-reset" data-scene-preset="metaball" title="SDF nav + glow">Metaball</button>
         <button type="button" id="scenePresetAtmospheric" class="mini-reset" data-scene-preset="atmospheric" title="Slow drift + vignette">Atmospheric</button>
       </div>

@@ -7,6 +7,8 @@
   const SETTINGS_KEY = 'errl_portal_settings_v1';
   const DEV_KEY = 'errl_dev_unlock_v1';
   const ENTERED_KEY = 'errl_entered_v1';
+  /** Keep in sync with scene/portalVersion.ts */
+  const PORTAL_LAYOUT_VERSION = 2;
 
   let params;
   try {
@@ -35,8 +37,22 @@
       const raw = localStorage.getItem(SETTINGS_KEY);
       if (raw) {
         const bundle = JSON.parse(raw);
-        if (bundle.scene && bundle.scene.navRenderMode === 'dom') navMode = 'dom';
-        else if (bundle.scene && bundle.scene.navRenderMode === 'metaball') navMode = 'metaball';
+        const storedVer = bundle.version ?? 1;
+        if (storedVer < PORTAL_LAYOUT_VERSION) {
+          if (bundle.scene && typeof bundle.scene === 'object') {
+            bundle.scene.navRenderMode = 'metaball';
+          }
+          bundle.version = PORTAL_LAYOUT_VERSION;
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
+          navMode = 'metaball';
+          if (params.get('debug') === 'migrate') {
+            console.info('[errl] layout migration v' + PORTAL_LAYOUT_VERSION + ' applied');
+          }
+        } else if (bundle.scene && bundle.scene.navRenderMode === 'dom') {
+          navMode = 'dom';
+        } else if (bundle.scene && bundle.scene.navRenderMode === 'metaball') {
+          navMode = 'metaball';
+        }
       }
     } catch (_) {}
     if (scene3d) navMode = 'metaball';

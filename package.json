@@ -8,6 +8,8 @@
     "start": "npm run portal:dev",
     "portal:dev": "vite",
     "portal:build": "vite build && npm run designer:build",
+    "portal:deploy": "bash tools/portal/deploy-pages.sh",
+    "portal:test": "playwright test tests/scene-prewarm.spec.ts tests/errl-phone-unlock.spec.ts tests/gallery-floating-hall.spec.ts",
     "portal:preview": "electron electron/main.js",
     "portal:preview:dev": "NODE_ENV=development electron electron/main.js",
     "portal:backup": "bash tools/portal/backup-dist.sh",
@@ -64,6 +66,7 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
+    "@playwright/test": "^1.48.2",
     "@types/express": "^4.17.21",
     "@types/node": "^20.11.30",
     "@types/paper": "^0.12.0",

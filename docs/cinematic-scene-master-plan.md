@@ -1,7 +1,8 @@
 # ERRL cinematic + Scene controls — master plan & audit
 
-**Last updated:** 2026-06-06  
-**Agent handoff (scene3d nav):** `docs/scene3d-nav-agent-handoff.md`
+**Last updated:** 2026-07-02  
+**Agent handoff (scene3d nav):** `docs/scene3d-nav-agent-handoff.md`  
+**Seamless UX (July 2026):** `docs/reference/portal-seamless-ux.md`
 **Purpose:** Single checklist for everything built across the cinematic redesign and Scene/Phone control work. Use this to verify behavior, finish gaps, and pick next tasks.  
 **Session log:** `05-Logs/Daily/2026-05-28-cursor-notes.md`
 
@@ -11,19 +12,19 @@
 
 | URL / action | What you should see |
 |--------------|---------------------|
-| `/` | Arrival overlay + **ENTER** (first visit); **metaball nav** after enter (default) |
-| `/?skipIntro=1` | Skip arrival; main scene with metaball nav |
-| `/?skipIntro=1&dom=1` | Legacy DOM bubble nav |
-| `/?dev=1&skipIntro=1` | Above + Errl Phone available |
+| `/` | Arrival overlay + **ENTER** (disabled until scene prewarm); **metaball nav** after enter |
+| `/?skipIntro=1` | Skip arrival; prewarm before interaction; metaball nav |
+| `/?skipIntro=1&dom=1` | Legacy DOM bubble nav (dev only) |
+| `/?dev=1&skipIntro=1` | Phone unlocked without gesture |
 | `/?dev=1&skipIntro=1&scene3d=1` | Same as default metaball (alias) |
 | `/?dev=1&skipIntro=1` + scroll wheel | Nav orbit carousel around Errl (wheel bus + Lenis runway) |
 | `/?scrollNav=0` | Scroll does not drive nav |
 | `/fx/metaball-lab/` | Isolated metaball shader (no labels) |
-| `/gallery/` | Floating hall R3F spike (manifest-driven frames) |
+| `/gallery/` | Gallery grid + collections |
 | `/about/` | Lenis smooth scroll (if `about-scroll.mjs` loaded on that page) |
-| Long-press Errl (~2s) | Phone unlock without `?dev=1` |
+| Double-tap Errl (mobile) / hold ~800ms (desktop) | Phone unlock without `?dev=1` |
 
-**Playwright helper:** `gotoPortalLanding()` → `?dev=1&skipIntro=1`
+**Playwright:** `npm run portal:test` — prewarm, unlock, gallery specs
 
 ---
 
@@ -37,7 +38,9 @@
 | **Errl Phone hidden by default** | Done | `dev-phone-unlock.js`, `body.errl-phone-hidden` |
 | **Darker landing / slower wobble** | Done | `styles.css` |
 | **React scene island** (arrival → entering → main) | Done | `src/apps/landing/scene/` |
-| **ENTER + GSAP transition** | Done | `ArrivalPhase`, `TransitionPhase`; reduced-motion path |
+| **ENTER + GSAP transition** | Done | `ArrivalPhase`, `TransitionPhase`; Enter gated on `scenePrewarm.ts` |
+| **Scene prewarm during arrival** | Done | Hidden `MainPhase`, `errl:scene-prewarm-ready`, 8s timeout |
+| **Layout migration v2** | Done | `portalVersion.ts`, force metaball for stale `dom` settings |
 | **`?skipIntro=1` / session `errl_entered_v1`** | Done | `App.tsx` |
 | **Metaball lab** `/fx/metaball-lab/` | Done | WebGL `MetaballNavCanvas` + SDF shader |
 | **Scene3d nav `?scene3d=1`** | Done | `MainPhase` → `NavSculptures` → **`MetaballNavLinks`** (DOM orbs) |
@@ -109,7 +112,8 @@ src/apps/landing/scene/
 
 src/apps/landing/scripts/
   portal-app.js           — DOM orbit, bundle normalize, score stub
-  dev-phone-unlock.js     — ?dev=1 + long-press
+  dev-phone-unlock.js     — ?dev=1 + double-tap (touch) / long-press (mouse)
+  prewarm/scenePrewarm.ts — gates Enter until nav snapped
   nav-render-mode-phone.ts
   scene-phone-controls.ts
 
@@ -130,10 +134,10 @@ tests/scene-phone-controls.spec.ts   — 6 tests, passing
 
 | Suite | Status | Notes |
 |-------|--------|-------|
-| `tests/scene-phone-controls.spec.ts` | **7/7 pass** | Nav mode, Scene tab, presets, scroll bus, URL hydration |
-| `tests/home-page-verification.test.ts` (nav/RB subset) | Updated | Uses `gotoPortalLanding()` + Scene tab |
-| `tests/errl-phone-controls.spec.ts` | Mixed | RB **score** tests intentionally `test.skip` |
-| Full repo Playwright | Not run in last audit | Run before production deploy |
+| `tests/scene-prewarm.spec.ts` | **2/2 pass** | Enter gate, layout migration |
+| `tests/errl-phone-unlock.spec.ts` | **1/1 pass** | Desktop long-press unlock |
+| `tests/gallery-floating-hall.spec.ts` | Gallery UI | Grid, circles, lightbox |
+| Full repo Playwright | Run before deploy | `npm run portal:test` |
 
 ### Recommended test fixes (not done yet)
 
@@ -149,9 +153,9 @@ Use this before calling the work “done” on main.
 
 ### Landing — DOM nav
 
-- [ ] Arrival shows; ENTER runs transition; bubbles appear
-- [ ] Four bubbles only; links work (Forum external, About/Gallery/Studio internal)
-- [ ] Phone hidden without dev; long-press Errl opens phone
+- [ ] Arrival shows; Enter disabled until “Loading scene…” clears; no center snap after Enter
+- [ ] Four metaball links; warp nav to About/Gallery/Studio works
+- [ ] Phone hidden without dev; double-tap Errl (mobile) or hold (desktop) opens phone
 - [ ] Nav tab: orbit, radius, size, skins apply
 - [ ] Scroll after main phase moves bubbles
 - [ ] Scene tab: sliders change feel; presets apply (confirm dialog)

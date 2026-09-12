@@ -1,6 +1,6 @@
 # Errl Portal — runtime global API
 
-**Last updated:** 2026-06-06  
+**Last updated:** 2026-07-02  
 **Audience:** Agents, phone panel scripts, Playwright tests
 
 Landing exposes several `window.*` globals. Prefer `errlSceneControls` and `errlSceneScroll` for new work.
@@ -13,12 +13,25 @@ Boot order (`src/apps/landing/scripts/boot-shell.js`):
 
 1. URL `?dom=1` or `?scene3d=0` → **DOM** nav
 2. URL `?scene3d=1` → **metaball** nav
-3. Else `localStorage` `errl_portal_settings_v1` → `bundle.scene.navRenderMode`
+3. Else `localStorage` `errl_portal_settings_v1` → `bundle.scene.navRenderMode` (migration v2 forces metaball if `bundle.version < 2`)
 4. Default → **metaball**
 
 Body classes: `errl-nav-mode-metaball` + `errl-scene-3d-nav` (metaball) or `errl-nav-mode-dom` (legacy).
 
-**Migration:** Users who saved `navRenderMode: "dom"` keep DOM until they change preset or use `?scene3d=1`. DOM nav remains a permanent escape hatch (`?dom=1`).
+**Migration:** Layout v2 (`portalVersion.ts`) rewrites stale `navRenderMode: "dom"` to metaball on load. DOM nav remains a dev escape hatch (`?dom=1`).
+
+---
+
+## Scene prewarm events
+
+| Event / class | When |
+|---------------|------|
+| `errl:scene-prewarm-ready` | Metaball nav snapped; Enter may enable |
+| `errl:nav-orbit-snapped` | First orbit snap after `#errl` layout ready |
+| `body.errl-scene-prewarm` | Hidden prewarm during arrival |
+| `body.errl-scene-booting` | skipIntro path blocks interaction until prewarm |
+
+Module: `src/apps/landing/scene/prewarm/scenePrewarm.ts`
 
 ---
 

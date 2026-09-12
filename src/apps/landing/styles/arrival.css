@@ -175,6 +175,42 @@ body.reduced-motion .errl-arrival__enter {
   transition-duration: 0.01ms;
 }
 
+body.errl-scene-prewarm .errl-metaball-nav,
+body.errl-scene-prewarm .errl-metaball-nav__links,
+body.errl-scene-prewarm .errl-metaball-nav__goo-field {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+body.errl-scene-booting.errl-scene-main .scene-layer {
+  pointer-events: none;
+}
+
+body.errl-scene-booting .errl-metaball-link {
+  pointer-events: none !important;
+}
+
+.errl-arrival__status {
+  margin: 0;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(180, 200, 230, 0.55);
+}
+
+.errl-arrival__errl--loading {
+  filter: drop-shadow(0 0 12px rgba(120, 200, 255, 0.35));
+}
+
+.errl-arrival__enter--waiting,
+.errl-arrival__enter:disabled {
+  opacity: 0.35;
+  cursor: wait;
+  pointer-events: none;
+}
+
 .errl-scene-3d-nav {
   position: fixed;
   inset: 0;
@@ -233,6 +269,16 @@ body.errl-scene-3d-nav #riseBubbles {
   pointer-events: auto;
   text-decoration: none;
   z-index: 6;
+}
+
+.errl-metaball-link::after {
+  content: '';
+  position: absolute;
+  inset: 50%;
+  width: max(44px, var(--nav-ball-diam, 72px));
+  height: max(44px, var(--nav-ball-diam, 72px));
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
 }
 
 .errl-metaball-link.errl-metaball-link--ready {

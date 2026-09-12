@@ -645,3 +645,103 @@ gh run list --workflow=deploy-cloudflare.yml --limit 3
 
 **If Cloudflare auth 400:** refresh `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` in GitHub repo secrets (Pages deploy token, Account → Workers & Pages read).
 
+---
+
+## Games removed from portal (2026-06-07)
+
+- Dropped Unity embed pipeline (`copyUnityGamesPlugin`), `/games/` page, vite rollup entry
+- Rainbow Rider + Liquid Light stay separate repos; `/games/` will 404 on portal
+- Redeployed after removal (no `dist/games/`)
+
+## Restored full main after mistaken prod rollback (2026-06-07)
+
+- User wanted latest work back, not stale errl.wtf snapshot
+- `git reset --hard origin/main` → **`310524a`** (6 commits ahead of prod `a88156a`)
+- Includes: goo nav + `navOrbColor.ts`, gallery overhaul, warp nav, repo cleanup
+- Dev server restarted at `http://127.0.0.1:5173/` — hard refresh browser
+
+---
+
+## Session wrap-up — full chronology (2026-06-06 → 2026-06-07)
+
+### 1. Landing metaball nav (shipped on `main`, commits `1d281c8` + `310524a`)
+
+| Problem | Fix |
+|---------|-----|
+| Bubbles wrong size on mobile | `getNavBubbleDiameterPx()` — `clamp(58,15vw,80)` |
+| Labels too big on small screens | `--label-scale` + lower font ratio in `arrival.css` |
+| Jarring snap after Enter | `orbitClockRef` in `useNavPhysics`; `TransitionPhase` animates goo layer |
+| No orbit without scroll | `errl:nav-intro-done` on `?skipIntro=1` |
+| Double orbs / invisible orbs | Removed landing WebGL overlay; fixed goo CSS (`inset:0`, display selectors) |
+| Flat colors | `navOrbColor.ts` — rainbow hue drift (~40s), iridescent conic fill |
+| No merge aesthetic | `#uiGoo` SVG filter + `useGooField`; merge color swap on touch |
+
+**Key files:** `navOrbColor.ts`, `MetaballNavLinks.tsx`, `useNavPhysics.ts`, `orbitLayout.ts`, `TransitionPhase.tsx`, `App.tsx`, `arrival.css`, `NavSculptures.tsx`
+
+**Lab only:** `MetaballNavCanvas.tsx` at `/fx/metaball-lab/` — not on landing
+
+### 2. Gallery (on `main` since `d32f1aa`)
+
+- Default view: **Grid** (orbit still WIP)
+- Modes: Grid / Circles / Orbit via bottom dock
+- Collection watermark header, ZIP download, lazy images
+- Orbit tuning backlog: viewport fill, path density, auto-drift feel
+
+### 3. Production deploy saga
+
+| Stage | What happened |
+|-------|----------------|
+| **GitHub Actions** | 110+ consecutive failures — `Authentication failed (400)` code `9106`; secrets `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` stale |
+| **Prod frozen** | errl.wtf stuck at **`a88156a`** (`main-DycGunDV.js`, 8 KB `arrival.css`) while `main` advanced to `310524a` |
+| **Mistaken rollback** | Brief `git reset --hard a88156a` to “match live” — reverted immediately via `git reset --hard origin/main` |
+| **Manual deploy** | User ran `npx wrangler login` → `npm run portal:deploy` |
+| **First deploy fail** | Rainbow Rider `.wasm` 55 MB + `Errl Poster.jpg` 31 MB exceed Cloudflare 25 MB/file limit |
+| **Deploy script** | `tools/portal/deploy-pages.sh` — builds, strips files >25 MB, `wrangler pages deploy` |
+| **Live now** | errl.wtf serves **`main-BCgDyrvv.js`**, **`useNavPhysics-pJOKT6os.js`**, 22 KB `arrival.css` |
+
+**Still broken:** GitHub Actions auto-deploy until secrets rotated. Use `npm run portal:deploy` locally after `wrangler login`.
+
+**Skipped on deploy (>25 MB):** `Errl Poster.jpg` (gallery asset) — compress or host on R2 later.
+
+### 4. Games removed (uncommitted at session end)
+
+- Deleted `src/apps/static/pages/games/index.html`
+- Removed `copyUnityGamesPlugin` + vite `games/index` entry + dev rewrite for `/games/`
+- Unity games → separate GitHub projects (Rainbow Rider, Liquid Light)
+- **Not removed:** `ScaryGame.html` (standalone tool), limewire simulator (studio demo), dev panel `nav.games` toggle (legacy DOM nav)
+
+### 5. Docs touched
+
+- `docs/scene3d-nav-agent-handoff.md` — shipped status, architecture §2
+- `docs/active/README.md` — merge plan marked shipped
+- `docs/PROJECT_STATUS.md` — removed `/games/` route
+- `docs/reference/static-experiments.md` — removed games row
+
+### 6. Uncommitted local changes (needs commit when ready)
+
+```
+ M package.json              # portal:deploy script
+ M vite.config.ts            # games removed
+ D src/apps/static/pages/games/index.html
+ M docs/PROJECT_STATUS.md, docs/reference/static-experiments.md
+ ?? tools/portal/deploy-pages.sh
+ M 05-Logs/Daily/2026-06-06-cursor-notes.md
+```
+
+### 7. Quick verify URLs
+
+| URL | Expect |
+|-----|--------|
+| `https://errl.wtf/?skipIntro=1` | Goo nav, iridescent orbs, color drift, auto-orbit |
+| `https://errl.wtf/gallery/` | Grid default, dock switcher |
+| `https://errl.wtf/games/` | 404 |
+| `http://127.0.0.1:5173/` | Same as prod after hard refresh (minus uncommitted games removal until redeploy) |
+
+### 8. Next agent priorities
+
+1. Commit games removal + `portal:deploy` script
+2. Rotate GitHub Cloudflare secrets → restore CI auto-deploy
+3. Compress or offload `Errl Poster.jpg` (>25 MB) for full gallery on Pages
+4. Gallery orbit polish (optional)
+5. Manual QA: Enter flow, merge colors, 390/768/1440 viewports
+

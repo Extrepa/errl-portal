@@ -1,10 +1,9 @@
 # Scene3d / Metaball Nav — Agent Handoff
 
-**Last updated:** 2026-06-07  
-**Status:** Landing metaball nav **shipped** — `#uiGoo` merge field, iridescent conic orbs, rainbow hue drift, merge color swap on touch. WebGL on landing **retired**; lab only (`/fx/metaball-lab/`).  
-**Next planned:** Orbit gallery polish; optional landing WebGL only with visual gate (see [metaball-nav-merge-and-color-plan.md](./active/metaball-nav-merge-and-color-plan.md)).  
-**Session logs:** `05-Logs/Daily/2026-06-06-cursor-notes.md`, `05-Logs/Daily/2026-05-28-cursor-notes.md`  
-**Related:** `docs/cinematic-scene-master-plan.md`, `docs/reference/errl-phone-capabilities.md`
+**Last updated:** 2026-07-02  
+**Status:** Landing metaball nav live on errl.wtf. **July 2026:** scene prewarm, layout migration v2, mobile double-tap unlock — see `docs/reference/portal-seamless-ux.md`.  
+**Deploy:** `npm run portal:test && npm run portal:deploy` (wrangler → Cloudflare Pages). `public/_headers` sets no-cache for `index.html`.  
+**Related:** `docs/cinematic-scene-master-plan.md`, `docs/reference/errl-phone-capabilities.md`, `docs/reference/portal-seamless-ux.md`
 
 ---
 
@@ -14,15 +13,15 @@ A **cinematic Errl Portal landing** with two nav render modes:
 
 | Mode | Trigger | Experience |
 |------|---------|------------|
-| **DOM nav** (legacy) | `?dom=1`, Scene preset “Portal”, or saved `bundle.scene.navRenderMode: "dom"` | Four iridescent `menuOrb` bubbles orbit Errl via `portal-app.js`; Pixi GL orbs can mirror them |
-| **Metaball / scene3d nav** (default) | Normal landing, `?scene3d=1`, Scene preset “Metaball”, or `bundle.scene.navRenderMode: "metaball"` | Four **colored glowing orbs** orbit Errl with **labels centered on the balls**; legacy DOM bubbles hidden |
+| **DOM nav** (legacy) | `?dom=1` only (dev escape hatch) | Four iridescent `menuOrb` bubbles via `portal-app.js` |
+| **Metaball / scene3d nav** (default) | Normal landing; migration v2 upgrades stale DOM saves | Four **colored glowing orbs** via `MetaballNavLinks`; legacy DOM hidden |
 
 Both modes share:
 
 - Same **4 destinations**: Forum (external), About, Gallery, Studio — see `navConfig.ts`
 - Same **orbit math** (Errl center, `data-angle` / `data-dist` parity in pixels)
 - Same **scroll → orbit** bus (`window.errlSceneScroll`) after main phase
-- **Intro flow preserved**: Arrival → ENTER → Main (or `?skipIntro=1`)
+- **Intro flow preserved**: Arrival → ENTER (prewarm-gated) → Main (or `?skipIntro=1` with boot prewarm)
 
 Subpages (About, Gallery, Studio) use static layouts; Gallery has a **floating hall R3F spike** at `/gallery/`; remaining rooms are **future work** (`docs/gallery-immersive-architecture.md`).
 

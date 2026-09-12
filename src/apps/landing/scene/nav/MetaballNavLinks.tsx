@@ -298,8 +298,10 @@ export default function MetaballNavLinks({
         applyPosition(gooOrbRefs.current[i], s, animateMotion);
         applyOrbVisuals(el, i, nearestIdx, mergeProximity, colorT);
         applyOrbVisuals(gooOrbRefs.current[i], i, nearestIdx, mergeProximity, colorT);
-        el.classList.add('errl-metaball-link--ready');
-        gooOrbRefs.current[i]?.classList.add('errl-metaball-goo-orb--ready');
+        if (readyRef.current) {
+          el.classList.add('errl-metaball-link--ready');
+          gooOrbRefs.current[i]?.classList.add('errl-metaball-goo-orb--ready');
+        }
       });
 
       const blurNode = document.getElementById('navGooBlurNode');
@@ -319,12 +321,21 @@ export default function MetaballNavLinks({
           physics.snapToOrbit(motionEnabled ? undefined : 0);
           readyRef.current = true;
           document.body.classList.add('errl-layout-ready');
+          window.dispatchEvent(new CustomEvent('errl:nav-orbit-snapped'));
         }
         if (motionEnabled) {
           physics.step(
             dt,
             pointerRef.current,
-            () => sculptureRef.current,
+            () => {
+              const sc = sculptureRef.current;
+              try {
+                if (window.matchMedia('(pointer: coarse)').matches) {
+                  return { ...sc, separation: Math.min(0.55, sc.separation + 0.04) };
+                }
+              } catch (_) {}
+              return sc;
+            },
             () => metaballRef.current,
           );
         } else {

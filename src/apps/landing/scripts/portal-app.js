@@ -3148,9 +3148,8 @@
     panel.style.right = 'calc(10px + env(safe-area-inset-right, 0px))';
     panel.style.bottom = 'calc(10px + env(safe-area-inset-bottom, 0px))';
     
-    const header = document.getElementById('errlPhoneHeader');
     const tabsWrap = document.getElementById('panelTabs');
-    const minBtn = document.getElementById('phoneMinToggle');
+    const minBtn = null;
     const closeBtn = document.getElementById('phone-close-button');
     const expandBtn = document.getElementById('phone-expand-button');
     const vibeBar = document.getElementById('phone-vibe-bar');
@@ -3327,19 +3326,6 @@
       }
       try { localStorage.setItem(EXPANDED_KEY, '1'); } catch(_) {}
       undockFromCorner();
-      // Restore last position if present.
-      try {
-        const raw = localStorage.getItem(POS_KEY);
-        if (raw) {
-          const p = JSON.parse(raw);
-          if (p && Number.isFinite(p.left) && Number.isFinite(p.top)) {
-            panel.style.left = Math.round(p.left) + 'px';
-            panel.style.top = Math.round(p.top) + 'px';
-            panel.style.right = 'auto';
-            panel.style.bottom = 'auto';
-          }
-        }
-      } catch(_) {}
       enforcePanelInViewport(10);
     }
 
@@ -3556,9 +3542,7 @@
       applyDefaultPhoneScaleIfNeeded();
       if (!expanded) lockPanelToBottomRight();
       // Show content again (CSS handles layout)
-      const headerEl = panel.querySelector('.panel-header');
       const tabsEl = panel.querySelector('.panel-tabs');
-      if (headerEl) headerEl.style.display = '';
       if (tabsEl) tabsEl.style.display = '';
       // Activate default tab to show content immediately (this will handle section visibility)
       // Use setTimeout to ensure CSS has updated after removing minimized class
@@ -3627,12 +3611,7 @@
     });
 
     // Keep the main phone panel locked to the corner.
-    // Load persisted expanded state (best-effort)
-    try { expanded = localStorage.getItem(EXPANDED_KEY) === '1'; } catch(_) { expanded = false; }
-    if (panel.classList.contains('minimized')) {
-      expanded = false;
-      try { localStorage.setItem(EXPANDED_KEY, '0'); } catch(_) {}
-    }
+    expanded = false;
     applyExpandedState();
     if (!expanded) lockPanelToBottomRight();
     function selfHealPhoneIfTiny() {
@@ -3718,11 +3697,6 @@
       dragging = false;
       panel.classList.remove('dragging');
       try { vibeBar && vibeBar.releasePointerCapture && vibeBar.releasePointerCapture(e.pointerId); } catch(_) {}
-      // Persist expanded position
-      try {
-        const r = panel.getBoundingClientRect();
-        localStorage.setItem(POS_KEY, JSON.stringify({ left: r.left, top: r.top }));
-      } catch(_) {}
     }
     if (vibeBar){
       vibeBar.addEventListener('pointerdown', onDown);

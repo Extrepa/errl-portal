@@ -10,8 +10,9 @@ import {
   setBodyScenePhase,
   setRbAmbientMode,
 } from './bridge/legacyBridge';
-import { applyNavRenderModeToDocument } from './navRenderMode';
+import { applyNavRenderModeToDocument, isMetaballNavActive } from './navRenderMode';
 import { mountWarpNavGlobal } from './nav/warpNav';
+import { waitForScenePrewarm } from './prewarm/scenePrewarm';
 
 export type ScenePhase = 'arrival' | 'entering' | 'main';
 
@@ -33,17 +34,23 @@ function markEntered() {
 }
 
 export default function App() {
-  const [phase, setPhase] = useState<ScenePhase>(() => (readSkipArrival() ? 'main' : 'arrival'));
+  const skipArrival = readSkipArrival();
+  const [phase, setPhase] = useState<ScenePhase>(() => (skipArrival ? 'main' : 'arrival'));
+  const [prewarmReady, setPrewarmReady] = useState(false);
   const root = document.getElementById('errl-scene-root');
 
   useEffect(() => {
     applyNavRenderModeToDocument();
     mountWarpNavGlobal();
-    if (readSkipArrival()) {
+    if (skipArrival) {
+      document.body.classList.add('errl-scene-booting');
+    }
+    waitForScenePrewarm().then(() => setPrewarmReady(true));
+    if (skipArrival) {
       document.body.classList.add('errl-nav-intro-done');
       window.dispatchEvent(new CustomEvent('errl:nav-intro-done'));
     }
-  }, []);
+  }, [skipArrival]);
 
   useEffect(() => {
     setBodyScenePhase(phase);
@@ -83,12 +90,15 @@ export default function App() {
 
   if (!root) return null;
 
+  const showMainPhase =
+    isMetaballNavActive() && (phase === 'arrival' || phase === 'entering' || phase === 'main');
+
   return createPortal(
     <>
-      {phase === 'arrival' ? <ArrivalPhase onEnter={handleEnter} /> : null}
+      {phase === 'arrival' ? <ArrivalPhase onEnter={handleEnter} enterReady={prewarmReady} /> : null}
       {phase === 'entering' ? <TransitionPhase onComplete={handleTransitionComplete} /> : null}
-      {phase === 'entering' || phase === 'main' ? <MainPhase /> : null}
-      {phase === 'main' ? <ScrollNavDrive active /> : null}
+      {showMainPhase ? <MainPhase /> : null}
+      {phase === 'main' && prewarmReady ? <ScrollNavDrive active /> : null}
       {phase === 'main' ? <WarpOverlay /> : null}
     </>,
     root,

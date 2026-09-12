@@ -1,11 +1,29 @@
 /**
- * Errl Phone discoverability: long-press Errl (~2s) to unlock customize panel.
+ * Errl Phone discoverability: double-tap Errl on touch, hold on desktop.
  * Initial lock/unlock classes are set by boot-shell.js before first paint.
  */
 (function errlDevPhoneUnlock() {
   const DEV_KEY = 'errl_dev_unlock_v1';
-  const LONG_PRESS_MS = 2000;
-  const MOVE_CANCEL_PX = 12;
+  const DEFAULTS = {
+    longPressMs: 800,
+    doubleTapMs: 350,
+    moveCancelPx: 12,
+  };
+
+  let config = { ...DEFAULTS };
+
+  function loadConfig() {
+    fetch('./apps/landing/config/scene-defaults.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const unlock = json && json.devPhoneUnlock;
+        if (!unlock) return;
+        if (typeof unlock.longPressMs === 'number') config.longPressMs = unlock.longPressMs;
+        if (typeof unlock.doubleTapMs === 'number') config.doubleTapMs = unlock.doubleTapMs;
+        if (typeof unlock.moveCancelPx === 'number') config.moveCancelPx = unlock.moveCancelPx;
+      })
+      .catch(() => {});
+  }
 
   function isDevUrl() {
     try {
@@ -47,24 +65,47 @@
     document.body.classList.add('errl-phone-unlocked');
     const errl = document.getElementById('errl');
     if (errl) errl.classList.remove('errl-long-press-active');
+    try {
+      navigator.vibrate?.(40);
+    } catch (_) {}
     window.dispatchEvent(new CustomEvent('errl:dev-phone-unlocked'));
   }
 
-  function bindErrlLongPress() {
+  function bindErrlUnlockGestures() {
     if (document.documentElement.dataset.devUnlockBound === '1') return;
     document.documentElement.dataset.devUnlockBound = '1';
 
-    let timer = null;
+    let pressTimer = null;
     let startX = 0;
     let startY = 0;
+    let lastTapTime = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
 
-    const clear = () => {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
+    const clearPress = () => {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
       }
       const errl = document.getElementById('errl');
       if (errl) errl.classList.remove('errl-long-press-active');
+    };
+
+    const isTouchLike = (pointerType) => pointerType === 'touch' || pointerType === 'pen';
+
+    const tryDoubleTap = (ev) => {
+      const now = performance.now();
+      const dx = ev.clientX - lastTapX;
+      const dy = ev.clientY - lastTapY;
+      if (now - lastTapTime <= config.doubleTapMs && Math.hypot(dx, dy) <= config.moveCancelPx) {
+        lastTapTime = 0;
+        unlock();
+        return true;
+      }
+      lastTapTime = now;
+      lastTapX = ev.clientX;
+      lastTapY = ev.clientY;
+      return false;
     };
 
     document.addEventListener(
@@ -73,15 +114,23 @@
         if (isUnlocked() || !isMainScene()) return;
         if (isNavBubbleTarget(ev.target)) return;
         if (!pointInErrl(ev.clientX, ev.clientY)) return;
-        clear();
+
+        if (isTouchLike(ev.pointerType)) {
+          if (tryDoubleTap(ev)) {
+            ev.preventDefault();
+          }
+          return;
+        }
+
+        clearPress();
         startX = ev.clientX;
         startY = ev.clientY;
         const errl = document.getElementById('errl');
         if (errl) errl.classList.add('errl-long-press-active');
-        timer = setTimeout(() => {
-          timer = null;
+        pressTimer = setTimeout(() => {
+          pressTimer = null;
           unlock();
-        }, LONG_PRESS_MS);
+        }, config.longPressMs);
       },
       { capture: true },
     );
@@ -89,23 +138,45 @@
     document.addEventListener(
       'pointermove',
       (ev) => {
-        if (!timer) return;
+        if (!pressTimer) return;
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
-        if (Math.hypot(dx, dy) > MOVE_CANCEL_PX) clear();
+        if (Math.hypot(dx, dy) > config.moveCancelPx) clearPress();
       },
       { capture: true },
     );
 
     ['pointerup', 'pointercancel'].forEach((evName) => {
-      document.addEventListener(evName, clear, { capture: true });
+      document.addEventListener(evName, clearPress, { capture: true });
     });
+
+    document.addEventListener(
+      'contextmenu',
+      (ev) => {
+        if (isUnlocked() || !isMainScene()) return;
+        if (!pointInErrl(ev.clientX, ev.clientY)) return;
+        ev.preventDefault();
+      },
+      { capture: true },
+    );
+
+    document.addEventListener(
+      'selectstart',
+      (ev) => {
+        if (isUnlocked() || !isMainScene()) return;
+        if (!pointInErrl(ev.clientX, ev.clientY)) return;
+        ev.preventDefault();
+      },
+      { capture: true },
+    );
   }
 
+  loadConfig();
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindErrlLongPress);
+    document.addEventListener('DOMContentLoaded', bindErrlUnlockGestures);
   } else {
-    bindErrlLongPress();
+    bindErrlUnlockGestures();
   }
 
   window.errlDevPhoneUnlock = { isUnlocked: isUnlocked, unlock: unlock };

@@ -23,7 +23,9 @@
   },
   "devPhoneUnlock": {
     "urlParam": "dev=1",
-    "gesture": "longPressErrlMs",
-    "longPressMs": 2000
+    "gesture": "doubleTapTouchLongPressMouse",
+    "longPressMs": 800,
+    "doubleTapMs": 350,
+    "moveCancelPx": 12
   }
 }

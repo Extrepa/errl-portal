@@ -22,20 +22,17 @@ function bindRange(
 function bindNavMode() {
   const domBtn = document.getElementById('sceneNavModeDom');
   const metaBtn = document.getElementById('sceneNavModeMetaball');
-  if (!domBtn || !metaBtn) return;
+  const row = document.getElementById('sceneNavModeRow');
+  if (row) row.hidden = true;
+  if (domBtn) domBtn.hidden = true;
+  if (!metaBtn) return;
 
   const syncActive = () => {
     const mode = getNavRenderMode();
-    domBtn.classList.toggle('active', mode === 'dom');
     metaBtn.classList.toggle('active', mode === 'metaball');
-    domBtn.setAttribute('aria-pressed', mode === 'dom' ? 'true' : 'false');
     metaBtn.setAttribute('aria-pressed', mode === 'metaball' ? 'true' : 'false');
   };
 
-  if (domBtn.dataset.sceneBound !== '1') {
-    domBtn.dataset.sceneBound = '1';
-    domBtn.addEventListener('click', () => setNavRenderMode('dom'));
-  }
   if (metaBtn.dataset.sceneBound !== '1') {
     metaBtn.dataset.sceneBound = '1';
     metaBtn.addEventListener('click', () => setNavRenderMode('metaball'));

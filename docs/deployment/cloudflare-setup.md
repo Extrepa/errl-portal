@@ -121,6 +121,7 @@ Cloudflare Pages usually handles DNS automatically, but you can verify:
    - Go to **Caching** → **Configuration**
    - Set **Browser Cache TTL** to **4 hours** or **Respect Existing Headers**
    - Static assets will be cached automatically
+   - The repo ships [`public/_headers`](../../public/_headers) with `Cache-Control: no-cache` for `/` and `/index.html` so HTML updates propagate after deploy (hashed JS/CSS still cache long-term)
 
 ## Step 8: Security Settings
 

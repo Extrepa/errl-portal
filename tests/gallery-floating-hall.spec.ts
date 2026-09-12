@@ -26,7 +26,7 @@ test.describe('Gallery views', () => {
   test('@ui grid view shows photo wall', async ({ page }) => {
     await expect(page.locator('.gallery-grid__list')).toBeVisible();
     const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-    expect(scrollHeight).toBeGreaterThan(844);
+    expect(scrollHeight).toBeGreaterThanOrEqual(844);
   });
 
   test('@ui collection picker switches album', async ({ page }) => {

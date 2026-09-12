@@ -1744,6 +1744,8 @@ body.reduced-motion .errl-panel.minimized::after {
   }
 }
 @media (max-width: 520px) and (pointer: coarse) {
+  .errl-panel.errl-panel--coarse:not(.minimized) #phone-close-button,
+  .errl-panel.errl-panel--coarse:not(.minimized) #phone-expand-button,
   .errl-panel:not(.minimized) #phone-close-button,
   .errl-panel:not(.minimized) #phone-expand-button {
     min-width: 44px;

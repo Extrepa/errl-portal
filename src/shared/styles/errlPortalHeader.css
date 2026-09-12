@@ -6,14 +6,14 @@ html[data-errl-hide-design-nav] [data-errl-nav='design'] {
 }
 
 :root {
-  --errl-header-height: 30px;
-  --errl-header-pad-y: 0.2rem;
-  --errl-header-pad-x: 0.75rem;
-  --errl-header-gap: 0.5rem;
-  --errl-header-btn-h: 1.5rem;
-  --errl-header-btn-px: 0.5rem;
-  --errl-header-font: 0.62rem;
-  --errl-header-home-size: 1.5rem;
+  --errl-header-height: 36px;
+  --errl-header-pad-y: 0.35rem;
+  --errl-header-pad-x: 0.85rem;
+  --errl-header-gap: 0.65rem;
+  --errl-header-btn-h: 2rem;
+  --errl-header-btn-px: 0.65rem;
+  --errl-header-font: 0.72rem;
+  --errl-header-home-size: 2rem;
   --errl-header-fade: linear-gradient(
     180deg,
     rgba(2, 7, 10, 0.42) 0%,
@@ -119,11 +119,14 @@ header.errl-header {
 
 .errl-nav {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: nowrap;
-  gap: 0.1rem;
+  justify-content: flex-end;
+  gap: 0.25rem;
   list-style: none;
-  margin: 0;
-  padding: 0.14rem;
+  margin: 0 0 0 0.5rem;
+  padding: 0.2rem;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -209,9 +212,21 @@ header.errl-header {
   outline-offset: 2px;
 }
 
+.errl-nav-label--short {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .errl-bubble-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.35rem 0.55rem !important;
+  }
+}
+
 @supports not (font-size: clamp(1px, 2vw, 16px)) {
   .errl-bubble-btn {
-    font-size: 0.62rem;
+    font-size: 0.72rem;
   }
 }
 
@@ -249,21 +264,31 @@ header.errl-header {
 
 @media (max-width: 767px) {
   :root {
-    --errl-header-height: 28px;
-    --errl-header-pad-y: 0.15rem;
-    --errl-header-pad-x: 0.55rem;
-    --errl-header-btn-h: 1.4rem;
-    --errl-header-font: 0.58rem;
-    --errl-header-home-size: 1.4rem;
-    --errl-header-btn-px: 0.38rem;
+    --errl-header-height: 34px;
+    --errl-header-pad-y: 0.28rem;
+    --errl-header-pad-x: 0.65rem;
+    --errl-header-btn-h: 1.85rem;
+    --errl-header-font: 0.68rem;
+    --errl-header-home-size: 1.85rem;
+    --errl-header-btn-px: 0.5rem;
   }
 }
 
 @media (max-width: 480px) {
   :root {
-    --errl-header-pad-x: 0.45rem;
-    --errl-header-font: 0.55rem;
-    --errl-header-btn-px: 0.32rem;
+    --errl-header-pad-x: 0.5rem;
+    --errl-header-font: 0.64rem;
+    --errl-header-btn-px: 0.42rem;
+  }
+
+  .errl-nav-label--full {
+    display: none;
+  }
+
+  .errl-nav-label--short {
+    display: inline;
+    font-weight: 600;
+    letter-spacing: 0.04em;
   }
 }
 

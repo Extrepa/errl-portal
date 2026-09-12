@@ -1,19 +1,21 @@
 # Active Documentation
 
 **Purpose:** Current, actively referenced documentation  
-**Last updated:** 2026-06-07
+**Last updated:** 2026-07-02
 
 ---
 
 ## Start here
 
 - **[../PROJECT_STATUS.md](../PROJECT_STATUS.md)** — North star: routes, active work, legacy, gaps
+- **[../reference/portal-seamless-ux.md](../reference/portal-seamless-ux.md)** — **July 2026 UX fix + deploy checklist**
 - **[../upgrade-merge-handoff.md](../upgrade-merge-handoff.md)** — `errl-portal-upgrade` merge map (metaball = merge layer)
 - **[../cinematic-scene-master-plan.md](../cinematic-scene-master-plan.md)** — Landing scene audit and roadmap
 - **[nav-bubble-color-animation.md](./nav-bubble-color-animation.md)** — pointer to merge+color plan
 - **[metaball-nav-merge-and-color-plan.md](./metaball-nav-merge-and-color-plan.md)** — Merge goo + color plan (landing **shipped** 2026-06-07; see [../scene3d-nav-agent-handoff.md](../scene3d-nav-agent-handoff.md))
 - **[../reference/errl-phone-capabilities.md](../reference/errl-phone-capabilities.md)** — Errl Phone
 - **[../reference/static-experiments.md](../reference/static-experiments.md)** — Static HTML labs vs core product
+- **Deploy:** `npm run portal:test && npm run portal:deploy` — see [../reference/portal-seamless-ux.md](../reference/portal-seamless-ux.md) and `05-Logs/Daily/2026-07-02-cursor-notes.md`
 
 ---
 

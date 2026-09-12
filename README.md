@@ -33,6 +33,12 @@ npm run dev
 
 # Build for production
 npm run build
+
+# Run portal smoke tests (prewarm, unlock, gallery)
+npm run portal:test
+
+# Deploy to errl.wtf (Cloudflare Pages)
+npm run portal:deploy
 ```
 
 ## Project Structure
@@ -65,9 +71,10 @@ errl-portal/
 Start here:
 
 - **[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)** — live routes, active work, known gaps, doc index
+- **[docs/reference/portal-seamless-ux.md](docs/reference/portal-seamless-ux.md)** — July 2026 UX fixes + deploy checklist
 - **[docs/cinematic-scene-master-plan.md](docs/cinematic-scene-master-plan.md)** — landing scene audit and roadmap
-- **[docs/reference/errl-phone-capabilities.md](docs/reference/errl-phone-capabilities.md)** — Errl Phone tabs, layers, events, tests
-- **[docs/reference/static-experiments.md](docs/reference/static-experiments.md)** — shape-madness and other non-core static pages
+- **[docs/reference/errl-phone-capabilities.md](docs/reference/errl-phone-capabilities.md)** — Errl Phone tabs, unlock gestures, tests
+- **[docs/deployment/cloudflare-setup.md](docs/deployment/cloudflare-setup.md)** — errl.wtf on Cloudflare Pages
 
 ---
 

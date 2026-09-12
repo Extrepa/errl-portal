@@ -46,7 +46,11 @@ export default function TransitionPhase({ onComplete }: Props) {
         return;
       }
 
-      const links = metaball ? await waitForMetaballLinks() : [];
+      const links = metaball
+        ? document.body.classList.contains('errl-scene-prewarm-ready')
+          ? Array.from(document.querySelectorAll<HTMLElement>('.errl-metaball-link'))
+          : await waitForMetaballLinks()
+        : [];
       const gooOrbs = metaball
         ? Array.from(document.querySelectorAll<HTMLElement>('.errl-metaball-goo-orb'))
         : [];
