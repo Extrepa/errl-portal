@@ -1,4 +1,4 @@
-name: Deploy to Cloudflare Pages
+name: Build & Deploy to Cloudflare Pages
 
 on:
   push:
@@ -9,14 +9,18 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: cloudflare-pages-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
-    name: Deploy to Cloudflare Pages
+    name: Build & Deploy (errl.wtf)
     permissions:
       contents: read
       deployments: write
-    
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,17 +34,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build portal
         run: npm run portal:build
 
+      - name: Guard against Cloudflare Pages 25 MiB file limit
+        run: |
+          find dist -type f -size +25M -print -delete
+
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/pages-action@v1
+        if: github.event_name != 'pull_request'
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          projectName: errl-portal
-          directory: dist
-          # Optional: Set git commit info
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          # Optional: Wrangler version
-          wranglerVersion: '3'
+          command: pages deploy dist --project-name=errl-portal --branch=main
