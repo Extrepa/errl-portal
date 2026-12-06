@@ -529,7 +529,11 @@
   <div class="container">
     <div class="intro">
       <h1>Shape Madness</h1>
-      <p>A collection of experimental visual effects, shapes, and animations. Scroll to explore — each section loads as you view it. (Duplicates with Math Lab have been removed.)</p>
+      <p>Interactive shader toys, audio-reactive visuals, flow fields, and generative CSS/SVG studies. Click expand on any tile to live-edit its code.</p>
+      <p style="margin-top:0.75rem;font-size:0.9rem;">
+        Looking for reusable buttons, cards, or loaders? Visit the <a href="/assets/" style="color:var(--accent);text-decoration:underline;">Element Vault</a>.
+        Want 100 more math toys? Try <a href="/studio/math-lab/" style="color:var(--accent2);text-decoration:underline;">Psychedelic Math Lab</a>.
+      </p>
     </div>
     <div class="filter-bar">
       <label for="categoryFilter">Category</label>
@@ -592,8 +596,8 @@
             name: f.name,
             path: f.path,
             label: f.label,
-            category: 'CSS Examples',
-            description: f.label ? `CSS micro-demo: ${f.label}. Edit the inline styles to tweak.` : 'CSS micro-demo tile.',
+            category: 'Generative Visuals',
+            description: f.label ? `Generative visual study: ${f.label}. Expand to tweak styles & math.` : 'Generative CSS/SVG visual study.',
             tags
           };
         });
@@ -604,56 +608,25 @@
         initPage();
       });
     
-    // List of all HTML files to include (sorted by path)
-    // Duplicates removed: Temporal Kaleido Rings (similar to Kaleidoscope Shader in Math Lab),
-    // Orbit Knots Canvas (similar to Spirograph Engines in Math Lab),
-    // SVG Moiré Kaleido (errl 13.html, similar to Kaleidoscope/Moiré in Math Lab),
-    // Offscreen Knots (errl 16.html, similar to Spirograph in Math Lab)
+    // Curated interactive toys, shaders, audio-reactive visuals & standalone labs.
+    // Reusable UI elements live in /assets/ (Element Vault); overlapping math toys live in /studio/math-lab/.
     const originalFiles = [
-      { name: "Chroma Bloom Button", path: "chroma-bloom-button/errl.html", category: "Buttons", description: "Iridescent CTA with dual glow blooms. Tweak CSS custom properties to change palette, glow size, and hover lift.", tags: ["css", "hover", "gradient"] },
-      { name: "Chroma Bloom Button (Remix)", path: "chroma-bloom-button/remix.html", category: "Buttons", description: "Remixed button variant with extra textures and motion for show-floor hero states.", tags: ["button", "remix"] },
-      { name: "Palette Morph Timeline", path: "errl.html", category: "Animations", description: "Timeline-driven palette morph. Adjust the gradient stops or ease curve to rebalance the pulse.", tags: ["gradient", "timeline"] },
-      { name: "Curl Noise Rivers", path: "curl-noise-rivers/index.html", category: "Particles", description: "Canvas curl-noise flow field. Modify noise frequency and stroke decay to reshape the ribbons.", tags: ["noise", "canvas"], isTallLab: true },
-      { name: "Effect 4", path: "errl 4.html", category: "Effects", description: "Legacy shader study slot #4 — tweak color uniforms and speed for quick palette variations.", tags: ["shader"], requiresMicrophone: true },
-      { name: "Effect 5", path: "errl 5.html", category: "Effects", description: "Radial bloom loop with additive layers. Adjust hue rotation + blur radius.", tags: ["bloom"] },
-      { name: "Effect 6", path: "errl 6.html", category: "Effects", description: "Stacked polygon spinner. Tune segment count and rotation velocity for calmer motion.", tags: ["spinner"] },
-      { name: "Effect 7", path: "errl 7.html", category: "Effects", description: "Perlin stripe driver with glow. Edit amplitude + blend mode for softer gradients.", tags: ["perlin"] },
-      { name: "Effect 8", path: "errl 8.html", category: "Effects", description: "Errl pulse using layered masks. Try new svg masks or blur values.", tags: ["mask"], requiresMicrophone: true },
-      { name: "Effect 9", path: "errl 9.html", category: "Effects", description: "Multi-ring neon oscillator. Tweak phase offsets to sync or offset rings.", tags: ["rings"] },
-      { name: "Effect 10", path: "errl 10.html", category: "Effects", description: "Inverted portal shader with chroma shimmer. Adjust noise scale for slower shimmer.", tags: ["portal"] },
-      { name: "Audio-Reactive Errl Orb", path: "errl 11.html", category: "Audio", description: "Mic-reactive orb that scales and warps based on amplitude buckets.", tags: ["audio", "orb"], requiresMicrophone: true },
-      { name: "Flow-Field Ribbons", path: "errl 12.html", category: "Particles", description: "Particles advected through a typed vector field. Change vector math for calmer flow.", tags: ["particles", "flow"] },
-      { name: "Hyperspace Tunnel", path: "errl 14.html", category: "3D", description: "Infinite neon tunnel with polar coordinates. Tweak speed + hue offsets for calmer motion.", tags: ["tunnel", "3d"], controls: [
-        { id: 'speed', label: 'Speed', type: 'slider', min: 0.005, max: 0.05, step: 0.001, defaultValue: 0.015, format: (v) => `${(v * 1000).toFixed(0)}x` },
-        { id: 'hueShift', label: 'Hue Shift', type: 'slider', min: -180, max: 180, step: 1, defaultValue: 0, unit: '°' },
-      ] },
-      { name: "Beat-Reactive Spectrum", path: "errl 15.html", category: "Audio", description: "Frequency-spectrum bars that flash with incoming audio. Adjust FFT smoothing or bar count.", tags: ["audio", "spectrum"], requiresMicrophone: true },
-      { name: "Iridescent Goo Card", path: "iridescent-goo-card/errl.html", category: "Cards", description: "Glassmorphic card with metaball goo shader. Edit gradient stops or blob count for new looks.", tags: ["card", "goo"] },
-      { name: "Iridescent Goo Card (Remix)", path: "iridescent-goo-card/remix.html", category: "Cards", description: "Remixed goo card with extra depth shadows and caption rail.", tags: ["card", "remix"] },
-      { name: "Liquid Crystal Text", path: "liquid-crystal-text/errl.html", category: "Text", description: "Animated text filled with a liquid-crystal shader. Adjust gradient speed + blur for other materials.", tags: ["text", "shader"] },
-      { name: "Liquid Crystal Text (Minimal)", path: "liquid-crystal-text/minimal.html", category: "Text", description: "Minimal text treatment with the same liquid shader but zero chrome.", tags: ["text", "minimal"] },
-      { name: "Liquid Crystal Text (Remix)", path: "liquid-crystal-text/remix.html", category: "Text", description: "Remixed text slab with badges and layout slots for hero placements.", tags: ["text", "remix"] },
-      { name: "Minimal", path: "minimal.html", category: "Effects", description: "Sandbox starter with blank stage, already wired to Errl brand variables for quick demos.", tags: ["starter"] },
-      { name: "Poincare Disk Arcs", path: "poincare-disk-arcs/index.html", category: "Geometry", description: "Poincaré disk renderer with arc density + hue controls.", tags: ["math", "hyperbolic"], isTallLab: true },
-      { name: "Quantum Slime Halo", path: "quantum-slime-halo/errl.html", category: "Halo", description: "Halo aura that jitters with simplex noise. Adjust noise frequency + glow radius.", tags: ["halo", "noise"] },
-      { name: "Quantum Slime Halo (Remix)", path: "quantum-slime-halo/remix.html", category: "Halo", description: "Remix variant with extra UI rails and parameter readouts.", tags: ["halo", "remix"] },
-      { name: "Reaction Diffusion Lab", path: "reaction-diffusion/index.html", category: "Math Lab", description: "CPU-friendly Gray-Scott lab with sliders for feed/kill, blur passes, and decay.", tags: ["math", "lab"], isTallLab: true },
-      { name: "Remix", path: "remix.html", category: "Effects", description: "Legacy remix sandbox layering gradients + typography. Adjust CSS variables for new vibes.", tags: ["remix"] },
-      { name: "Remix 2", path: "remix2.html", category: "Effects", description: "Second remix template with stacked cards and gradients ready to recolor.", tags: ["remix"] }
+      { name: "Reaction Diffusion Lab", path: "reaction-diffusion/index.html", category: "Interactive Labs", description: "Interactive Gray-Scott reaction-diffusion lab with live sliders for feed/kill rates, blur passes, and decay.", tags: ["lab", "simulation", "canvas"], isTallLab: true },
+      { name: "Curl Noise Rivers", path: "curl-noise-rivers/index.html", category: "Interactive Labs", description: "Interactive curl-noise flow field. Adjust noise frequency, speed, and stroke decay to sculpt luminous rivers.", tags: ["lab", "noise", "canvas"], isTallLab: true },
+      { name: "Poincaré Disk Arcs", path: "poincare-disk-arcs/index.html", category: "Interactive Labs", description: "Interactive hyperbolic geometry renderer with live controls for arc density, symmetry, and hue.", tags: ["lab", "math", "hyperbolic"], isTallLab: true },
+      { name: "Hyperspace Tunnel", path: "hyperspace-tunnel.html", category: "3D & Motion", description: "Infinite neon tunnel rendered in polar coordinates on Canvas. Expand to tweak speed and color shifts.", tags: ["tunnel", "3d", "canvas"] },
+      { name: "Flow-Field Ribbons", path: "flow-field-ribbons.html", category: "Particles", description: "Particles advected through a smooth vector field leaving glowing trails. Expand to tweak vector math.", tags: ["particles", "flow", "canvas"] },
+      { name: "Palette Morph Timeline", path: "palette-morph-timeline.html", category: "Animations", description: "Timeline-driven Errl palette morph study. Adjust gradient stops or easing curves to rebalance the pulse.", tags: ["gradient", "timeline"] },
+      { name: "Audio-Reactive Errl Orb", path: "audio-reactive-orb.html", category: "Audio", description: "Mic-reactive glowing orb that scales and warps in real time from incoming frequency buckets.", tags: ["audio", "orb", "canvas"], requiresMicrophone: true },
+      { name: "Beat-Reactive Spectrum", path: "beat-reactive-spectrum.html", category: "Audio", description: "Real-time FFT frequency-spectrum visualizer that pulses with incoming audio.", tags: ["audio", "spectrum", "canvas"], requiresMicrophone: true }
     ];
     const categoryOrder = [
-      "Buttons",
-      "Cards",
-      "Text",
-      "Halo",
-      "Animations",
+      "Interactive Labs",
+      "3D & Motion",
       "Particles",
-      "Effects",
+      "Animations",
       "Audio",
-      "3D",
-      "Geometry",
-      "Math Lab",
-      "CSS Examples"
+      "Generative Visuals"
     ];
     const categoryRank = new Map(categoryOrder.map((cat, index) => [cat, index]));
     
@@ -838,7 +811,7 @@
           regularFiles.push(file);
         }
       });
-      files = [...regularFiles, ...tallLabs];
+      files = [...tallLabs, ...regularFiles];
       createSections();
     }
 

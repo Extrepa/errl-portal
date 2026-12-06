@@ -9,6 +9,7 @@ const DESKTOP_ROUTES = [
   '/gallery/',
   '/studio/',
   '/studio/shape-madness/',
+  '/studio/math-lab/',
   '/studio/limewire-simulator/',
   '/studio/svg-colorer/',
   '/design/',
@@ -27,6 +28,8 @@ const MOBILE_ROUTES = [
   '/gallery/',
   '/studio/',
   '/studio/shape-madness/',
+  '/studio/math-lab/',
+  '/assets/',
   '/design/',
   '/chat/',
   '/pin-designer/',
@@ -115,15 +118,21 @@ test.describe('Forum reroute and Studio -> Shape Madness', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const forumBubble = page.locator('.nav-orbit a.bubble[href="/forum/"]').first();
     await expect(forumBubble).toBeVisible();
-    await forumBubble.click({ force: true });
+    await forumBubble.evaluate((el) => (el as HTMLAnchorElement).click());
     await page.waitForURL(/\/forum\/?$/);
     await expect(page.locator('h1')).toContainText(/Forum/i);
     await expect(page.locator('body')).toContainText(/Currently in Progress/i);
   });
 
-  test('Studio lists Shape Madness and Shape Madness renders live demo iframes', async ({ page }) => {
+  test('Studio separates Tools vs Resources and Shape Madness renders live demo iframes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/studio/', { waitUntil: 'networkidle' });
+    await expect(page.locator('#studio-tools-heading')).toContainText(/Interactive Tools/i);
+    await expect(page.locator('#studio-resources-heading')).toContainText(/Site Elements/i);
+    await expect(page.locator('a[href="/studio/math-lab/"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/studio/svg-colorer/"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/assets/"]').first()).toBeVisible();
+
     const shapeLink = page.locator('a[href="/studio/shape-madness/"]').first();
     await expect(shapeLink).toBeVisible();
 
@@ -132,7 +141,7 @@ test.describe('Forum reroute and Studio -> Shape Madness', () => {
     await page.waitForSelector('#sections-container .section', { timeout: 15000 });
 
     const sectionCount = await page.locator('#sections-container .section').count();
-    expect(sectionCount).toBeGreaterThan(25);
+    expect(sectionCount).toBeGreaterThanOrEqual(30);
 
     // Wait for first lazy iframe to load real content (not homepage fallback)
     await page.waitForSelector('#sections-container .section iframe', { timeout: 15000 });
@@ -155,11 +164,37 @@ test.describe('Forum reroute and Studio -> Shape Madness', () => {
     }
 
     // Search filter works
-    await page.fill('#searchInput', 'Chroma Bloom');
+    await page.fill('#searchInput', 'Hyperspace');
     await page.waitForTimeout(300);
     const filteredCount = await page.locator('#sections-container .section').count();
     expect(filteredCount).toBeGreaterThan(0);
     expect(filteredCount).toBeLessThan(10);
+  });
+
+  test('Element Vault (/assets/) filters reusable loaders, Errl UI components, and CSS primitives', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/assets/', { waitUntil: 'networkidle' });
+    await page.waitForSelector('#vaultGrid .vault-card', { timeout: 15000 });
+
+    const totalCards = await page.locator('#vaultGrid .vault-card').count();
+    expect(totalCards).toBeGreaterThanOrEqual(34);
+
+    await page.locator('#vaultTabs button[data-cat="Loaders & Badges"]').click();
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(4);
+
+    await page.locator('#vaultTabs button[data-cat="Errl UI Components"]').click();
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(8);
+
+    await page.locator('#vaultTabs button[data-cat="CSS UI Primitives"]').click();
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(24);
+  });
+
+  test('Psychedelic Math Lab (/studio/math-lab/) renders 100 toys', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/studio/math-lab/', { waitUntil: 'networkidle' });
+    await page.waitForSelector('#labList .lab-item', { timeout: 15000 });
+    const count = await page.locator('#labList .lab-item').count();
+    expect(count).toBe(100);
   });
 });
 

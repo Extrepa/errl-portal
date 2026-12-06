@@ -92,6 +92,30 @@ const copyShapeMadnessContentPlugin = () => ({
   },
 });
 
+const copyElementVaultContentPlugin = () => ({
+  name: 'element-vault-content-copy',
+  apply: 'build',
+  closeBundle() {
+    const srcAssetsDir = resolve(process.cwd(), 'src/apps/static/pages/assets');
+    const distAssetsDir = resolve(process.cwd(), 'dist/assets');
+    mkdirSync(distAssetsDir, { recursive: true });
+
+    const manifestSrc = resolve(srcAssetsDir, 'manifest.json');
+    if (existsSync(manifestSrc)) {
+      cpSync(manifestSrc, resolve(distAssetsDir, 'manifest.json'));
+    }
+
+    for (const sub of ['errl-components', 'ui-elements']) {
+      const srcSub = resolve(srcAssetsDir, sub);
+      if (!existsSync(srcSub)) continue;
+      const destSub = resolve(distAssetsDir, sub);
+      rmSync(destSub, { recursive: true, force: true });
+      mkdirSync(destSub, { recursive: true });
+      cpSync(srcSub, destSub, { recursive: true });
+    }
+  },
+});
+
 const copyGalleryManifestPlugin = () => ({
   name: 'gallery-manifest-copy',
   apply: 'build',
@@ -385,6 +409,7 @@ export default defineConfig(({ command }) => ({
     copyRedirectsPlugin(), 
     replaceBaseUrlPlugin(), 
     reorganizeBuildOutputPlugin(),
+    copyElementVaultContentPlugin(),
     copyIframeHtmlFilesPlugin()
   ],
   // Use root base path for custom domain (errl.wtf)
@@ -428,16 +453,14 @@ export default defineConfig(({ command }) => ({
         'forum/index': resolve(process.cwd(), 'src/apps/static/pages/forum/index.html'),
         'gallery/index': resolve(process.cwd(), 'src/apps/static/pages/gallery/index.html'),
         'assets/index': resolve(process.cwd(), 'src/apps/static/pages/assets/index.html'),
-        'assets/errl-head-coin/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-head-coin/index.html'),
-        'assets/errl-head-coin-v2/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-head-coin-v2/index.html'),
-        'assets/errl-head-coin-v3/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-head-coin-v3/index.html'),
         'assets/errl-head-coin-v4/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-head-coin-v4/index.html'),
         'assets/errl-face-popout/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-face-popout/index.html'),
         'assets/walking-errl/index': resolve(process.cwd(), 'src/apps/static/pages/assets/walking-errl/index.html'),
-        'assets/errl-loader-original-parts/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-loader-original-parts/index.html'),
+        'assets/errl-shatter-loader/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-shatter-loader/index.html'),
         'design/index': resolve(process.cwd(), 'src/apps/static/pages/design/index.html'),
         'studio/index': resolve(process.cwd(), 'src/apps/static/pages/studio/index.html'),
         'studio/shape-madness/index': resolve(process.cwd(), 'src/apps/static/pages/studio/shape-madness/index.html'),
+        'studio/math-lab/index': resolve(process.cwd(), 'src/apps/static/pages/studio/math-lab/index.html'),
         'studio/pin-widget/ErrlPin.Widget/designer': resolve(process.cwd(), 'src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html'),
         'studio/svg-colorer/index': resolve(process.cwd(), 'src/apps/static/pages/studio/svg-colorer/index.html'),
         'studio/limewire-simulator/index': resolve(process.cwd(), 'src/apps/static/pages/studio/limewire-simulator/index.html'),

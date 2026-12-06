@@ -1,8 +1,102 @@
-[
-  { "title": "Floating Head Coin", "path": "errl-head-coin/index.html" },
-  { "title": "Floating Head Coin V2", "path": "errl-head-coin-v2/index.html" },
-  { "title": "Floating Head Coin V3", "path": "errl-head-coin-v3/index.html" },
-  { "title": "Floating Head Coin V4", "path": "errl-head-coin-v4/index.html" },
-  { "title": "Errl Face Popout", "path": "errl-face-popout/index.html" },
-  { "title": "Walking Errl (Animated SVG)", "path": "walking-errl/index.html" }
-]
+{
+  "loaders": [
+    {
+      "title": "Errl Head Coin (v4 — Interactive Depth)",
+      "path": "./errl-head-coin-v4/index.html",
+      "filename": "Errl_Head_Coin_v4.html",
+      "category": "Loaders & Badges",
+      "description": "Latest spinning Errl head badge with interactive pointer depth.",
+      "tags": ["badge", "3d", "interactive", "errl"]
+    },
+    {
+      "title": "Walking Errl Loader",
+      "path": "./walking-errl/index.html",
+      "filename": "Walking_Errl_Loader.html",
+      "category": "Loaders & Badges",
+      "description": "Animated SVG walking Errl mascot loader (also ported to landing scene).",
+      "tags": ["loader", "svg", "animation", "errl"]
+    },
+    {
+      "title": "Errl Face Popout Loader",
+      "path": "./errl-face-popout/index.html",
+      "filename": "Errl_Face_Popout.html",
+      "category": "Loaders & Badges",
+      "description": "Animated SVG face popout loader built from original Errl paths.",
+      "tags": ["loader", "svg", "face", "errl"]
+    },
+    {
+      "title": "Errl Shatter Loader",
+      "path": "./errl-shatter-loader/index.html",
+      "filename": "Errl_Shatter_Loader.html",
+      "category": "Loaders & Badges",
+      "description": "Fragmented shard assembly loading animation for Errl silhouette.",
+      "tags": ["loader", "svg", "shatter", "errl"]
+    }
+  ],
+  "errlComponents": [
+    {
+      "title": "Chroma Bloom Button",
+      "path": "./errl-components/chroma-bloom-button/errl.html",
+      "filename": "Chroma_Bloom_Button_Errl.html",
+      "category": "Errl UI Components",
+      "description": "Iridescent CTA button with dual glow blooms and hover lift.",
+      "tags": ["button", "cta", "glow", "errl"]
+    },
+    {
+      "title": "Chroma Bloom Button (Remix)",
+      "path": "./errl-components/chroma-bloom-button/remix.html",
+      "filename": "Chroma_Bloom_Button_Remix.html",
+      "category": "Errl UI Components",
+      "description": "Remixed iridescent CTA variant with extra texture and motion.",
+      "tags": ["button", "remix", "errl"]
+    },
+    {
+      "title": "Iridescent Goo Card",
+      "path": "./errl-components/iridescent-goo-card/errl.html",
+      "filename": "Iridescent_Goo_Card_Errl.html",
+      "category": "Errl UI Components",
+      "description": "Glassmorphic surface card with animated SVG metaball goo.",
+      "tags": ["card", "goo", "glass", "errl"]
+    },
+    {
+      "title": "Iridescent Goo Card (Remix)",
+      "path": "./errl-components/iridescent-goo-card/remix.html",
+      "filename": "Iridescent_Goo_Card_Remix.html",
+      "category": "Errl UI Components",
+      "description": "Alternate goo card with layered depth shadows and caption rail.",
+      "tags": ["card", "remix", "errl"]
+    },
+    {
+      "title": "Liquid Crystal Text",
+      "path": "./errl-components/liquid-crystal-text/errl.html",
+      "filename": "Liquid_Crystal_Text_Errl.html",
+      "category": "Errl UI Components",
+      "description": "Display typography filled with an animated liquid-crystal SVG filter.",
+      "tags": ["text", "hero", "svg-filter", "errl"]
+    },
+    {
+      "title": "Liquid Crystal Text (Minimal)",
+      "path": "./errl-components/liquid-crystal-text/minimal.html",
+      "filename": "Liquid_Crystal_Text_Minimal.html",
+      "category": "Errl UI Components",
+      "description": "Stripped-down liquid text treatment with zero chrome for drop-in headers.",
+      "tags": ["text", "minimal", "errl"]
+    },
+    {
+      "title": "Quantum Slime Halo",
+      "path": "./errl-components/quantum-slime-halo/errl.html",
+      "filename": "Quantum_Slime_Halo_Errl.html",
+      "category": "Errl UI Components",
+      "description": "Organic glowing aura ring for avatars, orbs, or hero focal points.",
+      "tags": ["halo", "aura", "glow", "errl"]
+    },
+    {
+      "title": "Quantum Slime Halo (Remix)",
+      "path": "./errl-components/quantum-slime-halo/remix.html",
+      "filename": "Quantum_Slime_Halo_Remix.html",
+      "category": "Errl UI Components",
+      "description": "Alternate halo ring with layered rim highlights.",
+      "tags": ["halo", "remix", "errl"]
+    }
+  ]
+}

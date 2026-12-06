@@ -1,0 +1,149 @@
+{
+  "files": [
+    {
+      "name": "Soft Glow Button",
+      "path": "ui-elements/example-01-soft-glow-button.html",
+      "label": "button + hover",
+      "num": 1
+    },
+    {
+      "name": "Media Card",
+      "path": "ui-elements/example-02-media-card.html",
+      "label": "figure + caption",
+      "num": 2
+    },
+    {
+      "name": "Flex Navbar",
+      "path": "ui-elements/example-03-flex-navbar.html",
+      "label": "flex layout",
+      "num": 3
+    },
+    {
+      "name": "Mini Grid",
+      "path": "ui-elements/example-04-mini-grid.html",
+      "label": "css grid",
+      "num": 4
+    },
+    {
+      "name": "Circular Avatar",
+      "path": "ui-elements/example-05-circular-avatar.html",
+      "label": "image mask",
+      "num": 5
+    },
+    {
+      "name": "Animated Progress",
+      "path": "ui-elements/example-06-animated-progress.html",
+      "label": "keyframes",
+      "num": 6
+    },
+    {
+      "name": "Tooltip",
+      "path": "ui-elements/example-07-tooltip.html",
+      "label": "data-attr + ::after",
+      "num": 7
+    },
+    {
+      "name": "Accordion",
+      "path": "ui-elements/example-08-accordion.html",
+      "label": "checkbox hack",
+      "num": 8
+    },
+    {
+      "name": "Speech Bubble",
+      "path": "ui-elements/example-09-speech-bubble.html",
+      "label": "css shape",
+      "num": 9
+    },
+    {
+      "name": "CSS Heart",
+      "path": "ui-elements/example-10-css-heart.html",
+      "label": "before/after",
+      "num": 10
+    },
+    {
+      "name": "SVG Blob",
+      "path": "ui-elements/example-11-svg-blob.html",
+      "label": "inline svg",
+      "num": 11
+    },
+    {
+      "name": "Theme Variables",
+      "path": "ui-elements/example-12-theme-variables.html",
+      "label": ":root vars",
+      "num": 12
+    },
+    {
+      "name": "Modal",
+      "path": "ui-elements/example-13-modal.html",
+      "label": "checkbox hack",
+      "num": 13
+    },
+    {
+      "name": "Tabs",
+      "path": "ui-elements/example-14-tabs.html",
+      "label": "radio tabs",
+      "num": 14
+    },
+    {
+      "name": "Status Badges",
+      "path": "ui-elements/example-15-status-badges.html",
+      "label": "pills",
+      "num": 15
+    },
+    {
+      "name": "Skeleton Loader",
+      "path": "ui-elements/example-16-skeleton-loader.html",
+      "label": "shimmer",
+      "num": 16
+    },
+    {
+      "name": "Star Rating",
+      "path": "ui-elements/example-17-star-rating.html",
+      "label": "radio stars",
+      "num": 17
+    },
+    {
+      "name": "Marquee",
+      "path": "ui-elements/example-18-marquee.html",
+      "label": "CSS scroll",
+      "num": 18
+    },
+    {
+      "name": "Toggle Switch",
+      "path": "ui-elements/example-19-toggle-switch.html",
+      "label": "checkbox",
+      "num": 19
+    },
+    {
+      "name": "Toast",
+      "path": "ui-elements/example-20-toast.html",
+      "label": "position + animation",
+      "num": 20
+    },
+    {
+      "name": "Breadcrumb",
+      "path": "ui-elements/example-21-breadcrumb.html",
+      "label": "nav trail",
+      "num": 21
+    },
+    {
+      "name": "Sticky Footer",
+      "path": "ui-elements/example-22-sticky-footer.html",
+      "label": "position:sticky",
+      "num": 22
+    },
+    {
+      "name": "Spinner",
+      "path": "ui-elements/example-23-spinner.html",
+      "label": "border spin",
+      "num": 23
+    },
+    {
+      "name": "Hex Avatar",
+      "path": "ui-elements/example-24-hex-avatar.html",
+      "label": "clip-path",
+      "num": 24
+    }
+  ],
+  "total": 24
+}

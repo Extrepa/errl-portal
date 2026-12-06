@@ -137,6 +137,40 @@ export function mountStudioPage(root, content) {
     })
     .join("");
 
+  const resources = (content.resources || [])
+    .map((resource) => {
+      const tags = (resource.tags || []).map((tag) => `<li>${escapeHtml(tag)}</li>`).join("");
+      const link = resource.links?.[0];
+      return `
+        <article class="studio-card studio-card--resource">
+          <div class="studio-card__header">
+            <h3 class="studio-card__title">${escapeHtml(resource.title)}</h3>
+            <span class="studio-card__badge studio-card__badge--resource">${escapeHtml(resource.kind || "Resource")}</span>
+          </div>
+          <p class="studio-card__description">${escapeHtml(resource.description)}</p>
+          <ul class="studio-chip-list">${tags}</ul>
+          ${
+            link
+              ? `<a class="studio-card__cta" href="${escapeHtml(link.href)}">${escapeHtml(link.label || "Open")}</a>`
+              : ""
+          }
+        </article>
+      `;
+    })
+    .join("");
+
+  const toolsSection = content.toolsSection || {
+    eyebrow: "Playable Creations",
+    title: "Interactive Tools & Toys",
+    subtitle: "",
+  };
+
+  const resourcesSection = content.resourcesSection || {
+    eyebrow: "Building Blocks",
+    title: "Site Elements & Lab Vault",
+    subtitle: "",
+  };
+
   root.innerHTML = `
     <header class="studio-header" id="studio">
       <span class="studio-header__pill">${escapeHtml(content.hero?.pill || "")}</span>
@@ -151,7 +185,28 @@ export function mountStudioPage(root, content) {
         </aside>
       </div>
     </header>
-    <section class="studio-card-grid">${projects}</section>
+    <section class="studio-section" aria-labelledby="studio-tools-heading">
+      <div class="studio-section__header">
+        <span class="studio-section__eyebrow">${escapeHtml(toolsSection.eyebrow)}</span>
+        <h2 class="studio-section__title" id="studio-tools-heading">${escapeHtml(toolsSection.title)}</h2>
+        ${toolsSection.subtitle ? `<p class="studio-section__subtitle">${escapeHtml(toolsSection.subtitle)}</p>` : ""}
+      </div>
+      <div class="studio-card-grid">${projects}</div>
+    </section>
+    ${
+      resources
+        ? `
+    <section class="studio-section studio-section--resources" aria-labelledby="studio-resources-heading">
+      <div class="studio-section__header">
+        <span class="studio-section__eyebrow studio-section__eyebrow--resource">${escapeHtml(resourcesSection.eyebrow)}</span>
+        <h2 class="studio-section__title" id="studio-resources-heading">${escapeHtml(resourcesSection.title)}</h2>
+        ${resourcesSection.subtitle ? `<p class="studio-section__subtitle">${escapeHtml(resourcesSection.subtitle)}</p>` : ""}
+      </div>
+      <div class="studio-card-grid studio-card-grid--resources">${resources}</div>
+    </section>
+    `
+        : ""
+    }
   `;
 }
 

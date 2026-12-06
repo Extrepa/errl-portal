@@ -17,8 +17,10 @@
 | `/forum/` | Internal "Currently in Progress" forum status page (while `forum.errl.wtf` is offline) | `src/apps/static/pages/forum/` |
 | `/gallery/` | Gallery grid + collections | `src/apps/gallery/`, `src/apps/static/pages/gallery/` |
 | `/about/` | About page + Lenis scroll | `src/apps/static/pages/about/` |
-| `/studio/` | Studio hub (Shape Madness, LimeWire Simulator, Pin Designer, Face Designer) | `src/apps/static/pages/studio/` |
-| `/studio/shape-madness/` | Interactive shader/CSS/animation experiment library | `src/apps/static/pages/studio/shape-madness/` |
+| `/studio/` | Studio hub split into **Interactive Tools & Toys** (LimeWire, Math Lab, Shape Madness, Pin/Face/Color Customizers) and **Site Elements & Lab Vault** | `src/apps/static/pages/studio/` |
+| `/studio/shape-madness/` | Curated interactive shader labs, audio-reactive visuals, and generative studies (32 tiles) | `src/apps/static/pages/studio/shape-madness/` |
+| `/studio/math-lab/` | Psychedelic Math Lab — 100 interactive generative math toys | `src/apps/static/pages/studio/math-lab/` |
+| `/assets/` | **Element Vault** — reusable site elements (loaders, Head Coin v4, Errl UI components, 24 CSS UI primitives) | `src/apps/static/pages/assets/` |
 | `/design/` (and `/designer` → `/design/`) | Coming Soon placeholder (separate designer app kept in `src/apps/designer/`) | `src/apps/static/pages/design/` |
 | `/chat` | Chatbot UI | `src/apps/chatbot/` |
 
@@ -32,7 +34,9 @@
 
 2. **Gallery & repo cleanup** — pruned 30 missing images from `manifest.json`, removed broken phone-tab CSS 404s, untracked `.npm-cache/`, and modernized GitHub Actions Cloudflare Pages workflow (`cloudflare/wrangler-action@v3`).
 
-4. **Full-site QA, Phone fixes, Forum status page & Shape Madness (Dec 2026)** — rerouted offline `forum.errl.wtf` links to `/forum/`, wired `/studio/shape-madness/` into the build and Studio hub, fixed header overflow, broken Studio/Hue/Pin-Designer assets, Errl Phone BG/WebGL/sizing/history/defaults controls, and added `tests/site-health.spec.ts` (40 Playwright tests passing).
+4. **Full-site QA, Phone fixes, Forum status page & Shape Madness (Dec 2026)** — rerouted offline `forum.errl.wtf` links to `/forum/`, wired `/studio/shape-madness/` into the build and Studio hub, fixed header overflow, broken Studio/Hue/Pin-Designer assets, Errl Phone BG/WebGL/sizing/history/defaults controls, and added `tests/site-health.spec.ts`.
+
+5. **Tools vs. Site Resources Audit & Cleanup (Dec 2026)** — split `/studio/` into **Interactive Tools & Toys** vs **Site Elements & Lab Vault**, wired `/studio/math-lab/` (100 toys) into Vite & Studio, moved reusable UI primitives (`#01–#24`) and Errl UI components out of Shape Madness into `/assets/` (Element Vault), deduplicated loaders/coins, deleted 12 Shape Madness stub drafts + duplicate `.zip` backups, and archived unique legacy files under `archive/cleanup-20261205/`.
 
 ---
 

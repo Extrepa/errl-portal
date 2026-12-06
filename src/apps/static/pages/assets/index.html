@@ -1,168 +1,546 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Errl — Projects</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Element Vault — Site Resources | Errl</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../../../shared/styles/errlDesignSystem.css" />
 <link rel="stylesheet" href="../../../../shared/styles/errlStaticPage.css" />
-<style>
-:root{ --gap:28px; --outer-pad:32px; }
-*{box-sizing:border-box} html,body{height:100%;margin:0}
-body.errl-static-page{font-family:Inter,system-ui,sans-serif;}
-
-.h1{font-size:clamp(22px,4vmin,34px); font-weight:800; margin:0; opacity:.9}
-.grid2{ margin:8px 0 14px; padding: 16px var(--outer-pad) var(--outer-pad); display:grid; gap: var(--gap); grid-template-columns: repeat(2, minmax(360px, 1fr)); align-items:start; }
-.grid2 .box{ width: 100% !important; aspect-ratio: 1 / 1 !important; height:auto !important; min-height:360px; }
-@media (max-width: 900px){ 
-  .grid2{ grid-template-columns: 1fr; }
-  .grid2 .box{ min-height: 50vh; } 
-  :root{ --outer-pad:20px; }
-}
-.box{ position:relative; display:flex; flex-direction:column; border-radius:16px; background:rgba(var(--errl-text-rgb), 0.06); border:1px solid rgba(var(--errl-text-rgb), 0.14); box-shadow:0 12px 30px rgba(0,0,0,.38); overflow:hidden; width: var(--w, 400px); max-width: 100%; aspect-ratio: 1 / 1; }
-.box header{ position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 20px; font-weight:700; color:#cfe9ff; border-bottom:1px solid #ffffff14; background:linear-gradient(180deg, rgba(12,18,32,.7), rgba(10,15,24,.6)); }
-.box header .controls{ display:flex; align-items:center; gap:8px; font-weight:600; font-size:12px; opacity:.9; }
-.box header .controls a.dl{ display:inline-block; padding:6px 10px; border-radius:8px; border:1px solid #ffffff22; background:#10182a; color:#d7eaff; text-decoration:none; font-size:11px; font-weight:600; transition:all 0.2s ease; }
-.box header .controls a.dl:hover{ background:#152038; transform:translateY(-1px); box-shadow:0 4px 8px rgba(0,0,0,0.3); }
-.box .frame{ position:relative; flex:1; display:grid; place-items:center; background:
-  radial-gradient(80% 60% at 50% 35%, rgba(123,92,255,.18), rgba(123,92,255,0) 60%),
-  radial-gradient(120% 100% at 50% 120%, rgba(0,229,255,.10), rgba(0,229,255,0) 60%),
-  linear-gradient(180deg, #0f1326, #0a0f18 60%);
-}
-.box .frame iframe{ width:100%; height:100%; border:0; background:transparent; }
-</style>
 <link rel="stylesheet" href="../../../../shared/styles/errlPortalHeader.css" />
-<link rel="stylesheet" href="/apps/landing/fx/errl-bg.css">
+<link rel="stylesheet" href="/apps/landing/fx/errl-bg.css" />
+<style>
+  :root {
+    --vault-bg: #070a14;
+    --vault-card: rgba(15, 20, 34, 0.92);
+    --vault-border: rgba(128, 170, 255, 0.22);
+    --vault-ink: #eaf2ff;
+    --vault-mut: #94a7c8;
+    --vault-accent: #56c2ff;
+    --vault-accent2: #b8ff3b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--vault-bg); color: var(--vault-ink); }
+  body.errl-static-page { font-family: Inter, system-ui, -apple-system, sans-serif; }
+
+  .vault-shell {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .vault-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px;
+    border-radius: 20px;
+    background: linear-gradient(145deg, rgba(20, 26, 46, 0.92), rgba(10, 14, 26, 0.94));
+    border: 1px solid var(--vault-border);
+  }
+  .vault-eyebrow {
+    align-self: flex-start;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(86, 194, 255, 0.14);
+    border: 1px solid rgba(86, 194, 255, 0.35);
+    color: var(--vault-accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .vault-hero h1 {
+    margin: 0;
+    font-size: clamp(1.8rem, 4vw, 2.75rem);
+    letter-spacing: -0.02em;
+  }
+  .vault-hero p {
+    margin: 0;
+    max-width: 760px;
+    color: var(--vault-mut);
+    line-height: 1.6;
+  }
+  .vault-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .vault-link-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--vault-ink);
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .vault-link-pill:hover {
+    border-color: var(--vault-accent);
+    background: rgba(86, 194, 255, 0.14);
+  }
+
+  .vault-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .vault-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .vault-tab {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(15, 22, 38, 0.85);
+    color: var(--vault-mut);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .vault-tab:hover {
+    color: var(--vault-ink);
+    border-color: rgba(86, 194, 255, 0.45);
+  }
+  .vault-tab.active {
+    background: linear-gradient(135deg, rgba(86, 194, 255, 0.24), rgba(184, 255, 59, 0.18));
+    border-color: var(--vault-accent);
+    color: var(--vault-ink);
+  }
+  .vault-search {
+    min-width: min(100%, 260px);
+    background: rgba(14, 20, 34, 0.92);
+    color: var(--vault-ink);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 0.88rem;
+  }
+  .vault-count {
+    font-size: 0.82rem;
+    color: var(--vault-mut);
+  }
+
+  .vault-grid {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  }
+  .vault-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    background: var(--vault-card);
+    border: 1px solid var(--vault-border);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+    overflow: hidden;
+  }
+  .vault-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(180deg, rgba(16, 22, 40, 0.85), rgba(10, 14, 24, 0.72));
+  }
+  .vault-card__title-wrap {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .vault-card__title {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #d9ecff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vault-card__cat {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--vault-accent);
+  }
+  .vault-card__actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .vault-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(20, 30, 52, 0.9);
+    color: #d7eaff;
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease;
+  }
+  .vault-btn:hover {
+    border-color: var(--vault-accent);
+    background: rgba(86, 194, 255, 0.18);
+  }
+  .vault-card__desc {
+    margin: 0;
+    padding: 10px 14px 8px;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--vault-mut);
+  }
+  .vault-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 0 14px 10px;
+  }
+  .vault-card__tag {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--vault-mut);
+  }
+  .vault-card__stage {
+    position: relative;
+    height: 260px;
+    background:
+      radial-gradient(80% 60% at 50% 35%, rgba(123, 92, 255, 0.14), rgba(123, 92, 255, 0) 60%),
+      linear-gradient(180deg, #0d1224, #090d18 65%);
+    overflow: hidden;
+  }
+  .vault-card__stage iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: transparent;
+  }
+  .vault-card__placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--vault-mut);
+    font-size: 0.78rem;
+  }
+
+  /* Source inspect dialog */
+  dialog.vault-dialog {
+    width: min(960px, 94vw);
+    max-height: 88vh;
+    padding: 0;
+    border: 1px solid rgba(128, 170, 255, 0.32);
+    border-radius: 16px;
+    background: #0b1020;
+    color: var(--vault-ink);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  }
+  dialog.vault-dialog::backdrop {
+    background: rgba(3, 5, 12, 0.78);
+    backdrop-filter: blur(6px);
+  }
+  .vault-dialog__inner {
+    display: flex;
+    flex-direction: column;
+    max-height: 88vh;
+  }
+  .vault-dialog__hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .vault-dialog__hdr h3 { margin: 0; font-size: 1rem; color: var(--vault-accent); }
+  .vault-dialog__code {
+    margin: 0;
+    padding: 16px 18px;
+    overflow: auto;
+    font: 500 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #d6e6ff;
+    background: #060912;
+    flex: 1;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+</style>
 </head>
 <body class="errl-static-page">
   <header class="errl-header">
     <div class="errl-header-content">
-<a class="errl-home-btn" href="/"><span class="chevron">◀</span><span>Portal</span></a>
+      <a class="errl-home-btn" href="/"><span class="chevron">◀</span><span>Portal</span></a>
       <nav class="errl-nav" aria-label="Portal sections">
         <a class="errl-bubble-btn" href="/forum/" data-portal-link="forum/" aria-label="Forum"><span class="errl-nav-label errl-nav-label--full">Forum</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">F</span></a>
         <a class="errl-bubble-btn" href="/about/" data-portal-link="about/" aria-label="About"><span class="errl-nav-label errl-nav-label--full">About</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">A</span></a>
         <a class="errl-bubble-btn" href="/gallery/" data-portal-link="gallery/" aria-label="Gallery"><span class="errl-nav-label errl-nav-label--full">Gallery</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">G</span></a>
-        <a class="errl-bubble-btn" href="/studio/" data-portal-link="studio/" aria-label="Studio"><span class="errl-nav-label errl-nav-label--full">Studio</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">S</span></a>
+        <a class="errl-bubble-btn active" href="/studio/" data-portal-link="studio/" aria-label="Studio"><span class="errl-nav-label errl-nav-label--full">Studio</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">S</span></a>
       </nav>
     </div>
   </header>
-  <section class="grid2" id="assetsGrid"></section>
-<script>
-const assets = [
-  { title: 'Errl Head Coin', src: './errl-head-coin/index.html', download: './errl-head-coin/index.html', filename: 'Errl_Head_Coin.html' },
-  { title: 'Errl Head Coin v2', src: './errl-head-coin-v2/index.html', download: './errl-head-coin-v2/index.html', filename: 'Errl_Head_Coin_v2.html' },
-  { title: 'Errl Head Coin v3', src: './errl-head-coin-v3/index.html', download: './errl-head-coin-v3/index.html', filename: 'Errl_Head_Coin_V3.html' },
-  { title: 'Errl Head Coin v4', src: './errl-head-coin-v4/index.html', download: './errl-head-coin-v4/index.html', filename: 'Errl_Head_Coin_V4.html' },
-  { title: 'Errl Face Popout', src: './errl-face-popout/index.html', download: './errl-face-popout/index.html', filename: 'Errl_Face_Popout.html' },
-  { title: 'Walking Errl (Animated SVG)', src: './walking-errl/index.html', download: './walking-errl/index.html', filename: 'Walking_Errl_Animated_SVG.html' },
-  { title: 'Color Customizer', src: '/studio/svg-colorer/index.html', download: '/studio/svg-colorer/index.html', filename: 'Errl_Color_Customizer.html' },
-  { title: 'Pin Widget', src: '/studio/pin-widget/ErrlPin.Widget/designer.html', download: '/studio/pin-widget/ErrlPin.Widget/designer.html', filename: 'Errl_Pin_Widget.html' },
-];
-// Escape HTML to prevent XSS
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
 
-// Escape attribute values
-function escapeAttr(text) {
-  return escapeHtml(text).replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
-}
+  <main class="vault-shell">
+    <section class="vault-hero">
+      <span class="vault-eyebrow">Site Resources &amp; Reusable Elements</span>
+      <h1>Errl Element Vault</h1>
+      <p>
+        Reusable building blocks saved for future Errl Portal features — animated SVG loaders, mascot coins,
+        Errl-styled buttons/cards/text, and clean HTML/CSS UI primitives. Inspect or download any element to drop it into a page.
+      </p>
+      <div class="vault-links">
+        <a class="vault-link-pill" href="/studio/">← Back to Studio Hub</a>
+        <a class="vault-link-pill" href="/fx/metaball-lab/">Metaball Shader Lab ↗</a>
+        <a class="vault-link-pill" href="/fx/hue-examples.html">Hue Filter Sandbox ↗</a>
+      </div>
+    </section>
 
-const grid = document.getElementById('assetsGrid');
-for(const t of assets){
-  const box = document.createElement('article');
-  box.className='box';
-  
-  // Create header
-  const header = document.createElement('header');
-  const titleSpan = document.createElement('span');
-  titleSpan.textContent = t.title;
-  header.appendChild(titleSpan);
-  
-  // Create controls if download exists
-  if(t.download){
-    const controls = document.createElement('div');
-    controls.className = 'controls';
-    const downloadLink = document.createElement('a');
-    downloadLink.className = 'dl';
-    downloadLink.href = t.download;
-    downloadLink.download = t.filename || 'project.html';
-    downloadLink.textContent = 'Download HTML';
-    controls.appendChild(downloadLink);
-    header.appendChild(controls);
-  }
-  
-  // Create frame and iframe
-  const frame = document.createElement('div');
-  frame.className = 'frame';
-  const iframe = document.createElement('iframe');
-  iframe.src = t.src; // Safe: t.src is from trusted data array
-  iframe.loading = 'lazy';
-  iframe.title = t.title;
-  
-  // Use addEventListener instead of inline onerror to prevent XSS
-  iframe.addEventListener('error', () => {
-    console.error('Failed to load:', t.src);
-  });
-  
-  frame.appendChild(iframe);
-  box.appendChild(header);
-  box.appendChild(frame);
-  grid.appendChild(box);
-}
+    <div class="vault-controls">
+      <div class="vault-tabs" id="vaultTabs" role="tablist" aria-label="Element categories">
+        <button class="vault-tab active" data-cat="all" role="tab" aria-selected="true">All</button>
+        <button class="vault-tab" data-cat="Loaders & Badges" role="tab" aria-selected="false">Loaders &amp; Badges</button>
+        <button class="vault-tab" data-cat="Errl UI Components" role="tab" aria-selected="false">Errl UI Components</button>
+        <button class="vault-tab" data-cat="CSS UI Primitives" role="tab" aria-selected="false">CSS UI Primitives</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span class="vault-count" id="vaultCount"></span>
+        <input id="vaultSearch" class="vault-search" type="search" placeholder="Filter elements or tags…" aria-label="Filter elements" />
+      </div>
+    </div>
 
-// Disabled links (Design): prevent navigation and show “Coming soon”.
-(() => {
-  const TOAST_ID = 'errl-coming-soon-toast';
-  let hideTimer = null;
-  function showToast(message) {
-    let el = document.getElementById(TOAST_ID);
-    if (!el) {
-      el = document.createElement('div');
-      el.id = TOAST_ID;
-      el.style.position = 'fixed';
-      el.style.left = '50%';
-      el.style.bottom = '18px';
-      el.style.transform = 'translateX(-50%)';
-      el.style.zIndex = '9999';
-      el.style.maxWidth = Math.min(window.innerWidth * 0.92, 520) + 'px';
-      el.style.padding = '10px 14px';
-      el.style.borderRadius = '999px';
-      el.style.border = '1px solid rgba(255,255,255,0.22)';
-      el.style.background = 'rgba(10, 14, 24, 0.88)';
-      el.style.backdropFilter = 'blur(10px)';
-      el.style.color = 'rgba(240, 245, 255, 0.96)';
-      el.style.font = "600 12px/1.2 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif";
-      el.style.letterSpacing = '0.04em';
-      el.style.textTransform = 'uppercase';
-      el.style.boxShadow = '0 10px 24px rgba(0,0,0,0.45)';
-      el.style.opacity = '0';
-      el.style.transition = 'opacity 140ms ease, transform 140ms ease';
-      document.body.appendChild(el);
+    <section class="vault-grid" id="vaultGrid"></section>
+  </main>
+
+  <dialog class="vault-dialog" id="sourceDialog" aria-labelledby="sourceDialogTitle">
+    <div class="vault-dialog__inner">
+      <div class="vault-dialog__hdr">
+        <h3 id="sourceDialogTitle">Element Source</h3>
+        <div class="vault-card__actions">
+          <button class="vault-btn" id="copySourceBtn" type="button">Copy HTML</button>
+          <button class="vault-btn" id="closeSourceBtn" type="button">Close</button>
+        </div>
+      </div>
+      <pre class="vault-dialog__code" id="sourceDialogCode">Loading…</pre>
+    </div>
+  </dialog>
+
+  <script>
+    let allItems = [];
+    let activeCategory = 'all';
+    let currentSourceText = '';
+    let frameObserver = null;
+
+    const grid = document.getElementById('vaultGrid');
+    const tabs = document.getElementById('vaultTabs');
+    const searchInput = document.getElementById('vaultSearch');
+    const countEl = document.getElementById('vaultCount');
+    const sourceDialog = document.getElementById('sourceDialog');
+    const sourceTitle = document.getElementById('sourceDialogTitle');
+    const sourceCode = document.getElementById('sourceDialogCode');
+    const copySourceBtn = document.getElementById('copySourceBtn');
+    const closeSourceBtn = document.getElementById('closeSourceBtn');
+
+    async function loadCatalog() {
+      const [mainRes, uiRes] = await Promise.all([
+        fetch('./manifest.json').then((r) => r.json()).catch(() => ({ loaders: [], errlComponents: [] })),
+        fetch('./ui-elements/manifest.json').then((r) => r.json()).catch(() => ({ files: [] })),
+      ]);
+
+      const uiPrimitives = (uiRes.files || []).map((f) => ({
+        title: f.name,
+        path: './' + f.path,
+        filename: f.path.split('/').pop() || 'element.html',
+        category: 'CSS UI Primitives',
+        description: f.label ? `Reusable CSS pattern: ${f.label}.` : 'Reusable CSS UI primitive.',
+        tags: (f.label || '').split(/[+,/]/).map((s) => s.trim().toLowerCase()).filter(Boolean),
+      }));
+
+      allItems = [
+        ...(mainRes.loaders || []),
+        ...(mainRes.errlComponents || []),
+        ...uiPrimitives,
+      ];
+
+      renderGrid();
     }
-    el.textContent = message;
-    el.style.opacity = '1';
-    el.style.transform = 'translateX(-50%) translateY(0)';
-    if (hideTimer) window.clearTimeout(hideTimer);
-    hideTimer = window.setTimeout(() => {
-      el.style.opacity = '0';
-      el.style.transform = 'translateX(-50%) translateY(6px)';
-    }, 1400);
-  }
 
-  document.querySelectorAll('[data-disabled-link="design"]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      showToast('Design — coming soon');
+    function observeStages() {
+      if (frameObserver) frameObserver.disconnect();
+      frameObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const stage = entry.target;
+          if (stage.dataset.loaded === '1') return;
+          stage.dataset.loaded = '1';
+          const iframe = document.createElement('iframe');
+          iframe.src = stage.dataset.src;
+          iframe.title = stage.dataset.title;
+          iframe.loading = 'lazy';
+          stage.innerHTML = '';
+          stage.appendChild(iframe);
+          frameObserver.unobserve(stage);
+        });
+      }, { rootMargin: '160px', threshold: 0.01 });
+
+      grid.querySelectorAll('.vault-card__stage').forEach((stage) => frameObserver.observe(stage));
+    }
+
+    function renderGrid() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const filtered = allItems.filter((item) => {
+        const catOk = activeCategory === 'all' || item.category === activeCategory;
+        if (!catOk) return false;
+        if (!q) return true;
+        const hay = [item.title, item.category, item.description || '', ...(item.tags || [])].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      countEl.textContent = `${filtered.length} of ${allItems.length} elements`;
+      grid.innerHTML = '';
+
+      for (const item of filtered) {
+        const card = document.createElement('article');
+        card.className = 'vault-card';
+
+        const header = document.createElement('div');
+        header.className = 'vault-card__header';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'vault-card__title-wrap';
+        const titleEl = document.createElement('h2');
+        titleEl.className = 'vault-card__title';
+        titleEl.textContent = item.title;
+        const catEl = document.createElement('span');
+        catEl.className = 'vault-card__cat';
+        catEl.textContent = item.category;
+        titleWrap.append(titleEl, catEl);
+
+        const actions = document.createElement('div');
+        actions.className = 'vault-card__actions';
+
+        const codeBtn = document.createElement('button');
+        codeBtn.type = 'button';
+        codeBtn.className = 'vault-btn';
+        codeBtn.textContent = 'Source';
+        codeBtn.addEventListener('click', () => openSource(item));
+
+        const dl = document.createElement('a');
+        dl.className = 'vault-btn';
+        dl.href = item.path;
+        dl.download = item.filename || 'element.html';
+        dl.textContent = 'HTML ↓';
+
+        actions.append(codeBtn, dl);
+        header.append(titleWrap, actions);
+
+        const desc = document.createElement('p');
+        desc.className = 'vault-card__desc';
+        desc.textContent = item.description || '';
+
+        const tagsWrap = document.createElement('div');
+        tagsWrap.className = 'vault-card__tags';
+        for (const tag of item.tags || []) {
+          const span = document.createElement('span');
+          span.className = 'vault-card__tag';
+          span.textContent = tag;
+          tagsWrap.appendChild(span);
+        }
+
+        const stage = document.createElement('div');
+        stage.className = 'vault-card__stage';
+        stage.dataset.src = item.path;
+        stage.dataset.title = item.title;
+        stage.innerHTML = '<div class="vault-card__placeholder">Loading preview…</div>';
+
+        card.append(header, desc, tagsWrap, stage);
+        grid.appendChild(card);
+      }
+
+      observeStages();
+    }
+
+    async function openSource(item) {
+      sourceTitle.textContent = `${item.title} — Source`;
+      sourceCode.textContent = 'Loading source…';
+      currentSourceText = '';
+      copySourceBtn.textContent = 'Copy HTML';
+      if (typeof sourceDialog.showModal === 'function') {
+        sourceDialog.showModal();
+      } else {
+        sourceDialog.setAttribute('open', '');
+      }
+      try {
+        const res = await fetch(item.path);
+        const txt = await res.text();
+        currentSourceText = txt;
+        sourceCode.textContent = txt;
+      } catch (err) {
+        sourceCode.textContent = `Unable to fetch source: ${err.message}`;
+      }
+    }
+
+    copySourceBtn.addEventListener('click', async () => {
+      if (!currentSourceText) return;
+      try {
+        await navigator.clipboard.writeText(currentSourceText);
+        copySourceBtn.textContent = 'Copied!';
+        setTimeout(() => { copySourceBtn.textContent = 'Copy HTML'; }, 1400);
+      } catch {
+        copySourceBtn.textContent = 'Copy failed';
+      }
     });
-  });
-})();
-</script>
-<script type="module" src="../../../../shared/scripts/portal-nav-visibility.mjs"></script>
+
+    closeSourceBtn.addEventListener('click', () => {
+      if (typeof sourceDialog.close === 'function') sourceDialog.close();
+      else sourceDialog.removeAttribute('open');
+    });
+
+    sourceDialog.addEventListener('click', (e) => {
+      if (e.target === sourceDialog) closeSourceBtn.click();
+    });
+
+    tabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('.vault-tab');
+      if (!btn) return;
+      activeCategory = btn.dataset.cat || 'all';
+      tabs.querySelectorAll('.vault-tab').forEach((b) => {
+        const isActive = b === btn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      renderGrid();
+    });
+
+    searchInput.addEventListener('input', renderGrid);
+
+    loadCatalog();
+  </script>
+  <script type="module" src="../../../../shared/scripts/portal-nav-visibility.mjs"></script>
 </body>
 </html>
