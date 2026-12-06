@@ -20,11 +20,11 @@ function migrateStoredBundle(): void {
     if (storedVer >= PORTAL_LAYOUT_VERSION) return;
 
     const params = new URLSearchParams(window.location.search);
-    const domOverride = params.get('dom') === '1' || params.get('scene3d') === '0';
-    if (!domOverride) {
+    const scene3dOverride = params.get('scene3d') === '1';
+    if (!scene3dOverride) {
       bundle.scene = normalizeSceneSettings({
         ...(typeof bundle.scene === 'object' && bundle.scene ? bundle.scene : {}),
-        navRenderMode: 'metaball',
+        navRenderMode: 'dom',
       });
     }
     bundle.version = PORTAL_LAYOUT_VERSION;

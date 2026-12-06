@@ -7,8 +7,8 @@
   const SETTINGS_KEY = 'errl_portal_settings_v1';
   const DEV_KEY = 'errl_dev_unlock_v1';
   const ENTERED_KEY = 'errl_entered_v1';
-  /** Keep in sync with scene/portalVersion.ts */
-  const PORTAL_LAYOUT_VERSION = 2;
+  /** Keep in sync with scene/portalVersion.ts and portal-app.js */
+  const PORTAL_LAYOUT_VERSION = 3;
 
   let params;
   try {
@@ -21,6 +21,7 @@
   const scene3d = params.get('scene3d') === '1';
   const domOverride = params.get('dom') === '1' || params.get('scene3d') === '0';
   const skipIntro = params.get('skipIntro') === '1';
+  const showIntro = params.get('intro') === '1' && !skipIntro;
 
   let unlocked = dev;
   if (!unlocked) {
@@ -29,9 +30,11 @@
     } catch (_) {}
   }
 
-  let navMode = 'metaball';
+  let navMode = 'dom';
   if (domOverride) {
     navMode = 'dom';
+  } else if (scene3d) {
+    navMode = 'metaball';
   } else {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
@@ -40,30 +43,24 @@
         const storedVer = bundle.version ?? 1;
         if (storedVer < PORTAL_LAYOUT_VERSION) {
           if (bundle.scene && typeof bundle.scene === 'object') {
-            bundle.scene.navRenderMode = 'metaball';
+            bundle.scene.navRenderMode = 'dom';
           }
           bundle.version = PORTAL_LAYOUT_VERSION;
           localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
-          navMode = 'metaball';
+          navMode = 'dom';
           if (params.get('debug') === 'migrate') {
             console.info('[errl] layout migration v' + PORTAL_LAYOUT_VERSION + ' applied');
           }
-        } else if (bundle.scene && bundle.scene.navRenderMode === 'dom') {
-          navMode = 'dom';
         } else if (bundle.scene && bundle.scene.navRenderMode === 'metaball') {
           navMode = 'metaball';
+        } else if (bundle.scene && bundle.scene.navRenderMode === 'dom') {
+          navMode = 'dom';
         }
       }
     } catch (_) {}
-    if (scene3d) navMode = 'metaball';
   }
 
-  let entered = skipIntro;
-  if (!entered) {
-    try {
-      entered = sessionStorage.getItem(ENTERED_KEY) === '1';
-    } catch (_) {}
-  }
+  const entered = !showIntro;
 
   const body = document.body;
   if (!body) return;

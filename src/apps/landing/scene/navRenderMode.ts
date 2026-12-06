@@ -57,6 +57,7 @@ export function setNavRenderMode(mode: NavRenderMode, options?: { reload?: boole
   if (mode === 'metaball') {
     try {
       const url = new URL(window.location.href);
+      url.searchParams.delete('dom');
       url.searchParams.set('scene3d', '1');
       if (options?.reload !== false) {
         window.location.assign(url.toString());
@@ -68,6 +69,7 @@ export function setNavRenderMode(mode: NavRenderMode, options?: { reload?: boole
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('scene3d');
+      url.searchParams.delete('dom');
       if (options?.reload !== false) {
         window.location.assign(url.toString());
         return;

@@ -6,7 +6,7 @@ test.describe('Errl phone unlock', () => {
       localStorage.removeItem('errl_dev_unlock_v1');
       sessionStorage.setItem('errl_entered_v1', '1');
     });
-    await page.goto('/?skipIntro=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       () => document.body.classList.contains('errl-scene-main'),
       { timeout: 15000 },

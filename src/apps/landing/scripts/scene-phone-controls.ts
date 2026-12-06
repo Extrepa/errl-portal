@@ -23,16 +23,22 @@ function bindNavMode() {
   const domBtn = document.getElementById('sceneNavModeDom');
   const metaBtn = document.getElementById('sceneNavModeMetaball');
   const row = document.getElementById('sceneNavModeRow');
-  if (row) row.hidden = true;
-  if (domBtn) domBtn.hidden = true;
-  if (!metaBtn) return;
+  if (row) row.hidden = false;
+  if (domBtn) domBtn.hidden = false;
+  if (!domBtn || !metaBtn) return;
 
   const syncActive = () => {
     const mode = getNavRenderMode();
+    domBtn.classList.toggle('active', mode === 'dom');
     metaBtn.classList.toggle('active', mode === 'metaball');
+    domBtn.setAttribute('aria-pressed', mode === 'dom' ? 'true' : 'false');
     metaBtn.setAttribute('aria-pressed', mode === 'metaball' ? 'true' : 'false');
   };
 
+  if (domBtn.dataset.sceneBound !== '1') {
+    domBtn.dataset.sceneBound = '1';
+    domBtn.addEventListener('click', () => setNavRenderMode('dom'));
+  }
   if (metaBtn.dataset.sceneBound !== '1') {
     metaBtn.dataset.sceneBound = '1';
     metaBtn.addEventListener('click', () => setNavRenderMode('metaball'));
@@ -93,6 +99,21 @@ function bindOpenLab() {
   btn.dataset.sceneBound = '1';
   btn.addEventListener('click', () => {
     window.location.href = '/fx/metaball-lab/';
+  });
+}
+
+function bindPreviewIntro() {
+  const btn = document.getElementById('scenePreviewIntro');
+  if (!btn || btn.dataset.sceneBound === '1') return;
+  btn.dataset.sceneBound = '1';
+  btn.addEventListener('click', () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('skipIntro');
+    url.searchParams.set('intro', '1');
+    if (getNavRenderMode() === 'metaball') {
+      url.searchParams.set('scene3d', '1');
+    }
+    window.location.assign(url.toString());
   });
 }
 
@@ -166,6 +187,7 @@ function init() {
   bindSculptureControls();
   bindScenePresets();
   bindOpenLab();
+  bindPreviewIntro();
   bindCopySceneLink();
   hydrateFromBus();
   window.addEventListener(SCENE_CONTROLS_EVENT, hydrateFromBus);

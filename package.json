@@ -28,7 +28,6 @@
     "preview": "npm run portal:preview",
     "typecheck": "tsc --noEmit",
     "agent:browser": "tsx tools/browser-control/server.ts",
-    "gallery:sync": "node tools/gallery/sync-from-photos.mjs",
     "catalog:component-rips": "node tools/portal/generate-component-rips-manifest.mjs",
     "thumbnails:generate": "node tools/portal/generate-component-thumbnails.mjs",
     "thumbnails:force": "node tools/portal/generate-component-thumbnails.mjs --force",

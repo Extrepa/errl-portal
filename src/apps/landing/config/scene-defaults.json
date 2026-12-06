@@ -1,11 +1,11 @@
 {
-  "phase": "arrival",
+  "phase": "main",
   "rbInteractionMode": "ambient",
   "navBubbleCount": 4,
   "navKeys": ["forum", "about", "gallery", "studio"],
-  "navRenderMode": "metaball",
+  "navRenderMode": "dom",
   "scene": {
-    "navRenderMode": "metaball",
+    "navRenderMode": "dom",
     "metaball": {
       "steps": 48,
       "bloomIntensity": 0.4,

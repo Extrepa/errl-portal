@@ -1,6 +1,6 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-07-02  
+**Last updated:** 2026-12-03  
 **Purpose:** Single entry point for what is live, what is in progress, and what is legacy.
 
 ---
@@ -9,10 +9,10 @@
 
 | Route | What it is | Code |
 |-------|------------|------|
-| `/` | Cinematic landing — arrival (prewarm-gated Enter), metaball nav, Errl Phone (double-tap / hold unlock) | `src/apps/landing/scene/`, `src/index.html` |
-| `/?skipIntro=1` | Skip arrival overlay (prewarm still runs before interaction) | `App.tsx`, `scenePrewarm.ts` |
-| `/?dev=1&skipIntro=1` | Phone available without unlock gesture | `dev-phone-unlock.js` |
-| `/?dom=1` | Legacy DOM bubble nav (dev escape hatch only) | `boot-shell.js`, `portal-app.js` |
+| `/` | Classic DOM bubble landing (Errl + orbiting DOM bubbles + Rising Bubbles); Errl Phone hidden until unlocked (double-tap / hold) | `src/index.html`, `src/apps/landing/scripts/portal-app.js` |
+| `/?dev=1` | Phone available immediately without unlock gesture | `dev-phone-unlock.js` |
+| `/?scene3d=1` | Experimental metaball goo nav (also toggleable inside Phone → Scene tab) | `src/apps/landing/scene/` |
+| `/?intro=1&scene3d=1` | Experimental cinematic Arrival / ENTER overlay + metaball nav (also via Phone → Scene → Preview intro) | `App.tsx`, `scenePrewarm.ts` |
 | `/fx/metaball-lab/` | Isolated metaball shader lab | `src/apps/static/pages/fx/metaball-lab/` |
 | `/gallery/` | Gallery grid + collections | `src/apps/gallery/`, `src/apps/static/pages/gallery/` |
 | `/about/` | About page + Lenis scroll | `src/apps/static/pages/about/` |
@@ -24,25 +24,23 @@
 
 ---
 
-## Active work (July 2026)
+## Active work (December 2026)
 
-1. **Portal seamless UX** — prewarm, layout migration v2, mobile unlock, header nav — **shipped**  
-   - Reference: [reference/portal-seamless-ux.md](./reference/portal-seamless-ux.md)
+1. **Classic DOM landing revert + Phone-gated experimental Scene** — `PORTAL_LAYOUT_VERSION = 3` restores classic DOM bubble nav + immediate landing (no ENTER gate) by default; Metaball nav, Arrival intro preview, and shader controls live behind the Errl Phone's Scene tab.
 
-2. **Gallery floating hall** — manifest-driven R3F frames at `/gallery/`  
-   - Architecture: [gallery-immersive-architecture.md](./gallery-immersive-architecture.md) (if present)
+2. **Gallery & repo cleanup** — pruned 30 missing images from `manifest.json`, removed broken phone-tab CSS 404s, untracked `.npm-cache/`, and modernized GitHub Actions Cloudflare Pages workflow (`cloudflare/wrangler-action@v3`).
 
-3. **Scene3D / metaball nav** — scroll-driven orbit, Scene tab presets  
+3. **Scene3D / metaball nav (opt-in behind Phone)** — scroll-driven orbit, Scene tab presets, `?scene3d=1` / `?intro=1`  
    - Master plan: [cinematic-scene-master-plan.md](./cinematic-scene-master-plan.md)  
    - Agent handoff: [scene3d-nav-agent-handoff.md](./scene3d-nav-agent-handoff.md)
 
 ---
 
-## Frozen / legacy (not part of landing scene)
+## Frozen / legacy (not part of default landing scene)
 
 | Area | Notes |
-|------|--------|
-| DOM bubble nav (`?dom=1`) | Legacy escape hatch; not user-facing default after layout v2 migration |
+|------|-------|
+| Metaball / Arrival intro (`?scene3d=1`, `?intro=1`) | Opt-in behind Errl Phone → Scene tab after layout v3 revert |
 | `src/apps/static/pages/studio/shape-madness/` | CSS/HTML experiment lab — not core portal | See [reference/static-experiments.md](./reference/static-experiments.md) |
 | Pixi nav mirror orbs | Guarded/hidden in metaball mode |
 | `archive/legacy/`, `archive/legacy-portal-pages-backup/` | Old HTML pages — reference only |

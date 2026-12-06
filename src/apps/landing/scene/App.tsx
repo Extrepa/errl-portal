@@ -20,11 +20,11 @@ const ENTERED_KEY = 'errl_entered_v1';
 
 function readSkipArrival(): boolean {
   try {
-    if (new URLSearchParams(window.location.search).get('skipIntro') === '1') return true;
-    return sessionStorage.getItem(ENTERED_KEY) === '1';
-  } catch (_) {
-    return false;
-  }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('skipIntro') === '1') return true;
+    if (params.get('intro') === '1') return false;
+  } catch (_) {}
+  return true;
 }
 
 function markEntered() {
@@ -42,7 +42,7 @@ export default function App() {
   useEffect(() => {
     applyNavRenderModeToDocument();
     mountWarpNavGlobal();
-    if (skipArrival) {
+    if (skipArrival && isMetaballNavActive()) {
       document.body.classList.add('errl-scene-booting');
     }
     waitForScenePrewarm().then(() => setPrewarmReady(true));

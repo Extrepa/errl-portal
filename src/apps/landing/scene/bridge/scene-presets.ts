@@ -16,10 +16,10 @@ export const SCENE_PRESETS: Record<ScenePresetId, ScenePresetDef> = {
   portal: {
     id: 'portal',
     label: 'Portal',
-    blurb: 'Metaball nav, ambient bubbles, calm defaults.',
+    blurb: 'Classic DOM nav, ambient bubbles, calm defaults.',
     scene: {
       preset: 'portal',
-      navRenderMode: 'metaball',
+      navRenderMode: 'dom',
       metaball: {
         steps: 48,
         bloomIntensity: 0.35,
@@ -71,10 +71,10 @@ export const SCENE_PRESETS: Record<ScenePresetId, ScenePresetDef> = {
   atmospheric: {
     id: 'atmospheric',
     label: 'Atmospheric',
-    blurb: 'Slow drift, darker frame, soft metaball tuning.',
+    blurb: 'Slow drift, darker frame, classic DOM nav.',
     scene: {
       preset: 'atmospheric',
-      navRenderMode: 'metaball',
+      navRenderMode: 'dom',
       metaball: {
         steps: 40,
         bloomIntensity: 0.28,
@@ -121,8 +121,8 @@ export function applyScenePreset(id: ScenePresetId): { needsReload: boolean } {
   const currentMode =
     typeof window !== 'undefined' && window.errlSceneControls
       ? window.errlSceneControls.getNavRenderMode()
-      : 'metaball';
-  const targetMode = def.scene.navRenderMode ?? 'metaball';
+      : 'dom';
+  const targetMode = def.scene.navRenderMode ?? 'dom';
   const needsReload = currentMode !== targetMode;
 
   patchSceneSettings({

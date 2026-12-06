@@ -67,7 +67,9 @@ export function waitForScenePrewarm(): Promise<void> {
 
   if (!isMetaballNavActive()) {
     prewarmDone = true;
+    document.body.classList.remove('errl-scene-booting', 'errl-scene-prewarm');
     document.body.classList.add('errl-scene-prewarm-ready');
+    window.dispatchEvent(new CustomEvent(SCENE_PREWARM_EVENT));
     return Promise.resolve();
   }
 
@@ -77,7 +79,9 @@ export function waitForScenePrewarm(): Promise<void> {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
       prewarmDone = true;
+      document.body.classList.remove('errl-scene-booting', 'errl-scene-prewarm');
       document.body.classList.add('errl-scene-prewarm-ready');
+      window.dispatchEvent(new CustomEvent(SCENE_PREWARM_EVENT));
       return Promise.resolve();
     }
   } catch (_) {}

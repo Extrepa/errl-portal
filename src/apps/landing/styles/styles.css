@@ -953,7 +953,7 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
   position: absolute;
   inset: 0;
   width: 100%; height: 100%;
-  background-image: var(--minIcon, url('./assets/portal/ui/phone-tabs/hud_300.png'));
+  background-image: var(--minIcon, radial-gradient(circle at 35% 30%, rgba(126, 200, 255, 0.55), rgba(168, 85, 247, 0.35) 55%, rgba(10, 14, 28, 0.85)));
   background-size: cover; background-repeat:no-repeat; background-position:center;
   opacity: 0.52;
   border-radius: inherit;
@@ -1397,16 +1397,7 @@ body.reduced-motion .errl-panel.minimized::after {
   background-clip: padding-box;
 }
 .errl-panel .panel-content-wrapper{ scrollbar-width: thin; scrollbar-color: rgba(var(--errl-neon-cyan-rgb), 0.3) transparent; }
-/* per-tab textures - scaled down for compact phone */
-.panel-tabs .tab[data-tab="hud"]::after{ background-image:url('./assets/portal/ui/phone-tabs/hud_300.png'); }
-.panel-tabs .tab[data-tab="errl"]::after{ background-image:url('./assets/portal/ui/phone-tabs/errl_300.png'); }
-.panel-tabs .tab[data-tab="nav"]::after{ background-image:url('./assets/portal/ui/phone-tabs/nav_300.png'); }
-.panel-tabs .tab[data-tab="scene"]::after{ background-image:url('./assets/portal/ui/phone-tabs/nav_300.png'); }
-.panel-tabs .tab[data-tab="rb"]::after{ background-image:url('./assets/portal/ui/phone-tabs/rb_300.png'); }
-.panel-tabs .tab[data-tab="glb"]::after{ background-image:url('./assets/portal/ui/phone-tabs/glb_300.png'); }
-.panel-tabs .tab[data-tab="bg"]::after{ background-image:url('./assets/portal/ui/phone-tabs/bg_300.png'); }
-.panel-tabs .tab[data-tab="dev"]::after{ background-image:url('./assets/portal/ui/phone-tabs/gl_300.png'); }
-.panel-tabs .tab[data-tab="hue"]::after{ background-image:url('./assets/portal/ui/phone-tabs/hue_300.png'); }
+/* per-tab textures removed (PNG assets pruned; tab text labels render cleanly) */
 .panel-tabs .tab-icon{ 
   /* Tab icon class - icons are now handled via ::after pseudo-element */
   min-height: calc(26px * var(--panel-scale)) !important;

@@ -393,7 +393,7 @@
     </div>
 
     <div class="panel-section" data-tab="nav">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Nav</strong> &mdash; legacy DOM orbit, radius, size, GL orbs, and bubble skins. Use <code>?dom=1</code> or the Scene tab to switch modes. Metaball 3D orbit is the default.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Nav</strong> &mdash; classic DOM orbit, radius, size, GL orbs, and bubble skins (the landing default). Switch to experimental Metaball nav in the Scene tab or via <code>?scene3d=1</code>.</p>
       <div id="navMetaballNotice" class="nav-metaball-notice" hidden>
         <p class="nav-metaball-notice__title">Metaball navigation active</p>
         <p class="nav-metaball-notice__copy">Orbit, GL orbs, and skins apply to <strong>DOM bubbles only</strong>. They are disabled while metaball nav is active.</p>
@@ -456,27 +456,28 @@
     </div>
 
     <div class="panel-section" data-tab="scene">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; metaball nav presets, orbit physics, and glow. Double-tap <strong>Errl</strong> on mobile (hold on desktop) to open this panel. Shader march/bloom sliders tune the <a href="/fx/metaball-lab/">metaball lab</a>; <strong>Glow</strong> also affects landing 3D orbs.</p>
-      <div class="sectionLabel" title="How navigation is rendered" hidden>Nav render mode</div>
-      <div id="sceneNavModeRow" class="sliderRow" style="flex-wrap:wrap; gap:8px;" hidden>
-        <button type="button" id="sceneNavModeDom" class="mini-reset" aria-pressed="false" hidden>DOM bubbles</button>
-        <button type="button" id="sceneNavModeMetaball" class="mini-reset" aria-pressed="true">Metaball SDF</button>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; experimental Metaball nav, cinematic intro preview, presets, and orbit physics tucked behind the Errl Phone. Double-tap <strong>Errl</strong> on mobile (hold on desktop) to unlock.</p>
+      <div class="sectionLabel" title="How navigation is rendered">Nav render mode</div>
+      <div id="sceneNavModeRow" class="sliderRow" style="flex-wrap:wrap; gap:8px;">
+        <button type="button" id="sceneNavModeDom" class="mini-reset" aria-pressed="true">DOM bubbles</button>
+        <button type="button" id="sceneNavModeMetaball" class="mini-reset" aria-pressed="false">Metaball SDF</button>
         <button type="button" id="sceneOpenMetaballLab" class="mini-reset" style="margin-left:auto">Metaball lab</button>
       </div>
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35;">
-        <span>3D metaball orbit is the default. Use <code>?dom=1</code> for legacy DOM bubbles. Nav tab controls are disabled while metaball is active.</span>
+        <span>Classic DOM bubbles are the default. Switch to <strong>Metaball SDF</strong> (or add <code>?scene3d=1</code>) to try the newer goo nav. Nav tab controls disable while metaball is active.</span>
       </div>
       <div class="sectionDivider"></div>
       <div class="sectionLabel" title="One-click cinematic bundles">Scene presets</div>
       <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
-        <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="Metaball nav + ambient RB">Portal</button>
-        <button type="button" id="scenePresetMetaball" class="mini-reset" data-scene-preset="metaball" title="SDF nav + glow">Metaball</button>
+        <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="Classic DOM nav + ambient RB">Portal</button>
+        <button type="button" id="scenePresetMetaball" class="mini-reset" data-scene-preset="metaball" title="Metaball goo nav + glow">Metaball</button>
         <button type="button" id="scenePresetAtmospheric" class="mini-reset" data-scene-preset="atmospheric" title="Slow drift + vignette">Atmospheric</button>
       </div>
       <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
         <span id="scenePresetStatus">No scene preset applied yet.</span>
       </div>
       <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
+        <button type="button" id="scenePreviewIntro" class="mini-reset" title="Preview the cinematic Arrival / ENTER overlay">Preview intro</button>
         <button type="button" id="sceneCopyLink" class="mini-reset" title="Copy URL with current scene mode and preset">Copy scene link</button>
       </div>
       <div class="sectionDivider"></div>

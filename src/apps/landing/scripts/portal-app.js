@@ -17,10 +17,12 @@
 
   const PHONE_PANEL_SIZE_MIN = 0.85;
   const PHONE_PANEL_SIZE_MAX = 2;
+  /** Keep in sync with scene/portalVersion.ts and boot-shell.js */
+  const PORTAL_LAYOUT_VERSION = 3;
 
   function normalizeBundle(bundle){
     const b = (bundle && typeof bundle === 'object') ? bundle : {};
-    if (typeof b.version !== 'number') b.version = 1;
+    if (typeof b.version !== 'number') b.version = PORTAL_LAYOUT_VERSION;
     if (!b.ui || typeof b.ui !== 'object') b.ui = {};
     if (!b.hue || typeof b.hue !== 'object') b.hue = {};
     if (!b.hue.layers || typeof b.hue.layers !== 'object') b.hue.layers = {};
@@ -28,12 +30,12 @@
     if (!b.nav.goo || typeof b.nav.goo !== 'object') b.nav.goo = {};
     if (!b.scene || typeof b.scene !== 'object') {
       b.scene = {
-        navRenderMode: 'metaball',
+        navRenderMode: 'dom',
         metaball: { steps: 48, bloomIntensity: 0.4, bloomThreshold: 0.6, vignetteDarkness: 0.7, glow: 1, mergeK: 0.35, pointerPull: 0.15 },
         sculpture: { magneticRadius: 0.35, separation: 0.42, floatSpeed: 1, scrollInfluence: 1 },
       };
     } else {
-      if (b.scene.navRenderMode !== 'dom' && b.scene.navRenderMode !== 'metaball') b.scene.navRenderMode = 'metaball';
+      if (b.scene.navRenderMode !== 'dom' && b.scene.navRenderMode !== 'metaball') b.scene.navRenderMode = 'dom';
     }
     if (!b.customPresets || !Array.isArray(b.customPresets)) b.customPresets = [null, null, null];
     while (b.customPresets.length < 3) b.customPresets.push(null);
@@ -102,7 +104,7 @@
     const before = skip ? null : JSON.stringify(getBundle());
     const bundle = getBundle();
     try{ mutator && mutator(bundle); }catch(_){}
-    bundle.version = 1;
+    bundle.version = Math.max(typeof bundle.version === 'number' ? bundle.version : 0, PORTAL_LAYOUT_VERSION);
     setBundle(bundle);
     const after = JSON.stringify(getBundle());
     if (!skip && before != null && after !== before) scheduleHistorySnapshot(before);
@@ -208,13 +210,14 @@
     if (!repo || typeof repo !== 'object') return null;
     const ui = (repo.ui && typeof repo.ui === 'object') ? repo.ui : {};
     return {
-      version: 1,
+      version: PORTAL_LAYOUT_VERSION,
       ui,
       hue: (repo.hue && typeof repo.hue === 'object') ? repo.hue : { layers: {} },
       gl: (repo.gl && typeof repo.gl === 'object') ? repo.gl : { overlay: {}, bubbles: {} },
       nav: (repo.nav && typeof repo.nav === 'object') ? repo.nav : { goo: {} },
       rb: (repo.rb && typeof repo.rb === 'object') ? repo.rb : {},
-      goo: (repo.goo && typeof repo.goo === 'object') ? repo.goo : {}
+      goo: (repo.goo && typeof repo.goo === 'object') ? repo.goo : {},
+      scene: (repo.scene && typeof repo.scene === 'object') ? repo.scene : undefined
     };
   }
 
@@ -2995,7 +2998,7 @@
     const ui = snapshotUiControls();
     const H = window.ErrlHueController;
     const hueLayers = (H && H.layers) ? H.layers : (existing.hue && existing.hue.layers ? existing.hue.layers : {});
-    existing.version = 1;
+    existing.version = Math.max(typeof existing.version === 'number' ? existing.version : 0, PORTAL_LAYOUT_VERSION);
     existing.ui = ui;
     existing.hue = existing.hue || {};
     existing.hue.layers = hueLayers || {};
@@ -3063,17 +3066,18 @@
       const obj = JSON.parse(text);
       if (!obj || typeof obj !== 'object') throw new Error('Invalid JSON');
       const v = (typeof obj.version === 'number') ? obj.version : 1;
-      if (v !== 1) throw new Error('Unsupported settings version: ' + v);
+      if (v < 1 || v > PORTAL_LAYOUT_VERSION) throw new Error('Unsupported settings version: ' + v);
       const rawSlots = Array.isArray(obj.customPresets) ? obj.customPresets.slice(0, 3) : [null, null, null];
       while (rawSlots.length < 3) rawSlots.push(null);
       const bundle = normalizeBundle({
-        version: 1,
+        version: PORTAL_LAYOUT_VERSION,
         ui: (obj.ui && typeof obj.ui === 'object') ? obj.ui : {},
         hue: (obj.hue && typeof obj.hue === 'object') ? obj.hue : { layers: {} },
         gl: (obj.gl && typeof obj.gl === 'object') ? obj.gl : { overlay: {}, bubbles: {} },
         nav: (obj.nav && typeof obj.nav === 'object') ? deepMerge({ goo: {} }, obj.nav) : { goo: {} },
         rb: (obj.rb && typeof obj.rb === 'object') ? obj.rb : {},
         goo: (obj.goo && typeof obj.goo === 'object') ? obj.goo : {},
+        scene: (obj.scene && typeof obj.scene === 'object') ? obj.scene : undefined,
         customPresets: rawSlots
       });
       applyBundle(bundle);
