@@ -57,6 +57,9 @@
         const next = () => {
           if (i < list.length) {
             el.src = list[i++];
+          } else {
+            el.onerror = null;
+            el.remove();
           }
         };
         el.onerror = next as any;

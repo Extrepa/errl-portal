@@ -160,7 +160,7 @@ code {
   }
 }
 </style>
-<link rel="stylesheet" href="hue-effects.css">
+<link rel="stylesheet" href="/apps/landing/fx/hue-effects.css">
 </head>
 <body>
 
@@ -257,8 +257,8 @@ code {
   <p><strong>Developer Panel:</strong> Press <code>D</code> in the main portal to access hue controls in the WebGL section.</p>
 </div>
 
-<script type="module" src="hue-controller.ts"></script>
-<script>
+<script type="module" src="/apps/landing/fx/hue-controller.ts"></script>
+<script type="module">
 // Initialize the demo
 let animationActive = false;
 
@@ -311,8 +311,19 @@ function toggleAnimation() {
 // Listen for hue updates
 document.addEventListener('hueUpdate', updateDisplays);
 
-// Initialize displays
-updateDisplays();
+// Expose button handlers for inline onclick attributes
+window.applyTheme = applyTheme;
+window.toggleAnimation = toggleAnimation;
+
+// Initialize displays and register preview box as active demo layer
+if (window.ErrlHueController) {
+  if (typeof ErrlHueController.registerDOMLayer === 'function') {
+    ErrlHueController.registerDOMLayer('demoPreview', ['#preview-box'], 'Preview');
+    ErrlHueController.setTarget('demoPreview');
+    ErrlHueController.setEnabled(true, 'demoPreview');
+  }
+  updateDisplays();
+}
 </script>
 
 </body>

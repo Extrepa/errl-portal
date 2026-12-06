@@ -140,6 +140,8 @@
   }
   window.__errlSettingsUndo = settingsUndo;
   window.__errlSettingsRedo = settingsRedo;
+  on($('settingsUndoBtn'), 'click', () => { settingsUndo(); });
+  on($('settingsRedoBtn'), 'click', () => { settingsRedo(); });
   function deepMerge(base, override){
     if (!override || typeof override !== 'object') return base;
     if (!base || typeof base !== 'object') base = Array.isArray(override) ? [] : {};
@@ -164,6 +166,13 @@
       if (!el || !el.id) return;
       if (el.tagName === 'INPUT' && el.type === 'button') return;
       if (el.id.startsWith('scene')) return;
+      if (el.id === 'errlPhonePanelSize') {
+        let hasUserScale = el.dataset.userSet === '1';
+        if (!hasUserScale) {
+          try { hasUserScale = localStorage.getItem('errl_phone_size_v1') != null; } catch (_) {}
+        }
+        if (!hasUserScale) return;
+      }
       if (el.type === 'checkbox') ui[el.id] = !!el.checked;
       else ui[el.id] = el.value;
     });
@@ -1152,12 +1161,32 @@
   };
   window.addEventListener('keydown', keyboardNavHandler);
 
-  // GL Orbs toggle
+  // GL Orbs toggle + auto-init WebGL in DOM mode when enabled
   on($("glOrbsToggle"), 'change', ()=>{
     const el = $("glOrbsToggle");
     if (!el || isMetaballNavModeActive()) return;
+    if (el.checked && window.enableErrlGL) window.enableErrlGL();
     window.errlGLShowOrbs && window.errlGLShowOrbs(!!el.checked);
   });
+  (function autoInitDomWebGL(){
+    function tryBoot(attempt = 0) {
+      if (isMetaballNavModeActive()) return;
+      if (document.body.classList.contains('perf-safe')) return;
+      try {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      } catch (_) {}
+      const toggle = $("glOrbsToggle");
+      if (toggle && !toggle.checked) return;
+      if (typeof window.enableErrlGL === 'function' && typeof window.PIXI !== 'undefined') {
+        window.enableErrlGL();
+        window.errlGLShowOrbs && window.errlGLShowOrbs(true);
+        return;
+      }
+      if (attempt < 25) setTimeout(() => tryBoot(attempt + 1), 200);
+    }
+    if (document.readyState === 'complete') tryBoot();
+    else window.addEventListener('load', () => tryBoot(), { once: true });
+  })();
 
   // Burst button - stop propagation so it doesn't trigger canvas click
   (function errlGlUserHints(){
@@ -3094,6 +3123,40 @@
   if (importBtn) importBtn.addEventListener('click', requestImport);
   if (importFile) importFile.addEventListener('change', handleImportFile);
 
+  const saveDefaultsBtn = document.getElementById('saveDefaultsBtn');
+  const resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
+  const defaultsStatusMsg = document.getElementById('defaultsStatusMsg');
+  if (saveDefaultsBtn) {
+    saveDefaultsBtn.addEventListener('click', () => {
+      try {
+        setBundle(buildBundleFromCurrent());
+        if (defaultsStatusMsg) {
+          defaultsStatusMsg.textContent = 'Saved.';
+          setTimeout(() => { defaultsStatusMsg.textContent = ''; }, 2400);
+        }
+      } catch (e) {
+        console.warn('Save defaults failed', e);
+      }
+    });
+  }
+  if (resetDefaultsBtn) {
+    resetDefaultsBtn.addEventListener('click', () => {
+      if (!window.confirm('Reset all Errl Phone settings to shipped defaults?')) return;
+      try {
+        [
+          SETTINGS_KEY,
+          'errl_phone_expanded_v1',
+          'errl_phone_expanded_pos_v1',
+          'errl_phone_size_v1',
+          'errl_phone_mobile_large_v1',
+          'errl_phone_min',
+          'errl_scene_last_preset_v1',
+        ].forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
+      } catch (_) {}
+      window.location.reload();
+    });
+  }
+
   // Keep the unified bundle "fresh" as you tweak sliders (no need to click Save Defaults).
   (function autoSyncBundle(){
     const panel = document.getElementById('errlPanel');
@@ -3210,10 +3273,10 @@
       } catch (_) {}
       const def = computeDefaultPhoneScale();
       sizeInput.value = def;
-      syncPhoneUserScale();
+      syncPhoneUserScale(false);
     }
 
-    function syncPhoneUserScale() {
+    function syncPhoneUserScale(persist = true) {
       if (!sizeInput || !panel) return;
       const normalizedStr = normalizeStoredPhoneSize(sizeInput.value);
       if (sizeInput.value !== normalizedStr) sizeInput.value = normalizedStr;
@@ -3230,11 +3293,14 @@
       const lab = $('errlPhonePanelSizeLabel');
       if (lab) lab.textContent = `${Math.round(s * 100)}%`;
       sizeInput.setAttribute('aria-valuenow', normalized);
-      try { localStorage.setItem(PHONE_SIZE_KEY, normalized); } catch (_) {}
+      if (persist) {
+        sizeInput.dataset.userSet = '1';
+        try { localStorage.setItem(PHONE_SIZE_KEY, normalized); } catch (_) {}
+      }
     }
-    on(sizeInput, 'input', syncPhoneUserScale);
-    on(sizeInput, 'change', syncPhoneUserScale);
-    syncPhoneUserScale();
+    on(sizeInput, 'input', () => syncPhoneUserScale(true));
+    on(sizeInput, 'change', () => syncPhoneUserScale(true));
+    syncPhoneUserScale(false);
 
     function syncMobileLargePanel() {
       if (!panel || !mobileLargeCb) return;
@@ -3473,7 +3539,7 @@
       try { panel.style.removeProperty('--phone-user-scale'); } catch (_) {}
       if (sizeInput) {
         sizeInput.value = '1';
-        syncPhoneUserScale();
+        syncPhoneUserScale(false);
       }
       lockPanelToBottomRight();
       if (reloadOnFailure) {
@@ -3553,7 +3619,7 @@
       setTimeout(() => {
         const curTab = panel.getAttribute('data-active-tab') || 'hud';
         activateTab(curTab);
-        syncPhoneUserScale();
+        syncPhoneUserScale(false);
         recoverCorruptedPanelSize(false);
         if (!expanded) lockPanelToBottomRight();
       }, 0);

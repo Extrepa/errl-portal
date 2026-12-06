@@ -17,6 +17,18 @@ export const studioPageContent = {
   },
   projects: [
     {
+      slug: "shape-madness",
+      title: "Shape Madness",
+      description: "Interactive library of experimental shaders, animations, CSS micro-demos, and live-editable visual studies.",
+      readinessScore: 4,
+      status: "Playable",
+      tags: ["experimental", "visual", "shaders", "interactive"],
+      blockers: ["Continue curating audio-reactive and CSS tiles", "Optimize heavy multi-canvas frames on low-end mobile"],
+      contributionIdeas: ["Submit new shader studies", "Remix CSS cards in the live editor", "Flag broken or slow tiles"],
+      links: [{ label: "Open Tool", href: "/studio/shape-madness/" }],
+      lastUpdated: "2026-12-05",
+    },
+    {
       slug: "limewire-simulator",
       title: "LimeWire Simulator",
       description: "Retro XP-style file sharing simulator with interactive nostalgia and fake downloads.",

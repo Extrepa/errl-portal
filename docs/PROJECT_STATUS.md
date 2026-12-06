@@ -1,6 +1,6 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-12-03  
+**Last updated:** 2026-12-05  
 **Purpose:** Single entry point for what is live, what is in progress, and what is legacy.
 
 ---
@@ -14,10 +14,12 @@
 | `/?scene3d=1` | Experimental metaball goo nav (also toggleable inside Phone → Scene tab) | `src/apps/landing/scene/` |
 | `/?intro=1&scene3d=1` | Experimental cinematic Arrival / ENTER overlay + metaball nav (also via Phone → Scene → Preview intro) | `App.tsx`, `scenePrewarm.ts` |
 | `/fx/metaball-lab/` | Isolated metaball shader lab | `src/apps/static/pages/fx/metaball-lab/` |
+| `/forum/` | Internal "Currently in Progress" forum status page (while `forum.errl.wtf` is offline) | `src/apps/static/pages/forum/` |
 | `/gallery/` | Gallery grid + collections | `src/apps/gallery/`, `src/apps/static/pages/gallery/` |
 | `/about/` | About page + Lenis scroll | `src/apps/static/pages/about/` |
-| `/studio/` | Studio hub (static + React app) | `src/apps/studio/`, `src/apps/static/pages/studio/` |
-| `/designer` | Design tool (separate Vite app) | `src/apps/designer/` |
+| `/studio/` | Studio hub (Shape Madness, LimeWire Simulator, Pin Designer, Face Designer) | `src/apps/static/pages/studio/` |
+| `/studio/shape-madness/` | Interactive shader/CSS/animation experiment library | `src/apps/static/pages/studio/shape-madness/` |
+| `/design/` (and `/designer` → `/design/`) | Coming Soon placeholder (separate designer app kept in `src/apps/designer/`) | `src/apps/static/pages/design/` |
 | `/chat` | Chatbot UI | `src/apps/chatbot/` |
 
 **Quick verify:** [cinematic-scene-master-plan.md](./cinematic-scene-master-plan.md#how-to-verify-quickly) and [reference/portal-seamless-ux.md](./reference/portal-seamless-ux.md).
@@ -30,9 +32,7 @@
 
 2. **Gallery & repo cleanup** — pruned 30 missing images from `manifest.json`, removed broken phone-tab CSS 404s, untracked `.npm-cache/`, and modernized GitHub Actions Cloudflare Pages workflow (`cloudflare/wrangler-action@v3`).
 
-3. **Scene3D / metaball nav (opt-in behind Phone)** — scroll-driven orbit, Scene tab presets, `?scene3d=1` / `?intro=1`  
-   - Master plan: [cinematic-scene-master-plan.md](./cinematic-scene-master-plan.md)  
-   - Agent handoff: [scene3d-nav-agent-handoff.md](./scene3d-nav-agent-handoff.md)
+4. **Full-site QA, Phone fixes, Forum status page & Shape Madness (Dec 2026)** — rerouted offline `forum.errl.wtf` links to `/forum/`, wired `/studio/shape-madness/` into the build and Studio hub, fixed header overflow, broken Studio/Hue/Pin-Designer assets, Errl Phone BG/WebGL/sizing/history/defaults controls, and added `tests/site-health.spec.ts` (40 Playwright tests passing).
 
 ---
 
@@ -41,7 +41,7 @@
 | Area | Notes |
 |------|-------|
 | Metaball / Arrival intro (`?scene3d=1`, `?intro=1`) | Opt-in behind Errl Phone → Scene tab after layout v3 revert |
-| `src/apps/static/pages/studio/shape-madness/` | CSS/HTML experiment lab — not core portal | See [reference/static-experiments.md](./reference/static-experiments.md) |
+| `src/apps/designer/` | Legacy standalone designer app — excluded from default `portal:build`; `/designer` redirects to `/design/` |
 | Pixi nav mirror orbs | Guarded/hidden in metaball mode |
 | `archive/legacy/`, `archive/legacy-portal-pages-backup/` | Old HTML pages — reference only |
 
@@ -65,7 +65,7 @@ Details: [internal/implementation/audit-incomplete-tasks.md](./internal/implemen
 ```bash
 npm run portal:dev       # Local Vite (127.0.0.1:5174)
 npm run typecheck
-npm run portal:test      # Playwright: prewarm, unlock, gallery
+npm run portal:test      # Playwright: prewarm, unlock, gallery, site-health (40 tests)
 npm run portal:build     # Production dist/
 npm run portal:deploy    # Build + wrangler → errl.wtf (Cloudflare Pages)
 ```

@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve, dirname, dirname as pathDirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, renameSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync, readdirSync, statSync } from 'node:fs';
 import { extname } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -50,9 +50,14 @@ const portalPagesRewritePlugin = () => ({
         if (pathOnly.startsWith('/assets/legacy/')) {
           return next();
         }
+        // Rewrite /fx/hue-examples.html to landing fx location in dev mode
+        if (pathOnly === '/fx/hue-examples.html') {
+          req.url = `/apps/landing${req.url}`;
+          return next();
+        }
         // Rewrite root-level portal pages to source location
         // Match paths like /about/, /gallery/, /assets/errl-head-coin/, etc.
-        if (req.url.match(/^\/(about|gallery|assets|studio|design|pin-designer|pin-designer-face-only|fx)(\/|$)/)) {
+        if (req.url.match(/^\/(about|forum|gallery|assets|studio|design|pin-designer|pin-designer-face-only|fx)(\/|$)/)) {
           req.url = `/apps/static/pages${req.url}`;
         }
         // Rewrite /chat to chatbot app
@@ -167,7 +172,6 @@ const replaceBaseUrlPlugin = () => ({
     const distDir = resolve(process.cwd(), 'dist');
     const replaceInFile = (filePath: string) => {
       if (!existsSync(filePath)) return;
-      const { readFileSync, writeFileSync } = require('fs');
       let content = readFileSync(filePath, 'utf-8');
       if (content.includes('%BASE_URL%')) {
         content = content.replace(/%BASE_URL%/g, '/');
@@ -308,6 +312,13 @@ const reorganizeBuildOutputPlugin = () => ({
     const srcLandingDir = resolve(process.cwd(), 'src/apps/landing');
     const landingDest = resolve(distDir, 'apps/landing');
     const viteLandingDir = resolve(appsDir, 'landing');
+    const viteFxSnapshot = existsSync(resolve(viteLandingDir, 'fx'))
+      ? resolve(distDir, '__tmp_vite_fx')
+      : null;
+    if (viteFxSnapshot) {
+      rmSync(viteFxSnapshot, { recursive: true, force: true });
+      cpSync(resolve(viteLandingDir, 'fx'), viteFxSnapshot, { recursive: true });
+    }
 
     mkdirSync(landingDest, { recursive: true });
     for (const sub of ['scripts', 'styles', 'config', 'fx'] as const) {
@@ -315,12 +326,18 @@ const reorganizeBuildOutputPlugin = () => ({
       if (!existsSync(source)) continue;
       const dest = resolve(landingDest, sub);
       rmSync(dest, { recursive: true, force: true });
-      cpSync(source, dest, { recursive: true });
+      cpSync(source, dest, {
+        recursive: true,
+        filter: (srcPath) => {
+          if (sub === 'fx' && (srcPath.endsWith('.html') || srcPath.endsWith('.ts'))) return false;
+          return true;
+        },
+      });
     }
 
-    const viteFx = resolve(viteLandingDir, 'fx');
-    if (existsSync(viteFx) && resolve(viteFx) !== resolve(landingDest, 'fx')) {
-      cpSync(viteFx, resolve(landingDest, 'fx'), { recursive: true });
+    if (viteFxSnapshot && existsSync(viteFxSnapshot)) {
+      cpSync(viteFxSnapshot, resolve(landingDest, 'fx'), { recursive: true });
+      rmSync(viteFxSnapshot, { recursive: true, force: true });
     }
 
     const fxMerged = resolve(landingDest, 'fx');
@@ -408,6 +425,7 @@ export default defineConfig(({ command }) => ({
         // Portal pages at root level - remove portal/pages/ prefix
         'index': resolve(process.cwd(), 'src/apps/static/pages/index.html'),
         'about/index': resolve(process.cwd(), 'src/apps/static/pages/about/index.html'),
+        'forum/index': resolve(process.cwd(), 'src/apps/static/pages/forum/index.html'),
         'gallery/index': resolve(process.cwd(), 'src/apps/static/pages/gallery/index.html'),
         'assets/index': resolve(process.cwd(), 'src/apps/static/pages/assets/index.html'),
         'assets/errl-head-coin/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-head-coin/index.html'),
@@ -419,6 +437,7 @@ export default defineConfig(({ command }) => ({
         'assets/errl-loader-original-parts/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-loader-original-parts/index.html'),
         'design/index': resolve(process.cwd(), 'src/apps/static/pages/design/index.html'),
         'studio/index': resolve(process.cwd(), 'src/apps/static/pages/studio/index.html'),
+        'studio/shape-madness/index': resolve(process.cwd(), 'src/apps/static/pages/studio/shape-madness/index.html'),
         'studio/pin-widget/ErrlPin.Widget/designer': resolve(process.cwd(), 'src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html'),
         'studio/svg-colorer/index': resolve(process.cwd(), 'src/apps/static/pages/studio/svg-colorer/index.html'),
         'studio/limewire-simulator/index': resolve(process.cwd(), 'src/apps/static/pages/studio/limewire-simulator/index.html'),

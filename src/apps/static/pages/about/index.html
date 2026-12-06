@@ -51,7 +51,8 @@
     .about-tools-list li, .extrepa-obsessions li { margin-bottom: 0.4rem; }
     .extrepa-section { display: grid; gap: 1.4rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
     .extrepa-panel-left, .extrepa-panel-right { border: 1px solid rgba(var(--errl-neon-cyan-rgb), 0.2); background: linear-gradient(150deg, rgba(7, 15, 25, 0.86), rgba(6, 10, 20, 0.82)); border-radius: 1.2rem; padding: 1.2rem; box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35); }
-    .extrepa-avatar-placeholder { width: 100%; aspect-ratio: 4 / 3; border-radius: 0.9rem; border: 1px dashed rgba(var(--errl-neon-purple-rgb), 0.6); background: radial-gradient(circle at 30% 30%, rgba(var(--errl-neon-cyan-rgb), 0.2), rgba(var(--errl-neon-purple-rgb), 0.08)); margin-bottom: 1rem; }
+    .extrepa-avatar-placeholder { width: 100%; aspect-ratio: 4 / 3; border-radius: 0.9rem; border: 1px solid rgba(var(--errl-neon-purple-rgb), 0.4); background: radial-gradient(circle at 50% 45%, rgba(var(--errl-neon-cyan-rgb), 0.2), rgba(var(--errl-neon-purple-rgb), 0.08)); margin-bottom: 1rem; display: flex; align-items: center; justify-content: center; padding: 1rem; box-sizing: border-box; overflow: hidden; }
+    .extrepa-avatar-placeholder img { max-width: 100%; max-height: 100%; width: auto; height: 100%; object-fit: contain; filter: drop-shadow(0 0 18px rgba(var(--errl-neon-cyan-rgb), 0.35)); }
     .extrepa-kicker { margin: 0.5rem 0; color: var(--errl-text); }
     .extrepa-status { margin: 0.6rem 0 1rem; color: rgba(var(--errl-neon-green-rgb), 0.92); font-weight: 600; }
     .extrepa-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -72,7 +73,7 @@
     <div class="errl-header-content">
       <a class="errl-home-btn" href="/"><span class="chevron">◀</span><span>Portal</span></a>
             <nav class="errl-nav" aria-label="Portal sections">
-        <a class="errl-bubble-btn" href="https://forum.errl.wtf" aria-label="Forum"><span class="errl-nav-label errl-nav-label--full">Forum</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">F</span></a>
+        <a class="errl-bubble-btn" href="/forum/" data-portal-link="forum/" aria-label="Forum"><span class="errl-nav-label errl-nav-label--full">Forum</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">F</span></a>
         <a class="errl-bubble-btn active" href="/about/" data-portal-link="about/" aria-current="page" aria-label="About"><span class="errl-nav-label errl-nav-label--full">About</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">A</span></a>
         <a class="errl-bubble-btn" href="/gallery/" data-portal-link="gallery/" aria-label="Gallery"><span class="errl-nav-label errl-nav-label--full">Gallery</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">G</span></a>
         <a class="errl-bubble-btn" href="/studio/" data-portal-link="studio/" aria-label="Studio"><span class="errl-nav-label errl-nav-label--full">Studio</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">S</span></a>

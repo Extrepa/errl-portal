@@ -68,7 +68,9 @@ export function mountAboutPage(root, content) {
     <div class="drip-divider" data-effect="light-fade"></div>
     <section class="drip-section fade-in extrepa-section">
       <div class="extrepa-panel-left">
-        <div class="extrepa-avatar-placeholder" role="img" aria-label="${escapeHtml(extrepa.imageAlt || "Extrepa placeholder")}"></div>
+        <div class="extrepa-avatar-placeholder">
+          <img src="/shared/assets/portal/L4_Central/errl-body-with-limbs.svg" alt="${escapeHtml(extrepa.imageAlt || "Errl artwork")}" loading="lazy" />
+        </div>
         <p class="section-title">${escapeHtml(extrepa.title || "About Extrepa")}</p>
         <p class="extrepa-kicker">${escapeHtml(extrepa.kicker || "")}</p>
         <p class="extrepa-status">${escapeHtml(extrepa.currentlyBuilding || "")}</p>

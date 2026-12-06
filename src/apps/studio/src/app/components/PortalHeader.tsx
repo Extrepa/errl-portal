@@ -72,7 +72,7 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
   })();
 
   const navItems: NavItem[] = [
-    { key: 'forum', label: 'Forum', shortLabel: 'F', href: 'https://forum.errl.wtf', type: 'external' },
+    { key: 'forum', label: 'Forum', shortLabel: 'F', href: '/forum/', type: 'external' },
     {
       key: 'about',
       label: 'About',

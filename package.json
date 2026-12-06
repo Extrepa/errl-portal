@@ -7,9 +7,9 @@
   "scripts": {
     "start": "npm run portal:dev",
     "portal:dev": "vite",
-    "portal:build": "vite build && npm run designer:build",
+    "portal:build": "vite build",
     "portal:deploy": "bash tools/portal/deploy-pages.sh",
-    "portal:test": "playwright test tests/scene-prewarm.spec.ts tests/errl-phone-unlock.spec.ts tests/gallery-floating-hall.spec.ts",
+    "portal:test": "playwright test tests/scene-prewarm.spec.ts tests/errl-phone-unlock.spec.ts tests/gallery-floating-hall.spec.ts tests/site-health.spec.ts",
     "portal:preview": "electron electron/main.js",
     "portal:preview:dev": "NODE_ENV=development electron electron/main.js",
     "portal:backup": "bash tools/portal/backup-dist.sh",

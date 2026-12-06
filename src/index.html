@@ -88,7 +88,7 @@
 
     <!-- Orbiting nav bubbles (4 destinations) -->
     <div id="navOrbit" class="nav-orbit nav-orbit--front">
-      <a class="bubble menuOrb" data-nav-bubble-key="forum" data-angle="140" data-dist="180" href="https://forum.errl.wtf"><span class="label">Forum</span></a>
+      <a class="bubble menuOrb" data-nav-bubble-key="forum" data-angle="140" data-dist="180" href="/forum/" data-portal-link="forum/"><span class="label">Forum</span></a>
       <a class="bubble menuOrb" data-nav-bubble-key="about" data-angle="210" data-dist="180" href="/about/" data-portal-link="about/"><span class="label">About</span></a>
       <a class="bubble menuOrb" data-nav-bubble-key="gallery" data-angle="260" data-dist="175" href="/gallery/" data-portal-link="gallery/"><span class="label">Gallery</span></a>
       <a class="bubble menuOrb" data-nav-bubble-key="studio" data-angle="20" data-dist="200" href="/studio/" data-portal-link="studio/"><span class="label">Studio</span></a>
@@ -138,10 +138,10 @@
     <span class="panel-minimized-label" aria-hidden="true">Customize</span>
 
     <!-- Close button -->
-    <div id="phone-close-button" title="Close">×</div>
+    <button type="button" id="phone-close-button" title="Close" aria-label="Minimize Errl Phone">×</button>
 
     <!-- Expand button (desktop) -->
-    <div id="phone-expand-button" title="Expand (desktop drag)">⤡</div>
+    <button type="button" id="phone-expand-button" title="Expand (desktop drag)" aria-label="Expand Errl Phone">⤡</button>
 
     <!-- Tabs at top -->
     <div class="panel-tabs" id="panelTabs" role="tablist" aria-label="Errl phone control tabs">
@@ -643,6 +643,11 @@
         <button id="exportHtmlBtn" style="font-size:7px; padding:3px 6px;">Snapshot</button>
         <span style="opacity:.8; font-size:7px; align-self:center;">HTML/CSS/JS</span>
       </div>
+      <div class="sliderRow" title="Save or reset local defaults" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <button type="button" id="saveDefaultsBtn" style="font-size:7px; padding:3px 6px;">Save Defaults</button>
+        <button type="button" id="resetDefaultsBtn" style="font-size:7px; padding:3px 6px;">Reset Defaults</button>
+        <span id="defaultsStatusMsg" style="opacity:.8; font-size:7px;" aria-live="polite"></span>
+      </div>
       <div class="sliderRow" title="Export or import settings bundle (local)" style="display:flex; gap:6px; flex-wrap:wrap;">
         <button id="exportSettingsBtn" style="font-size:7px; padding:3px 6px;">Export Settings</button>
         <button id="importSettingsBtn" style="font-size:7px; padding:3px 6px;">Import Settings</button>
@@ -665,6 +670,10 @@
     <button id="panelScrollTop" title="Return to top">↑</button>
     </div>
     <!-- End content wrapper -->
+    <div class="settings-history-row" role="group" aria-label="Settings history">
+      <button type="button" id="settingsUndoBtn" title="Undo last settings change">◀ Back</button>
+      <button type="button" id="settingsRedoBtn" title="Redo settings change">Forward ▶</button>
+    </div>
   </aside>
 
   <script>
@@ -868,7 +877,8 @@
   <script type="module" src="./apps/landing/scripts/rise-bubbles-three.js"></script>
   <!-- Fallback: Original 2D canvas bubbles (disabled when using Three.js version) -->
   <!-- <script type="module" src="./apps/landing/scripts/rise-bubbles.js"></script> -->
-  <!-- FX registry and GL bubbles (TS modules) -->
+  <!-- FX registry, DOM background, and GL bubbles (TS modules) -->
+  <script type="module" src="./apps/landing/fx/errl-bg.ts"></script>
   <script type="module" src="./apps/landing/fx/fx-core.ts"></script>
   <script type="module" src="./apps/landing/fx/bubbles-pixi.ts"></script>
   <!-- Hue utilities -->

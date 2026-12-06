@@ -24,6 +24,7 @@ html[data-errl-hide-design-nav] [data-errl-nav='design'] {
 }
 
 .errl-header {
+  box-sizing: border-box;
   position: sticky;
   top: 0;
   width: 100%;
@@ -40,6 +41,12 @@ html[data-errl-hide-design-nav] [data-errl-nav='design'] {
     background 0.22s ease,
     backdrop-filter 0.22s ease,
     box-shadow 0.22s ease;
+}
+
+.errl-header *,
+.errl-header *::before,
+.errl-header *::after {
+  box-sizing: border-box;
 }
 
 .errl-header.errl-header--scrolled {

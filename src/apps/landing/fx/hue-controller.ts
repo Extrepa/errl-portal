@@ -82,6 +82,11 @@ const DEFAULT_LAYER_STATE = { hue: 0, saturation: 1.0, intensity: 1.0, enabled: 
       return Object.keys(LAYERS).map((k) => ({ key: k, label: (LAYERS as any)[k].label }));
     },
 
+    getSettings(layer: string = this.currentTarget) {
+      const target = this.layers[layer] ? layer : this.currentTarget;
+      return { ...this.layers[target] };
+    },
+
     setTarget(layer: string) {
       if ((LAYERS as any)[layer]) this.currentTarget = layer;
     },
@@ -231,7 +236,9 @@ const DEFAULT_LAYER_STATE = { hue: 0, saturation: 1.0, intensity: 1.0, enabled: 
       this.persist(); this.applyLayerCSS(layer); this.applyWebGLLayer(layer); this.triggerUpdate(layer);
     },
 
-    applyTheme(layer: string, theme: string) {
+    applyTheme(layerOrTheme: string, maybeTheme?: string) {
+      const layer = maybeTheme !== undefined ? layerOrTheme : this.currentTarget;
+      const theme = maybeTheme !== undefined ? maybeTheme : layerOrTheme;
       const themes: Record<string, any> = {
         normal: { hue: 0, saturation: 1.0, intensity: 1.0 },
         warm: { hue: 30, saturation: 1.1, intensity: 1.0 },
@@ -242,7 +249,7 @@ const DEFAULT_LAYER_STATE = { hue: 0, saturation: 1.0, intensity: 1.0, enabled: 
         forest: { hue: 120, saturation: 1.1, intensity: 1.0 },
       };
       const cfg = themes[theme];
-      if (!cfg) return;
+      if (!cfg || !this.layers[layer]) return;
       Object.assign(this.layers[layer], cfg);
       this.persist(); this.applyLayerCSS(layer); this.applyWebGLLayer(layer); this.triggerUpdate(layer);
     },

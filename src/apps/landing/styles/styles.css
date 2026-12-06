@@ -541,9 +541,9 @@ body[data-errlMode="errl"] #errlCenter { opacity: 1; transition: opacity .2s eas
   filter: blur(36px);
   opacity: .62;
   z-index: -1; /* Behind Errl image */
-  -webkit-mask-image: var(--errl-mask-image, url('../../static/pages/studio/pin-widget/ErrlPin.Widget/errl-painted-2.svg'));
+  -webkit-mask-image: var(--errl-mask-image, url('../../../shared/assets/portal/L4_Central/errl-body-with-limbs.svg'));
   -webkit-mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; -webkit-mask-position: center;
-  mask-image: var(--errl-mask-image, url('../../static/pages/studio/pin-widget/ErrlPin.Widget/errl-painted-2.svg'));
+  mask-image: var(--errl-mask-image, url('../../../shared/assets/portal/L4_Central/errl-body-with-limbs.svg'));
   mask-repeat: no-repeat; mask-size: 100% 100%; mask-position: center;
 }
 
@@ -987,7 +987,9 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
 .errl-panel.minimized .panel-content-wrapper,
 .errl-panel.minimized #panelScrollTop,
 .errl-panel.minimized #phone-vibe-bar,
-.errl-panel.minimized #phone-close-button { display:none !important; }
+.errl-panel.minimized #phone-close-button,
+.errl-panel.minimized #phone-expand-button,
+.errl-panel.minimized .settings-history-row { display:none !important; }
 .errl-panel.minimized .panel-mode button, .errl-panel.minimized .panel-title { display:none !important; }
 .errl-panel.dragging { cursor:grabbing; }
 @keyframes panelCtaGlow {
@@ -1102,6 +1104,8 @@ body.reduced-motion .errl-panel.minimized::after {
   line-height: 1;
   font-weight: bold;
   background: rgba(var(--errl-bg-rgb), 0.3);
+  border: 0;
+  padding: 0;
   border-radius: 50%;
 }
 
@@ -1132,7 +1136,35 @@ body.reduced-motion .errl-panel.minimized::after {
   line-height: 1;
   font-weight: bold;
   background: rgba(var(--errl-bg-rgb), 0.3);
+  border: 0;
+  padding: 0;
   border-radius: 50%;
+}
+
+.settings-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: calc(4px * var(--panel-scale)) calc(6px * var(--panel-scale));
+  border-top: 1px solid rgba(var(--errl-text-rgb), 0.1);
+  flex-shrink: 0;
+}
+
+.settings-history-row button {
+  flex: 1;
+  font-size: calc(8px * var(--panel-scale));
+  padding: calc(3px * var(--panel-scale)) calc(6px * var(--panel-scale));
+  border-radius: 6px;
+  border: 1px solid rgba(var(--errl-text-rgb), 0.18);
+  background: rgba(var(--errl-bg-rgb), 0.5);
+  color: var(--errl-text);
+  cursor: pointer;
+}
+
+.settings-history-row button:hover {
+  background: rgba(var(--errl-neon-cyan-rgb), 0.16);
+  border-color: rgba(var(--errl-neon-cyan-rgb), 0.45);
 }
 #phone-expand-button:hover{
   color: rgba(var(--errl-neon-cyan-rgb), 0.95);

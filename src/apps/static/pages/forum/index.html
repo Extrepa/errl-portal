@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Forum | Errl Portal</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="../../../../shared/styles/errlDesignSystem.css" />
+  <link rel="stylesheet" href="../../../../shared/styles/errlStaticPage.css" />
+  <link rel="stylesheet" href="../../../../shared/styles/errlPortalHeader.css" />
+  <style>
+    .forum-status-card {
+      max-width: 560px;
+      width: 100%;
+      margin: 1rem auto 0;
+      padding: 2rem 1.75rem;
+      border-radius: 20px;
+      border: 1px solid rgba(126, 200, 255, 0.24);
+      background: linear-gradient(155deg, rgba(16, 22, 42, 0.92), rgba(9, 13, 26, 0.94));
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .forum-status-pill {
+      display: inline-block;
+      margin-bottom: 0.9rem;
+      padding: 0.35rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #a7e4ff;
+      border: 1px solid rgba(126, 200, 255, 0.38);
+      background: rgba(126, 200, 255, 0.1);
+    }
+    .forum-status-card h1 {
+      margin: 0 0 0.75rem;
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+    }
+    .forum-status-card p {
+      margin: 0 0 1.25rem;
+      line-height: 1.6;
+      color: rgba(226, 236, 255, 0.82);
+    }
+    .forum-status-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.6rem;
+      margin-top: 1.25rem;
+    }
+    .forum-status-links a {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      border: 1px solid rgba(126, 200, 255, 0.35);
+      background: rgba(18, 28, 52, 0.7);
+      color: #eaf4ff;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .forum-status-links a:hover {
+      background: rgba(52, 225, 255, 0.18);
+      border-color: rgba(52, 225, 255, 0.65);
+    }
+  </style>
+</head>
+<body class="errl-static-page">
+  <header class="errl-header">
+    <div class="errl-header-content">
+      <a class="errl-home-btn" href="/">
+        <span class="chevron">◀</span>
+        <span>Portal</span>
+      </a>
+      <nav class="errl-nav" aria-label="Portal sections">
+        <a class="errl-bubble-btn active" href="/forum/" data-portal-link="forum/" aria-current="page" aria-label="Forum"><span class="errl-nav-label errl-nav-label--full">Forum</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">F</span></a>
+        <a class="errl-bubble-btn" href="/about/" data-portal-link="about/" aria-label="About"><span class="errl-nav-label errl-nav-label--full">About</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">A</span></a>
+        <a class="errl-bubble-btn" href="/gallery/" data-portal-link="gallery/" aria-label="Gallery"><span class="errl-nav-label errl-nav-label--full">Gallery</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">G</span></a>
+        <a class="errl-bubble-btn" href="/studio/" data-portal-link="studio/" aria-label="Studio"><span class="errl-nav-label errl-nav-label--full">Studio</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">S</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="container errl-static-main errl-static-main--center">
+    <section class="forum-status-card" aria-live="polite">
+      <span class="forum-status-pill">Currently in Progress</span>
+      <h1>Errl Forum</h1>
+      <p>Sorry — the forum isn't online right now while we wrap up portal updates and get the pin shop ready to roll.</p>
+      <p>Check back soon, or explore the rest of the portal in the meantime.</p>
+      <div class="forum-status-links">
+        <a href="/">Back to Portal</a>
+        <a href="/gallery/">Gallery</a>
+        <a href="/studio/">Studio</a>
+        <a href="/about/">About</a>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="../../../../shared/scripts/portal-nav-visibility.mjs"></script>
+</body>
+</html>

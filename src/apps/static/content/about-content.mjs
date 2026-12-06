@@ -42,7 +42,7 @@ export const aboutPageContent = {
     links: [
       { label: "Return to the dark", href: "/" },
       { label: "Studio", href: "/studio/" },
-      { label: "Forum", href: "https://forum.errl.wtf" },
+      { label: "Forum", href: "/forum/" },
     ],
     obsessions: [
       "Interfaces that feel like organisms",
@@ -56,9 +56,9 @@ export const aboutPageContent = {
     cards: [
       {
         title: "Forum",
-        description: "The backbone — community, downloads, hidden threads, future unlocks.",
-        href: "https://forum.errl.wtf",
-        cta: "Enter the forum",
+        description: "The community space — currently in progress while we prepare the portal and pin shop.",
+        href: "/forum/",
+        cta: "Forum status",
       },
       {
         title: "Gallery",
