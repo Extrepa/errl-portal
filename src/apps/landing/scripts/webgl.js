@@ -272,14 +272,12 @@
         uTime: 0,
         uDrip: 0.25,
         uViscosity: 0.5,
-        // Start static; nav goo animates only when user adjusts Flow speed or Slow Gradient.
+        // Start static; nav goo animates only when Slow Gradient runs.
         uSpeed: 0,
         uAmp: 0.7,
         uWiggle: 0.6,
       });
       sprite.filters = [filter];
-      // Keep WebGL Errl sprite hidden until WebGL Goo is explicitly adjusted so it never ghosts behind floating DOM Errl.
-      sprite.visible = false;
 
       fxRoot.addChild(sprite);
 
@@ -402,20 +400,6 @@
         if (filter) filter.uniforms.uTime += 0.016 * delta;
         if (orbFilter) orbFilter.uniforms.uTime += 0.016 * delta;
         if (overlayFilter) overlayFilter.uniforms.uTime += 0.016 * delta;
-        // Keep WebGL Errl sprite aligned with the floating DOM Errl wrapper when visible
-        if (sprite && sprite.visible) {
-          const wrap = document.getElementById('errl');
-          if (wrap) {
-            const r = wrap.getBoundingClientRect();
-            if (r.width > 0 && r.height > 0) {
-              sprite.x = r.left + r.width * 0.5;
-              sprite.y = r.top + r.height * 0.5;
-              const maxDim = Math.max(sprite.texture.width || 1, sprite.texture.height || 1);
-              const target = Math.max(r.width, r.height);
-              sprite.scale.set(target / maxDim);
-            }
-          }
-        }
       });
       // pointer -> overlay ripples
       window.addEventListener('pointermove', (e)=>{
@@ -507,15 +491,9 @@
 
   function enable(){
     paused = false;
-    try {
-      if (document.body) document.body.setAttribute('data-errlMode', 'errl');
-    } catch (_) {}
   }
   function disable(){
     paused = true;
-    try {
-      if (document.body) document.body.setAttribute('data-errlMode', 'stable');
-    } catch (_) {}
   }
 
   function applyGooParams(p){
@@ -525,9 +503,6 @@
     if ('viscosity' in p) filter.uniforms.uViscosity = Math.max(0, Math.min(1, p.viscosity));
     if ('drip' in p) filter.uniforms.uDrip = Math.max(0, Math.min(1, p.drip));
     if ('wiggle' in p) filter.uniforms.uWiggle = Math.max(0, Math.min(1, p.wiggle));
-    if (sprite) {
-      sprite.visible = ('visible' in p) ? !!p.visible : true;
-    }
   }
 
   function mergePendingGoo(p){
@@ -582,7 +557,7 @@
       }
     }
     if (typeof pendingShowOrbs === 'boolean' && orbContainer) {
-      orbContainer.visible = isNavOrbsSuppressed() ? false : pendingShowOrbs;
+      orbContainer.visible = isMetaballNavMode() ? false : pendingShowOrbs;
       pendingShowOrbs = null;
     }
     while (pendingBursts.length) {
@@ -655,16 +630,6 @@
     } catch (_) { return false; }
   }
 
-  function isZenMode(){
-    try {
-      return document.body && document.body.classList.contains('errl-zen-mode');
-    } catch (_) { return false; }
-  }
-
-  function isNavOrbsSuppressed(){
-    return isMetaballNavMode() || isZenMode();
-  }
-
   function getNavOrbitDomElements(){
     const all = Array.from(document.querySelectorAll('.nav-orbit .bubble'));
     if (typeof W.__errlGetVisibleNavBubbles === 'function') {
@@ -680,7 +645,7 @@
   function buildOrbs(tex){
     // one orb per visible nav bubble (must match __errlGetVisibleNavBubbles)
     orbBaseTexture = tex;
-    if (isNavOrbsSuppressed()) {
+    if (isMetaballNavMode()) {
       if (orbContainer) orbContainer.visible = false;
       return;
     }
@@ -701,7 +666,7 @@
   }
 
   function syncOrbsPositions(){
-    if (isNavOrbsSuppressed()) {
+    if (isMetaballNavMode()) {
       if (orbContainer) orbContainer.visible = false;
       return;
     }
@@ -777,7 +742,7 @@
   };
   W.errlGLSyncOrbs = function(){ if (!started) return; syncOrbsPositions(); };
   W.errlGLRebuildNavOrbs = function(){
-    if (isNavOrbsSuppressed()) {
+    if (isMetaballNavMode()) {
       if (orbContainer) orbContainer.visible = false;
       return;
     }
@@ -787,14 +752,8 @@
   W.errlGLOrbHover = function(index, on){ if (!started || !orbs[index]) return; const f=orbs[index].filters && orbs[index].filters[0]; if (f) f.uniforms.uIOR = on ? 1.8 : 1.0; };
   W.errlGLSetOrbScale = function(scale){ if(!started||!orbs.length) return; const s = Math.max(0.2, Math.min(2.5, scale||1)); orbs.forEach(o=> o && o.scale && o.scale.set(0.72*s)); };
   W.errlGLShowOrbs = function(show){
-    if (!started) {
-      if (!show) {
-        pendingShowOrbs = false;
-        return;
-      }
-      init();
-    }
-    const on = isNavOrbsSuppressed() ? false : !!show;
+    if (!started) init();
+    const on = isMetaballNavMode() ? false : !!show;
     if (!orbContainer) {
       pendingShowOrbs = on;
       return;

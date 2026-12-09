@@ -4,8 +4,8 @@
  * - Outbound intercept on internal portal links (subpage ↔ subpage, subpage → portal)
  */
 const HANDOFF_KEY = 'errl_warp_handoff';
-const WARP_SHOW_DELAY_MS = 160;
-const WARP_MAX_MS = 8000;
+const WARP_MIN_MS = 280;
+const WARP_MAX_MS = 12000;
 const WALKING_ERRL_PATH = '/assets/walking-errl/index.html?embed=1';
 
 let warpBusy = false;
@@ -104,38 +104,28 @@ function prefetchRoute(href) {
 async function startWarpNav(href) {
   if (warpBusy || !href) return;
   warpBusy = true;
+  try {
+    sessionStorage.setItem(HANDOFF_KEY, '1');
+  } catch (_) {}
+  showWarpDeparting();
 
-  // Instant navigation when already prefetched (zero artificial loading delay)
-  if (prefetched.has(href)) {
-    window.location.assign(href);
-    return;
-  }
-
-  let finished = false;
+  const started = performance.now();
   const go = () => {
-    if (finished) return;
-    finished = true;
-    window.clearTimeout(loaderTimer);
-    window.clearTimeout(maxTimer);
     window.location.assign(href);
   };
-
-  // Only reveal the Walking Errl overlay if the route genuinely takes >160ms
-  const loaderTimer = window.setTimeout(() => {
-    if (finished) return;
-    try {
-      sessionStorage.setItem(HANDOFF_KEY, '1');
-    } catch (_) {}
-    showWarpDeparting();
-  }, WARP_SHOW_DELAY_MS);
 
   const maxTimer = window.setTimeout(go, WARP_MAX_MS);
 
   try {
     await fetch(href, { method: 'GET', credentials: 'same-origin', cache: 'force-cache' });
-    prefetched.add(href);
   } catch (_) {}
 
+  const remaining = Math.max(0, WARP_MIN_MS - (performance.now() - started));
+  if (remaining > 0) {
+    await new Promise((resolve) => window.setTimeout(resolve, remaining));
+  }
+
+  window.clearTimeout(maxTimer);
   go();
 }
 

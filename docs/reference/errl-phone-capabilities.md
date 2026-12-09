@@ -1,6 +1,6 @@
 # Errl Phone: capabilities and extension guide
 
-**Status:** Current as of 2026-12-09  
+**Status:** Current as of 2026-07-02  
 **Audience:** Implementers extending the landing “Errl Phone” control panel, WebGL layer, or related tests.
 
 This document describes behaviors added or hardened in the Errl Phone / portal UX work (reliability, copy, CTA, layers). It is the durable reference; session detail lives in `05-Logs/Daily/2026-04-22-cursor-notes.md`.
@@ -48,11 +48,10 @@ Config: [`scene-defaults.json`](../../src/apps/landing/config/scene-defaults.jso
 
 | Concern | Behavior |
 |---------|----------|
-| **Nav render mode** | **Classic DOM** orbiting bubbles are the product default (layout migration v3). Opt-in Metaball via `?scene3d=1` or Phone → Scene tab toggle. |
-| **Zen Mode** | Heads-up tab toggle (`#zenModeToggle`) or `/?zen=1` hides both DOM and metaball nav bubbles while keeping Errl and Rising Bubbles active. Exit via unobtrusive `#errlZenExitBtn` pill or `Esc`. |
-| **Nav tab (DOM)** | Orbit/radius/skins disabled while metaball is active; notice points to Scene tab. DOM bubbles run playful 2D elastic collision + 4-axis phone-panel avoidance so they stay separated even on mobile. |
-| **`window.errlSceneControls`** | Read/write `bundle.scene` (metaball shader + sculpture physics); changes also record into panel Undo/Redo history via `__errlRecordExternalHistory`. Event: `errl:scene-controls-changed`. |
-| **Scene presets** | **Portal** & **Atmospheric** use `dom`; **Metaball** uses `metaball`. Confirm dialog; panel **↶ Undo / Redo ↷** buttons revert/reapply across sliders, presets, GL moods, Zen Mode, and Scene controls. |
+| **Nav render mode** | **Metaball** is the product default (layout migration v2). Legacy DOM only via `?dom=1`. Scene tab DOM toggle hidden. |
+| **Nav tab (DOM)** | Orbit/radius/skins disabled while metaball is active; notice points to Scene tab. |
+| **`window.errlSceneControls`** | Read/write `bundle.scene` (metaball shader + sculpture physics). Event: `errl:scene-controls-changed`. |
+| **Scene presets** | **Portal**, **Metaball**, **Atmospheric** — all use metaball nav. Confirm dialog; panel **Back** can undo via history. |
 | **Metaball lab** | `/fx/metaball-lab/` shares [`MetaballNavCanvas.tsx`](../../src/apps/landing/scene/effects/MetaballNavCanvas.tsx) and the same control bus. |
 
 **Body classes:** `errl-nav-mode-dom` | `errl-nav-mode-metaball` (+ `errl-scene-3d-nav` when metaball).
@@ -93,7 +92,7 @@ Config: [`scene-defaults.json`](../../src/apps/landing/config/scene-defaults.jso
 | Key | Purpose |
 |-----|--------|
 | `errl_pin_tour_dismissed_v2` | Pin tab tour banner dismissed; **`v2`** re-shows the expanded copy once for users who only had `v1` stored. |
-| `errl_portal_settings_v1` | Unified settings bundle (`version: 3` restores classic DOM nav default; stores `ui.zenModeToggle`, `ui.glMood`, sliders, `rb`, `hue`, `scene`, and custom presets) |
+| `errl_portal_settings_v1` | Scene bundle; `version: 2` forces metaball nav on upgrade |
 | `errl_dev_unlock_v1` | Phone unlocked via gesture or persists after first unlock |
 | `errl_phone_expanded_v1`, `errl_phone_expanded_pos_v1`, `errl_phone_min` | Expand/minimize (position no longer restored across loads) |
 | `errl_rb_score_state_v3` | Rising Bubbles scoring state (`session`, `lifetime`, `high`, mode meta). |

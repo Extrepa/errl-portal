@@ -855,24 +855,8 @@ randStack.addEventListener('click', (e)=>{
 
 // Export
 exportStack.addEventListener('click', async (e)=>{
-  const itemBtn = e.target.closest('.stack-item');
-  if (!itemBtn) return;
-  const kind = itemBtn.dataset.export;
-  if (kind === 'share-link' || kind === 'share-forum') {
-    const shareUrl = buildShareUrl();
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      const prev = itemBtn.textContent;
-      itemBtn.textContent = kind === 'share-forum' ? 'Link Copied → Opening Forum' : 'Link Copied ✓';
-      setTimeout(() => { itemBtn.textContent = prev; }, 2000);
-    } catch (_) {
-      window.prompt('Copy your Errl preset link:', shareUrl);
-    }
-    if (kind === 'share-forum') {
-      window.open('https://forum.errl.wtf/art-nostalgia', '_blank', 'noopener');
-    }
-    return;
-  }
+  if (!e.target.closest('.stack-item')) return;
+  const kind = e.target.closest('.stack-item').dataset.export;
   if (kind === 'svg') {
     // no-op here; actual serialization below
   }
@@ -1019,102 +1003,7 @@ function dispatchChange(){
     }
   } catch(_) {}
 }
-const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgb\([\d\s.,%]+\)|hsl\([\d\s.,%deg]+\))$/;
-
-function encodePreset(cfg) {
-  const compact = {
-    v: 1,
-    f: Object.fromEntries(
-      Object.entries(cfg.fills || {}).filter(([, val]) => typeof val === 'string' && SAFE_COLOR_RE.test(val.trim())),
-    ),
-    p: typeof cfg.plating === 'string' && SAFE_COLOR_RE.test(cfg.plating.trim()) ? cfg.plating.trim() : '#e5eef7',
-    t: {
-      all: Number(cfg.thickness?.all) || 6,
-      body: Number(cfg.thickness?.body) || 3,
-      face: Number(cfg.thickness?.face) || 3,
-    },
-    e: {
-      glitter: Boolean(cfg.effects?.glitter),
-      glow: Boolean(cfg.effects?.glow),
-    },
-  };
-  const json = JSON.stringify(compact);
-  const bytes = new TextEncoder().encode(json);
-  let bin = '';
-  bytes.forEach((b) => { bin += String.fromCharCode(b); });
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function decodePreset(token) {
-  try {
-    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((token.length + 3) % 4);
-    const bin = atob(padded);
-    const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
-    const parsed = JSON.parse(new TextDecoder().decode(bytes));
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-function buildShareUrl() {
-  const token = encodePreset(getConfig());
-  const url = new URL(window.location.href);
-  url.hash = `preset=${token}`;
-  try {
-    window.history.replaceState(null, '', url.toString());
-  } catch (_) {}
-  return url.toString();
-}
-
-function applyPreset(preset) {
-  if (!preset || typeof preset !== 'object') return false;
-  if (preset.f && typeof preset.f === 'object') {
-    Object.entries(preset.f).forEach(([id, color]) => {
-      if (!Object.prototype.hasOwnProperty.call(regions, id)) return;
-      if (typeof color !== 'string' || !SAFE_COLOR_RE.test(color.trim())) return;
-      regions[id]?.querySelector('path')?.setAttribute('fill', color.trim());
-    });
-  }
-  if (typeof preset.p === 'string' && SAFE_COLOR_RE.test(preset.p.trim())) {
-    applyPlatingStroke(preset.p.trim());
-  }
-  if (preset.t && typeof preset.t === 'object') {
-    const setRange = (sel, val) => {
-      const n = Number(val);
-      const el = $(sel);
-      if (el && Number.isFinite(n)) {
-        el.value = String(Math.max(0, Math.min(30, n)));
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    };
-    setRange('#thkAll', preset.t.all);
-    setRange('#thkBody', preset.t.body);
-    setRange('#thkFace', preset.t.face);
-  }
-  if (preset.e && typeof preset.e === 'object') {
-    if (fxGlitter) {
-      fxGlitter.checked = Boolean(preset.e.glitter);
-      fxGlitter.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    if (fxGlow) {
-      fxGlow.checked = Boolean(preset.e.glow);
-      fxGlow.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  }
-  dispatchChange();
-  return true;
-}
-
-function applyPresetFromHash() {
-  const hash = window.location.hash || '';
-  const match = hash.match(/preset=([A-Za-z0-9_-]+)/);
-  if (!match) return;
-  const preset = decodePreset(match[1]);
-  if (preset) applyPreset(preset);
-}
-
-window.ErrlCustomizer = { getConfig, buildShareUrl, applyPreset };
+window.ErrlCustomizer = { getConfig };
 
 // Body image fill
 const btnBodyImage = $('#btnBodyImage');
@@ -1201,10 +1090,7 @@ if (czResizer) {
 if (customizer) customizer.style.display = 'none';
 
 // Auto-center using the BODY center as the fixed anchor so strokes/filters don't push position
-onReady(()=>{
-  applyPresetFromHash();
-  recenterSVG();
-});
+onReady(()=>{ recenterSVG(); });
 
 // Palette rotation on big action buttons
 (function setupPaletteRotation(){

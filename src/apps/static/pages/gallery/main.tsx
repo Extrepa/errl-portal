@@ -41,49 +41,14 @@ function readStoredDensity(mode: GalleryViewMode): number {
   return fallback;
 }
 
-function pickInitialSelection(
-  albums: GalleryAlbum[],
-  fallbackId: string,
-): { albumId: string; item: GalleryItem | null } {
-  if (albums.length === 0) return { albumId: fallbackId, item: null };
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const requestedAlbum = params.get('album');
-    const requestedItem = params.get('item');
-    if (requestedAlbum) {
-      const foundAlbum = albums.find((a) => a.id === requestedAlbum);
-      if (foundAlbum) {
-        const foundItem = requestedItem
-          ? foundAlbum.items.find((it) => it.title === requestedItem || it.src.endsWith(requestedItem)) ?? null
-          : null;
-        return { albumId: foundAlbum.id, item: foundItem };
-      }
-    }
-    if (requestedItem) {
-      for (const a of albums) {
-        const foundItem = a.items.find((it) => it.title === requestedItem || it.src.endsWith(requestedItem));
-        if (foundItem) return { albumId: a.id, item: foundItem };
-      }
-    }
-  } catch (_) {}
-  return { albumId: albums[Math.floor(Math.random() * albums.length)].id, item: null };
-}
-
-function buildItemShareUrl(albumId: string, item: GalleryItem): string {
-  try {
-    const u = new URL(window.location.href);
-    u.searchParams.set('album', albumId);
-    u.searchParams.set('item', item.title);
-    return u.toString();
-  } catch (_) {
-    return window.location.href;
-  }
+function pickRandomAlbumId(albums: GalleryAlbum[], fallbackId: string): string {
+  if (albums.length === 0) return fallbackId;
+  return albums[Math.floor(Math.random() * albums.length)].id;
 }
 
 function GalleryApp() {
   const [albums, setAlbums] = useState<GalleryAlbum[]>([]);
   const [activeAlbumId, setActiveAlbumId] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<GalleryViewMode>(readStoredView);
@@ -95,9 +60,7 @@ function GalleryApp() {
     fetchGalleryManifest()
       .then(({ defaultAlbumId, albums: loaded }) => {
         setAlbums(loaded);
-        const initial = pickInitialSelection(loaded, defaultAlbumId);
-        setActiveAlbumId(initial.albumId);
-        if (initial.item) setLightboxItem(initial.item);
+        setActiveAlbumId(pickRandomAlbumId(loaded, defaultAlbumId));
         setLoading(false);
       })
       .catch((err) => {
@@ -106,49 +69,10 @@ function GalleryApp() {
       });
   }, []);
 
-  const totalCount = useMemo(
-    () => albums.reduce((sum, album) => sum + album.items.length, 0),
-    [albums],
-  );
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
   const items = useMemo(() => {
-    if (!normalizedQuery) {
-      const album = albums.find((a) => a.id === activeAlbumId);
-      return album?.items ?? [];
-    }
-    const matches: GalleryItem[] = [];
-    for (const album of albums) {
-      const albumHit = album.title.toLowerCase().includes(normalizedQuery) || album.id.toLowerCase().includes(normalizedQuery);
-      for (const item of album.items) {
-        if (albumHit || item.title.toLowerCase().includes(normalizedQuery)) {
-          matches.push(item);
-        }
-      }
-    }
-    return matches;
-  }, [albums, activeAlbumId, normalizedQuery]);
-
-  const lightboxAlbumId = useMemo(() => {
-    if (!lightboxItem) return activeAlbumId;
-    const owner = albums.find((a) => a.items.some((it) => it.src === lightboxItem.src));
-    return owner?.id ?? activeAlbumId;
-  }, [albums, activeAlbumId, lightboxItem]);
-
-  useEffect(() => {
-    if (!activeAlbumId) return;
-    try {
-      const u = new URL(window.location.href);
-      u.searchParams.set('album', lightboxAlbumId || activeAlbumId);
-      if (lightboxItem) {
-        u.searchParams.set('item', lightboxItem.title);
-      } else {
-        u.searchParams.delete('item');
-      }
-      window.history.replaceState(null, '', u.toString());
-    } catch (_) {}
-  }, [activeAlbumId, lightboxAlbumId, lightboxItem]);
+    const album = albums.find((a) => a.id === activeAlbumId);
+    return album?.items ?? [];
+  }, [albums, activeAlbumId]);
 
   const density = viewMode === 'grid' ? gridDensity : circlesDensity;
   const orbSizePx = useMemo(() => tileSizePx('circles', circlesDensity), [circlesDensity]);
@@ -179,7 +103,6 @@ function GalleryApp() {
   );
 
   const handleAlbumChange = useCallback((albumId: string) => {
-    setSearchQuery('');
     setActiveAlbumId(albumId);
   }, []);
 
@@ -216,42 +139,18 @@ function GalleryApp() {
       <GalleryAmbient />
       <div className="gallery-chrome">
         <GalleryCollectionHeader albums={albums} activeId={activeAlbumId} onChange={handleAlbumChange} />
-        <div className="gallery-toolbar">
-          <div className="gallery-search">
-            <input
-              type="search"
-              className="gallery-search__input"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search all ${totalCount} works…`}
-              aria-label="Search gallery artworks and collections"
-            />
-            {normalizedQuery ? (
-              <span className="gallery-search__count" aria-live="polite">
-                {items.length} {items.length === 1 ? 'match' : 'matches'}
-              </span>
-            ) : null}
-          </div>
-          {viewMode !== 'orbit' ? (
+        {viewMode !== 'orbit' ? (
+          <div className="gallery-toolbar">
             <GalleryDensitySlider mode={viewMode} value={density} onChange={handleDensityChange} />
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
 
-      {items.length === 0 && normalizedQuery ? (
-        <div className="gallery-empty" role="status">
-          <p>No artworks match “{searchQuery.trim()}”.</p>
-          <button type="button" className="gallery-empty__reset" onClick={() => setSearchQuery('')}>
-            Clear search
-          </button>
-        </div>
-      ) : null}
-
-      {items.length > 0 && viewMode === 'orbit' ? <GalleryOrbitView items={items} onSelect={handleSelect} /> : null}
-      {items.length > 0 && viewMode === 'circles' ? (
+      {viewMode === 'orbit' ? <GalleryOrbitView items={items} onSelect={handleSelect} /> : null}
+      {viewMode === 'circles' ? (
         <GalleryCirclesView items={items} orbSizePx={orbSizePx} onSelect={handleSelect} />
       ) : null}
-      {items.length > 0 && viewMode === 'grid' ? (
+      {viewMode === 'grid' ? (
         <GalleryGridView items={items} cellMinPx={gridCellPx} onSelect={handleSelect} />
       ) : null}
 
@@ -264,11 +163,7 @@ function GalleryApp() {
         <GalleryViewDial mode={viewMode} onChange={handleViewChange} compact />
       </footer>
 
-      <GalleryLightbox
-        item={lightboxItem}
-        shareUrl={lightboxItem ? buildItemShareUrl(lightboxAlbumId, lightboxItem) : undefined}
-        onClose={() => setLightboxItem(null)}
-      />
+      <GalleryLightbox item={lightboxItem} onClose={() => setLightboxItem(null)} />
     </div>
   );
 }

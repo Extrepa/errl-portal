@@ -5,20 +5,9 @@
   pointer-events: none;
 }
 
-#navOrbit .bubble,
-#navOrbitBehind .bubble {
-  pointer-events: none;
-}
-
-/* Keep full-screen orbit containers transparent to clicks so lower-half bubbles in #navOrbitBehind stay clickable */
 body.errl-scene-main.errl-nav-mode-dom.errl-layout-ready #navOrbit,
 body.errl-scene-main.errl-nav-mode-dom.errl-layout-ready #navOrbitBehind {
   visibility: visible;
-  pointer-events: none;
-}
-
-body.errl-scene-main.errl-nav-mode-dom.errl-layout-ready #navOrbit .bubble,
-body.errl-scene-main.errl-nav-mode-dom.errl-layout-ready #navOrbitBehind .bubble {
   pointer-events: auto;
 }
 
@@ -62,16 +51,15 @@ body.errl-scene-entering .scene-layer {
 
 body.errl-scene-main .scene-layer {
   opacity: 1;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 body.errl-scene-main.errl-nav-intro-done .scene-layer {
   transition: opacity 0.4s ease;
 }
 
-/* Keep #errl non-blocking so bubbles passing behind Errl's bounding box stay tappable; dev-phone-unlock listens on document */
 body.errl-scene-main #errl {
-  pointer-events: none;
+  pointer-events: auto;
   touch-action: none;
 }
 
@@ -842,24 +830,6 @@ body.errl-nav-mode-metaball #navOrbit .bubble,
 body.errl-nav-mode-metaball #navOrbitBehind .bubble,
 body.errl-scene-3d-nav #navOrbit .bubble,
 body.errl-scene-3d-nav #navOrbitBehind .bubble {
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-
-/* Zen Mode: hide both DOM and metaball navigation bubbles while keeping Errl + rising bubbles active */
-body.errl-zen-mode #navOrbit,
-body.errl-zen-mode #navOrbitBehind,
-body.errl-zen-mode .errl-metaball-nav,
-body.errl-zen-mode .errl-metaball-nav__links,
-body.errl-zen-mode .errl-metaball-nav__goo-field {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
-body.errl-zen-mode #navOrbit .bubble,
-body.errl-zen-mode #navOrbitBehind .bubble,
-body.errl-zen-mode .errl-metaball-link {
   opacity: 0 !important;
   pointer-events: none !important;
 }

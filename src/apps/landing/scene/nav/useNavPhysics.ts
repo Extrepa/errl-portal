@@ -198,67 +198,21 @@ export function useNavPhysics(initial?: Partial<Record<NavKey, { x: number; y: n
           s.y = clamped.y;
           s.z = Math.sin(tSec * 0.8 + i) * 0.08;
         });
-        const pad = 10;
-        const minX = pad + bubblePx;
-        const minY = pad + bubblePx;
-        const maxX = window.innerWidth - pad - bubblePx;
-        const maxY = window.innerHeight - pad - bubblePx;
-        const panel = document.getElementById('errlPanel');
-        const panelHidden = document.body?.classList.contains('errl-phone-hidden');
-        const pr = panel && !panelHidden ? panel.getBoundingClientRect() : null;
-        const dead =
-          pr && pr.width > 0 && pr.height > 0
-            ? {
-                left: pr.left - 12 - bubblePx,
-                right: pr.right + 12 + bubblePx,
-                top: pr.top - 12 - bubblePx,
-                bottom: pr.bottom + 12 + bubblePx,
-              }
-            : null;
-        const hardMinDist = Math.max(minSep, bubblePx * 2 + 8);
-
-        for (let pass = 0; pass < 3; pass++) {
-          for (let a = 0; a < states.length; a++) {
-            for (let b = a + 1; b < states.length; b++) {
-              const sa = states[a];
-              const sb = states[b];
-              const dx = sb.x - sa.x;
-              const dy = sb.y - sa.y;
-              const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
-              if (d < hardMinDist) {
-                const nx = dx / d;
-                const ny = dy / d;
-                const overlap = hardMinDist - d;
-                sa.x -= nx * overlap * 0.5;
-                sa.y -= ny * overlap * 0.5;
-                sb.x += nx * overlap * 0.5;
-                sb.y += ny * overlap * 0.5;
-                if (pass === 0) {
-                  const push = ((hardMinDist - d) / d) * 0.55 * Math.max(0.35, repulsionStrength);
-                  sa.vx -= dx * push;
-                  sa.vy -= dy * push;
-                  sb.vx += dx * push;
-                  sb.vy += dy * push;
-                }
-              }
+        for (let a = 0; a < states.length; a++) {
+          for (let b = a + 1; b < states.length; b++) {
+            const sa = states[a];
+            const sb = states[b];
+            const dx = sb.x - sa.x;
+            const dy = sb.y - sa.y;
+            const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+            if (d < minSep) {
+              const push = ((minSep - d) / d) * 0.5 * repulsionStrength;
+              sa.vx -= dx * push;
+              sa.vy -= dy * push;
+              sb.vx += dx * push;
+              sb.vy += dy * push;
             }
           }
-          states.forEach((s) => {
-            if (dead && s.x > dead.left && s.x < dead.right && s.y > dead.top && s.y < dead.bottom) {
-              const distTop = Math.abs(s.y - dead.top) + (dead.top < minY ? 10000 : 0);
-              const distLeft = Math.abs(s.x - dead.left) + (dead.left < minX ? 10000 : 0);
-              const distRight = Math.abs(dead.right - s.x) + (dead.right > maxX ? 10000 : 0);
-              const distBottom = Math.abs(dead.bottom - s.y) + (dead.bottom > maxY ? 10000 : 0);
-              const best = Math.min(distTop, distLeft, distRight, distBottom);
-              if (best === distTop) s.y = dead.top;
-              else if (best === distLeft) s.x = dead.left;
-              else if (best === distRight) s.x = dead.right;
-              else s.y = dead.bottom;
-            }
-            const clamped = clampBubblePositionPx(s.x, s.y, bubblePx);
-            s.x = clamped.x;
-            s.y = clamped.y;
-          });
         }
       },
     }),

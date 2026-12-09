@@ -5,24 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Errl — Color Customizer v2.6</title>
   <link rel="stylesheet" href="../../../../../shared/styles/errlDesignSystem.css" />
-  <link rel="stylesheet" href="../../../../../shared/styles/errlPortalHeader.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="errl-header" style="position: fixed; top: 0; left: 0; right: 0; z-index: 1250;">
-    <div class="errl-header-content">
-      <a class="errl-home-btn" href="/studio/" aria-label="Back to Studio">
-        <span class="chevron">◀</span>
-        <span>Studio</span>
-      </a>
-      <nav class="errl-nav" aria-label="Portal sections">
-        <a class="errl-bubble-btn" href="https://forum.errl.wtf/" aria-label="Forum"><span class="errl-nav-label errl-nav-label--full">Forum</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">F</span></a>
-        <a class="errl-bubble-btn" href="/about/" data-portal-link="about/" aria-label="About"><span class="errl-nav-label errl-nav-label--full">About</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">A</span></a>
-        <a class="errl-bubble-btn" href="/gallery/" data-portal-link="gallery/" aria-label="Gallery"><span class="errl-nav-label errl-nav-label--full">Gallery</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">G</span></a>
-        <a class="errl-bubble-btn active" href="/studio/" data-portal-link="studio/" aria-current="page" aria-label="Studio"><span class="errl-nav-label errl-nav-label--full">Studio</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">S</span></a>
-      </nav>
-    </div>
-  </header>
   <button id="toggleParts" class="parts-toggle">Customize</button>
 
   <div class="stage-wrap">
@@ -162,8 +147,6 @@
             <button class="stack-item" data-export="png">Export PNG</button>
             <button class="stack-item" data-export="svg">Export SVG</button>
             <button class="stack-item" data-export="json">Export JSON</button>
-            <button class="stack-item" data-export="share-link">Copy Share Link</button>
-            <button class="stack-item" data-export="share-forum">Share to Forum ↗</button>
           </div>
         </div>
         <div class="center-note" aria-hidden="true">
@@ -193,6 +176,5 @@
   <div id="palettePopover" class="popover" hidden></div>
 
   <script type="module" src="app.js"></script>
-  <script type="module" src="../../../../../shared/scripts/portal-nav-visibility.mjs"></script>
 </body>
 </html>

@@ -1162,16 +1162,9 @@ body.reduced-motion .errl-panel.minimized::after {
   cursor: pointer;
 }
 
-.settings-history-row button:not(:disabled):hover {
+.settings-history-row button:hover {
   background: rgba(var(--errl-neon-cyan-rgb), 0.16);
   border-color: rgba(var(--errl-neon-cyan-rgb), 0.45);
-}
-
-.settings-history-row button:disabled {
-  opacity: 0.36;
-  cursor: not-allowed;
-  border-color: rgba(var(--errl-text-rgb), 0.1);
-  color: rgba(var(--errl-text-rgb), 0.55);
 }
 #phone-expand-button:hover{
   color: rgba(var(--errl-neon-cyan-rgb), 0.95);
@@ -1664,12 +1657,6 @@ body.reduced-motion .errl-panel.minimized::after {
 .sliderRow label.autoToggle input[type="checkbox"]{ transform: scale(1.05); }
 /* Make HUD buttons show disabled state - scaled for compact phone */
 .panel-section[data-tab="hud"] .moodBtn2[disabled]{ opacity:0.5; cursor:not-allowed; }
-.panel-section[data-tab="hud"] .moodBtn2.active {
-  border-color: rgba(var(--errl-neon-cyan-rgb), 0.85);
-  background: rgba(var(--errl-neon-cyan-rgb), 0.18);
-  color: rgba(var(--errl-neon-cyan-rgb), 1);
-  box-shadow: 0 0 10px rgba(var(--errl-neon-cyan-rgb), 0.35);
-}
 .panel-section[data-tab="hud"] .moodBtn2{
   flex: 1 1 calc(25% - 5px);
   min-width: calc(25% - 5px);
@@ -2031,44 +2018,4 @@ body.reduced-motion .errl-panel.minimized::after {
 }
 .mini-reset {
   flex-shrink: 0;
-}
-
-/* Zen Mode — hide nav bubbles cleanly and show unobtrusive exit pill */
-.errl-zen-exit {
-  position: fixed;
-  left: calc(12px + env(safe-area-inset-left, 0px));
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  z-index: 25;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(var(--errl-neon-cyan-rgb), 0.32);
-  background: rgba(8, 12, 24, 0.58);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: rgba(var(--errl-text-rgb), 0.88);
-  font: 600 11px/1.2 'Inter', system-ui, sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  cursor: pointer;
-  opacity: 0.36;
-  transition: opacity 0.22s ease, border-color 0.22s ease, background 0.22s ease;
-  pointer-events: auto;
-}
-.errl-zen-exit[hidden] {
-  display: none !important;
-}
-.errl-zen-exit:hover,
-.errl-zen-exit:focus-visible {
-  opacity: 0.96;
-  border-color: rgba(var(--errl-neon-cyan-rgb), 0.78);
-  background: rgba(10, 18, 36, 0.84);
-  outline: none;
-}
-body.errl-zen-mode .errl-panel.minimized {
-  opacity: 0.32;
-  transition: opacity 0.25s ease;
-}
-body.errl-zen-mode .errl-panel.minimized:hover,
-body.errl-zen-mode .errl-panel.minimized:focus-visible {
-  opacity: 1;
 }
