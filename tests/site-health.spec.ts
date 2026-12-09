@@ -71,14 +71,14 @@ async function collectHealth(page: Page, route: string, viewport: { width: numbe
     const brokenImages = imgs
       .filter((img) => img.complete && img.naturalWidth === 0)
       .map((img) => img.getAttribute('src') || '(no src)');
-    const externalForumLinks = Array.from(document.querySelectorAll('a[href*="forum.errl.wtf"]')).map((a) =>
+    const forumLinks = Array.from(document.querySelectorAll('a[href*="forum.errl.wtf"]')).map((a) =>
       a.getAttribute('href'),
     );
     const overflow = Math.round(document.documentElement.scrollWidth - window.innerWidth);
     return {
       title: document.title,
       brokenImages,
-      externalForumLinks,
+      forumLinks,
       overflow,
     };
   });
@@ -95,7 +95,6 @@ test.describe('Site health across desktop routes', () => {
       expect(report.pageErrors, `page errors on ${route}`).toEqual([]);
       expect(report.consoleErrors, `console errors on ${route}`).toEqual([]);
       expect(report.brokenImages, `broken images on ${route}`).toEqual([]);
-      expect(report.externalForumLinks, `external forum.errl.wtf links on ${route}`).toEqual([]);
       expect(report.overflow, `horizontal overflow on ${route}`).toBeLessThanOrEqual(2);
     });
   }
@@ -112,16 +111,70 @@ test.describe('Mobile overflow checks', () => {
   }
 });
 
-test.describe('Forum reroute and Studio -> Shape Madness', () => {
-  test('Forum bubble on homepage navigates to internal /forum/ status page', async ({ page }) => {
+test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets', () => {
+  test('Forum bubble on homepage and /forum/ launchpad point to live forum.errl.wtf', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    const forumBubble = page.locator('.nav-orbit a.bubble[href="/forum/"]').first();
+    const forumBubble = page.locator('.nav-orbit a.bubble[href="https://forum.errl.wtf/"]').first();
     await expect(forumBubble).toBeVisible();
-    await forumBubble.evaluate((el) => (el as HTMLAnchorElement).click());
-    await page.waitForURL(/\/forum\/?$/);
+
+    await page.goto('/forum/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1')).toContainText(/Forum/i);
-    await expect(page.locator('body')).toContainText(/Currently in Progress/i);
+    await expect(page.locator('a[href="https://forum.errl.wtf/"]').first()).toBeVisible();
+    await expect(page.locator('body')).toContainText(/Live Community/i);
+  });
+
+  test('Shared Browse mega-drawer opens, filters routes, and closes on subpages', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/studio/', { waitUntil: 'networkidle' });
+    const openBtn = page.locator('#errl-browse-open');
+    await expect(openBtn).toBeVisible();
+    await openBtn.click();
+
+    const drawer = page.locator('#errl-browse-drawer');
+    await expect(drawer).toHaveAttribute('open', '');
+    await page.fill('#errl-browse-filter', 'Color Customizer');
+    const visibleItems = drawer.locator('.errl-browse-item:not([hidden])');
+    expect(await visibleItems.count()).toBe(1);
+    await expect(visibleItems.first()).toContainText(/SVG Color Customizer/i);
+
+    await page.locator('#errl-browse-close').click();
+    await page.waitForTimeout(500);
+    await expect(drawer).not.toHaveAttribute('open', '');
+  });
+
+  test('Gallery search filters across collections and lightbox offers copy-link and forum actions', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/gallery/', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-gallery-ready="true"]', { timeout: 20000 });
+
+    const search = page.locator('.gallery-search__input');
+    await expect(search).toBeVisible();
+    await search.fill('Mushroom');
+    await expect(page.locator('.gallery-search__count')).toContainText(/match/i);
+
+    await page.locator('.gallery-grid__card').first().click();
+    await expect(page.locator('.gallery-lightbox')).toBeVisible();
+    await expect(page.locator('.gallery-lightbox__share')).toBeVisible();
+    await expect(page.locator('.gallery-lightbox__forum')).toHaveAttribute('href', 'https://forum.errl.wtf/art-nostalgia');
+  });
+
+  test('SVG Color Customizer includes portal header and restores URL-hash presets', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/studio/svg-colorer/', { waitUntil: 'networkidle' });
+    await expect(page.locator('.errl-header')).toBeVisible();
+    await expect(page.locator('#errl-browse-open')).toBeVisible();
+
+    const shareUrl = await page.evaluate(() => {
+      const api = (window as unknown as { ErrlCustomizer?: { applyPreset: (p: unknown) => boolean; buildShareUrl: () => string } }).ErrlCustomizer;
+      api?.applyPreset({ v: 1, f: { 'region-body': '#ff00aa' }, p: '#00ffff', t: { all: 8, body: 4, face: 3 }, e: { glitter: false, glow: true } });
+      return api?.buildShareUrl() || '';
+    });
+    expect(shareUrl).toContain('#preset=');
+
+    await page.goto(shareUrl, { waitUntil: 'networkidle' });
+    const bodyFill = await page.evaluate(() => document.querySelector('#region-body path')?.getAttribute('fill'));
+    expect(bodyFill).toBe('#ff00aa');
   });
 
   test('Studio separates Tools vs Resources and Shape Madness renders live demo iframes', async ({ page }) => {
@@ -224,6 +277,16 @@ test.describe('Errl Phone controls end-to-end', () => {
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(240);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(360);
 
+    // History Undo / Redo start disabled before any user change and have clear labels
+    const undoBtn = page.locator('#settingsUndoBtn');
+    const redoBtn = page.locator('#settingsRedoBtn');
+    await expect(undoBtn).toBeVisible();
+    await expect(redoBtn).toBeVisible();
+    await expect(undoBtn).toContainText('Undo');
+    await expect(redoBtn).toContainText('Redo');
+    await expect(undoBtn).toBeDisabled();
+    await expect(redoBtn).toBeDisabled();
+
     // ErrlBG loaded and BG tab controls mount/toggle classes
     const hasErrlBG = await page.evaluate(() => typeof (window as unknown as { ErrlBG?: { mount?: unknown } }).ErrlBG?.mount === 'function');
     expect(hasErrlBG).toBe(true);
@@ -231,7 +294,7 @@ test.describe('Errl Phone controls end-to-end', () => {
     await page.locator('#errlPanel .tab[data-tab="bg"]').click();
     const shimmer = page.locator('#shimmerToggle');
     await shimmer.check();
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(200);
     const bgState = await page.evaluate(() => ({
       layerExists: Boolean(document.querySelector('.errl-bg')),
       shimmerChecked: (document.getElementById('shimmerToggle') as HTMLInputElement | null)?.checked ?? false,
@@ -239,18 +302,48 @@ test.describe('Errl Phone controls end-to-end', () => {
     expect(bgState.layerExists).toBe(true);
     expect(bgState.shimmerChecked).toBe(true);
 
+    // Real user change enables Undo (while Redo stays disabled); Undo reverts and enables Redo
+    await expect(undoBtn).toBeEnabled();
+    await expect(redoBtn).toBeDisabled();
+    await undoBtn.click();
+    await page.waitForTimeout(150);
+    await expect(shimmer).not.toBeChecked();
+    await expect(undoBtn).toBeDisabled();
+    await expect(redoBtn).toBeEnabled();
+    await redoBtn.click();
+    await page.waitForTimeout(150);
+    await expect(shimmer).toBeChecked();
+    await expect(undoBtn).toBeEnabled();
+    await expect(redoBtn).toBeDisabled();
+
     // WebGL orbs auto-init in DOM mode
     const glState = await page.evaluate(() => ({
-      hasCanvas: Boolean(document.getElementById('errlGL')),
+      hasCanvas: Boolean(document.getElementById('errlWebGL')),
       hasShowOrbs: typeof (window as unknown as { errlGLShowOrbs?: unknown }).errlGLShowOrbs === 'function',
     }));
-    expect(glState.hasCanvas || glState.hasShowOrbs).toBe(true);
+    expect(glState.hasCanvas && glState.hasShowOrbs).toBe(true);
 
-    // History Undo / Redo + Dev Save/Reset buttons exist and respond
-    await expect(page.locator('#settingsUndoBtn')).toBeVisible();
-    await expect(page.locator('#settingsRedoBtn')).toBeVisible();
-    await page.locator('#settingsUndoBtn').click();
-    await page.locator('#settingsRedoBtn').click();
+    // Rising bubbles canvas stays visible (not hidden by debug harness defaults)
+    await expect(page.locator('#riseBubbles')).toBeVisible();
+
+    // Scene tint mood buttons reflect active state
+    await page.locator('#errlPanel .tab[data-tab="hud"]').click();
+    const neonMood = page.locator('[data-gl-mood="neon"]');
+    await neonMood.click();
+    await expect(neonMood).toHaveClass(/active/);
+    await expect(neonMood).toHaveAttribute('aria-pressed', 'true');
+
+    // Zen Mode hides nav bubbles, keeps Errl + rising bubbles visible, and exits cleanly
+    const zenToggle = page.locator('#zenModeToggle');
+    const zenExit = page.locator('#errlZenExitBtn');
+    await zenToggle.check();
+    await expect(page.locator('body')).toHaveClass(/errl-zen-mode/);
+    await expect(zenExit).toBeVisible();
+    await expect(page.locator('#errl')).toBeVisible();
+    await expect(page.locator('#riseBubbles')).toBeVisible();
+    await zenExit.click();
+    await expect(page.locator('body')).not.toHaveClass(/errl-zen-mode/);
+    await expect(zenToggle).not.toBeChecked();
 
     await page.locator('#errlPanel .tab[data-tab="dev"]').click();
     await expect(page.locator('#saveDefaultsBtn')).toBeVisible();
@@ -264,6 +357,98 @@ test.describe('Errl Phone controls end-to-end', () => {
 
     await page.locator('#phone-close-button').click();
     await expect(panel).toHaveClass(/minimized/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Nav bubbles are clickable in both upper and lower halves and stay separated on mobile with phone open', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    // Desktop: check upper-half (#navOrbit) and lower-half (#navOrbitBehind) bubbles are both hit-testable
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?dev=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-layout-ready'), { timeout: 15000 });
+    await page.waitForTimeout(400);
+
+    const hitReport = await page.evaluate(() => {
+      const bubbles = Array.from(document.querySelectorAll('#navOrbit .bubble, #navOrbitBehind .bubble')) as HTMLElement[];
+      return bubbles.map((b) => {
+        const r = b.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const hit = document.elementFromPoint(cx, cy);
+        const isSelfOrChild = Boolean(hit && (hit === b || b.contains(hit)));
+        return {
+          key: b.getAttribute('data-nav-bubble-key'),
+          parent: b.parentElement?.id,
+          isSelfOrChild,
+          hitTag: hit ? `${hit.tagName}#${hit.id}.${hit.className}` : 'null',
+        };
+      });
+    });
+
+    expect(hitReport.length).toBe(4);
+    expect(hitReport.some((h) => h.parent === 'navOrbitBehind')).toBe(true);
+    for (const h of hitReport) {
+      expect(h.isSelfOrChild, `Bubble ${h.key} in ${h.parent} was blocked by ${h.hitTag}`).toBe(true);
+    }
+
+    // Mobile with phone open: bubbles must never overlap each other
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const panel = page.locator('#errlPanel');
+    if (await panel.evaluate((el) => el.classList.contains('minimized'))) {
+      await panel.click();
+      await page.waitForTimeout(500);
+    }
+    await expect(panel).not.toHaveClass(/minimized/);
+    await page.waitForTimeout(500);
+
+    const sepReport = await page.evaluate(() => {
+      const bubbles = Array.from(document.querySelectorAll('#navOrbit .bubble, #navOrbitBehind .bubble')) as HTMLElement[];
+      const rects = bubbles.map((b) => {
+        const r = b.getBoundingClientRect();
+        return {
+          key: b.getAttribute('data-nav-bubble-key'),
+          cx: r.left + r.width / 2,
+          cy: r.top + r.height / 2,
+          r: r.width / 2,
+        };
+      });
+      const overlaps: string[] = [];
+      for (let i = 0; i < rects.length; i++) {
+        for (let j = i + 1; j < rects.length; j++) {
+          const d = Math.hypot(rects[j].cx - rects[i].cx, rects[j].cy - rects[i].cy);
+          const minAllowed = rects[i].r + rects[j].r - 2; // allow 2px subpixel wobble tolerance
+          if (d < minAllowed) {
+            overlaps.push(`${rects[i].key}-${rects[j].key} dist=${d.toFixed(1)} min=${minAllowed.toFixed(1)}`);
+          }
+        }
+      }
+      return { count: rects.length, overlaps };
+    });
+
+    expect(sepReport.count).toBe(4);
+    expect(sepReport.overlaps).toEqual([]);
+
+    // ?zen=1 loads straight into Zen Mode and stays in Zen Mode after settings hydrate
+    await page.goto('/?zen=1', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toHaveClass(/errl-zen-mode/);
+    await expect(page.locator('#errlZenExitBtn')).toBeVisible({ timeout: 10000 });
+    await page.waitForTimeout(800);
+    await expect(page.locator('body')).toHaveClass(/errl-zen-mode/);
+    await expect(page.locator('#errlZenExitBtn')).toBeVisible();
+
+    // Self-hosted PixiJS and /.well-known/security.txt are served cleanly
+    const secRes = await page.request.get('/.well-known/security.txt');
+    expect(secRes.ok()).toBe(true);
+    const secText = await secRes.text();
+    expect(secText).toContain('Contact:');
+    expect(secText).toContain('Expires:');
+
+    const pixiRes = await page.request.get('/vendor/pixi.min.js');
+    expect(pixiRes.ok()).toBe(true);
 
     expect(errors).toEqual([]);
   });

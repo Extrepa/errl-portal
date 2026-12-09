@@ -22,6 +22,19 @@
   const domOverride = params.get('dom') === '1' || params.get('scene3d') === '0';
   const skipIntro = params.get('skipIntro') === '1';
   const showIntro = params.get('intro') === '1' && !skipIntro;
+  const zenParam = params.get('zen');
+  let zenMode = zenParam === '1';
+  if (zenParam !== '0' && !zenMode) {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.ui && parsed.ui.zenModeToggle === true) {
+          zenMode = true;
+        }
+      }
+    } catch (_) {}
+  }
 
   let unlocked = dev;
   if (!unlocked) {
@@ -90,6 +103,8 @@
   body.classList.remove('errl-scene-arrival', 'errl-scene-entering', 'errl-scene-main');
   body.classList.add(entered ? 'errl-scene-main' : 'errl-scene-arrival');
 
+  body.classList.toggle('errl-zen-mode', !!zenMode);
+
   body.classList.add('errl-boot-ready');
 
   try {
@@ -114,5 +129,6 @@
     unlocked: unlocked,
     navMode: navMode,
     entered: entered,
+    zenMode: zenMode,
   };
 })();

@@ -66,6 +66,8 @@
     "prefContrast": false,
     "prefInvert": false,
 
+    "zenModeToggle": false,
+    "glMood": "off",
     "errlPhoneMobileLarge": false
   },
   "hue": {

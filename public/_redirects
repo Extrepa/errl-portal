@@ -9,10 +9,10 @@
 /studio  /studio/index.html  200
 /studio/  /studio/index.html  200
 
-# Designer app
-/designer  /design/  302
-/designer/  /design/  302
-/designer.html  /design/  302
+# Designer app — folded into Studio tools
+/designer  /studio/  302
+/designer/  /studio/  302
+/designer.html  /studio/  302
 
 # Portal pages routing - these are static HTML files, no redirect needed
 # They're built at root level (e.g., /about/, /gallery/, /assets/)

@@ -68,7 +68,7 @@ body {
   overflow: hidden;
 }
 /* Minimized state: dock header to top center */
-.customizer[data-minimized="true"] { height: auto; max-height: none; left: 50%; top: 12px; transform: translateX(-50%) scale(var(--cz-scale)); }
+.customizer[data-minimized="true"] { height: auto; max-height: none; left: 50%; top: 56px; transform: translateX(-50%) scale(var(--cz-scale)); }
 .customizer[data-minimized="true"] .cz-body { display: none !important; }
 .customizer::before {
   content: ""; position: absolute; inset: -6px; border-radius: 22px; padding: 6px; pointer-events: none;
