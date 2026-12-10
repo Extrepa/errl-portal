@@ -858,6 +858,37 @@ exportStack.addEventListener('click', async (e)=>{
   const itemBtn = e.target.closest('.stack-item');
   if (!itemBtn) return;
   const kind = itemBtn.dataset.export;
+  if (kind === 'forum-avatar') {
+    const prev = itemBtn.textContent;
+    const sessionApi = window.errlSession;
+    const snap = sessionApi?.getCachedSessionSnapshot?.();
+    if (!sessionApi || !snap?.user) {
+      if (typeof window.errlOpenBrowseDrawer === 'function') {
+        itemBtn.textContent = 'Sign in via Browse first';
+        setTimeout(() => { itemBtn.textContent = prev; }, 2200);
+        window.errlOpenBrowseDrawer();
+      } else {
+        window.location.href = sessionApi?.getForumLoginUrl?.('login') || 'https://forum.errl.wtf/';
+      }
+      return;
+    }
+    itemBtn.disabled = true;
+    itemBtn.textContent = 'Saving Avatar…';
+    try {
+      const svgMarkup = new XMLSerializer().serializeToString($('#errlSVG'));
+      const res = await sessionApi.uploadForumAvatar({
+        svg: svgMarkup,
+        state: { source: 'svg-colorer', preset: encodePreset() },
+      });
+      itemBtn.textContent = res.ok ? 'Forum Avatar Saved ✓' : (res.error || 'Upload Failed');
+    } catch (_) {
+      itemBtn.textContent = 'Upload Failed';
+    } finally {
+      itemBtn.disabled = false;
+      setTimeout(() => { itemBtn.textContent = prev; }, 2400);
+    }
+    return;
+  }
   if (kind === 'share-link' || kind === 'share-forum') {
     const shareUrl = buildShareUrl();
     try {

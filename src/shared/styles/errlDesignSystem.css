@@ -1,17 +1,18 @@
 :root {
-  /* Errl Design System CSS Variables */
+  /* Errl Design System CSS Variables (aligned 1:1 with forum.errl.wtf) */
   --errl-bg: #02070a;
   --errl-bg-alt: #041017;
   --errl-surface: #071b25;
-  --errl-panel: rgba(7, 27, 37, 0.9);
+  --errl-panel: rgba(7, 27, 37, 0.88);
   --errl-border: #163a4a;
   --errl-text: #ecf9ff;
   --errl-muted: #8eb7c7;
   --errl-accent: #34e1ff;
   --errl-accent-2: #ff34f5;
   --errl-accent-3: #f5ffb7;
+  --errl-accent-4: #00f5a0;
   --errl-accent-soft: #0d3344;
-  
+
   /* Neon colors */
   --errl-neon-cyan: #00ffff;
   --errl-neon-blue: #34e1ff;
@@ -20,7 +21,33 @@
   --errl-neon-pink: #ff00ff;
   --errl-neon-green: #00f5a0;
   --errl-neon-yellow: #f5ffb7;
-  
+
+  /* Forum 8-color username palette + role accents */
+  --username-0: #34e1ff;
+  --username-1: #ff34f5;
+  --username-2: #ffff00;
+  --username-3: #00ff41;
+  --username-4: #ff6b00;
+  --username-5: #b026ff;
+  --username-6: #00d9ff;
+  --username-7: #ccff00;
+  --role-admin: #ff34f5;
+  --role-mod: #34e1ff;
+  --role-user: #f5ffb7;
+
+  /* User-synced custom neon border token (Mode 2) */
+  --ui-border-color: rgba(52, 225, 255, 0.55);
+
+  /* Signature Forum neonChase animated gradient */
+  --errl-neon-chase: linear-gradient(
+    120deg,
+    rgba(52, 225, 255, 0.92),
+    rgba(255, 52, 245, 0.92),
+    rgba(245, 255, 183, 0.92),
+    rgba(0, 245, 160, 0.92),
+    rgba(52, 225, 255, 0.92)
+  );
+
   /* RGB variants for opacity support */
   --errl-text-rgb: 236, 249, 255;
   --errl-muted-rgb: 142, 183, 199;
@@ -36,17 +63,61 @@
   --errl-neon-yellow-rgb: 245, 255, 183;
   --errl-bg-rgb: 2, 7, 10;
   --errl-surface-rgb: 7, 27, 37;
-  
+
   /* Commonly used glow utilities */
   --errl-glow-teal: rgba(var(--errl-neon-cyan-rgb), 0.4);
   --errl-glow-violet: rgba(var(--errl-neon-purple-rgb), 0.4);
   --errl-glow-cyan: rgba(var(--errl-neon-cyan-rgb), 0.5);
   --errl-glow-purple: rgba(var(--errl-neon-purple-rgb), 0.5);
-  --errl-text-soft: rgba(var(--errl-text-rgb), 0.7);
-  
-  /* Gradient utilities */
-  --errl-bg-gradient: radial-gradient(circle at 30% 20%, rgba(34, 255, 255, 0.08) 0%, rgba(140, 0, 255, 0.04) 60%, rgba(0, 0, 0, 0) 80%);
-  --errl-panel-gradient: linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(20, 0, 40, 0.98) 100%);
+  --errl-text-soft: rgba(var(--errl-text-rgb), 0.76);
+
+  /* Forum-matched layered cosmic backdrop */
+  --errl-bg-gradient:
+    radial-gradient(circle at 12% 15%, rgba(52, 225, 255, 0.17), transparent 40%),
+    radial-gradient(circle at 88% 18%, rgba(255, 52, 245, 0.14), transparent 45%),
+    radial-gradient(circle at 50% 82%, rgba(245, 255, 183, 0.09), transparent 55%),
+    linear-gradient(135deg, rgba(2, 7, 10, 0.96), rgba(4, 16, 23, 0.92)),
+    repeating-linear-gradient(45deg, rgba(52, 225, 255, 0.055) 0 1px, transparent 1px 12px);
+  --errl-panel-gradient: linear-gradient(135deg, rgba(2, 7, 10, 0.94) 0%, rgba(12, 18, 36, 0.96) 100%);
+}
+
+/* Smooth arrival & departure transitions are orchestrated by warp-portal-nav.mjs
+   (kept free of blocking @view-transition so heavy multi-iframe labs like Shape Madness
+   never stall IntersectionObserver or abort with Transition was skipped). */
+
+/* Global Forum-synced UI Color Modes (Mode 0 = Rainbow Neon, Mode 1 = Mono, Mode 2 = Custom Neon) */
+html[data-ui-invert='true'] {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+html[data-ui-invert='true'] img,
+html[data-ui-invert='true'] iframe,
+html[data-ui-invert='true'] video,
+html[data-ui-invert='true'] canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+html[data-ui-color-mode='1'] {
+  filter: grayscale(100%);
+}
+
+html[data-ui-color-mode='1'] img {
+  filter: grayscale(100%);
+}
+
+html[data-ui-color-mode='2'] {
+  --errl-accent: var(--ui-border-color);
+  --errl-neon-chase: linear-gradient(120deg, var(--ui-border-color), var(--ui-border-color));
+}
+
+html[data-ui-color-mode='2'] .errl-nav::before,
+html[data-ui-color-mode='2'] .errl-browse-drawer__sheet::before,
+html[data-ui-color-mode='2'] .errl-neon-card::before,
+html[data-ui-color-mode='2'] .errl-static-card::before,
+html[data-ui-color-mode='2'] .errl-browse-account::before {
+  background: var(--ui-border-color) !important;
+  animation: none !important;
+  opacity: 0.85 !important;
 }
 
 /* Light theme overrides */
@@ -65,19 +136,25 @@
 }
 
 /* Errl Design System Animations */
+@keyframes neonChase {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
 @keyframes rainbowFlow {
   0% { background-position: 0% 0%; }
   100% { background-position: 200% 0%; }
 }
 
 @keyframes sparkle {
-  0%, 100% { 
-    opacity: 0; 
-    transform: scale(0) rotate(0deg); 
+  0%, 100% {
+    opacity: 0;
+    transform: scale(0) rotate(0deg);
   }
-  50% { 
-    opacity: 1; 
-    transform: scale(1) rotate(180deg); 
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(180deg);
   }
 }
 
@@ -87,17 +164,46 @@
 }
 
 @keyframes glow {
-  0%, 100% { 
-    box-shadow: 0 0 10px var(--errl-glow-cyan), 0 0 20px rgba(var(--errl-neon-cyan-rgb), 0.3); 
+  0%, 100% {
+    box-shadow: 0 0 10px var(--errl-glow-cyan), 0 0 20px rgba(var(--errl-neon-cyan-rgb), 0.3);
   }
-  50% { 
-    box-shadow: 0 0 20px rgba(var(--errl-neon-cyan-rgb), 0.8), 0 0 30px rgba(var(--errl-neon-cyan-rgb), 0.4), 0 0 40px rgba(var(--errl-neon-cyan-rgb), 0.2); 
+  50% {
+    box-shadow: 0 0 20px rgba(var(--errl-neon-cyan-rgb), 0.8), 0 0 30px rgba(var(--errl-neon-cyan-rgb), 0.4), 0 0 40px rgba(var(--errl-neon-cyan-rgb), 0.2);
   }
 }
 
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
+}
+
+/* Reusable Forum-style animated neon-rimmed card */
+.errl-neon-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.errl-neon-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--errl-neon-chase);
+  background-size: 300% 300%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.58;
+  animation: neonChase 24s linear infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .errl-neon-card::before {
+    animation: none;
+  }
 }
 
 /* Utility Classes */
@@ -144,17 +250,16 @@ html.errl-warp-arriving body {
 }
 
 html.errl-warp-arrived body {
-  animation: errlWarpPageIn 0.42s ease-out both;
+  animation: errlWarpPageIn 0.36s ease-out both;
 }
 
 @keyframes errlWarpPageIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-

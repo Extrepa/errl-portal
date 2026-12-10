@@ -8,8 +8,6 @@ const DESKTOP_ROUTES = [
   '/about/',
   '/gallery/',
   '/studio/',
-  '/studio/shape-madness/',
-  '/studio/math-lab/',
   '/studio/limewire-simulator/',
   '/studio/svg-colorer/',
   '/design/',
@@ -27,8 +25,6 @@ const MOBILE_ROUTES = [
   '/about/',
   '/gallery/',
   '/studio/',
-  '/studio/shape-madness/',
-  '/studio/math-lab/',
   '/assets/',
   '/design/',
   '/chat/',
@@ -177,51 +173,17 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
     expect(bodyFill).toBe('#ff00aa');
   });
 
-  test('Studio separates Tools vs Resources and Shape Madness renders live demo iframes', async ({ page }) => {
+  test('Studio separates public-ready Tools vs Site Elements and omits archived experiments', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/studio/', { waitUntil: 'networkidle' });
     await expect(page.locator('#studio-tools-heading')).toContainText(/Interactive Tools/i);
     await expect(page.locator('#studio-resources-heading')).toContainText(/Site Elements/i);
-    await expect(page.locator('a[href="/studio/math-lab/"]').first()).toBeVisible();
     await expect(page.locator('a[href="/studio/svg-colorer/"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/studio/limewire-simulator/"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/pin-designer/"]').first()).toBeVisible();
     await expect(page.locator('a[href="/assets/"]').first()).toBeVisible();
-
-    const shapeLink = page.locator('a[href="/studio/shape-madness/"]').first();
-    await expect(shapeLink).toBeVisible();
-
-    await shapeLink.click();
-    await page.waitForURL(/\/studio\/shape-madness\/?$/);
-    await page.waitForSelector('#sections-container .section', { timeout: 15000 });
-
-    const sectionCount = await page.locator('#sections-container .section').count();
-    expect(sectionCount).toBeGreaterThanOrEqual(30);
-
-    // Wait for first lazy iframe to load real content (not homepage fallback)
-    await page.waitForSelector('#sections-container .section iframe', { timeout: 15000 });
-    await page.waitForTimeout(1200);
-
-    const frameCheck = await page.evaluate(() => {
-      const iframes = Array.from(document.querySelectorAll<HTMLIFrameElement>('#sections-container .section iframe')).slice(0, 3);
-      return iframes.map((frame) => {
-        const doc = frame.contentDocument;
-        const title = doc?.title ?? '';
-        const bodyLen = doc?.body?.innerHTML?.trim().length ?? 0;
-        return { src: frame.getAttribute('src'), title, bodyLen };
-      });
-    });
-
-    expect(frameCheck.length).toBeGreaterThan(0);
-    for (const f of frameCheck) {
-      expect(f.bodyLen, `iframe ${f.src} should have non-empty body`).toBeGreaterThan(20);
-      expect(f.title, `iframe ${f.src} should not fall back to homepage`).not.toMatch(/Errl Portal/i);
-    }
-
-    // Search filter works
-    await page.fill('#searchInput', 'Hyperspace');
-    await page.waitForTimeout(300);
-    const filteredCount = await page.locator('#sections-container .section').count();
-    expect(filteredCount).toBeGreaterThan(0);
-    expect(filteredCount).toBeLessThan(10);
+    await expect(page.locator('a[href="/studio/math-lab/"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/studio/shape-madness/"]')).toHaveCount(0);
   });
 
   test('Element Vault (/assets/) filters reusable loaders, Errl UI components, and CSS primitives', async ({ page }) => {
@@ -240,14 +202,6 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
 
     await page.locator('#vaultTabs button[data-cat="CSS UI Primitives"]').click();
     expect(await page.locator('#vaultGrid .vault-card').count()).toBe(24);
-  });
-
-  test('Psychedelic Math Lab (/studio/math-lab/) renders 100 toys', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/studio/math-lab/', { waitUntil: 'networkidle' });
-    await page.waitForSelector('#labList .lab-item', { timeout: 15000 });
-    const count = await page.locator('#labList .lab-item').count();
-    expect(count).toBe(100);
   });
 });
 
@@ -470,6 +424,164 @@ test.describe('Errl Phone controls end-to-end', () => {
     const pixiRes = await page.request.get('/vendor/pixi.min.js');
     expect(pixiRes.ok()).toBe(true);
 
+    expect(errors).toEqual([]);
+  });
+
+  test('Browse Mega-Drawer Account Hub, Forum UI color modes, and signed-in identity sync work', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/about/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toHaveAttribute('data-errl-section', 'about');
+    await expect(page.locator('.errl-home-btn .errl-home-face')).toBeVisible();
+
+    await page.locator('#errl-browse-open').click();
+    const drawer = page.locator('#errl-browse-drawer');
+    await expect(drawer).toBeVisible();
+
+    // Signed-out quick sign-in form toggle & autofill attributes
+    const loginToggle = page.locator('#errl-browse-login-toggle');
+    await expect(loginToggle).toBeVisible();
+    await loginToggle.click();
+    const loginForm = page.locator('#errl-browse-login-form');
+    await expect(loginForm).toBeVisible();
+    await expect(page.locator('#errl-browse-login-id')).toHaveAttribute('autocomplete', 'username');
+    await expect(page.locator('#errl-browse-login-pw')).toHaveAttribute('autocomplete', 'current-password');
+
+    // Site Vibe controls update documentElement attributes matching Forum UiPrefsProvider
+    await page.locator('[data-errl-color-mode="1"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '1');
+    await page.locator('[data-errl-color-mode="2"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '2');
+    await expect(page.locator('#errl-browse-neon-color')).toBeVisible();
+    await page.locator('[data-errl-invert-toggle="1"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-ui-invert', 'true');
+    // Restore defaults
+    await page.locator('[data-errl-invert-toggle="1"]').click();
+    await page.locator('[data-errl-color-mode="0"]').click();
+
+    // Mock live Forum /api/auth/me and /api/public/pulse on ?pulse=1
+    await page.route('https://forum.errl.wtf/api/auth/me', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: {
+            id: 'u-1',
+            username: 'DripGoblin',
+            role: 'drip_nomad',
+            avatarUrl: null,
+            uiColorMode: 0,
+            uiBorderColor: '#ff34f5',
+            uiInvertColors: false,
+            usernameColorIndex: 1,
+            profileMoodText: 'Drippy',
+            profileMoodEmoji: '💧',
+            unreadNotifications: 3,
+          },
+        }),
+      }),
+    );
+    await page.route('https://forum.errl.wtf/api/public/pulse', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          stats: { members: 42 },
+          latest: [
+            { section: 'Art', title: 'Neon Drip Study', author: 'extrepa', createdAt: Date.now(), url: '/art/1' },
+          ],
+          upcomingEvents: [
+            { id: 'ev-1', title: 'Errl Listening Night', startsAt: Date.now() + 86400000, attendeeCount: 9, url: '/events/ev-1' },
+          ],
+        }),
+      }),
+    );
+
+    await page.goto('/about/?pulse=1', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#errl-forum-user-pill')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('#errl-forum-user-pill')).toContainText('@DripGoblin');
+    await expect(page.locator('#errl-forum-user-pill .errl-user-pill__badge')).toHaveText('3');
+
+    await page.locator('#errl-forum-user-pill').click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText('@DripGoblin');
+    await expect(drawer).toContainText('Drip Nomad');
+    await expect(drawer).toContainText('Drippy');
+    await expect(drawer).toContainText('Neon Drip Study');
+    await expect(drawer).toContainText('Errl Listening Night');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Errl Phone Profile Strip expands, syncs cloud state, and keeps WebGL dormant', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    let savedPayload: unknown = null;
+
+    await page.route('https://forum.errl.wtf/api/auth/me', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: {
+            id: 'u-1',
+            username: 'DripGoblin',
+            role: 'admin',
+            avatarUrl: null,
+            uiColorMode: 0,
+            uiBorderColor: '#34e1ff',
+            uiInvertColors: false,
+            usernameColorIndex: 0,
+            profileMoodText: 'Cosmic',
+            profileMoodEmoji: '🌌',
+            unreadNotifications: 2,
+          },
+        }),
+      }),
+    );
+    await page.route('https://forum.errl.wtf/api/account/portal-state', async (route) => {
+      if (route.request().method() === 'POST') {
+        savedPayload = route.request().postDataJSON();
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, updatedAt: Date.now() }),
+        });
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, settings: null, rbScores: null }),
+        });
+      }
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?dev=1&pulse=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-layout-ready'), { timeout: 15000 });
+
+    const panel = page.locator('#errlPanel');
+    if (await panel.evaluate((el) => el.classList.contains('minimized'))) {
+      await panel.click();
+      await page.waitForTimeout(300);
+    }
+
+    const profileToggle = page.locator('#phoneProfileToggle');
+    await expect(profileToggle).toBeVisible({ timeout: 8000 });
+    await expect(profileToggle).toContainText('@DripGoblin');
+
+    await profileToggle.click();
+    await expect(page.locator('#phoneProfileTray')).toBeVisible();
+    await page.locator('#phoneSyncPush').click();
+    await expect(page.locator('#phoneProfileStatus')).toContainText('Synced to Errl Cloud');
+    expect(savedPayload).not.toBeNull();
+
+    // WebGL remains strictly dormant on landing load
+    const glLoaded = await page.evaluate(() => Boolean((window as unknown as { errlGLLoaded?: boolean }).errlGLLoaded));
+    expect(glLoaded).toBe(false);
     expect(errors).toEqual([]);
   });
 });

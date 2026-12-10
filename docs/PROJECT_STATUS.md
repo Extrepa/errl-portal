@@ -1,6 +1,6 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-10  
 **Purpose:** Single entry point for what is live, what is in progress, and what is legacy.
 
 ---
@@ -18,9 +18,7 @@
 | `/forum/` | Live launchpad linking to `https://forum.errl.wtf/` (feed, events, music, art) | `src/apps/static/pages/forum/` |
 | `/gallery/` | Gallery grid + collections | `src/apps/gallery/`, `src/apps/static/pages/gallery/` |
 | `/about/` | About page + Lenis scroll | `src/apps/static/pages/about/` |
-| `/studio/` | Studio hub split into **Interactive Tools & Toys** (LimeWire, Math Lab, Shape Madness, Pin/Face/Color Customizers) and **Site Elements & Lab Vault** | `src/apps/static/pages/studio/` |
-| `/studio/shape-madness/` | Curated interactive shader labs, audio-reactive visuals, and generative studies (32 tiles) | `src/apps/static/pages/studio/shape-madness/` |
-| `/studio/math-lab/` | Psychedelic Math Lab — 100 interactive generative math toys | `src/apps/static/pages/studio/math-lab/` |
+| `/studio/` | Studio hub split into **Interactive Tools & Toys** (SVG Color Customizer, LimeWire Simulator, Pin/Face Designers) and **Site Elements & Lab Vault** | `src/apps/static/pages/studio/` |
 | `/assets/` | **Element Vault** — reusable site elements (loaders, Head Coin v4, Errl UI components, 24 CSS UI primitives) | `src/apps/static/pages/assets/` |
 | `/design/` (and `/designer` → `/studio/`) | Studio tool handoff page (legacy designer app frozen in `src/apps/designer/`) | `src/apps/static/pages/design/` |
 | `/chat` | Placeholder (unlisted from Browse drawer until rebuilt) | `src/apps/chatbot/` |
@@ -42,6 +40,8 @@
 5. **Ecosystem & Seamlessness Upgrade (Dec 6, 2026)** — reconnected all `Forum` links to live `https://forum.errl.wtf/`, removed the "Leave portal?" interstitial modal, added shared `<dialog>` Browse mega-drawer across subpages + SVG Color Customizer, added cross-collection Gallery search & `?album=&item=` deep-linking + Copy link / Discuss on Forum lightbox actions, added `#preset=` shareable links + Forum publish flow in SVG Colorer, moved unused Gallery spikes (`CrtWall`, `GooVitrine`, `PinShelf`) to `archive/cleanup-20261206/`, upgraded warp nav to zero-delay instant transitions, and wired live Forum Pulse + cross-subdomain identity pill.
 
 6. **Errl Phone Hardening, Zen Mode, Nav Physics, WebGL Opt-in & Security (Dec 9, 2026)** — added Zen Mode (`?zen=1`, Heads-up toggle, `?zen=1` link copier, unobtrusive `Zen · Show Nav` exit pill & `Esc`), upgraded DOM & metaball nav physics (elastic pairwise separation + 4-axis phone-panel avoidance + non-blocking `#errl`/`#navOrbit` hit-testing so upper/lower orbit bubbles stay clickable and separated on mobile), rebuilt Phone Undo/Redo settings history (`↶ Undo` / `Redo ↷` across sliders, presets, GL moods, Zen Mode, and Scene controls), made PixiJS WebGL strictly opt-in with every sub-layer hidden by default (fixing default-load blue-bubble/oval/orb leaks and PixiJS v7 Retina filter/viewport alignment), self-hosted PixiJS (`/vendor/pixi.min.js`), and added Cloudflare Pages security headers (`public/_headers` with CSP/HSTS/Permissions-Policy) + `/.well-known/security.txt`.
+
+7. **Unified Errl Account, Forum Visual Cohesion & Public-Ship Cleanup (Dec 10, 2026)** — wired shared cross-subdomain session & UI theme syncing (`errl-session.mjs`, `errl-mood-themes.mjs`), Browse Mega-Drawer Account Hub (inline quick Sign In, mood/role/username color, unread badge, Rainbow/Mono/Neon/Invert vibe controls), Errl Phone Profile Strip + D1 Cloud Sync (`0080_portal_state.sql`, `/api/account/portal-state`) + 1-click Forum Avatar bridge, Forum-matched cosmic backdrops + calm 20–26s `neonChase` borders + chromatic warp ribbons, and archived Psychedelic Math Lab & Shape Madness to `archive/cleanup-20261210/` (with `/studio/` redirects).
 
 ---
 

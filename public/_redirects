@@ -9,10 +9,14 @@
 /studio  /studio/index.html  200
 /studio/  /studio/index.html  200
 
-# Designer app — folded into Studio tools
+# Designer app & archived studio experiments — folded into Studio hub
 /designer  /studio/  302
 /designer/  /studio/  302
 /designer.html  /studio/  302
+/studio/math-lab  /studio/  301
+/studio/math-lab/*  /studio/  301
+/studio/shape-madness  /studio/  301
+/studio/shape-madness/*  /studio/  301
 
 # Portal pages routing - these are static HTML files, no redirect needed
 # They're built at root level (e.g., /about/, /gallery/, /assets/)

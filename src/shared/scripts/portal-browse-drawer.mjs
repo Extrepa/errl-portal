@@ -1,12 +1,26 @@
 /**
- * Shared Browse Mega-Drawer for Errl Portal.
+ * Shared Browse Mega-Drawer & Account Hub for Errl Portal.
  * Built on native modal <dialog> + horizontal scroll-snap swipe-to-dismiss
- * with scroll-driven backdrop fade and cross-browser fallbacks.
+ * with scroll-driven backdrop fade, pinned Errl Account card, inline sign-in,
+ * and Forum-synced UI color mode controls (Rainbow / Mono / Custom Neon / Invert).
  */
+
+import {
+  getCachedSessionSnapshot,
+  getForumLoginUrl,
+  getForumOrigin,
+  loginWithPassword,
+  logout,
+  readStoredUiPrefs,
+  sanitizeForumUrl,
+  updateUiPrefs,
+} from './errl-session.mjs';
+import { getMoodTheme, getRoleMeta, getUsernameColorHex } from './errl-mood-themes.mjs';
 
 const BROWSE_SECTIONS = [
   {
     title: 'Portal Core',
+    themeClass: 'errl-browse-group--core',
     items: [
       { label: 'Portal Home', desc: 'Interactive cosmic landing & Errl Phone', href: '/', tag: 'home' },
       { label: 'Art Gallery', desc: '315 artworks across 8 collections', href: '/gallery/', tag: 'art images collections' },
@@ -16,17 +30,17 @@ const BROWSE_SECTIONS = [
   },
   {
     title: 'Studio Tools & Toys',
+    themeClass: 'errl-browse-group--studio',
     items: [
-      { label: 'SVG Color Customizer', desc: 'Paint Errl, metallic finishes & shareable presets', href: '/studio/svg-colorer/', tag: 'color svg paint customizer' },
+      { label: 'SVG Color Customizer', desc: 'Paint Errl, metallic finishes & Forum avatar sync', href: '/studio/svg-colorer/', tag: 'color svg paint customizer avatar' },
       { label: 'Pin Designer', desc: 'Interactive Errl enamel pin designer', href: '/pin-designer/', tag: 'pin merch design' },
       { label: 'Face Designer', desc: 'Errl face & expression customizer', href: '/pin-designer-face-only/', tag: 'face avatar design' },
-      { label: 'Psychedelic Math Lab', desc: '100 interactive generative math toys', href: '/studio/math-lab/', tag: 'math generative fractal' },
-      { label: 'Shape Madness', desc: '32 shader labs & audio-reactive studies', href: '/studio/shape-madness/', tag: 'shaders audio webgl' },
       { label: 'LimeWire Simulator', desc: 'Retro 2000s P2P nostalgia toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia' },
     ],
   },
   {
     title: 'Vault & Shader Labs',
+    themeClass: 'errl-browse-group--vault',
     items: [
       { label: 'Element & UI Vault', desc: '36 reusable loaders, coins & CSS primitives', href: '/assets/', tag: 'components css ui vault' },
       { label: 'Metaball Shader Lab', desc: 'Isolated 3D goo shader sandbox', href: '/fx/metaball-lab/', tag: 'threejs webgl goo' },
@@ -35,6 +49,7 @@ const BROWSE_SECTIONS = [
   },
   {
     title: 'Community (forum.errl.wtf)',
+    themeClass: 'errl-browse-group--community',
     items: [
       { label: 'Forum Feed', desc: 'Latest posts & activity across the community', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
       { label: 'Explore Sections', desc: 'All 10 forum rooms & categories', href: 'https://forum.errl.wtf/?home=1', external: true, tag: 'forum directory rooms' },
@@ -46,6 +61,14 @@ const BROWSE_SECTIONS = [
   },
 ];
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function normalizePath(href) {
   try {
     const u = new URL(href, window.location.origin);
@@ -53,6 +76,217 @@ function normalizePath(href) {
     return u.pathname.replace(/\/index\.html$/, '/').replace(/\/$/, '') || '/';
   } catch (_) {
     return '';
+  }
+}
+
+function buildVibeControlsHtml(prefs) {
+  const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
+  const borderColor = prefs?.borderColor || '#34e1ff';
+  const invert = Boolean(prefs?.invertColors);
+
+  return `
+    <div class="errl-browse-vibe" aria-label="Theme color mode">
+      <div class="errl-browse-vibe__row">
+        <span class="errl-browse-vibe__label">Site Vibe</span>
+        <div class="errl-browse-vibe__pills" role="group" aria-label="Color mode">
+          <button type="button" class="errl-vibe-pill${mode === 0 ? ' is-active' : ''}" data-errl-color-mode="0" aria-pressed="${mode === 0 ? 'true' : 'false'}">Rainbow</button>
+          <button type="button" class="errl-vibe-pill${mode === 1 ? ' is-active' : ''}" data-errl-color-mode="1" aria-pressed="${mode === 1 ? 'true' : 'false'}">Mono</button>
+          <button type="button" class="errl-vibe-pill${mode === 2 ? ' is-active' : ''}" data-errl-color-mode="2" aria-pressed="${mode === 2 ? 'true' : 'false'}">Neon</button>
+          <input type="color" class="errl-vibe-color" id="errl-browse-neon-color" value="${escapeHtml(borderColor)}" aria-label="Custom neon border color" title="Custom neon accent color"${mode !== 2 ? ' hidden' : ''} />
+          <button type="button" class="errl-vibe-pill${invert ? ' is-active' : ''}" data-errl-invert-toggle="1" aria-pressed="${invert ? 'true' : 'false'}" title="Invert UI colors">Invert</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAccountHub(container, sessionSnapshot) {
+  if (!container) return;
+  const user = sessionSnapshot?.user || null;
+  const prefs = readStoredUiPrefs();
+  const forumOrigin = getForumOrigin();
+
+  if (user && user.username) {
+    const usernameColor = getUsernameColorHex(
+      user.username,
+      user.usernameColorIndex ?? user.preferredUsernameColorIndex ?? null,
+    );
+    const roleMeta = getRoleMeta(user.role);
+    const moodTheme = getMoodTheme(user.profileMoodText || '');
+    const avatarSrc = sanitizeForumUrl(user.avatarUrl, '');
+    const initial = String(user.username).charAt(0).toUpperCase() || 'E';
+    const unread = Number(user.unreadNotifications || 0);
+    const moodLine =
+      user.profileMoodText || user.profileMoodEmoji
+        ? `<span class="errl-browse-account__mood" style="--account-mood-accent:${escapeHtml(moodTheme.accent)}">${escapeHtml(user.profileMoodEmoji || '✨')} ${escapeHtml(user.profileMoodText || '')}</span>`
+        : user.profileHeadline
+          ? `<span class="errl-browse-account__mood">${escapeHtml(user.profileHeadline)}</span>`
+          : '';
+
+    const profileHref = `${forumOrigin}/profile/${encodeURIComponent(user.username)}`;
+    const editAvatarHref = `${forumOrigin}/account?tab=profile&subtab=avatar`;
+    const alertsHref = `${forumOrigin}/feed`;
+
+    container.innerHTML = `
+      <section class="errl-browse-account" aria-label="Signed-in Errl account"
+        style="--account-username-color:${escapeHtml(usernameColor)};--account-role-color:${escapeHtml(roleMeta.color)};--account-mood-gradient:${escapeHtml(moodTheme.gradient)};">
+        <div class="errl-browse-account__top">
+          <span class="errl-browse-account__avatar-ring">
+            ${
+              avatarSrc
+                ? `<img class="errl-browse-account__avatar" src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(user.username)} avatar" width="36" height="36" />`
+                : `<span class="errl-browse-account__avatar-fallback" aria-hidden="true">${escapeHtml(initial)}</span>`
+            }
+          </span>
+          <div class="errl-browse-account__meta">
+            <div class="errl-browse-account__name-row">
+              <a class="errl-browse-account__handle" href="${escapeHtml(profileHref)}">@${escapeHtml(user.username)}</a>
+              <span class="errl-browse-account__role">${escapeHtml(roleMeta.label)}</span>
+            </div>
+            ${moodLine}
+          </div>
+        </div>
+        <div class="errl-browse-account__actions">
+          <a class="errl-account-chip errl-account-chip--primary" href="${escapeHtml(profileHref)}">Profile ↗</a>
+          <a class="errl-account-chip" href="${escapeHtml(alertsHref)}">Alerts${unread > 0 ? ` <span class="errl-account-chip__badge">${unread > 99 ? '99+' : unread}</span>` : ''}</a>
+          <a class="errl-account-chip" href="${escapeHtml(editAvatarHref)}">Avatar ↗</a>
+          <button type="button" class="errl-account-chip" id="errl-browse-signout">Sign out</button>
+        </div>
+        ${buildVibeControlsHtml(prefs)}
+      </section>
+    `;
+
+    const signoutBtn = container.querySelector('#errl-browse-signout');
+    if (signoutBtn) {
+      signoutBtn.addEventListener('click', async () => {
+        signoutBtn.disabled = true;
+        signoutBtn.textContent = 'Signing out…';
+        await logout();
+      });
+    }
+  } else {
+    const loginUrl = getForumLoginUrl('login');
+    const signupUrl = getForumLoginUrl('signup');
+
+    container.innerHTML = `
+      <section class="errl-browse-account" aria-label="Errl account sign in">
+        <p class="errl-browse-account__kicker">
+          <strong>Errl Account</strong> · One login for Portal + Forum — sync presets, avatars &amp; vibe.
+        </p>
+        <div class="errl-browse-account__actions">
+          <button type="button" class="errl-account-chip errl-account-chip--primary" id="errl-browse-login-toggle" aria-expanded="false" aria-controls="errl-browse-login-form">Sign In</button>
+          <a class="errl-account-chip" href="${escapeHtml(signupUrl)}">Create Account ↗</a>
+        </div>
+        <form class="errl-browse-login-form" id="errl-browse-login-form" hidden>
+          <div class="errl-browse-login-field">
+            <label for="errl-browse-login-id">Username or email</label>
+            <input
+              id="errl-browse-login-id"
+              name="username"
+              type="text"
+              autocomplete="username"
+              spellcheck="false"
+              autocorrect="off"
+              autocapitalize="none"
+              enterkeyhint="next"
+              placeholder="e.g. DripGoblin"
+              required
+            />
+          </div>
+          <div class="errl-browse-login-field">
+            <label for="errl-browse-login-pw">Password</label>
+            <div class="errl-browse-login-input-row">
+              <input
+                id="errl-browse-login-pw"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                enterkeyhint="done"
+                required
+              />
+              <button type="button" class="errl-browse-login-toggle-pw" id="errl-browse-pw-show" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <p class="errl-browse-login-status" id="errl-browse-login-status" role="alert" hidden></p>
+          <div class="errl-browse-account__actions">
+            <button type="submit" class="errl-account-chip errl-account-chip--primary" id="errl-browse-login-submit">Sign In</button>
+            <a class="errl-account-chip" href="${escapeHtml(loginUrl)}">Full Forum Login ↗</a>
+          </div>
+        </form>
+        ${buildVibeControlsHtml(prefs)}
+      </section>
+    `;
+
+    const toggleBtn = container.querySelector('#errl-browse-login-toggle');
+    const form = container.querySelector('#errl-browse-login-form');
+    const idInput = container.querySelector('#errl-browse-login-id');
+    const pwInput = container.querySelector('#errl-browse-login-pw');
+    const pwToggle = container.querySelector('#errl-browse-pw-show');
+    const statusEl = container.querySelector('#errl-browse-login-status');
+    const submitBtn = container.querySelector('#errl-browse-login-submit');
+
+    if (toggleBtn && form) {
+      toggleBtn.addEventListener('click', () => {
+        const nextOpen = form.hidden;
+        form.hidden = !nextOpen;
+        toggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        if (nextOpen) idInput?.focus();
+      });
+    }
+
+    if (pwToggle && pwInput) {
+      pwToggle.addEventListener('click', () => {
+        const showing = pwInput.type === 'text';
+        pwInput.type = showing ? 'password' : 'text';
+        pwToggle.textContent = showing ? 'Show' : 'Hide';
+        pwToggle.setAttribute('aria-pressed', showing ? 'false' : 'true');
+      });
+    }
+
+    if (form && idInput && pwInput && submitBtn) {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (statusEl) {
+          statusEl.hidden = true;
+          statusEl.textContent = '';
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Signing in…';
+        const result = await loginWithPassword(idInput.value, pwInput.value);
+        if (!result.ok) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Sign In';
+          if (statusEl) {
+            statusEl.textContent = result.error || 'Invalid credentials.';
+            statusEl.hidden = false;
+          }
+        }
+      });
+    }
+  }
+
+  // Wire vibe mode pills & color picker
+  container.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
+      const current = readStoredUiPrefs();
+      updateUiPrefs({ colorMode: nextMode, borderColor: current.borderColor });
+    });
+  });
+
+  const colorInput = container.querySelector('#errl-browse-neon-color');
+  if (colorInput) {
+    colorInput.addEventListener('input', () => {
+      updateUiPrefs({ colorMode: 2, borderColor: colorInput.value });
+    });
+  }
+
+  const invertBtn = container.querySelector('[data-errl-invert-toggle="1"]');
+  if (invertBtn) {
+    invertBtn.addEventListener('click', () => {
+      const current = readStoredUiPrefs();
+      updateUiPrefs({ invertColors: !current.invertColors });
+    });
   }
 }
 
@@ -78,7 +312,7 @@ function buildDrawerMarkup(currentPath) {
       .join('');
 
     return `
-      <section class="errl-browse-group" data-browse-group="1">
+      <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1">
         <h3 class="errl-browse-group__title">${section.title}</h3>
         <ul class="errl-browse-list">${itemsHtml}</ul>
       </section>
@@ -95,6 +329,7 @@ function buildDrawerMarkup(currentPath) {
           </div>
           <button type="button" class="errl-browse-drawer__close" id="errl-browse-close" aria-label="Close browse menu" autofocus>✕</button>
         </div>
+        <div class="errl-browse-account-wrap" id="errl-browse-account-wrap"></div>
         <div class="errl-browse-drawer__search-wrap">
           <input
             type="search"
@@ -144,7 +379,17 @@ export function mountBrowseDrawer() {
   const closeBtn = drawer.querySelector('#errl-browse-close');
   const filterInput = drawer.querySelector('#errl-browse-filter');
   const emptyEl = drawer.querySelector('#errl-browse-empty');
+  const accountWrap = drawer.querySelector('#errl-browse-account-wrap');
   if (!scroller || !sheet || !closeBtn) return;
+
+  // Render Account Hub initially & re-render on live session / UI pref changes
+  renderAccountHub(accountWrap, getCachedSessionSnapshot());
+  window.addEventListener('errl:session-changed', (ev) => {
+    renderAccountHub(accountWrap, ev.detail || getCachedSessionSnapshot());
+  });
+  window.addEventListener('errl:ui-prefs-changed', () => {
+    renderAccountHub(accountWrap, getCachedSessionSnapshot());
+  });
 
   const supportsScrollTimeline =
     typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline: scroll()');
@@ -219,6 +464,10 @@ export function mountBrowseDrawer() {
 
   openBtn.addEventListener('click', openDrawer);
   closeBtn.addEventListener('click', closeDrawer);
+
+  try {
+    window.errlOpenBrowseDrawer = openDrawer;
+  } catch (_) {}
 
   drawer.addEventListener('click', (event) => {
     if (!sheet.contains(event.target)) {

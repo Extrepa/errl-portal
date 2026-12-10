@@ -77,21 +77,6 @@ const portalPagesRewritePlugin = () => ({
   },
 });
 
-const copyShapeMadnessContentPlugin = () => ({
-  name: 'shape-madness-content-copy',
-  apply: 'build',
-  closeBundle() {
-    const sourceDir = resolve(process.cwd(), 'src/apps/static/pages/studio/shape-madness/content');
-    if (!existsSync(sourceDir)) return;
-
-    // Copy to new root-level location: dist/studio/shape-madness/content
-    const destDir = resolve(process.cwd(), 'dist/studio/shape-madness/content');
-    rmSync(destDir, { recursive: true, force: true });
-    mkdirSync(destDir, { recursive: true });
-    cpSync(sourceDir, destDir, { recursive: true });
-  },
-});
-
 const copyElementVaultContentPlugin = () => ({
   name: 'element-vault-content-copy',
   apply: 'build',
@@ -402,7 +387,6 @@ export default defineConfig(({ command }) => ({
     react(),
     legacyGalleryAssetsPlugin(),
     portalPagesRewritePlugin(), 
-    copyShapeMadnessContentPlugin(),
     copySharedAssetsPlugin(), 
     copyGalleryManifestPlugin(),
     copySharedStylesPlugin(), 
@@ -459,8 +443,6 @@ export default defineConfig(({ command }) => ({
         'assets/errl-shatter-loader/index': resolve(process.cwd(), 'src/apps/static/pages/assets/errl-shatter-loader/index.html'),
         'design/index': resolve(process.cwd(), 'src/apps/static/pages/design/index.html'),
         'studio/index': resolve(process.cwd(), 'src/apps/static/pages/studio/index.html'),
-        'studio/shape-madness/index': resolve(process.cwd(), 'src/apps/static/pages/studio/shape-madness/index.html'),
-        'studio/math-lab/index': resolve(process.cwd(), 'src/apps/static/pages/studio/math-lab/index.html'),
         'studio/pin-widget/ErrlPin.Widget/designer': resolve(process.cwd(), 'src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html'),
         'studio/svg-colorer/index': resolve(process.cwd(), 'src/apps/static/pages/studio/svg-colorer/index.html'),
         'studio/limewire-simulator/index': resolve(process.cwd(), 'src/apps/static/pages/studio/limewire-simulator/index.html'),
