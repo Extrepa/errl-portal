@@ -18,10 +18,15 @@ import {
   uploadForumAvatar,
 } from '../../../shared/scripts/errl-session.mjs';
 import { getMoodTheme, getRoleMeta, getUsernameColorHex } from '../../../shared/scripts/errl-mood-themes.mjs';
+import {
+  extractFaceFromFullSvg,
+  getFullHomeErrlSvg,
+  mergeFaceIntoFullSvg,
+  saveHomeErrlSvg,
+} from '../../../shared/scripts/errl-design-sync.mjs';
 
 const SETTINGS_KEY = 'errl_portal_settings_v1';
 const RB_SCORES_KEY = 'errl_rb_score_state_v3';
-const CUSTOM_SVG_KEY = 'errlCustomizedSvg';
 
 let trayOpen = false;
 let syncMessage = '';
@@ -41,34 +46,6 @@ function safeReadJsonStorage(key) {
   } catch (_) {
     return null;
   }
-}
-
-function injectSvgOntoHome(svgText) {
-  if (!svgText || !svgText.includes('<svg')) return false;
-  const errlImg = document.getElementById('errlCenter');
-  if (!errlImg) return false;
-  try {
-    const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
-    errlImg.src = dataUrl;
-    window.localStorage.setItem(CUSTOM_SVG_KEY, svgText);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-function getCurrentHomeSvgString() {
-  try {
-    const saved = window.localStorage.getItem(CUSTOM_SVG_KEY);
-    if (saved && saved.includes('<svg')) return saved;
-  } catch (_) {}
-  const inlineSvg = document.getElementById('errlInlineSVG');
-  if (inlineSvg) {
-    try {
-      return new XMLSerializer().serializeToString(inlineSvg);
-    } catch (_) {}
-  }
-  return null;
 }
 
 function renderPhoneProfileStrip(container, sessionSnapshot) {
@@ -132,8 +109,8 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
         <div class="phone-profile__actions">
           <button type="button" class="phone-profile__chip phone-profile__chip--primary" id="phoneSyncPush" title="Save Phone presets &amp; Rising Bubbles scores to your Errl account">Sync Up</button>
           <button type="button" class="phone-profile__chip" id="phoneSyncPull" title="Restore saved Phone presets &amp; scores from your Errl account">Pull Cloud</button>
-          <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Load your Forum Errl avatar onto the Portal home">Wear Avatar</button>
-          <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Upload your current custom home Errl as your Forum avatar">Set Forum Avatar</button>
+          <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Apply your Forum avatar face onto your full Home Errl">Wear Forum Face</button>
+          <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Extract your Home Errl's face and set it as your Forum avatar">Set Forum Avatar</button>
         </div>
         ${vibeRowHtml}
         <p class="phone-profile__status" id="phoneProfileStatus" role="status"${syncMessage ? '' : ' hidden'}>${escapeHtml(syncMessage)}</p>
@@ -191,19 +168,29 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
 
     container.querySelector('#phoneWearAvatar')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
-      if (!avatarSrc) {
+      if (!avatarSrc && !user.avatarState) {
         setStatus('No custom Forum avatar set yet.');
         return;
       }
       btn.disabled = true;
-      setStatus('Loading Forum avatar…');
+      setStatus('Merging Forum avatar face onto Home Errl…');
       try {
-        const resp = await fetch(avatarSrc);
-        const svgText = await resp.text();
-        if (injectSvgOntoHome(svgText)) {
-          setStatus('Wearing your Forum Errl ✓');
+        const [baseFullSvg, avatarSvg] = await Promise.all([
+          getFullHomeErrlSvg(),
+          avatarSrc ? fetch(avatarSrc).then((r) => (r.ok ? r.text() : null)).catch(() => null) : Promise.resolve(null),
+        ]);
+        if (!baseFullSvg) {
+          setStatus('Base Errl SVG unavailable.');
+          return;
+        }
+        const merged = mergeFaceIntoFullSvg(baseFullSvg, {
+          avatarSvg,
+          avatarState: user.avatarState || null,
+        });
+        if (merged && saveHomeErrlSvg(merged.svg)) {
+          setStatus('Wearing your Forum avatar face on Home Errl ✓');
         } else {
-          setStatus('Avatar could not be applied.');
+          setStatus('Could not extract face layers from Forum avatar.');
         }
       } catch (_) {
         setStatus('Could not fetch Forum avatar SVG.');
@@ -214,16 +201,26 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
 
     container.querySelector('#phoneSaveAvatar')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
-      const svg = getCurrentHomeSvgString();
-      if (!svg) {
-        setStatus('No Errl SVG available to upload.');
-        return;
-      }
       btn.disabled = true;
-      setStatus('Uploading Forum avatar…');
-      const res = await uploadForumAvatar({ svg, state: { source: 'errl-phone' } });
-      btn.disabled = false;
-      setStatus(res.ok ? 'Forum avatar updated ✓' : (res.error || 'Upload failed.'));
+      setStatus('Extracting face & uploading Forum avatar…');
+      try {
+        const fullSvg = await getFullHomeErrlSvg();
+        if (!fullSvg) {
+          setStatus('No Errl SVG available to upload.');
+          return;
+        }
+        const extracted = extractFaceFromFullSvg(fullSvg, { source: 'errl-phone' });
+        if (!extracted) {
+          setStatus('Could not extract face from Home Errl.');
+          return;
+        }
+        const res = await uploadForumAvatar({ svg: extracted.svg, state: extracted.avatarState });
+        setStatus(res.ok ? 'Forum avatar updated from Home Errl face ✓' : (res.error || 'Upload failed.'));
+      } catch (_) {
+        setStatus('Upload failed.');
+      } finally {
+        btn.disabled = false;
+      }
     });
   } else {
     const signupUrl = getForumLoginUrl('signup');

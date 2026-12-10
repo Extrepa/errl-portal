@@ -150,7 +150,7 @@
       <button data-tab="errl" class="tab tab-icon" title="Errl: body scale, classic goo, and WebGL goo on the character" aria-label="Errl tab: character size and goo effects" role="tab" type="button"><span class="label">Errl</span></button>
       <button data-tab="pin" class="tab tab-icon" title="Pin: home SVG editor and inject tools" aria-label="Pin tab: widget and inject to home" role="tab" type="button"><span class="label">Pin</span></button>
       <button data-tab="nav" class="tab tab-icon" title="Navigation: orbiting menu bubbles, skins, and WebGL orbs" aria-label="Navigation tab: menu ring and skins" role="tab" type="button"><span class="label">Nav</span></button>
-      <button data-tab="scene" class="tab tab-icon" title="Scene: DOM vs 3D orbit nav, presets, and orbit physics" aria-label="Scene tab: cinematic nav and orbit controls" role="tab" type="button"><span class="label">Scene</span></button>
+      <button data-tab="scene" class="tab tab-icon" title="Scene: presets, intro preview, and scroll orbit" aria-label="Scene tab: presets, intro preview, and scroll orbit" role="tab" type="button"><span class="label">Scene</span></button>
       <button data-tab="rb" class="tab tab-icon" title="Rising Bubbles: 3D bubble field on the foreground canvas" aria-label="Rising Bubbles tab: 3D bubble layer" role="tab" type="button"><span class="label">RB</span></button>
       <button data-tab="glb" class="tab tab-icon" title="GL Particles: GPU background particles behind the scene" aria-label="GL Bubbles / GL Particles: background WebGL layer behind the scene" role="tab" type="button"><span class="label">GL</span></button>
       <button data-tab="bg" class="tab tab-icon" title="Background: stars, shimmer, vignette, and custom base underlay" aria-label="Background tab: scene backdrop and overlay" role="tab" type="button"><span class="label">BG</span></button>
@@ -180,7 +180,7 @@
       </div>
       <div class="sliderRow">
         <label for="vignetteToggle" title="Enable vignette frame effect (mounts Errl background)">Vignette</label>
-        <input type="checkbox" id="vignetteToggle" title="Toggle vignette frame">
+        <input type="checkbox" id="vignetteToggle" checked title="Toggle vignette frame">
       </div>
       <div class="sectionDivider"></div>
       <div class="sectionLabel" title="WebGL overlay layer controls">GL overlay</div>
@@ -189,7 +189,7 @@
       </div>
       <div class="sliderRow">
         <label for="glOverlayAlpha" title="Overlay opacity">Alpha</label>
-        <input type="range" min="0" max="1" step="0.01" value="0.28" id="glOverlayAlpha" title="Overlay opacity">
+        <input type="range" min="0" max="1" step="0.01" value="0.18" id="glOverlayAlpha" title="Overlay opacity">
       </div>
       <div class="sliderRow">
         <label for="glOverlayDX" title="Horizontal wave strength">DX</label>
@@ -244,6 +244,14 @@
     <div class="panel-section" data-tab="rb">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Rising Bubbles</strong> &mdash; 3D field on the <code class="panel-tab-intro__code">#riseBubbles</code> canvas. Not the same as GL Particles. Start here, then Advanced below.</p>
       <div class="sectionLabel" title="3D iridescent bubbles rendered on the #riseBubbles canvas behind the scene">Rising Bubbles (Basic)</div>
+      <div class="sliderRow">
+        <label for="rbInteractionMode" title="Choose how pointer clicks and drags interact with rising bubbles">Interaction</label>
+        <select id="rbInteractionMode" style="flex:1" title="Rising Bubbles pointer interaction mode">
+          <option value="ambient" selected>Ambient (Default)</option>
+          <option value="classic">Drag &amp; Fling</option>
+          <option value="pop">Pop (Click / Tap)</option>
+        </select>
+      </div>
       <div class="sliderRow" style="opacity:.82; font-size:9px; line-height:1.35;">
         <span id="rbModeLegend" class="rb-mode-legend">Ambient drift &mdash; bubbles rise gently and respond to pointer attraction or tap ripples below.</span>
       </div>
@@ -261,7 +269,7 @@
       </div>
       <div class="sliderRow">
         <label for="rbAlpha" title="Overall opacity of the bubble layer">Alpha</label>
-        <input type="range" min="0" max="1" step="0.01" value="0.87" id="rbAlpha" title="Bubble opacity">
+        <input type="range" min="0" max="1" step="0.01" value="0.52" id="rbAlpha" title="Bubble opacity">
       </div>
       <div class="sectionDivider"></div>
       <div class="sliderRow"><label for="rbAttract" title="Pointer attracts bubbles (subtle drift toward cursor)">Attract</label><input type="checkbox" id="rbAttract" title="Toggle attraction to pointer"> <label for="rbAttractIntensity" title="Strength of attraction force">Intensity</label><input type="range" min="0" max="2" step="0.1" value="0.4" id="rbAttractIntensity" title="Attract intensity"></div>
@@ -273,8 +281,8 @@
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.3;">
         <span title="Advanced controls change motion style and spawn sizing.">Motion + spawn shaping. Use small changes—some controls amplify each other.</span>
       </div>
-      <div class="sliderRow"><label for="rbWobble" title="Side-to-side motion amplitude (adds lateral drift/oscillation)">Wobble</label><input id="rbWobble" type="range" min="0" max="2" step="0.01" value="0.72"/></div>
-      <div class="sliderRow"><label for="rbFreq" title="Oscillation rate for wobble (higher = faster wobble)">Frequency</label><input id="rbFreq" type="range" min="0" max="2" step="0.01" value="0.95"/></div>
+      <div class="sliderRow"><label for="rbWobble" title="Side-to-side motion amplitude (adds lateral drift/oscillation)">Wobble</label><input id="rbWobble" type="range" min="0" max="2" step="0.01" value="0.28"/></div>
+      <div class="sliderRow"><label for="rbFreq" title="Oscillation rate for wobble (higher = faster wobble)">Frequency</label><input id="rbFreq" type="range" min="0" max="2" step="0.01" value="0.42"/></div>
       <div class="sliderRow"><label for="rbMin" title="Smallest bubble size">Min size</label><input id="rbMin" type="number" min="6" max="256" step="1" value="14" title="Smallest bubble size in pixels"/> <label for="rbMax" title="Largest bubble size">Max</label><input id="rbMax" type="number" min="6" max="256" step="1" value="36" title="Largest bubble size in pixels"/></div>
       <div class="sliderRow"><label for="rbJumboPct" title="Probability (0-60%) that a bubble spawns as a larger 'jumbo' bubble. Higher = more big bubbles.">Jumbo Percent</label><input id="rbJumboPct" type="range" min="0" max="0.6" step="0.01" value="0.33" title="Probability (0-60%) that a bubble spawns as a larger 'jumbo' bubble. Higher = more big bubbles."/></div>
       <div class="sliderRow"><label for="rbJumboScale" title="Size multiplier for jumbo bubbles. 1.0 = same as max, 2.5 = 2.5x larger than max size.">Jumbo Scale</label><input id="rbJumboScale" type="range" min="1.0" max="2.5" step="0.05" value="1.95" title="Size multiplier for jumbo bubbles. 1.0 = same as max, 2.5 = 2.5x larger than max size."/></div>
@@ -385,14 +393,7 @@
     </div>
 
     <div class="panel-section" data-tab="nav">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Nav</strong> &mdash; classic DOM orbit, radius, size, GL orbs, and bubble skins (the landing default). Switch to experimental Metaball nav in the Scene tab or via <code>?scene3d=1</code>.</p>
-      <div id="navMetaballNotice" class="nav-metaball-notice" hidden>
-        <p class="nav-metaball-notice__title">Metaball navigation active</p>
-        <p class="nav-metaball-notice__copy">Orbit, GL orbs, and skins apply to <strong>DOM bubbles only</strong>. They are disabled while metaball nav is active.</p>
-        <p class="nav-metaball-notice__actions">
-          <button type="button" id="navMetaballOpenLab" class="mini-reset">Open metaball lab</button>
-        </p>
-      </div>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Nav</strong> &mdash; classic DOM orbit, radius, size, GL orbs, and bubble skins.</p>
       <div id="navDomControls">
       <div class="sectionLabel" title="Floating menu bubbles around Errl">Nav Bubbles (DOM)</div>
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.3;">
@@ -400,11 +401,11 @@
       </div>
 <div class="sliderRow">
         <label for="navOrbitSpeed" title="How fast bubbles orbit around Errl">Orbit</label>
-<input type="range" min="0" max="2" step="0.01" value="0.82" id="navOrbitSpeed" title="Orbit speed">
+<input type="range" min="0" max="2" step="0.01" value="0.55" id="navOrbitSpeed" title="Orbit speed">
       </div>
       <div class="sliderRow">
         <label for="navRadius" title="Distance of bubbles from Errl">Radius</label>
-        <input type="range" min="0.6" max="1.6" step="0.01" value="1.12" id="navRadius" title="Orbit radius">
+        <input type="range" min="0.6" max="1.6" step="0.01" value="1.05" id="navRadius" title="Orbit radius">
       </div>
       <div class="sliderRow">
         <label for="navOrbSize" title="Overall size of nav bubbles">Size</label>
@@ -448,45 +449,24 @@
     </div>
 
     <div class="panel-section" data-tab="scene">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; experimental Metaball nav, cinematic intro preview, presets, and orbit physics tucked behind the Errl Phone. Double-tap <strong>Errl</strong> on mobile (hold on desktop) to unlock.</p>
-      <div class="sectionLabel" title="How navigation is rendered">Nav render mode</div>
-      <div id="sceneNavModeRow" class="sliderRow" style="flex-wrap:wrap; gap:8px;">
-        <button type="button" id="sceneNavModeDom" class="mini-reset" aria-pressed="true">DOM bubbles</button>
-        <button type="button" id="sceneNavModeMetaball" class="mini-reset" aria-pressed="false">Metaball SDF</button>
-        <button type="button" id="sceneOpenMetaballLab" class="mini-reset" style="margin-left:auto">Metaball lab</button>
-      </div>
-      <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35;">
-        <span>Classic DOM bubbles are the default. Switch to <strong>Metaball SDF</strong> (or add <code>?scene3d=1</code>) to try the newer goo nav. Nav tab controls disable while metaball is active.</span>
-      </div>
-      <div class="sectionDivider"></div>
-      <div class="sectionLabel" title="One-click cinematic bundles">Scene presets</div>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; presets, intro preview, and scroll-driven orbit physics. Atmospheric is the shipped default.</p>
+      <div class="sectionLabel" title="One-click scene bundles">Scene presets</div>
       <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
-        <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="Classic DOM nav + ambient RB">Portal</button>
-        <button type="button" id="scenePresetMetaball" class="mini-reset" data-scene-preset="metaball" title="Metaball goo nav + glow">Metaball</button>
-        <button type="button" id="scenePresetAtmospheric" class="mini-reset" data-scene-preset="atmospheric" title="Slow drift + vignette">Atmospheric</button>
+        <button type="button" id="scenePresetAtmospheric" class="mini-reset active" data-scene-preset="atmospheric" title="Default: slow drift, deep vignette, calm orbit">Atmospheric (Default)</button>
+        <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="Brighter bubbles and livelier orbit">Portal Classic</button>
       </div>
       <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
-        <span id="scenePresetStatus">No scene preset applied yet.</span>
+        <span id="scenePresetStatus">Default: Atmospheric.</span>
       </div>
       <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
         <button type="button" id="scenePreviewIntro" class="mini-reset" title="Preview the cinematic Arrival / ENTER overlay">Preview intro</button>
-        <button type="button" id="sceneCopyLink" class="mini-reset" title="Copy URL with current scene mode and preset">Copy scene link</button>
+        <button type="button" id="sceneCopyLink" class="mini-reset" title="Copy URL with current scene preset">Copy scene link</button>
       </div>
       <div class="sectionDivider"></div>
-      <div class="sectionLabel" title="Ray-marched metaball shader">Metaball shader</div>
-      <div class="sliderRow"><label for="sceneMetaballGlow" title="Surface glow intensity">Glow</label><input type="range" id="sceneMetaballGlow" min="0" max="2" step="0.01" value="1"></div>
-      <div class="sliderRow"><label for="sceneMetaballMergeK" title="Smooth-min merge distance">Merge</label><input type="range" id="sceneMetaballMergeK" min="0.05" max="0.8" step="0.01" value="0.35"></div>
-      <div class="sliderRow"><label for="sceneMetaballPointerPull" title="Pointer magnetic pull on SDF">Pointer pull</label><input type="range" id="sceneMetaballPointerPull" min="0" max="0.5" step="0.01" value="0.15"></div>
-      <div class="sliderRow"><label for="sceneMetaballSteps" title="Ray march steps (quality)">March steps</label><input type="range" id="sceneMetaballSteps" min="16" max="96" step="1" value="48"></div>
-      <div class="sliderRow"><label for="sceneMetaballBloom" title="Post bloom intensity">Bloom</label><input type="range" id="sceneMetaballBloom" min="0" max="1.2" step="0.01" value="0.4"></div>
-      <div class="sectionDivider"></div>
-      <div class="sectionLabel" title="HTML label positions around metaballs">Nav sculpture</div>
-      <div class="sliderRow"><label for="sceneSculptureSeparation" title="Minimum distance between labels">Separation</label><input type="range" id="sceneSculptureSeparation" min="0.2" max="0.9" step="0.01" value="0.42"></div>
-      <div class="sliderRow"><label for="sceneSculptureMagnetic" title="Pointer attraction radius">Magnetic</label><input type="range" id="sceneSculptureMagnetic" min="0.1" max="0.8" step="0.01" value="0.35"></div>
-      <div class="sliderRow"><label for="sceneSculptureFloat" title="Orbit animation speed multiplier">Float speed</label><input type="range" id="sceneSculptureFloat" min="0.2" max="2.5" step="0.01" value="1"></div>
-      <div class="sliderRow"><label for="sceneSculptureScroll" title="Wheel / touch scroll shifts nav orbit">Scroll pull</label><input type="range" id="sceneSculptureScroll" min="0" max="2" step="0.01" value="1"></div>
+      <div class="sectionLabel" title="Scroll-driven navigation orbit">Scroll orbit</div>
+      <div class="sliderRow"><label for="sceneSculptureScroll" title="Wheel / touch scroll shifts nav orbit">Scroll pull</label><input type="range" id="sceneSculptureScroll" min="0" max="2" step="0.01" value="0.85"></div>
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35;">
-        <span>Scroll or swipe on the landing page (after ENTER) to carousel the nav bubbles around Errl. Disable with <code>?scrollNav=0</code>.</span>
+        <span>Scroll or swipe on the landing page to carousel the nav bubbles around Errl. Disable with <code>?scrollNav=0</code>.</span>
       </div>
     </div>
 
@@ -498,6 +478,7 @@
       </div>
       <div class="sliderRow" style="gap:6px; flex-wrap:wrap; align-items:center;">
         <button type="button" id="zenCopyLinkBtn" class="mini-reset" title="Copy a direct link that opens in Zen Mode (?zen=1)">Copy Zen link</button>
+        <button type="button" id="hudResetAllDefaultsBtn" class="mini-reset" title="Restore every Errl Phone control to the shipped Atmospheric default">Reset All to Atmospheric</button>
         <span id="zenModeStatus" style="opacity:.82; font-size:8px;" aria-live="polite"></span>
       </div>
       <div class="sectionDivider"></div>
@@ -573,11 +554,11 @@
       </div>
       <div class="sliderRow">
         <label for="hueShift" title="Angle shift across the color wheel">Hue</label>
-        <input type="range" min="0" max="360" step="1" value="158" id="hueShift" title="Hue rotation">
+        <input type="range" min="0" max="360" step="1" value="0" id="hueShift" title="Hue rotation">
       </div>
       <div class="sliderRow">
         <label for="hueSat" title="Color richness multiplier">Saturation</label>
-        <input type="range" min="0" max="2" step="0.01" value="0.9" id="hueSat" title="Saturation">
+        <input type="range" min="0" max="2" step="0.01" value="1" id="hueSat" title="Saturation">
       </div>
       <div class="sliderRow">
         <label for="hueInt" title="Mix amount of hue effect">Intensity</label>
@@ -678,6 +659,51 @@
   </aside>
 
   <button type="button" id="errlZenExitBtn" class="errl-zen-exit" aria-label="Exit Zen Mode and show navigation" title="Exit Zen Mode (Esc)" hidden>Zen · Show Nav</button>
+
+  <!-- Always-accessible Comfort & Accessibility quick control (visible even when Errl Phone is hidden) -->
+  <button
+    type="button"
+    id="errlComfortTrigger"
+    class="errl-comfort-trigger"
+    popovertarget="errlComfortPanel"
+    aria-controls="errlComfortPanel"
+    aria-expanded="false"
+    aria-label="Comfort and accessibility settings"
+    title="Comfort &amp; Accessibility (Alt+M toggles reduced motion)"
+  >
+    <span class="errl-comfort-trigger__icon" aria-hidden="true">✦</span>
+    <span class="errl-comfort-trigger__label">Comfort</span>
+  </button>
+
+  <div
+    id="errlComfortPanel"
+    class="errl-comfort-panel"
+    popover="auto"
+    role="region"
+    aria-label="Comfort and accessibility settings"
+  >
+    <div class="errl-comfort-panel__head">
+      <strong class="errl-comfort-panel__title">Comfort &amp; Accessibility</strong>
+      <button type="button" id="errlComfortClose" class="errl-comfort-panel__close" popovertarget="errlComfortPanel" popovertargetaction="hide" aria-label="Close comfort settings">×</button>
+    </div>
+    <p class="errl-comfort-panel__hint">Quickly pause motion or adjust visuals. Shortcut: <kbd>Alt+M</kbd> pauses motion.</p>
+    <div class="errl-comfort-panel__row">
+      <label for="comfortReduce">Pause / Reduce Motion</label>
+      <input type="checkbox" id="comfortReduce" />
+    </div>
+    <div class="errl-comfort-panel__row">
+      <label for="comfortContrast">High Contrast</label>
+      <input type="checkbox" id="comfortContrast" />
+    </div>
+    <div class="errl-comfort-panel__row">
+      <label for="comfortInvert">Invert Colors</label>
+      <input type="checkbox" id="comfortInvert" />
+    </div>
+    <div class="errl-comfort-panel__actions">
+      <button type="button" id="comfortResetDefaults" class="errl-comfort-panel__reset">Reset to Atmospheric Default</button>
+    </div>
+    <p id="comfortLiveStatus" class="errl-comfort-panel__status" role="status" aria-live="polite"></p>
+  </div>
 
   <script>
     // Developer Log Viewer - must be initialized early
@@ -891,7 +917,6 @@
   <script type="module" src="./apps/landing/scripts/webgl.js"></script>
   <script type="module" src="./apps/landing/scene/bridge/scene-controls-init.ts"></script>
   <script type="module" src="./apps/landing/scene/main.tsx"></script>
-  <script type="module" src="./apps/landing/scripts/nav-render-mode-phone.ts"></script>
   <script type="module" src="./apps/landing/scripts/scene-phone-controls.ts"></script>
   <script type="module" src="./apps/landing/scripts/portal-app.js"></script>
   <script type="module" src="./apps/static/app-legacy.js"></script>

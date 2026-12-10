@@ -47,7 +47,7 @@
 
   function isNavBubbleTarget(target) {
     if (!(target instanceof Element)) return false;
-    return !!target.closest('.errl-metaball-link, #navOrbit .bubble, #navOrbitBehind .bubble');
+    return !!target.closest('#navOrbit .bubble, #navOrbitBehind .bubble');
   }
 
   function pointInErrl(clientX, clientY) {

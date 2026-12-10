@@ -3,7 +3,6 @@ import { test, expect, type Page } from '@playwright/test';
 const DESKTOP_ROUTES = [
   '/',
   '/?dev=1',
-  '/?scene3d=1',
   '/forum/',
   '/about/',
   '/gallery/',
@@ -12,7 +11,6 @@ const DESKTOP_ROUTES = [
   '/studio/svg-colorer/',
   '/design/',
   '/chat/',
-  '/fx/metaball-lab/',
   '/fx/hue-examples.html',
   '/assets/',
   '/pin-designer/',
@@ -184,6 +182,7 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
     await expect(page.locator('a[href="/assets/"]').first()).toBeVisible();
     await expect(page.locator('a[href="/studio/math-lab/"]')).toHaveCount(0);
     await expect(page.locator('a[href="/studio/shape-madness/"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/fx/metaball-lab/"]')).toHaveCount(0);
   });
 
   test('Element Vault (/assets/) filters reusable loaders, Errl UI components, and CSS primitives', async ({ page }) => {

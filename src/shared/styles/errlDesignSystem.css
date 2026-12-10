@@ -85,9 +85,23 @@
    (kept free of blocking @view-transition so heavy multi-iframe labs like Shape Madness
    never stall IntersectionObserver or abort with Transition was skipped). */
 
-/* Global Forum-synced UI Color Modes (Mode 0 = Rainbow Neon, Mode 1 = Mono, Mode 2 = Custom Neon) */
+/* Global Forum-synced UI Color Modes + Comfort High Contrast (composed via CSS vars so combinations never collide) */
+html[data-ui-invert='true'],
+html[data-ui-color-mode='1'],
+html[data-errl-contrast='true'] {
+  filter: var(--errl-f-contrast, contrast(1)) var(--errl-f-mono, grayscale(0)) var(--errl-f-invert, invert(0));
+}
+
+html[data-errl-contrast='true'] {
+  --errl-f-contrast: contrast(1.45) saturate(1.2) brightness(1.08);
+}
+
+html[data-ui-color-mode='1'] {
+  --errl-f-mono: grayscale(100%);
+}
+
 html[data-ui-invert='true'] {
-  filter: invert(1) hue-rotate(180deg);
+  --errl-f-invert: invert(1) hue-rotate(180deg);
 }
 
 html[data-ui-invert='true'] img,
@@ -95,10 +109,6 @@ html[data-ui-invert='true'] iframe,
 html[data-ui-invert='true'] video,
 html[data-ui-invert='true'] canvas {
   filter: invert(1) hue-rotate(180deg);
-}
-
-html[data-ui-color-mode='1'] {
-  filter: grayscale(100%);
 }
 
 html[data-ui-color-mode='1'] img {
@@ -201,9 +211,27 @@ html[data-ui-color-mode='2'] .errl-browse-account::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .errl-neon-card::before {
-    animation: none;
+  .errl-neon-card::before,
+  .rainbow-border,
+  .sparkle::before,
+  .neon-glow,
+  .neon-glow-purple,
+  .neon-glow-blue,
+  .fade-effect,
+  .shimmer-effect {
+    animation: none !important;
   }
+}
+
+body.reduced-motion .errl-neon-card::before,
+body.reduced-motion .rainbow-border,
+body.reduced-motion .sparkle::before,
+body.reduced-motion .neon-glow,
+body.reduced-motion .neon-glow-purple,
+body.reduced-motion .neon-glow-blue,
+body.reduced-motion .fade-effect,
+body.reduced-motion .shimmer-effect {
+  animation: none !important;
 }
 
 /* Utility Classes */

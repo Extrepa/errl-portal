@@ -281,8 +281,8 @@ const DEFAULT_LAYER_STATE = { hue: 0, saturation: 1.0, intensity: 1.0, enabled: 
 
     persist() {
       try {
-        const bundle = readBundle() || { version: 1, ui: {}, hue: { layers: {} } };
-        bundle.version = 1;
+        const bundle = readBundle() || { version: 3, ui: {}, hue: { layers: {} } };
+        if (typeof bundle.version !== 'number' || bundle.version < 3) bundle.version = 3;
         bundle.hue = bundle.hue || {};
         bundle.hue.layers = this.layers;
         writeBundle(bundle);
@@ -314,8 +314,8 @@ const DEFAULT_LAYER_STATE = { hue: 0, saturation: 1.0, intensity: 1.0, enabled: 
               }
             }
             // Persist into unified bundle + clear legacy
-            const nextBundle = readBundle() || { version: 1, ui: {}, hue: { layers: {} } };
-            nextBundle.version = 1;
+            const nextBundle = readBundle() || { version: 3, ui: {}, hue: { layers: {} } };
+            if (typeof nextBundle.version !== 'number' || nextBundle.version < 3) nextBundle.version = 3;
             nextBundle.hue = nextBundle.hue || {};
             nextBundle.hue.layers = this.layers;
             writeBundle(nextBundle);

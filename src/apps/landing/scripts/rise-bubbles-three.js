@@ -897,7 +897,32 @@
     window.addEventListener('pointercancel', endInteraction, { passive: true });
 
     const clock = new T.Clock();
+    let staticFrameRendered = false;
+    function isReducedMotionActive() {
+      try {
+        if (document.body && document.body.classList.contains('reduced-motion')) return true;
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      } catch (_) {
+        return false;
+      }
+    }
+    window.addEventListener('errl:a11y-changed', () => {
+      staticFrameRendered = false;
+    });
+    window.addEventListener('resize', () => {
+      staticFrameRendered = false;
+    });
     function animate() {
+      const reduced = isReducedMotionActive();
+      if (reduced) {
+        if (!staticFrameRendered && renderer && scene && camera) {
+          renderer.render(scene, camera);
+          staticFrameRendered = true;
+        }
+        setTimeout(() => requestAnimationFrame(animate), 250);
+        return;
+      }
+      staticFrameRendered = false;
       requestAnimationFrame(animate);
       const elapsedTime = clock.getElapsedTime();
       lastElapsedTime = elapsedTime;

@@ -1,15 +1,15 @@
 {
-  "version": 1,
+  "version": 3,
   "ui": {
     "rbSpeed": "1.03",
-    "rbDensity": "1.46",
+    "rbDensity": "1.2",
     "rbScale": "1",
-    "rbAlpha": "0.87",
-    "rbWobble": "0.98",
-    "rbFreq": "0.95",
+    "rbAlpha": "0.52",
+    "rbWobble": "0.28",
+    "rbFreq": "0.42",
     "rbMin": "14",
     "rbMax": "36",
-    "rbSizeHz": "0.67",
+    "rbSizeHz": "0.42",
     "rbJumboPct": "0.33",
     "rbJumboScale": "1.95",
     "rbAttract": false,
@@ -29,8 +29,8 @@
     "classicGooAutoSpeed": "0.16",
     "classicGooMouseReact": true,
 
-    "navOrbitSpeed": "1",
-    "navRadius": "1.26",
+    "navOrbitSpeed": "0.55",
+    "navRadius": "1.05",
     "navOrbSize": "1.22",
     "navWiggle": "0.57",
     "navFlow": "1.07",
@@ -39,22 +39,23 @@
     "navVisc": "0.26",
     "glOrbsToggle": false,
 
-    "bgSpeed": "0.9",
-    "bgDensity": "1.2",
+    "bgSpeed": "0.72",
+    "bgDensity": "0.95",
     "glAlpha": "0.85",
 
     "shimmerToggle": false,
-    "vignetteToggle": false,
-    "glOverlayAlpha": "0.28",
+    "vignetteToggle": true,
+    "glOverlayAlpha": "0.18",
     "glOverlayDX": "24",
     "glOverlayDY": "18",
 
     "errlSize": "1",
     "errlOutlineThickness": "2.5",
 
+    "hueTarget": "nav",
     "hueEnabled": false,
-    "hueShift": "158",
-    "hueSat": "0.9",
+    "hueShift": "0",
+    "hueSat": "1",
     "hueInt": "1",
     "hueTimeline": "0",
 
@@ -68,27 +69,28 @@
 
     "zenModeToggle": false,
     "glMood": "off",
-    "errlPhoneMobileLarge": false
+    "errlPhoneMobileLarge": false,
+    "portalShowDesignNav": false
   },
   "hue": {
     "layers": {
       "background": { "hue": 0, "saturation": 1, "intensity": 1, "enabled": false },
-      "riseBubbles": { "hue": 0, "saturation": 1.23, "intensity": 0.49, "enabled": false },
-      "nav": { "hue": 0, "saturation": 0.9, "intensity": 1, "enabled": false },
+      "riseBubbles": { "hue": 0, "saturation": 1, "intensity": 1, "enabled": false },
+      "nav": { "hue": 0, "saturation": 1, "intensity": 1, "enabled": false },
       "glOverlay": { "hue": 0, "saturation": 1, "intensity": 1, "enabled": false },
-      "bgBubbles": { "hue": 0, "saturation": 0.46, "intensity": 0.68, "enabled": false }
+      "bgBubbles": { "hue": 0, "saturation": 1, "intensity": 1, "enabled": false }
     }
   },
   "rb": {
     "speed": 1.03,
-    "density": 1.46,
+    "density": 1.2,
     "scale": 1,
-    "alpha": 0.87,
-    "wobble": 0.98,
-    "freq": 0.95,
+    "alpha": 0.52,
+    "wobble": 0.28,
+    "freq": 0.42,
     "min": 14,
     "max": 36,
-    "sizeHz": 0.67,
+    "sizeHz": 0.42,
     "jumboPct": 0.33,
     "jumboScale": 1.95,
     "attract": false,
@@ -99,8 +101,8 @@
   },
   "gl": {
     "bubbles": {
-      "speed": 0.9,
-      "density": 1.2,
+      "speed": 0.72,
+      "density": 0.95,
       "alpha": 0.85
     }
   },
@@ -114,24 +116,16 @@
     "mouseReactive": true
   },
   "nav": {
-    "goo": {}
+    "goo": {},
+    "skin": { "kind": "proc" },
+    "skinMode": "all",
+    "bubbleSkins": {}
   },
   "scene": {
     "navRenderMode": "dom",
-    "metaball": {
-      "steps": 48,
-      "bloomIntensity": 0.4,
-      "bloomThreshold": 0.6,
-      "vignetteDarkness": 0.7,
-      "glow": 1,
-      "mergeK": 0.35,
-      "pointerPull": 0.15
-    },
+    "preset": "atmospheric",
     "sculpture": {
-      "magneticRadius": 0.35,
-      "separation": 0.42,
-      "floatSpeed": 1,
-      "scrollInfluence": 1
+      "scrollInfluence": 0.85
     }
   }
 }

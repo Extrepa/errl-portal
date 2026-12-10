@@ -94,7 +94,13 @@ export function mountStudioPage(root, content) {
   if (!root || !content) return;
   const projects = (content.projects || [])
     .map((project) => {
+      const showReadiness =
+        project.showReadiness === true ||
+        (typeof project.readinessScore === "number" && project.readinessScore < 5);
       const readinessLabel = content.readinessScale?.[project.readinessScore] || "Unknown";
+      const highlights = (project.highlights || [])
+        .map((item) => `<li>${escapeHtml(item)}</li>`)
+        .join("");
       const tags = (project.tags || []).map((tag) => `<li>${escapeHtml(tag)}</li>`).join("");
       const blockers = (project.blockers || [])
         .map((item) => `<li>${escapeHtml(item)}</li>`)
@@ -102,36 +108,65 @@ export function mountStudioPage(root, content) {
       const contributions = (project.contributionIdeas || [])
         .map((item) => `<li>${escapeHtml(item)}</li>`)
         .join("");
+      const badgeVariant = project.statusVariant
+        ? ` studio-card__badge--${escapeHtml(project.statusVariant)}`
+        : "";
       const link = project.links?.[0];
       return `
         <article class="studio-card">
           <div class="studio-card__header">
             <h3 class="studio-card__title">${escapeHtml(project.title)}</h3>
-            <span class="studio-card__badge">${escapeHtml(project.status)}</span>
+            <span class="studio-card__badge${badgeVariant}">${escapeHtml(project.status)}</span>
           </div>
           <p class="studio-card__description">${escapeHtml(project.description)}</p>
-          <div class="studio-readiness">
-            <span class="studio-readiness__label">Readiness ${escapeHtml(project.readinessScore)}/5</span>
-            <div class="studio-readiness__meter" aria-hidden="true">
-              <span style="width:${Math.max(0, Math.min(100, project.readinessScore * 20))}%"></span>
-            </div>
-            <p class="studio-readiness__text">${escapeHtml(readinessLabel)}</p>
-          </div>
-          <ul class="studio-chip-list">${tags}</ul>
-          <div class="studio-card__meta">
-            <p class="studio-card__meta-title">Blockers</p>
-            <ul>${blockers}</ul>
-          </div>
-          <div class="studio-card__meta">
-            <p class="studio-card__meta-title">Contribution ideas</p>
-            <ul>${contributions}</ul>
-          </div>
-          <p class="studio-card__updated">Last updated: ${escapeHtml(project.lastUpdated || "TBD")}</p>
           ${
-            link
-              ? `<a class="studio-card__cta" href="${escapeHtml(link.href)}">${escapeHtml(link.label || "Open")}</a>`
+            highlights
+              ? `<div class="studio-card__meta studio-card__highlights">
+                  <p class="studio-card__meta-title">Highlights</p>
+                  <ul>${highlights}</ul>
+                </div>`
               : ""
           }
+          ${
+            showReadiness
+              ? `<div class="studio-readiness">
+                  <span class="studio-readiness__label">Readiness ${escapeHtml(project.readinessScore)}/5</span>
+                  <div class="studio-readiness__meter" aria-hidden="true">
+                    <span style="width:${Math.max(0, Math.min(100, project.readinessScore * 20))}%"></span>
+                  </div>
+                  <p class="studio-readiness__text">${escapeHtml(readinessLabel)}</p>
+                </div>`
+              : ""
+          }
+          ${tags ? `<ul class="studio-chip-list">${tags}</ul>` : ""}
+          ${
+            blockers
+              ? `<div class="studio-card__meta">
+                  <p class="studio-card__meta-title">Blockers</p>
+                  <ul>${blockers}</ul>
+                </div>`
+              : ""
+          }
+          ${
+            contributions
+              ? `<div class="studio-card__meta">
+                  <p class="studio-card__meta-title">Contribution ideas</p>
+                  <ul>${contributions}</ul>
+                </div>`
+              : ""
+          }
+          <div class="studio-card__footer">
+            ${
+              link
+                ? `<a class="studio-card__cta" href="${escapeHtml(link.href)}">${escapeHtml(link.label || "Open")}</a>`
+                : ""
+            }
+            ${
+              project.lastUpdated
+                ? `<p class="studio-card__updated">Updated ${escapeHtml(project.lastUpdated)}</p>`
+                : ""
+            }
+          </div>
         </article>
       `;
     })
@@ -148,12 +183,14 @@ export function mountStudioPage(root, content) {
             <span class="studio-card__badge studio-card__badge--resource">${escapeHtml(resource.kind || "Resource")}</span>
           </div>
           <p class="studio-card__description">${escapeHtml(resource.description)}</p>
-          <ul class="studio-chip-list">${tags}</ul>
-          ${
-            link
-              ? `<a class="studio-card__cta" href="${escapeHtml(link.href)}">${escapeHtml(link.label || "Open")}</a>`
-              : ""
-          }
+          ${tags ? `<ul class="studio-chip-list">${tags}</ul>` : ""}
+          <div class="studio-card__footer">
+            ${
+              link
+                ? `<a class="studio-card__cta studio-card__cta--resource" href="${escapeHtml(link.href)}">${escapeHtml(link.label || "Open")}</a>`
+                : ""
+            }
+          </div>
         </article>
       `;
     })

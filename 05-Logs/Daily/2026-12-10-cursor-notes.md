@@ -43,3 +43,34 @@ Unified **Errl Portal (`errl.wtf`)** and **Errl Forum (`forum.errl.wtf`)** into 
 
 - `errl-portal`: `npm run typecheck`, `npm run portal:build`, `npm run studio:build` passed; **46 / 46 Playwright tests passed** (including Browse Account Hub, UI color modes, Errl Phone Profile Strip + Cloud Sync, WebGL dormancy, mobile overflow, and cleaned Studio hub); Retina screenshots verified.
 - `errl-portal-forum-docs`: `npm run build` (`next build`) passed cleanly (50/50 routes).
+
+---
+
+## 5. Session Part 2 — Two-Way Errl ↔ Face Sync, Metaball Archive, Atmospheric Default, Accessibility, Rising Bubbles Modes & Studio Polish
+
+### Two-Way Full Errl ↔ Face / Forum Avatar Sync (Both Repos)
+- **Shared Sync Module (`src/shared/scripts/errl-design-sync.mjs`)**: Added `extractFaceFromFullSvg`, `mergeFaceIntoFullSvg`, `getFullHomeErrlSvg`, and `saveHomeErrlSvg` using exact face framing (`viewBox="70 191 983 983"`) so body colors stay intact when pulling a Forum face onto Home Errl and vice versa.
+- **Pin Designer & Face Designer (`src/apps/static/pages/pin-designer/`, `pin-designer-face-only/`)**:
+  - Added a segmented **Full Errl | Face / Avatar** view toggle in Pin Designer (preserving body fills while zooming cleanly to face framing) plus a dedicated **Portal & Forum Sync** card (`Use on Home`, `Load Home`, `Set Forum Avatar`, `Pull Forum Face`) and quick sibling-view header links.
+  - Fixed `#outline-plating` and `#glitter-region-body` bleed in Face Designer and wired two-way sync (`Pull Home Face`, `Apply to Home`, `Pull Forum`, `Set Forum Avatar`).
+- **SVG Color Customizer (`src/apps/static/pages/studio/svg-colorer/`)**:
+  - Fixed `encodePreset(getConfig())` bug, removed the redundant dynamic `Save to Portal` button, and redesigned the `#exportStack` flyout into a compact 2-column grouped grid (**Portal & Forum Sync** + **Export & Preset**) so it never overflows horizontally.
+- **Errl Phone & Pin Widget (`phone-account-bridge.mjs`, `ErrlPin.Widget/designer.html`)**: Wired `Wear Forum Face` / `Set Forum Avatar` and live Home SVG sync cleanly through `errl-design-sync.mjs`.
+- **Forum Repo (`errl-portal-forum-docs`)**: Exposed parsed `avatarState` on `/api/auth/me` (`src/app/api/auth/me/route.js`) and hardened `AvatarCustomizer.js` to normalize incoming `initialState.layers` and include `accessory` on save.
+
+### Metaball Archive & Full Removal (`errl-portal`)
+- Archived all 14 metaball source files to `archive/cleanup-20261210/metaball/` (with `README.md`) and moved 3 metaball docs to `docs/archive/`.
+- Removed metaball render modes, UI toggles, shaders, and `/fx/metaball-lab/` route across `vite.config.ts`, landing scene/phone scripts, Studio, Assets, Browse drawer, and tests; added `301 /fx/metaball-lab/* -> /studio/` in `public/_redirects`; restored generic `detectQualityTier()` / `maxDpr()` in `src/apps/landing/scene/quality.ts` for `FloatingHall.tsx`.
+
+### Atmospheric Default, Resets, Accessibility & Rising Bubbles Modes (`errl-portal`)
+- **Atmospheric Default & Resets**: Unified `errl-defaults.json`, `scene-defaults.json`, `src/index.html`, `sceneTypes.ts`, and `scene-presets.ts` around Atmospheric defaults (`rbAlpha: 0.52`, `rbWobble: 0.28`, `rbFreq: 0.42`, `navOrbitSpeed: 0.55`, `navRadius: 1.05`, `vignetteToggle: true`, `scrollInfluence: 0.85`, WebGL dormant). Fixed `hue-controller.ts` bundle version downgrade, `scene-controls-init.ts` preset hydration race, and global + per-tab resets (wired to `#hudResetAllDefaultsBtn` and `#comfortResetDefaults`).
+- **Comfort & Accessibility**: Added an always-visible bottom-left **Comfort** trigger and native `popover="auto"` panel on `/` (with `@supports (position-area: block-start)` anchor positioning + fixed fallback), stacked `#errlZenExitBtn` cleanly above it, added pre-paint A11y hydration in `boot-shell.js`, `Alt+M` reduced-motion toggle, `Ctrl+K` / `Cmd+K` nav focus, composed `<html>` filters (`--errl-f-contrast`, `--errl-f-mono`, `--errl-f-invert`), and true reduced-motion pausing across Rising Bubbles, particles, ErrlBG, Pixi bubbles, scroll orbit, and classic SVG goo.
+- **Rising Bubbles Interaction Modes**: Restored `#rbInteractionMode` (`Ambient (Default)`, `Drag & Fling`, `Pop (Click / Tap)`) in the Errl Phone `RB` tab and fixed `scrollBridge.ts` `setScrollDrift`.
+
+### Studio Hub Redesign & Visual QA Fixes (`errl-portal`)
+- **Studio Hub (`studio-projects-content.mjs`, `static-content-renderers.mjs`, `studio/index.html`)**: Updated statuses (**SVG Color Customizer**, **Pin Designer**, and **Face Designer** marked **Complete**; **LimeWire Simulator** marked **Playable Toy**), replaced generic tag pills and stale dev blockers/readiness bars with concise **Highlights** callouts, and moved the 4 tools into a balanced 2×2 desktop grid with aligned pill CTAs.
+- **Dark Root Canvas Fix (`src/apps/landing/fx/errl-bg.css`)**: Replaced `html, body { background: transparent !important; }` with `html { background: var(--errl-bg, #04060f); }` + `html.is-embedded { background: transparent; }` + `body { background: transparent !important; }`, fixing the white viewport bleed behind `/studio/`, `/pin-designer/`, and `/pin-designer-face-only/`.
+
+### Part 2 Verification
+- `errl-portal`: `npm run typecheck` (0 errors), `npm run build` (2.52s), **42 / 42 Playwright tests passed** (`portal-upgrades.spec.ts`, `scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `site-health.spec.ts`), plus visual screenshot QA across `/`, `/studio/`, `/pin-designer/` (Full + Face modes), `/pin-designer-face-only/`, and `/studio/svg-colorer/` (Export flyout).
+- `errl-portal-forum-docs`: `eslint` on modified files (0 warnings/errors) and `npm run build` (`next build`, 50/50 routes) passed.

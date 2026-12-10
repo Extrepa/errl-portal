@@ -48,8 +48,25 @@
   .swatch>span{position:absolute;inset:0}
   .swatch-label{font-size:9px;color:var(--muted);text-align:center}
   .swatch.selected{outline:2px solid var(--brand);outline-offset:1px}
-  .chip{padding:.25rem .4rem;border-radius:999px;border:1px solid var(--line);background:var(--chip);font-size:11px;cursor:pointer;color:var(--ink)}
-  .chip.selected{background:#7b5cff;color:#fff}
+  .chip{padding:.25rem .45rem;border-radius:999px;border:1px solid var(--line);background:var(--chip);font-size:11px;cursor:pointer;color:var(--ink);transition:background .15s ease,border-color .15s ease,color .15s ease}
+  .chip:hover{border-color:#53628a;background:#222b44}
+  .chip:focus-visible{outline:2px solid #34e1ff;outline-offset:2px}
+  .chip.selected,.chip.active{background:linear-gradient(180deg,#7b5cff,#5a46ff);border-color:#9882ff;color:#fff}
+  .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:10px;background:#0a0e19;border:1px solid var(--line);margin-top:3px}
+  .mode-switch .chip{width:100%;border-radius:7px;border-color:transparent;background:transparent;padding:5px 8px;font-weight:600;color:var(--muted)}
+  .mode-switch .chip:hover{color:var(--ink);background:rgba(255,255,255,.05);border-color:transparent}
+  .mode-switch .chip.active{background:linear-gradient(180deg,#7b5cff,#5a46ff);border-color:rgba(168,148,255,.45);color:#fff;box-shadow:0 2px 10px rgba(123,92,255,.35)}
+  .sync-card{background:linear-gradient(180deg,rgba(22,30,52,.78),rgba(13,18,34,.85));border:1px solid rgba(114,147,255,.28);border-radius:10px;padding:7px;display:grid;gap:6px}
+  .sync-card__head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .sync-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .sync-btn{padding:5px 6px;border-radius:7px;border:1px solid rgba(130,156,214,.28);background:#172038;color:#e6eeff;font-size:11px;font-weight:600;cursor:pointer;text-align:center;line-height:1.2;transition:background .15s ease,border-color .15s ease,transform .12s ease}
+  .sync-btn:hover{background:#212e4f;border-color:rgba(126,238,255,.55)}
+  .sync-btn:focus-visible{outline:2px solid #34e1ff;outline-offset:2px}
+  .sync-btn:disabled{opacity:.55;cursor:wait}
+  .sync-btn--accent{background:linear-gradient(180deg,rgba(52,225,255,.22),rgba(123,92,255,.28));border-color:rgba(52,225,255,.5);color:#eefaff}
+  .sync-btn--accent:hover{background:linear-gradient(180deg,rgba(52,225,255,.34),rgba(123,92,255,.4));border-color:rgba(126,238,255,.8)}
+  .sync-status{font-size:10.5px;line-height:1.35;color:#7eeeff;padding:2px 2px 0}
+  .sync-status:empty{display:none}
   .bubble-row{display:flex;gap:4px;padding:2px;justify-content:center;flex-wrap:wrap}
   .bubble{padding:.2rem .4rem;border-radius:999px;background:var(--chip);border:1px solid var(--line);cursor:pointer;font-size:11px;color:var(--ink);min-width:44px;text-align:center;transition:background .2s,border-color .2s}
   .bubble.active{outline:2px solid var(--brand);outline-offset:1px}
@@ -219,6 +236,25 @@
   <div class="panel" id="leftPanel">
     <h2>Style</h2>
     <div class="controls">
+      <div>
+        <div class="mini">Designer View</div>
+        <div class="mode-switch" id="designerModeRow" role="group" aria-label="Designer view mode">
+          <button type="button" class="chip active" id="modeFullErrl" aria-pressed="true" title="Edit full Errl body and face">Full Errl</button>
+          <button type="button" class="chip" id="modeFaceAvatar" aria-pressed="false" title="Zoom to face-only avatar framing (body stays saved)">Face / Avatar</button>
+        </div>
+      </div>
+      <div class="sync-card">
+        <div class="sync-card__head">
+          <span class="mini" style="color:#c8dcff;font-weight:600">Portal &amp; Forum Sync</span>
+        </div>
+        <div class="sync-grid">
+          <button type="button" class="sync-btn" id="syncUseHome" title="Save this full Errl to Portal Home">Use on Home</button>
+          <button type="button" class="sync-btn" id="syncLoadHome" title="Load your current Portal Home Errl">Load Home</button>
+          <button type="button" class="sync-btn sync-btn--accent" id="syncPushForum" title="Extract face and set as your Forum avatar">Set Forum Avatar</button>
+          <button type="button" class="sync-btn" id="syncPullForum" title="Pull your Forum avatar face onto this Errl body">Pull Forum Face</button>
+        </div>
+        <div id="syncStatusMsg" class="sync-status" role="status" aria-live="polite"></div>
+      </div>
       <div>
         <div class="mini">Plating & Outlines</div>
         <div id="platingSwatches" class="swatches-grid"></div>
@@ -1003,9 +1039,14 @@ window.addEventListener('DOMContentLoaded',()=>{
     const bodyGroup = clone.querySelector('#region-body');
     if(bodyGroup) bodyGroup.remove();
     
-    // Remove outline-plating (full pin outline) - not needed for face-only export
+    // Remove outline-plating (full pin outline) and any body glitter overlay
     const outlinePlating = clone.querySelector('#outline-plating');
     if(outlinePlating) outlinePlating.remove();
+    clone.querySelectorAll('#glitter-region-body, #glitter-g-body').forEach((n)=> n.remove());
+    clone.querySelectorAll('#glitter-layer use').forEach((u)=>{
+      const href = u.getAttribute('href') || u.getAttribute('xlink:href') || '';
+      if(/body/i.test(href)) u.remove();
+    });
     
     // Temporarily append clone to DOM to calculate bounds (getBBox requires DOM)
     clone.style.position = 'absolute';
@@ -1508,6 +1549,170 @@ window.addEventListener('DOMContentLoaded',()=>{
   });
 
   wheel.addEventListener('input', ()=>{ setRegionColor(state.selected, wheel.value); });
+
+  // Full Errl <-> Face / Avatar mode toggle + two-way Portal & Forum sync
+  let designerViewMode = 'full';
+  let savedFullViewBox = null;
+  const modeFullBtn = document.getElementById('modeFullErrl');
+  const modeFaceBtn = document.getElementById('modeFaceAvatar');
+  const syncStatusMsg = document.getElementById('syncStatusMsg');
+
+  function getHostSession(){
+    try { return window.errlSession || (window.parent && window.parent !== window && window.parent.errlSession) || null; } catch(_) { return null; }
+  }
+  function getHostSync(){
+    try { return window.ErrlDesignSync || (window.parent && window.parent !== window && window.parent.ErrlDesignSync) || null; } catch(_) { return null; }
+  }
+  function setSyncMsg(msg){
+    if(syncStatusMsg) syncStatusMsg.textContent = msg || '';
+  }
+
+  function setDesignerViewMode(nextMode){
+    const isFace = nextMode === 'face';
+    designerViewMode = isFace ? 'face' : 'full';
+    if(modeFullBtn){
+      modeFullBtn.classList.toggle('active', !isFace);
+      modeFullBtn.setAttribute('aria-pressed', !isFace ? 'true' : 'false');
+    }
+    if(modeFaceBtn){
+      modeFaceBtn.classList.toggle('active', isFace);
+      modeFaceBtn.setAttribute('aria-pressed', isFace ? 'true' : 'false');
+    }
+    const bodyG = document.getElementById('region-body');
+    const bodyGlitter = document.getElementById('glitter-region-body');
+    if(bodyG) bodyG.style.display = isFace ? 'none' : '';
+    if(outline) outline.style.display = isFace ? 'none' : '';
+    if(bodyGlitter) bodyGlitter.style.display = isFace ? 'none' : '';
+    bubbleRow.querySelectorAll('.bubble[data-region="all"], .bubble[data-region="body"]').forEach((b)=>{
+      b.style.display = isFace ? 'none' : '';
+    });
+    if(isFace){
+      if(!savedFullViewBox) savedFullViewBox = { ...vb };
+      vb = { x: 70, y: 191, w: 983, h: 983 };
+      setViewBox();
+      if(state.selected === 'all' || state.selected === 'body') selectRegion('face');
+      if(state.regions.face && state.regions.face.finish === 'none'){
+        state.regions.face.finish = 'solid';
+        state.regions.face.color = state.regions.face.color || '#ffffff';
+        applyPaint('face');
+        updateBubbleFills();
+      }
+    } else {
+      if(savedFullViewBox){
+        vb = { ...savedFullViewBox };
+        setViewBox();
+      } else {
+        fitView();
+      }
+    }
+  }
+  modeFullBtn?.addEventListener('click', ()=> setDesignerViewMode('full'));
+  modeFaceBtn?.addEventListener('click', ()=> setDesignerViewMode('face'));
+
+  function buildFullSvgRestoringHidden(){
+    const wasFace = designerViewMode === 'face';
+    if(wasFace) setDesignerViewMode('full');
+    const out = buildStandaloneSVG();
+    if(wasFace) setDesignerViewMode('face');
+    return out;
+  }
+
+  document.getElementById('syncUseHome')?.addEventListener('click', ()=>{
+    const fullSvg = buildFullSvgRestoringHidden();
+    const syncApi = getHostSync();
+    if(syncApi && syncApi.saveHomeErrlSvg(fullSvg)){
+      setSyncMsg('Saved to Portal Home ✓');
+      return;
+    }
+    try {
+      localStorage.setItem('errlCustomizedSvg', fullSvg);
+      setSyncMsg('Saved to Portal Home ✓');
+    } catch(_) {
+      setSyncMsg('Could not save to storage.');
+    }
+  });
+
+  document.getElementById('syncLoadHome')?.addEventListener('click', async ()=>{
+    try {
+      const syncApi = getHostSync();
+      const homeSvg = syncApi ? await syncApi.getFullHomeErrlSvg() : localStorage.getItem('errlCustomizedSvg');
+      if(!homeSvg || !homeSvg.includes('<svg')){
+        setSyncMsg('No saved Portal Home Errl found yet.');
+        return;
+      }
+      const doc = new DOMParser().parseFromString(homeSvg, 'image/svg+xml');
+      await importFromDoc(doc);
+      if(designerViewMode === 'face') setDesignerViewMode('face');
+      setSyncMsg('Loaded Portal Home Errl ✓');
+    } catch(_) {
+      setSyncMsg('Could not load Portal Home Errl.');
+    }
+  });
+
+  document.getElementById('syncPushForum')?.addEventListener('click', async ()=>{
+    const sessionApi = getHostSession();
+    const syncApi = getHostSync();
+    const snap = sessionApi?.getCachedSessionSnapshot?.() || (sessionApi?.getSession ? await sessionApi.getSession() : null);
+    if(!sessionApi || !snap?.user){
+      setSyncMsg('Sign in via the Portal Browse menu first.');
+      try { window.parent?.errlOpenBrowseDrawer?.(); } catch(_) {}
+      return;
+    }
+    setSyncMsg('Extracting face & uploading to Forum…');
+    try {
+      const fullSvg = buildFullSvgRestoringHidden();
+      const extracted = syncApi ? syncApi.extractFaceFromFullSvg(fullSvg, { source: 'pin-designer' }) : null;
+      const svgPayload = extracted ? extracted.svg : buildFaceOnlySVG();
+      const statePayload = extracted ? extracted.avatarState : { source: 'pin-designer' };
+      const res = await sessionApi.uploadForumAvatar({ svg: svgPayload, state: statePayload });
+      setSyncMsg(res.ok ? 'Forum Avatar updated from face ✓' : (res.error || 'Upload failed.'));
+    } catch(_) {
+      setSyncMsg('Forum upload failed.');
+    }
+  });
+
+  document.getElementById('syncPullForum')?.addEventListener('click', async ()=>{
+    const sessionApi = getHostSession();
+    const syncApi = getHostSync();
+    const snap = sessionApi?.getCachedSessionSnapshot?.() || (sessionApi?.getSession ? await sessionApi.getSession() : null);
+    if(!sessionApi || !snap?.user){
+      setSyncMsg('Sign in via the Portal Browse menu first.');
+      try { window.parent?.errlOpenBrowseDrawer?.(); } catch(_) {}
+      return;
+    }
+    setSyncMsg('Pulling Forum avatar face…');
+    try {
+      const user = snap.user;
+      let avatarSvg = null;
+      if(user.avatarUrl){
+        const r = await fetch(user.avatarUrl);
+        if(r.ok) avatarSvg = await r.text();
+      }
+      const fullSvg = buildFullSvgRestoringHidden();
+      const merged = syncApi?.mergeFaceIntoFullSvg(fullSvg, {
+        avatarSvg,
+        avatarState: user.avatarState || null,
+      });
+      if(!merged || !merged.faceStyles){
+        setSyncMsg('No custom Forum avatar face found.');
+        return;
+      }
+      ['face','eyeL','eyeR','mouth'].forEach((k)=>{
+        const st = merged.faceStyles[k];
+        if(!st) return;
+        state.regions[k].color = st.color || state.regions[k].color;
+        state.regions[k].finish = st.finish || 'solid';
+        if(st.strokeWidth) state.wires[k] = Math.max(2, Math.min(16, Math.round(st.strokeWidth)));
+        const el = regions[k];
+        if(el) el.setAttribute('stroke-width', state.wires[k]);
+        applyPaint(k);
+      });
+      updateBubbleFills();
+      setSyncMsg('Forum face applied (body preserved) ✓');
+    } catch(_) {
+      setSyncMsg('Could not pull Forum avatar.');
+    }
+  });
 
   renderPlating();
   renderPalette();

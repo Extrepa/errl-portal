@@ -1,5 +1,3 @@
-import { isMetaballNavActive } from './navRenderMode';
-
 export type QualityTier = 'low' | 'medium' | 'high';
 
 export function detectQualityTier(): QualityTier {
@@ -12,7 +10,9 @@ export function detectQualityTier(): QualityTier {
 
   let reduced = false;
   try {
-    reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    reduced =
+      (typeof document !== 'undefined' && document.body?.classList.contains('reduced-motion')) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch (_) {}
   if (reduced) return 'low';
 
@@ -24,16 +24,6 @@ export function detectQualityTier(): QualityTier {
   if (coarse && (cores <= 4 || lowMem)) return 'low';
   if (cores >= 8 && !coarse) return 'high';
   return 'medium';
-}
-
-export function shouldUseScene3dNav(): boolean {
-  return isMetaballNavActive();
-}
-
-export function sdfMarchSteps(tier: QualityTier): number {
-  if (tier === 'low') return 32;
-  if (tier === 'high') return 64;
-  return 48;
 }
 
 export function maxDpr(tier: QualityTier): number {

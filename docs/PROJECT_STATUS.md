@@ -12,9 +12,7 @@
 | `/` | Classic DOM bubble landing (Errl + orbiting DOM bubbles + Rising Bubbles); Errl Phone hidden until unlocked (double-tap / hold) | `src/index.html`, `src/apps/landing/scripts/portal-app.js` |
 | `/?dev=1` | Phone available immediately without unlock gesture | `dev-phone-unlock.js` |
 | `/?zen=1` | Zen Mode — hides nav bubbles to watch Errl & rising bubbles (`Esc` or `Zen · Show Nav` pill exits) | `boot-shell.js`, `portal-app.js`, `arrival.css` |
-| `/?scene3d=1` | Experimental metaball goo nav (also toggleable inside Phone → Scene tab) | `src/apps/landing/scene/` |
-| `/?intro=1&scene3d=1` | Experimental cinematic Arrival / ENTER overlay + metaball nav (also via Phone → Scene → Preview intro) | `App.tsx`, `scenePrewarm.ts` |
-| `/fx/metaball-lab/` | Isolated metaball shader lab | `src/apps/static/pages/fx/metaball-lab/` |
+| `/?intro=1` | Optional cinematic Arrival / ENTER overlay (also via Phone → Scene → Preview intro) | `App.tsx`, `scenePrewarm.ts` |
 | `/forum/` | Live launchpad linking to `https://forum.errl.wtf/` (feed, events, music, art) | `src/apps/static/pages/forum/` |
 | `/gallery/` | Gallery grid + collections | `src/apps/gallery/`, `src/apps/static/pages/gallery/` |
 | `/about/` | About page + Lenis scroll | `src/apps/static/pages/about/` |
@@ -43,15 +41,16 @@
 
 7. **Unified Errl Account, Forum Visual Cohesion & Public-Ship Cleanup (Dec 10, 2026)** — wired shared cross-subdomain session & UI theme syncing (`errl-session.mjs`, `errl-mood-themes.mjs`), Browse Mega-Drawer Account Hub (inline quick Sign In, mood/role/username color, unread badge, Rainbow/Mono/Neon/Invert vibe controls), Errl Phone Profile Strip + D1 Cloud Sync (`0080_portal_state.sql`, `/api/account/portal-state`) + 1-click Forum Avatar bridge, Forum-matched cosmic backdrops + calm 20–26s `neonChase` borders + chromatic warp ribbons, and archived Psychedelic Math Lab & Shape Madness to `archive/cleanup-20261210/` (with `/studio/` redirects).
 
+8. **Metaball Retirement, Atmospheric Default, Accessibility Overhaul, Rising Bubbles Modes & Two-Way Avatar Sync (Dec 10, 2026)** — archived all Metaball nav & Metaball Lab code to `archive/cleanup-20261210/metaball/` (redirecting `/fx/metaball-lab/*` → `/studio/` and coercing stale stored metaball state to DOM), promoted **Atmospheric** to the unified shipped default with clean resets across every tab, added an always-visible **Comfort & Accessibility** popover on `/` (`Alt+M`, OS `prefers-reduced-motion` auto-init, composed `<html>` filters, true reduced-motion pausing across Three.js bubbles / starfield / SVG goo / DOM orbit / PixiJS), restored **Ambient / Drag & Fling / Pop** interaction modes in the `RB` tab, and built `errl-design-sync.mjs` + Forum `/api/auth/me` `avatarState` for two-way Full Errl ↔ Face Avatar extraction and non-destructive face merging across Errl Phone, Pin Designer (with Full/Face view toggle), Face Designer, Pin Widget, and SVG Colorer.
+
 ---
 
 ## Frozen / legacy (not part of default landing scene)
 
 | Area | Notes |
 |------|-------|
-| Metaball / Arrival intro (`?scene3d=1`, `?intro=1`) | Opt-in behind Errl Phone → Scene tab after layout v3 revert |
+| Metaball nav & `/fx/metaball-lab/` | Archived to `archive/cleanup-20261210/metaball/`; `/fx/metaball-lab/*` redirects 301 to `/studio/` |
 | `src/apps/designer/` | Legacy standalone designer app — excluded from default `portal:build`; `/designer` redirects to `/studio/` |
-| Pixi nav mirror orbs | Guarded/hidden in metaball mode |
 | `archive/legacy/`, `archive/legacy-portal-pages-backup/` | Old HTML pages — reference only |
 
 ---

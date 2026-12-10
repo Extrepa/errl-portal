@@ -48,8 +48,21 @@
   .swatch>span{position:absolute;inset:0}
   .swatch-label{font-size:9px;color:var(--muted);text-align:center}
   .swatch.selected{outline:2px solid var(--brand);outline-offset:1px}
-  .chip{padding:.25rem .4rem;border-radius:999px;border:1px solid var(--line);background:var(--chip);font-size:11px;cursor:pointer;color:var(--ink)}
-  .chip.selected{background:#7b5cff;color:#fff}
+  .chip{padding:.25rem .45rem;border-radius:999px;border:1px solid var(--line);background:var(--chip);font-size:11px;cursor:pointer;color:var(--ink);transition:background .15s ease,border-color .15s ease,color .15s ease}
+  .chip:hover{border-color:#53628a;background:#222b44}
+  .chip:focus-visible{outline:2px solid #34e1ff;outline-offset:2px}
+  .chip.selected,.chip.active{background:linear-gradient(180deg,#7b5cff,#5a46ff);border-color:#9882ff;color:#fff}
+  .sync-card{background:linear-gradient(180deg,rgba(22,30,52,.78),rgba(13,18,34,.85));border:1px solid rgba(114,147,255,.28);border-radius:10px;padding:7px;display:grid;gap:6px}
+  .sync-card__head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .sync-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .sync-btn{padding:5px 6px;border-radius:7px;border:1px solid rgba(130,156,214,.28);background:#172038;color:#e6eeff;font-size:11px;font-weight:600;cursor:pointer;text-align:center;line-height:1.2;transition:background .15s ease,border-color .15s ease,transform .12s ease}
+  .sync-btn:hover{background:#212e4f;border-color:rgba(126,238,255,.55)}
+  .sync-btn:focus-visible{outline:2px solid #34e1ff;outline-offset:2px}
+  .sync-btn:disabled{opacity:.55;cursor:wait}
+  .sync-btn--accent{background:linear-gradient(180deg,rgba(52,225,255,.22),rgba(123,92,255,.28));border-color:rgba(52,225,255,.5);color:#eefaff}
+  .sync-btn--accent:hover{background:linear-gradient(180deg,rgba(52,225,255,.34),rgba(123,92,255,.4));border-color:rgba(126,238,255,.8)}
+  .sync-status{font-size:10.5px;line-height:1.35;color:#7eeeff;padding:2px 2px 0}
+  .sync-status:empty{display:none}
   .bubble-row{display:flex;gap:4px;padding:2px;justify-content:center;flex-wrap:wrap}
   .bubble{padding:.2rem .4rem;border-radius:999px;background:var(--chip);border:1px solid var(--line);cursor:pointer;font-size:11px;color:var(--ink);min-width:44px;text-align:center;transition:background .2s,border-color .2s}
   .bubble.active{outline:2px solid var(--brand);outline-offset:1px}
@@ -217,6 +230,18 @@
   <div class="panel" id="leftPanel">
     <h2>Style</h2>
     <div class="controls">
+      <div class="sync-card">
+        <div class="sync-card__head">
+          <span class="mini" style="color:#c8dcff;font-weight:600">Portal &amp; Forum Sync</span>
+        </div>
+        <div class="sync-grid">
+          <button type="button" class="sync-btn" id="facePullHome" title="Pull face colors from your Portal Home Errl">Pull Home Face</button>
+          <button type="button" class="sync-btn" id="faceApplyHome" title="Apply this face onto your full Portal Home Errl body">Apply to Home</button>
+          <button type="button" class="sync-btn" id="facePullForum" title="Load your current Forum avatar face">Pull Forum</button>
+          <button type="button" class="sync-btn sync-btn--accent" id="facePushForum" title="Save this face as your Forum avatar">Set Forum Avatar</button>
+        </div>
+        <div id="faceSyncStatus" class="sync-status" role="status" aria-live="polite"></div>
+      </div>
       <div>
         <div class="mini">Face Regions</div>
         <div class="bubble-row" id="bubbleRow">
@@ -822,9 +847,10 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   function importFromDoc(doc){
     return new Promise((resolve)=>{
-      const outlinePath = doc.querySelector('[data-region="outline"], #outline-plating, svg > path');
-      if(outlinePath && outlinePath.getAttribute('d')){
-        outline.setAttribute('d', outlinePath.getAttribute('d'));
+      // Face-only mode: do not import full-body #outline-plating path into the live canvas
+      if (outline) {
+        outline.removeAttribute('d');
+        outline.style.display = 'none';
       }
       const q = sel => doc.querySelector(sel);
       const map = {
@@ -982,9 +1008,14 @@ window.addEventListener('DOMContentLoaded',()=>{
     const bodyGroup = clone.querySelector('#region-body');
     if(bodyGroup) bodyGroup.remove();
     
-    // Remove outline-plating (full pin outline) - not needed for face-only export
+    // Remove outline-plating (full pin outline) and any body glitter overlay
     const outlinePlating = clone.querySelector('#outline-plating');
     if(outlinePlating) outlinePlating.remove();
+    clone.querySelectorAll('#glitter-region-body, #glitter-g-body').forEach((n)=> n.remove());
+    clone.querySelectorAll('#glitter-layer use').forEach((u)=>{
+      const href = u.getAttribute('href') || u.getAttribute('xlink:href') || '';
+      if(/body/i.test(href)) u.remove();
+    });
     
     // Temporarily append clone to DOM to calculate bounds (getBBox requires DOM)
     clone.style.position = 'absolute';
@@ -1470,6 +1501,122 @@ window.addEventListener('DOMContentLoaded',()=>{
   });
 
   wheel.addEventListener('input', ()=>{ setRegionColor(state.selected, wheel.value); });
+
+  // Two-way Portal Home & Forum Avatar sync for Face Designer
+  const faceSyncStatus = document.getElementById('faceSyncStatus');
+  function getHostSession(){
+    try { return window.errlSession || (window.parent && window.parent !== window && window.parent.errlSession) || null; } catch(_) { return null; }
+  }
+  function getHostSync(){
+    try { return window.ErrlDesignSync || (window.parent && window.parent !== window && window.parent.ErrlDesignSync) || null; } catch(_) { return null; }
+  }
+  function setFaceSyncMsg(msg){
+    if(faceSyncStatus) faceSyncStatus.textContent = msg || '';
+  }
+  function applyFaceStylesToEditor(layers){
+    if(!Array.isArray(layers)) return;
+    layers.forEach((l)=>{
+      const k = l && l.id;
+      if(!k || !state.regions[k]) return;
+      state.regions[k].color = l.color || state.regions[k].color;
+      state.regions[k].finish = (l.finish === 'glow' || l.finish === 'glitter') ? l.finish : 'solid';
+      if(l.strokeWidth) state.wires[k] = Math.max(2, Math.min(16, Math.round(Number(l.strokeWidth))));
+      const el = regions[k];
+      if(el) el.setAttribute('stroke-width', state.wires[k]);
+      applyPaint(k);
+    });
+    updateBubbleFills();
+  }
+
+  document.getElementById('facePullHome')?.addEventListener('click', async ()=>{
+    const syncApi = getHostSync();
+    try {
+      const homeSvg = syncApi ? await syncApi.getFullHomeErrlSvg() : localStorage.getItem('errlCustomizedSvg');
+      const extracted = homeSvg && syncApi ? syncApi.extractFaceStylesFromSvg(homeSvg) : null;
+      if(!extracted || !extracted.layers?.length){
+        setFaceSyncMsg('No Home Errl face found.');
+        return;
+      }
+      applyFaceStylesToEditor(extracted.layers);
+      setFaceSyncMsg('Pulled face from Portal Home ✓');
+    } catch(_) {
+      setFaceSyncMsg('Could not pull Home face.');
+    }
+  });
+
+  document.getElementById('faceApplyHome')?.addEventListener('click', async ()=>{
+    const syncApi = getHostSync();
+    if(!syncApi){
+      setFaceSyncMsg('Sync bridge unavailable.');
+      return;
+    }
+    try {
+      const fullHome = await syncApi.getFullHomeErrlSvg();
+      const faceSvg = buildFaceOnlySVG();
+      const merged = fullHome ? syncApi.mergeFaceIntoFullSvg(fullHome, { avatarSvg: faceSvg }) : null;
+      if(merged && syncApi.saveHomeErrlSvg(merged.svg)){
+        setFaceSyncMsg('Applied face onto Portal Home Errl ✓');
+      } else {
+        setFaceSyncMsg('Could not merge face onto Home Errl.');
+      }
+    } catch(_) {
+      setFaceSyncMsg('Could not update Home Errl.');
+    }
+  });
+
+  document.getElementById('facePullForum')?.addEventListener('click', async ()=>{
+    const sessionApi = getHostSession();
+    const syncApi = getHostSync();
+    const snap = sessionApi?.getCachedSessionSnapshot?.() || (sessionApi?.getSession ? await sessionApi.getSession() : null);
+    if(!sessionApi || !snap?.user){
+      setFaceSyncMsg('Sign in via the Portal Browse menu first.');
+      try { window.parent?.errlOpenBrowseDrawer?.(); } catch(_) {}
+      return;
+    }
+    setFaceSyncMsg('Pulling Forum avatar…');
+    try {
+      const user = snap.user;
+      let layers = user.avatarState?.layers || null;
+      if(!layers && user.avatarUrl && syncApi){
+        const r = await fetch(user.avatarUrl);
+        if(r.ok){
+          const ext = syncApi.extractFaceStylesFromSvg(await r.text());
+          layers = ext?.layers || null;
+        }
+      }
+      if(!layers){
+        setFaceSyncMsg('No custom Forum avatar found.');
+        return;
+      }
+      applyFaceStylesToEditor(layers);
+      setFaceSyncMsg('Loaded Forum avatar face ✓');
+    } catch(_) {
+      setFaceSyncMsg('Could not pull Forum avatar.');
+    }
+  });
+
+  document.getElementById('facePushForum')?.addEventListener('click', async ()=>{
+    const sessionApi = getHostSession();
+    const syncApi = getHostSync();
+    const snap = sessionApi?.getCachedSessionSnapshot?.() || (sessionApi?.getSession ? await sessionApi.getSession() : null);
+    if(!sessionApi || !snap?.user){
+      setFaceSyncMsg('Sign in via the Portal Browse menu first.');
+      try { window.parent?.errlOpenBrowseDrawer?.(); } catch(_) {}
+      return;
+    }
+    setFaceSyncMsg('Uploading Forum avatar…');
+    try {
+      const rawFaceSvg = buildFaceOnlySVG();
+      const extracted = syncApi ? syncApi.extractFaceFromFullSvg(rawFaceSvg, { source: 'pin-designer-face-only' }) : null;
+      const res = await sessionApi.uploadForumAvatar({
+        svg: extracted ? extracted.svg : rawFaceSvg,
+        state: extracted ? extracted.avatarState : { source: 'pin-designer-face-only' },
+      });
+      setFaceSyncMsg(res.ok ? 'Forum Avatar updated ✓' : (res.error || 'Upload failed.'));
+    } catch(_) {
+      setFaceSyncMsg('Forum upload failed.');
+    }
+  });
 
   renderPlating();
   renderPalette();

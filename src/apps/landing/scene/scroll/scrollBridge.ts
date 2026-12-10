@@ -39,7 +39,10 @@ function clamp(n: number, min: number, max: number) {
 
 function prefersReducedMotion(): boolean {
   try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return (
+      (typeof document !== 'undefined' && document.body && document.body.classList.contains('reduced-motion')) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
   } catch (_) {
     return false;
   }
@@ -63,7 +66,8 @@ function emit() {
     const rb = (window as Window & { errlRisingBubblesThree?: { setScrollDrift?: (v: number) => void } })
       .errlRisingBubblesThree;
     const modeEl = document.getElementById('rbInteractionMode') as HTMLSelectElement | null;
-    if (rb && typeof rb.setScrollDrift === 'function' && modeEl?.value === 'ambient') {
+    const activeMode = modeEl ? modeEl.value : 'ambient';
+    if (rb && typeof rb.setScrollDrift === 'function' && activeMode === 'ambient') {
       rb.setScrollDrift(state.progress);
     }
   } catch (_) {}

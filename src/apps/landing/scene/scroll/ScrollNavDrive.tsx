@@ -15,13 +15,16 @@ type Props = {
 
 function prefersReducedMotion(): boolean {
   try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return (
+      document.body.classList.contains('reduced-motion') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
   } catch (_) {
     return false;
   }
 }
 
-/** Wheel / Lenis runway scroll shifts nav bubble orbit (DOM + metaball via shared bus). */
+/** Wheel / Lenis runway scroll shifts DOM nav bubble orbit via shared bus. */
 export default function ScrollNavDrive({ active }: Props) {
   useEffect(() => {
     if (!active) {

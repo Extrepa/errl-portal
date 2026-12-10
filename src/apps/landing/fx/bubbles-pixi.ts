@@ -152,12 +152,14 @@
       };
       addEventListener('resize', this._onResize);
       const mq = matchMedia('(prefers-reduced-motion: reduce)');
+      const isReduced = () =>
+        (typeof document !== 'undefined' && document.body && document.body.classList.contains('reduced-motion')) ||
+        mq.matches;
       this._motion = () => {
-        if (this.opts.respectMotion) {
-          (this as any)[mq.matches ? 'pause' : 'resume']();
-        }
+        (this as any)[isReduced() ? 'pause' : 'resume']();
       };
       if ((mq as any).addEventListener) (mq as any).addEventListener('change', this._motion);
+      addEventListener('errl:a11y-changed', this._motion);
       if (this.opts.pointerInfluence) {
         this._onPointerMove = (e: PointerEvent) => {
           this._pointer.x = e.clientX;
@@ -165,12 +167,14 @@
         };
         addEventListener('pointermove', this._onPointerMove);
       }
-      this.resume();
+      if (isReduced()) this.pause();
+      else this.resume();
       return this as any;
     }
 
     destroy() {
       removeEventListener('resize', this._onResize);
+      removeEventListener('errl:a11y-changed', this._motion);
       if (this._onPointerMove) removeEventListener('pointermove', this._onPointerMove);
       const mq = matchMedia('(prefers-reduced-motion: reduce)');
       (mq as any).removeEventListener && (mq as any).removeEventListener('change', this._motion);

@@ -816,6 +816,17 @@ function importFromDoc(doc){
     (function(){ 
       async function autoLoadSVG(){
         try{
+          // Prefer user's saved Home Errl SVG when it contains a full body region
+          try {
+            var saved = window.localStorage.getItem('errlCustomizedSvg');
+            if (saved && saved.includes('<svg') && (saved.includes('region-body') || saved.includes('g-body'))) {
+              var savedDoc = parseSVGText(saved);
+              if (savedDoc && savedDoc.documentElement) {
+                importFromDoc(savedDoc);
+                return;
+              }
+            }
+          } catch (_) {}
           // Try multiple path variations to ensure we find the SVG
           // Calculate correct relative path from designer.html location
           var currentPath = window.location.pathname;
@@ -977,6 +988,15 @@ function importFromDoc(doc){
           action: event.data.action || 'export',
           svg: svgString
         }, '*');
+      }
+    } else if (event.data && event.data.type === 'pinWidgetLoadSVG' && typeof event.data.svg === 'string') {
+      try {
+        var incomingDoc = parseSVGText(event.data.svg);
+        if (incomingDoc && incomingDoc.documentElement) {
+          importFromDoc(incomingDoc);
+        }
+      } catch (e) {
+        console.warn('Failed to load incoming SVG into Pin Widget', e);
       }
     }
   });

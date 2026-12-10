@@ -2,15 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ArrivalPhase from './phases/ArrivalPhase';
 import TransitionPhase from './phases/TransitionPhase';
-import MainPhase from './phases/MainPhase';
 import ScrollNavDrive from './scroll/ScrollNavDrive';
 import WarpOverlay from './nav/WarpOverlay';
 import {
   dispatchSceneReady,
   setBodyScenePhase,
-  setRbAmbientMode,
 } from './bridge/legacyBridge';
-import { applyNavRenderModeToDocument, isMetaballNavActive } from './navRenderMode';
+import { applyNavRenderModeToDocument } from './navRenderMode';
 import { mountWarpNavGlobal } from './nav/warpNav';
 import { waitForScenePrewarm } from './prewarm/scenePrewarm';
 
@@ -42,9 +40,6 @@ export default function App() {
   useEffect(() => {
     applyNavRenderModeToDocument();
     mountWarpNavGlobal();
-    if (skipArrival && isMetaballNavActive()) {
-      document.body.classList.add('errl-scene-booting');
-    }
     waitForScenePrewarm().then(() => setPrewarmReady(true));
     if (skipArrival) {
       document.body.classList.add('errl-nav-intro-done');
@@ -61,22 +56,8 @@ export default function App() {
     }
     if (phase === 'main') {
       applyNavRenderModeToDocument();
-      setRbAmbientMode();
       dispatchSceneReady();
     }
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase === 'main') return;
-    const idle =
-      typeof requestIdleCallback === 'function'
-        ? requestIdleCallback
-        : (cb: () => void) => setTimeout(cb, 1);
-    idle(() => {
-      if (typeof (window as Window & { errlGLSetOverlay?: unknown }).errlGLSetOverlay === 'undefined') {
-        /* legacy layers load via index scripts */
-      }
-    });
   }, [phase]);
 
   const handleEnter = useCallback(() => {
@@ -90,14 +71,10 @@ export default function App() {
 
   if (!root) return null;
 
-  const showMainPhase =
-    isMetaballNavActive() && (phase === 'arrival' || phase === 'entering' || phase === 'main');
-
   return createPortal(
     <>
       {phase === 'arrival' ? <ArrivalPhase onEnter={handleEnter} enterReady={prewarmReady} /> : null}
       {phase === 'entering' ? <TransitionPhase onComplete={handleTransitionComplete} /> : null}
-      {showMainPhase ? <MainPhase /> : null}
       {phase === 'main' && prewarmReady ? <ScrollNavDrive active /> : null}
       {phase === 'main' ? <WarpOverlay /> : null}
     </>,

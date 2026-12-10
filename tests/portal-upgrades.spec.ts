@@ -1,0 +1,135 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubbles modes, Errl/Avatar sync', () => {
+  test('Comfort popover is always visible on / even when Phone is hidden and toggles A11y cleanly', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-boot-ready'), { timeout: 15000 });
+
+    await expect(page.locator('body')).toHaveClass(/errl-phone-hidden/);
+    const trigger = page.locator('#errlComfortTrigger');
+    await expect(trigger).toBeVisible();
+
+    await trigger.click();
+    await expect(page.locator('#errlComfortPanel')).toBeVisible();
+
+    await page.locator('#comfortReduce').check();
+    await expect(page.locator('body')).toHaveClass(/reduced-motion/);
+
+    await page.locator('#comfortContrast').check();
+    await expect(page.locator('html')).toHaveAttribute('data-errl-contrast', 'true');
+
+    await page.locator('#comfortInvert').check();
+    await expect(page.locator('html')).toHaveAttribute('data-ui-invert', 'true');
+    // Unified invert lives on <html>, never duplicating body.invert-colors
+    await expect(page.locator('body')).not.toHaveClass(/invert-colors/);
+  });
+
+  test('Atmospheric is the default and RB tab exposes Ambient, Drag & Fling, and Pop modes', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+    await page.goto('/?dev=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-phone-unlocked'), { timeout: 15000 });
+
+    await page.evaluate(() => {
+      const panel = document.getElementById('errlPanel');
+      if (panel?.classList.contains('minimized')) panel.click();
+    });
+
+    // Wait for defaults hydration
+    await page.waitForTimeout(700);
+
+    await page.locator('#panelTabs button[data-tab="rb"]').click();
+    const modeSelect = page.locator('#rbInteractionMode');
+    await expect(modeSelect).toBeVisible();
+    await expect(modeSelect).toHaveValue('ambient');
+    await expect(page.locator('#rbAlpha')).toHaveValue('0.52');
+    await expect(page.locator('#rbWobble')).toHaveValue('0.28');
+    await expect(page.locator('#rbFreq')).toHaveValue('0.42');
+
+    // Switch to Drag & Fling and Pop
+    await modeSelect.selectOption('classic');
+    await expect(page.locator('#rbModeLegend')).toContainText(/Drag & Fling/i);
+    const classicMode = await page.evaluate(() => (window as unknown as { errlRisingBubblesThree?: { getControls?: () => { interactionMode?: string } } }).errlRisingBubblesThree?.getControls?.()?.interactionMode);
+    expect(classicMode).toBe('classic');
+
+    await modeSelect.selectOption('pop');
+    await expect(page.locator('#rbModeLegend')).toContainText(/Pop/i);
+    const popMode = await page.evaluate(() => (window as unknown as { errlRisingBubblesThree?: { getControls?: () => { interactionMode?: string } } }).errlRisingBubblesThree?.getControls?.()?.interactionMode);
+    expect(popMode).toBe('pop');
+
+    // Verify Nav & BG Atmospheric defaults
+    await page.locator('#panelTabs button[data-tab="nav"]').click();
+    await expect(page.locator('#navOrbitSpeed')).toHaveValue('0.55');
+    await expect(page.locator('#navRadius')).toHaveValue('1.05');
+
+    await page.locator('#panelTabs button[data-tab="bg"]').click();
+    await expect(page.locator('#vignetteToggle')).toBeChecked();
+  });
+
+  test('Pin Designer Full/Face toggle & ErrlDesignSync two-way extract/merge preserve body and face', async ({ page }) => {
+    await page.goto('/pin-designer/', { waitUntil: 'networkidle' });
+
+    const roundTrip = await page.evaluate(async () => {
+      const sync = (window as unknown as { ErrlDesignSync?: {
+        fetchCanonicalFullErrlSvg: () => Promise<string | null>;
+        extractFaceFromFullSvg: (svg: string) => { svg: string; avatarState: { layers: Array<{ id: string; color: string }> } } | null;
+        mergeFaceIntoFullSvg: (full: string, opts: { avatarState: { layers: Array<{ id: string; color: string; finish: string; stroke: string; strokeWidth: number }>; accessory: string } }) => { svg: string } | null;
+        hasFullBodyRegion: (svg: string) => boolean;
+      } }).ErrlDesignSync;
+      if (!sync) return { ok: false, reason: 'missing ErrlDesignSync' };
+      const full = await sync.fetchCanonicalFullErrlSvg();
+      if (!full) return { ok: false, reason: 'missing canonical svg' };
+
+      // 1. Extract face from full Errl
+      const extracted = sync.extractFaceFromFullSvg(full);
+      if (!extracted) return { ok: false, reason: 'extract failed' };
+      const extractedHasBody = sync.hasFullBodyRegion(extracted.svg);
+      const extractedHasFace = extracted.svg.includes('region-face') && extracted.svg.includes('70 191 983 983');
+
+      // 2. Merge custom Forum avatar face back onto full Errl
+      const merged = sync.mergeFaceIntoFullSvg(full, {
+        avatarState: {
+          layers: [
+            { id: 'face', color: '#ff00aa', finish: 'glow', stroke: '#34e1ff', strokeWidth: 8 },
+            { id: 'eyeL', color: '#00ff95', finish: 'solid', stroke: '#ffffff', strokeWidth: 4 },
+            { id: 'eyeR', color: '#00ff95', finish: 'solid', stroke: '#ffffff', strokeWidth: 4 },
+            { id: 'mouth', color: '#ffe66d', finish: 'solid', stroke: '#ffffff', strokeWidth: 4 },
+          ],
+          accessory: 'halo',
+        },
+      });
+      if (!merged) return { ok: false, reason: 'merge failed' };
+      return {
+        ok: true,
+        extractedHasBody,
+        extractedHasFace,
+        layerCount: extracted.avatarState.layers.length,
+        mergedHasBody: sync.hasFullBodyRegion(merged.svg),
+        mergedHasCustomFace: merged.svg.includes('#ff00aa') && merged.svg.includes('#00ff95') && merged.svg.includes('errl-accessory-halo'),
+      };
+    });
+
+    expect(roundTrip.ok).toBe(true);
+    expect(roundTrip.extractedHasBody).toBe(false);
+    expect(roundTrip.extractedHasFace).toBe(true);
+    expect(roundTrip.layerCount).toBe(4);
+    expect(roundTrip.mergedHasBody).toBe(true);
+    expect(roundTrip.mergedHasCustomFace).toBe(true);
+
+    // Check Full Errl / Face Avatar mode toggle inside Pin Designer iframe
+    const frame = page.frameLocator('iframe[src*="pin-designer.html"]');
+    await expect(frame.locator('#modeFullErrl')).toBeVisible({ timeout: 15000 });
+    await expect(frame.locator('#modeFaceAvatar')).toBeVisible();
+    await frame.locator('#modeFaceAvatar').click();
+    await expect(frame.locator('#modeFaceAvatar')).toHaveAttribute('aria-pressed', 'true');
+    await expect(frame.locator('#pinSVG')).toHaveAttribute('viewBox', '70 191 983 983');
+    await frame.locator('#modeFullErrl').click();
+    await expect(frame.locator('#modeFullErrl')).toHaveAttribute('aria-pressed', 'true');
+  });
+});

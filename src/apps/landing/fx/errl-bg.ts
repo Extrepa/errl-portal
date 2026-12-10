@@ -88,7 +88,27 @@
         py = e.clientY / d - 0.5;
       }
       window.addEventListener('pointermove', onMove);
+      function isReducedMotion() {
+        try {
+          return (
+            document.body.classList.contains('reduced-motion') ||
+            (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+          );
+        } catch (_) {
+          return false;
+        }
+      }
       function tick() {
+        if (isReducedMotion()) {
+          tx = 0;
+          ty = 0;
+          (base as HTMLElement).style.transform = 'scale(1.03)';
+          (shimmer as HTMLElement).style.transform = '';
+          const hudEl = document.querySelector('.errl-hud') as HTMLElement | null;
+          if (hudEl) hudEl.style.transform = '';
+          setTimeout(() => requestAnimationFrame(tick), 300);
+          return;
+        }
         tx = lerp(tx, px, 0.08);
         ty = lerp(ty, py, 0.08);
         const dx = tx * 8,

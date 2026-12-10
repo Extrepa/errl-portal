@@ -159,12 +159,17 @@
           <button id="btnExport" class="btn primary big-btn palette-royal">Export</button>
           <div id="exportStack" class="stack" hidden>
             <button class="stack-close" aria-label="Close">✕</button>
+            <span class="stack-heading">Portal &amp; Forum Sync</span>
+            <button class="stack-item" data-export="save-home">Use on Portal Home</button>
+            <button class="stack-item stack-item--accent" data-export="forum-avatar">Set Forum Avatar</button>
+            <button class="stack-item" data-export="pull-forum-face">Pull Forum Face</button>
+            <button class="stack-item" data-export="share-forum">Share to Forum ↗</button>
+            <div class="stack-divider" aria-hidden="true"></div>
+            <span class="stack-heading">Export &amp; Preset</span>
             <button class="stack-item" data-export="png">Export PNG</button>
             <button class="stack-item" data-export="svg">Export SVG</button>
             <button class="stack-item" data-export="json">Export JSON</button>
             <button class="stack-item" data-export="share-link">Copy Share Link</button>
-            <button class="stack-item" data-export="forum-avatar">Set as Forum Avatar</button>
-            <button class="stack-item" data-export="share-forum">Share to Forum ↗</button>
           </div>
         </div>
         <div class="center-note" aria-hidden="true">
@@ -193,6 +198,7 @@
   <div id="colorPopover" class="popover" hidden></div>
   <div id="palettePopover" class="popover" hidden></div>
 
+  <script type="module" src="../../../../../shared/scripts/errl-design-sync.mjs"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../../../../../shared/scripts/portal-nav-visibility.mjs"></script>
 </body>

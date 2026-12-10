@@ -757,7 +757,8 @@ function placeFlyoutSmart(stackEl, preferred) {
     stackEl.style.top = Math.min(window.innerHeight - stackEl.offsetHeight - 8, czRect.bottom + 8) + 'px';
     return;
   }
-  const left = side === 'right' ? (czRect.right + 8) : (czRect.left - stackEl.offsetWidth - 8);
+  const rawLeft = side === 'right' ? (czRect.right + 8) : (czRect.left - stackEl.offsetWidth - 8);
+  const left = Math.max(8, Math.min(window.innerWidth - stackEl.offsetWidth - 8, rawLeft));
   // Vertical alignment: try to bottom-align to panel, clamp to viewport
   const top = Math.min(window.innerHeight - stackEl.offsetHeight - 8, Math.max(8, czRect.bottom - stackEl.offsetHeight));
   stackEl.style.left = left + 'px';
@@ -781,14 +782,6 @@ if (btnRandomize && randStack) {
 // Ensure closed on load
 onReady(()=>{ 
   exportStack.hidden = true; randStack.hidden = true; 
-  // Inject a Save-to-Portal action
-  try {
-    const saveBtn = document.createElement('button');
-    saveBtn.className = 'stack-item';
-    saveBtn.dataset.export = 'save-portal';
-    saveBtn.textContent = 'Save to Portal (errl-face-2.svg)';
-    exportStack.appendChild(saveBtn);
-  } catch(_){}
 });
 
 // Only one palette popover active
@@ -858,9 +851,22 @@ exportStack.addEventListener('click', async (e)=>{
   const itemBtn = e.target.closest('.stack-item');
   if (!itemBtn) return;
   const kind = itemBtn.dataset.export;
-  if (kind === 'forum-avatar') {
+  if (kind === 'save-home') {
+    const prev = itemBtn.textContent;
+    const syncApi = window.ErrlDesignSync;
+    const svgMarkup = new XMLSerializer().serializeToString($('#errlSVG'));
+    const ok = syncApi ? syncApi.saveHomeErrlSvg(svgMarkup) : false;
+    if (!ok) {
+      try { localStorage.setItem('errlCustomizedSvg', svgMarkup); } catch (_) {}
+    }
+    itemBtn.textContent = 'Saved to Portal Home ✓';
+    setTimeout(() => { itemBtn.textContent = prev; }, 2200);
+    return;
+  }
+  if (kind === 'pull-forum-face') {
     const prev = itemBtn.textContent;
     const sessionApi = window.errlSession;
+    const syncApi = window.ErrlDesignSync;
     const snap = sessionApi?.getCachedSessionSnapshot?.();
     if (!sessionApi || !snap?.user) {
       if (typeof window.errlOpenBrowseDrawer === 'function') {
@@ -873,12 +879,65 @@ exportStack.addEventListener('click', async (e)=>{
       return;
     }
     itemBtn.disabled = true;
-    itemBtn.textContent = 'Saving Avatar…';
+    itemBtn.textContent = 'Pulling Forum Face…';
+    try {
+      const user = snap.user;
+      let avatarSvg = null;
+      if (user.avatarUrl) {
+        const resp = await fetch(user.avatarUrl);
+        if (resp.ok) avatarSvg = await resp.text();
+      }
+      const currentFull = new XMLSerializer().serializeToString($('#errlSVG'));
+      const merged = syncApi?.mergeFaceIntoFullSvg(currentFull, {
+        avatarSvg,
+        avatarState: user.avatarState || null,
+      });
+      if (merged && merged.faceStyles) {
+        Object.entries(merged.faceStyles).forEach(([regionKey, style]) => {
+          const id = `region-${regionKey}`;
+          if (style.color) {
+            setRegionFill(id, style.color);
+          }
+        });
+        itemBtn.textContent = 'Forum Face Applied ✓';
+      } else {
+        itemBtn.textContent = 'No Forum Face Found';
+      }
+    } catch (_) {
+      itemBtn.textContent = 'Pull Failed';
+    } finally {
+      itemBtn.disabled = false;
+      setTimeout(() => { itemBtn.textContent = prev; }, 2400);
+    }
+    return;
+  }
+  if (kind === 'forum-avatar') {
+    const prev = itemBtn.textContent;
+    const sessionApi = window.errlSession;
+    const syncApi = window.ErrlDesignSync;
+    const snap = sessionApi?.getCachedSessionSnapshot?.();
+    if (!sessionApi || !snap?.user) {
+      if (typeof window.errlOpenBrowseDrawer === 'function') {
+        itemBtn.textContent = 'Sign in via Browse first';
+        setTimeout(() => { itemBtn.textContent = prev; }, 2200);
+        window.errlOpenBrowseDrawer();
+      } else {
+        window.location.href = sessionApi?.getForumLoginUrl?.('login') || 'https://forum.errl.wtf/';
+      }
+      return;
+    }
+    itemBtn.disabled = true;
+    itemBtn.textContent = 'Extracting Face…';
     try {
       const svgMarkup = new XMLSerializer().serializeToString($('#errlSVG'));
+      const extracted = syncApi ? syncApi.extractFaceFromFullSvg(svgMarkup, { source: 'svg-colorer' }) : null;
+      const payloadSvg = extracted ? extracted.svg : svgMarkup;
+      const payloadState = extracted
+        ? { ...extracted.avatarState, preset: encodePreset(getConfig()) }
+        : { source: 'svg-colorer', preset: encodePreset(getConfig()) };
       const res = await sessionApi.uploadForumAvatar({
-        svg: svgMarkup,
-        state: { source: 'svg-colorer', preset: encodePreset() },
+        svg: payloadSvg,
+        state: payloadState,
       });
       itemBtn.textContent = res.ok ? 'Forum Avatar Saved ✓' : (res.error || 'Upload Failed');
     } catch (_) {

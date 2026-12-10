@@ -35,14 +35,18 @@
       .studio-section__eyebrow--resource { color: #b8ff6b; }
       .studio-section__title { margin: 0; font-size: clamp(1.45rem, 2.6vw, 1.95rem); letter-spacing: -0.015em; }
       .studio-section__subtitle { margin: 0; color: var(--studio-muted); max-width: 700px; line-height: 1.55; }
-      .studio-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(275px, 1fr)); gap: 20px; }
-      .studio-card { border-radius: 20px; background: var(--studio-card-gradient); border: 1px solid var(--studio-card-border); box-shadow: 0 16px 34px rgba(2, 6, 22, 0.55); padding: 20px; display: grid; gap: 12px; }
-      .studio-card--resource { background: linear-gradient(145deg, rgba(16, 24, 38, 0.94) 0%, rgba(10, 16, 26, 0.94) 100%); border-color: rgba(184, 255, 59, 0.24); align-content: space-between; }
+      .studio-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+      .studio-card { border-radius: 20px; background: var(--studio-card-gradient); border: 1px solid var(--studio-card-border); box-shadow: 0 16px 34px rgba(2, 6, 22, 0.55); padding: 22px; display: flex; flex-direction: column; gap: 14px; transition: border-color 0.2s ease, transform 0.2s ease; }
+      .studio-card:hover { border-color: rgba(126, 226, 255, 0.45); }
+      .studio-card--resource { background: linear-gradient(145deg, rgba(16, 24, 38, 0.94) 0%, rgba(10, 16, 26, 0.94) 100%); border-color: rgba(184, 255, 59, 0.24); }
+      .studio-card--resource:hover { border-color: rgba(184, 255, 59, 0.5); }
       .studio-card__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-      .studio-card__title { margin: 0; font-size: 1.35rem; }
-      .studio-card__badge { border-radius: 999px; font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.35rem 0.6rem; border: 1px solid rgba(128, 170, 255, 0.4); color: #c8dcff; background: rgba(70, 100, 170, 0.2); flex-shrink: 0; }
+      .studio-card__title { margin: 0; font-size: 1.32rem; letter-spacing: -0.01em; }
+      .studio-card__badge { border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.34rem 0.65rem; border: 1px solid rgba(128, 170, 255, 0.4); color: #c8dcff; background: rgba(70, 100, 170, 0.2); flex-shrink: 0; }
+      .studio-card__badge--complete { border-color: rgba(52, 225, 255, 0.48); color: #9af4ff; background: rgba(52, 225, 255, 0.14); }
+      .studio-card__badge--toy { border-color: rgba(188, 140, 255, 0.48); color: #e2c9ff; background: rgba(138, 92, 255, 0.18); }
       .studio-card__badge--resource { border-color: rgba(184, 255, 59, 0.42); color: #dcff9e; background: rgba(120, 180, 40, 0.16); }
-      .studio-card__description { margin: 0; color: var(--studio-muted); line-height: 1.55; }
+      .studio-card__description { margin: 0; color: var(--studio-muted); line-height: 1.58; font-size: 0.95rem; }
       .studio-readiness { border: 1px solid rgba(128, 170, 255, 0.24); border-radius: 12px; padding: 10px; background: rgba(11, 15, 28, 0.74); }
       .studio-readiness__label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.09em; color: #cad8ff; }
       .studio-readiness__meter { margin-top: 0.45rem; height: 8px; border-radius: 999px; background: rgba(82, 96, 146, 0.35); overflow: hidden; }
@@ -50,12 +54,21 @@
       .studio-readiness__text { margin: 0.5rem 0 0; font-size: 0.84rem; color: #ccdaff; }
       .studio-chip-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.45rem; }
       .studio-chip-list li { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; border-radius: 999px; padding: 0.25rem 0.5rem; border: 1px solid rgba(var(--errl-neon-purple-rgb), 0.38); color: rgba(var(--errl-neon-cyan-rgb), 0.92); }
-      .studio-card__meta-title { margin: 0 0 0.35rem; font-size: 0.76rem; letter-spacing: 0.09em; text-transform: uppercase; color: #cfdcff; }
-      .studio-card__meta ul { margin: 0; padding-left: 1rem; color: #b5c6f5; line-height: 1.45; }
-      .studio-card__updated { margin: 0; font-size: 0.77rem; color: #98a9d3; text-transform: uppercase; letter-spacing: 0.06em; }
-      .studio-card__cta { text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem; color: #e3eaff; font-weight: 600; font-size: 0.86rem; text-transform: uppercase; letter-spacing: 0.08em; }
+      .studio-card__meta-title { margin: 0 0 0.4rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #a7c0f2; }
+      .studio-card__meta ul { margin: 0; padding-left: 1.05rem; color: #c5d4fa; line-height: 1.5; font-size: 0.88rem; display: grid; gap: 4px; }
+      .studio-card__highlights { padding: 12px 14px; border-radius: 12px; background: rgba(9, 14, 28, 0.65); border: 1px solid rgba(114, 147, 255, 0.18); }
+      .studio-card__footer { margin-top: auto; padding-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid rgba(128, 170, 255, 0.14); }
+      .studio-card__updated { margin: 0; font-size: 0.72rem; color: #8c9ec9; text-transform: uppercase; letter-spacing: 0.06em; }
+      .studio-card__cta { text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(52, 225, 255, 0.45); background: linear-gradient(135deg, rgba(52, 225, 255, 0.16), rgba(123, 92, 255, 0.22)); color: #eef7ff; font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; transition: background 0.18s ease, border-color 0.18s ease; }
+      .studio-card__cta:hover { background: linear-gradient(135deg, rgba(52, 225, 255, 0.28), rgba(123, 92, 255, 0.34)); border-color: rgba(126, 238, 255, 0.8); }
+      .studio-card__cta:focus-visible { outline: 2px solid #34e1ff; outline-offset: 2px; }
+      .studio-card__cta--resource { border-color: rgba(184, 255, 59, 0.42); background: rgba(120, 180, 40, 0.14); color: #ebffc8; }
+      .studio-card__cta--resource:hover { background: rgba(120, 180, 40, 0.26); border-color: rgba(184, 255, 59, 0.78); }
       .studio-card__cta::after { content: "↗"; }
-      @media (max-width: 760px) { .studio-container { padding: 18px 18px 64px; } }
+      @media (max-width: 760px) {
+        .studio-container { padding: 18px 18px 64px; }
+        .studio-card-grid { grid-template-columns: 1fr; }
+      }
     </style>
 </head>
   <body>

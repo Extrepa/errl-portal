@@ -18,8 +18,6 @@
   }
 
   const dev = params.get('dev') === '1';
-  const scene3d = params.get('scene3d') === '1';
-  const domOverride = params.get('dom') === '1' || params.get('scene3d') === '0';
   const skipIntro = params.get('skipIntro') === '1';
   const showIntro = params.get('intro') === '1' && !skipIntro;
   const zenParam = params.get('zen');
@@ -43,35 +41,29 @@
     } catch (_) {}
   }
 
-  let navMode = 'dom';
-  if (domOverride) {
-    navMode = 'dom';
-  } else if (scene3d) {
-    navMode = 'metaball';
-  } else {
-    try {
-      const raw = localStorage.getItem(SETTINGS_KEY);
-      if (raw) {
-        const bundle = JSON.parse(raw);
-        const storedVer = bundle.version ?? 1;
-        if (storedVer < PORTAL_LAYOUT_VERSION) {
-          if (bundle.scene && typeof bundle.scene === 'object') {
-            bundle.scene.navRenderMode = 'dom';
-          }
-          bundle.version = PORTAL_LAYOUT_VERSION;
-          localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
-          navMode = 'dom';
-          if (params.get('debug') === 'migrate') {
-            console.info('[errl] layout migration v' + PORTAL_LAYOUT_VERSION + ' applied');
-          }
-        } else if (bundle.scene && bundle.scene.navRenderMode === 'metaball') {
-          navMode = 'metaball';
-        } else if (bundle.scene && bundle.scene.navRenderMode === 'dom') {
-          navMode = 'dom';
+  // Classic DOM nav is the sole active nav mode; scrub any legacy metaball config safely.
+  const navMode = 'dom';
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      const bundle = JSON.parse(raw);
+      const storedVer = bundle.version ?? 1;
+      const hadMetaball =
+        bundle.scene &&
+        (bundle.scene.navRenderMode === 'metaball' ||
+          bundle.scene.preset === 'metaball' ||
+          'metaball' in bundle.scene);
+      if (storedVer < PORTAL_LAYOUT_VERSION || hadMetaball) {
+        if (bundle.scene && typeof bundle.scene === 'object') {
+          bundle.scene.navRenderMode = 'dom';
+          if (bundle.scene.preset === 'metaball') bundle.scene.preset = 'atmospheric';
+          delete bundle.scene.metaball;
         }
+        bundle.version = PORTAL_LAYOUT_VERSION;
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
       }
-    } catch (_) {}
-  }
+    }
+  } catch (_) {}
 
   const entered = !showIntro;
 
@@ -86,24 +78,32 @@
     body.classList.remove('errl-phone-unlocked');
   }
 
-  body.classList.remove('errl-nav-mode-dom', 'errl-nav-mode-metaball', 'errl-scene-3d-nav');
-  if (navMode === 'metaball') {
-    body.classList.add('errl-nav-mode-metaball', 'errl-scene-3d-nav');
-    try {
-      const style = document.createElement('style');
-      style.id = 'errl-boot-hide-legacy-nav';
-      style.textContent =
-        '#navOrbit,#navOrbitBehind,.nav-orbit .bubble{visibility:hidden!important;opacity:0!important;pointer-events:none!important}';
-      document.head.appendChild(style);
-    } catch (_) {}
-  } else {
-    body.classList.add('errl-nav-mode-dom');
-  }
+  body.classList.remove('errl-nav-mode-metaball', 'errl-scene-3d-nav');
+  body.classList.add('errl-nav-mode-dom');
 
   body.classList.remove('errl-scene-arrival', 'errl-scene-entering', 'errl-scene-main');
   body.classList.add(entered ? 'errl-scene-main' : 'errl-scene-arrival');
 
   body.classList.toggle('errl-zen-mode', !!zenMode);
+
+  // Apply comfort/accessibility preferences synchronously before first paint so photosensitive visitors never see an unguarded flash.
+  try {
+    const rawComfort = localStorage.getItem('errl_a11y_comfort_v1');
+    const comfort = rawComfort ? JSON.parse(rawComfort) : null;
+    const osReduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const shouldReduce =
+      comfort && typeof comfort.reduce === 'boolean' ? comfort.reduce : osReduce;
+    if (shouldReduce) {
+      body.classList.add('reduced-motion');
+    }
+    if (comfort && comfort.contrast === true) {
+      body.classList.add('high-contrast');
+      document.documentElement.setAttribute('data-errl-contrast', 'true');
+    }
+    if (comfort && comfort.invert === true) {
+      document.documentElement.setAttribute('data-ui-invert', 'true');
+    }
+  } catch (_) {}
 
   body.classList.add('errl-boot-ready');
 
@@ -123,8 +123,6 @@
 
   window.__errlBootShell = {
     dev: dev,
-    scene3d: scene3d,
-    domOverride: domOverride,
     skipIntro: skipIntro,
     unlocked: unlocked,
     navMode: navMode,

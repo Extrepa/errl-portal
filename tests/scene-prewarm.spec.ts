@@ -25,28 +25,29 @@ test.describe('Landing defaults & Scene opt-in', () => {
     await expect(page.locator('.errl-header .errl-nav')).toBeVisible();
   });
 
-  test('Layout migration v3 reverts stale v2 metaball settings back to dom default', async ({ page }) => {
+  test('Stale metaball settings in localStorage always coerce back to dom default', async ({ page }) => {
     await page.addInitScript(() => {
       sessionStorage.clear();
       localStorage.setItem(
         'errl_portal_settings_v1',
         JSON.stringify({
-          version: 2,
-          scene: { navRenderMode: 'metaball' },
+          version: 3,
+          scene: { navRenderMode: 'metaball', preset: 'metaball' },
           ui: {},
         }),
       );
     });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toHaveClass(/errl-nav-mode-dom/);
+    await expect(page.locator('body')).not.toHaveClass(/errl-nav-mode-metaball/);
   });
 
-  test('Opt-in ?intro=1&scene3d=1 gates Enter on prewarm and reveals metaball nav', async ({ page }) => {
+  test('Opt-in ?intro=1 shows Arrival overlay and reveals DOM nav on Enter', async ({ page }) => {
     await page.addInitScript(() => {
       sessionStorage.clear();
       localStorage.removeItem('errl_entered_v1');
     });
-    await page.goto('/?intro=1&scene3d=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?intro=1', { waitUntil: 'domcontentloaded' });
 
     const enter = page.locator('.errl-arrival__enter');
     await expect(enter).toBeAttached({ timeout: 15000 });
@@ -64,10 +65,10 @@ test.describe('Landing defaults & Scene opt-in', () => {
     await page.waitForFunction(() => document.body.classList.contains('errl-nav-intro-done'), {
       timeout: 15000,
     });
-    await expect(page.locator('.errl-metaball-link--ready')).toHaveCount(4, { timeout: 10000 });
+    await expect(page.locator('#navOrbit .bubble, #navOrbitBehind .bubble')).toHaveCount(4, { timeout: 10000 });
   });
 
-  test('Phone Scene tab exposes DOM/Metaball toggle and Preview intro button', async ({ page }) => {
+  test('Phone Scene tab exposes Atmospheric/Portal presets and Preview intro button (no metaball controls)', async ({ page }) => {
     await page.goto('/?dev=1', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.body.classList.contains('errl-phone-unlocked'), {
       timeout: 15000,
@@ -80,8 +81,10 @@ test.describe('Landing defaults & Scene opt-in', () => {
     const sceneTab = page.locator('#panelTabs button[data-tab="scene"]');
     await sceneTab.click();
 
-    await expect(page.locator('#sceneNavModeDom')).toBeVisible();
-    await expect(page.locator('#sceneNavModeMetaball')).toBeVisible();
+    await expect(page.locator('#scenePresetAtmospheric')).toBeVisible();
+    await expect(page.locator('#scenePresetPortal')).toBeVisible();
     await expect(page.locator('#scenePreviewIntro')).toBeVisible();
+    await expect(page.locator('#sceneNavModeMetaball')).toHaveCount(0);
+    await expect(page.locator('#scenePresetMetaball')).toHaveCount(0);
   });
 });

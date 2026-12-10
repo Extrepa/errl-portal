@@ -673,12 +673,6 @@
     }
   }
 
-  function isMetaballNavMode(){
-    try {
-      return document.body && document.body.classList.contains('errl-nav-mode-metaball');
-    } catch (_) { return false; }
-  }
-
   function isZenMode(){
     try {
       return document.body && document.body.classList.contains('errl-zen-mode');
@@ -686,7 +680,7 @@
   }
 
   function isNavOrbsSuppressed(){
-    return isMetaballNavMode() || isZenMode();
+    return isZenMode();
   }
 
   function getNavOrbitDomElements(){

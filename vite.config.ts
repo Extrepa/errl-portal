@@ -450,7 +450,6 @@ export default defineConfig(({ command }) => ({
         'pin-designer-face-only/index': resolve(process.cwd(), 'src/apps/static/pages/pin-designer-face-only/index.html'),
         'chat': resolve(process.cwd(), 'src/apps/chatbot/index.html'),
         'fx/hue-examples': resolve(process.cwd(), 'src/apps/landing/fx/hue-examples.html'),
-        'fx/metaball-lab/index': resolve(process.cwd(), 'src/apps/static/pages/fx/metaball-lab/index.html'),
       },
     },
   },

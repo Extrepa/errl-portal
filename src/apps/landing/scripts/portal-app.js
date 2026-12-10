@@ -31,11 +31,18 @@
     if (!b.scene || typeof b.scene !== 'object') {
       b.scene = {
         navRenderMode: 'dom',
-        metaball: { steps: 48, bloomIntensity: 0.4, bloomThreshold: 0.6, vignetteDarkness: 0.7, glow: 1, mergeK: 0.35, pointerPull: 0.15 },
-        sculpture: { magneticRadius: 0.35, separation: 0.42, floatSpeed: 1, scrollInfluence: 1 },
+        preset: 'atmospheric',
+        sculpture: { scrollInfluence: 0.85 },
       };
     } else {
-      if (b.scene.navRenderMode !== 'dom' && b.scene.navRenderMode !== 'metaball') b.scene.navRenderMode = 'dom';
+      b.scene.navRenderMode = 'dom';
+      if (b.scene.preset === 'metaball') b.scene.preset = 'atmospheric';
+      delete b.scene.metaball;
+      if (!b.scene.sculpture || typeof b.scene.sculpture !== 'object') {
+        b.scene.sculpture = { scrollInfluence: 0.85 };
+      } else if (typeof b.scene.sculpture.scrollInfluence !== 'number') {
+        b.scene.sculpture.scrollInfluence = 0.85;
+      }
     }
     if (!b.customPresets || !Array.isArray(b.customPresets)) b.customPresets = [null, null, null];
     while (b.customPresets.length < 3) b.customPresets.push(null);
@@ -344,6 +351,23 @@
     try {
       urlForcesZen = new URLSearchParams(window.location.search).get('zen') === '1';
     } catch (_) {}
+    let comfort = null;
+    let osReduce = false;
+    let vibeInvert = false;
+    if (window.__errlHistorySkip) {
+      try {
+        const rawC = localStorage.getItem('errl_a11y_comfort_v1');
+        comfort = rawC ? JSON.parse(rawC) : null;
+      } catch (_) {}
+      try {
+        osReduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      } catch (_) {}
+      try {
+        const rawU = localStorage.getItem('errl_ui_prefs_v1');
+        const parsedU = rawU ? JSON.parse(rawU) : null;
+        vibeInvert = !!(parsedU && parsedU.invertColors);
+      } catch (_) {}
+    }
     Object.keys(ui).forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -351,12 +375,24 @@
       if (id === 'zenModeToggle' && urlForcesZen && window.__errlHistorySkip) {
         v = true;
       }
+      if (window.__errlHistorySkip) {
+        if (id === 'prefReduce') {
+          v = comfort && typeof comfort.reduce === 'boolean' ? comfort.reduce : (osReduce || !!v);
+        } else if (id === 'prefContrast' && comfort && typeof comfort.contrast === 'boolean') {
+          v = comfort.contrast;
+        } else if (id === 'prefInvert') {
+          v = comfort && typeof comfort.invert === 'boolean' ? comfort.invert : (vibeInvert || !!v);
+        }
+      }
       if (el.type === 'checkbox') {
         el.checked = !!v;
         el.dispatchEvent(new Event('change', { bubbles: true }));
       } else {
         el.value = String(v);
         el.dispatchEvent(new Event('input', { bubbles: true }));
+        if (el.tagName === 'SELECT') {
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
       }
     });
   }
@@ -784,13 +820,7 @@
     syncGLNavOrbsIfDom();
     return navOrbScale;
   }
-  function isMetaballNavModeActive(){
-    try {
-      return document.body && document.body.classList.contains('errl-nav-mode-metaball');
-    } catch (_) { return false; }
-  }
   function syncGLNavOrbsIfDom(){
-    if (isMetaballNavModeActive()) return;
     window.errlGLSyncOrbs && window.errlGLSyncOrbs();
   }
   function getActiveBubbles(){
@@ -1014,11 +1044,6 @@
       return requestAnimationFrame(updateBubbles);
     }
 
-    // Scene3d metaball nav owns orbit layout; skip DOM bubble placement + GL orb sync.
-    if (isMetaballNavModeActive()) {
-      return requestAnimationFrame(updateBubbles);
-    }
-
     // Zen mode hides nav bubbles cleanly.
     if (document.body && document.body.classList.contains('errl-zen-mode')) {
       lastPhysicsTs = ts;
@@ -1076,9 +1101,10 @@
     }
     const pad = 10;
     const tSec = ts * 0.001;
-    const speedDegPerSec = 12 * navOrbitSpeed; // baseline orbit rate (slower default)
-    const wobbleAmpDeg = 3.5 * clamp(navOrbitSpeed, 0, 2);
-    const radiusWobble = 10 * viewportScale * clamp(navOrbitSpeed, 0, 2);
+    const reducedMotion = isReducedMotionUi();
+    const speedDegPerSec = reducedMotion ? 0 : (12 * navOrbitSpeed); // stop orbit drift under reduced motion
+    const wobbleAmpDeg = reducedMotion ? 0 : (3.5 * clamp(navOrbitSpeed, 0, 2));
+    const radiusWobble = reducedMotion ? 0 : (10 * viewportScale * clamp(navOrbitSpeed, 0, 2));
     const bubbleRadiusPx = getBubbleRadiusPx();
     const minOrbitDist = getMinOrbitDistPx(rect);
     const dead = getPhonePanelDeadZone();
@@ -1086,7 +1112,7 @@
     const minY = pad + bubbleRadiusPx;
     const maxX = window.innerWidth - pad - bubbleRadiusPx;
     const maxY = window.innerHeight - pad - bubbleRadiusPx;
-    const playfulBounce = !isReducedMotionUi();
+    const playfulBounce = !reducedMotion;
     const pairGap = window.innerWidth <= 480 ? 8 : 12;
     const minPairDist = bubbleRadiusPx * 2 + pairGap;
     const springK = playfulBounce ? 9.0 : 18.0;
@@ -1388,7 +1414,7 @@
   };
 
   const keyboardNavHandler = (e)=>{
-    if ((e.key === 'k' || e.key === 'K') && e.metaKey && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       if (keyboardNavActive) {
         deactivateKeyboardNav();
@@ -1436,7 +1462,7 @@
   // GL Orbs toggle (strictly opt-in: never auto-boot WebGL on default landing load)
   on($("glOrbsToggle"), 'change', ()=>{
     const el = $("glOrbsToggle");
-    if (!el || isMetaballNavModeActive()) return;
+    if (!el) return;
     if (window.__errlHistorySkip && !window.errlGLLoaded) return;
     if (el.checked && window.enableErrlGL) window.enableErrlGL();
     if (el.checked || window.errlGLLoaded) {
@@ -1728,6 +1754,11 @@
       }
       if (!anyAutoEnabled()){
         stopAnimation();
+        return;
+      }
+      if (isReducedMotionUi()) {
+        lastTs = timestamp;
+        raf = requestAnimationFrame(step);
         return;
       }
       if (!lastTs) {
@@ -2483,13 +2514,13 @@
 
     function applyInteractionMode(nextMode, { persist = true } = {}) {
       const isPop = nextMode === 'pop';
-      const isCollect = nextMode === 'collect';
-      const isAmbient = nextMode === 'ambient';
-      const normalized = isPop ? 'pop' : (isCollect ? 'collect' : (isAmbient ? 'ambient' : 'classic'));
+      const isClassic = nextMode === 'classic';
+      const normalized = isPop ? 'pop' : (isClassic ? 'classic' : 'ambient');
+      const isAmbient = normalized === 'ambient';
       if (mode) mode.value = normalized;
       withRB((RB)=> { if (RB.setInteractionMode) RB.setInteractionMode(normalized); });
       if (isAmbient) {
-        setModeStatus('Atmospheric motion only.');
+        setModeStatus('Atmospheric ambient drift.');
         if (modeLegend) modeLegend.textContent = 'Ambient drift — bubbles rise gently and respond to pointer attraction or tap ripples below.';
       } else if (isPop) {
         if (attract) {
@@ -2500,31 +2531,16 @@
           ripples.checked = true;
           withRB((RB)=> RB.setRipples && RB.setRipples(true));
         }
-        if (rippleIntensity && parseFloat(rippleIntensity.value || '0') < 1.2) {
-          rippleIntensity.value = '1.2';
+        if (rippleIntensity && parseFloat(rippleIntensity.value || '0') < 1.0) {
+          rippleIntensity.value = '1.0';
           withRB((RB)=> RB.setRippleIntensity && RB.setRippleIntensity(rippleIntensity.value));
         }
-        setModeStatus('Pop Mode: tap bubbles quickly to build speed bonus.');
-        if (modeLegend) modeLegend.textContent = 'Pop rewards fast cadence; idle gaps decay your bonus.';
-      } else if (isCollect) {
-        if (attract) {
-          attract.checked = false;
-          withRB((RB)=> RB.setAttract && RB.setAttract(false));
-        }
-        if (ripples) {
-          ripples.checked = false;
-          withRB((RB)=> RB.setRipples && RB.setRipples(false));
-        }
-        setModeStatus('Collect: sweep bubbles to keep your streak alive.');
-        if (modeLegend) modeLegend.textContent = 'Collect rewards uninterrupted sweeps with a streak multiplier.';
+        setModeStatus('Pop mode active.');
+        if (modeLegend) modeLegend.textContent = 'Pop — click or tap bubbles to burst them with sound and ripple waves.';
       } else {
-        if (ripples) {
-          ripples.checked = false;
-          withRB((RB)=> RB.setRipples && RB.setRipples(false));
-        }
         withRB((RB)=> { if (RB.setAttract) RB.setAttract(!!attract?.checked); });
-        setModeStatus('Classic Throw: off-screen throws and combo chains score.');
-        if (modeLegend) modeLegend.textContent = 'Classic rewards off-screen throws, flick hits, and short combo chains.';
+        setModeStatus('Drag & Fling active.');
+        if (modeLegend) modeLegend.textContent = 'Drag & Fling — click or touch a bubble to grab, drag, and throw it, or swipe across to flick nearby bubbles.';
       }
       syncInteractionLocks();
       if (persist) persistRB();
@@ -2576,9 +2592,9 @@
       setNum(rippleIntensity, rb.rippleIntensity);
       if (mode && rb.interactionMode) {
         const m = rb.interactionMode;
-        const allowed = m === 'pop' || m === 'collect' || m === 'classic' || m === 'ambient';
+        const allowed = m === 'pop' || m === 'classic' || m === 'ambient';
         mode.value = allowed ? m : 'ambient';
-        if (m !== 'ambient' && m !== 'pop' && m !== 'collect' && m !== 'classic') {
+        if (!allowed) {
           applyInteractionMode('ambient', { persist: false });
         }
       } else if (mode) {
@@ -2620,7 +2636,6 @@
     if (attractIntensity) on(attractIntensity, 'input', ()=> { withRB(RB=> RB.setAttractIntensity && RB.setAttractIntensity(attractIntensity.value)); persistRB(); });
     if (ripples) on(ripples, 'change', ()=> {
       withRB(RB=> RB.setRipples && RB.setRipples(ripples.checked));
-      if (ripples.checked && mode && mode.value !== 'ambient') applyInteractionMode('pop', { persist: false });
       syncInteractionLocks();
       persistRB();
     });
@@ -3030,10 +3045,8 @@
       }
       const orbitFront = document.getElementById('navOrbit');
       const orbitBehind = document.getElementById('navOrbitBehind');
-      const metaNav = document.querySelector('.errl-metaball-nav');
       if (orbitFront) orbitFront.setAttribute('aria-hidden', on ? 'true' : 'false');
       if (orbitBehind) orbitBehind.setAttribute('aria-hidden', on ? 'true' : 'false');
-      if (metaNav) metaNav.setAttribute('aria-hidden', on ? 'true' : 'false');
       if (exitBtn) exitBtn.hidden = !on;
       if (toggle && toggle.checked !== on) toggle.checked = on;
 
@@ -3041,7 +3054,7 @@
         if (window.errlGLLoaded && typeof window.errlGLShowOrbs === 'function') {
           window.errlGLShowOrbs(false);
         }
-      } else if (!isMetaballNavModeActive()) {
+      } else {
         const glToggle = $("glOrbsToggle");
         if (glToggle && glToggle.checked && window.errlGLLoaded && typeof window.errlGLShowOrbs === 'function') {
           window.errlGLShowOrbs(true);
@@ -3296,23 +3309,197 @@
 
   // Background vignette, shimmer removed
 
-  // Accessibility toggles
+  // Accessibility toggles (synced between Errl Phone HUD, always-visible Comfort popover, OS prefers-reduced-motion, and Forum Vibe Invert)
   (function a11y(){
-    const body=document.body;
-    const reduce=document.getElementById('prefReduce');
-    const contrast=document.getElementById('prefContrast');
-    const invert=document.getElementById('prefInvert');
-    
-    function apply(){
-      const rm = !!reduce?.checked;
-      body.classList.toggle('reduced-motion', rm);
-      setMotionMultiplier(rm ? MOTION.reduced : MOTION.base);
-      body.classList.toggle('high-contrast', !!contrast?.checked);
-      body.classList.toggle('invert-colors', !!invert?.checked);
+    const COMFORT_KEY = 'errl_a11y_comfort_v1';
+    const UI_PREFS_KEY = 'errl_ui_prefs_v1';
+    const body = document.body;
+    const root = document.documentElement;
+    const reduce = document.getElementById('prefReduce');
+    const contrast = document.getElementById('prefContrast');
+    const invert = document.getElementById('prefInvert');
+    const comfortTrigger = document.getElementById('errlComfortTrigger');
+    const comfortPanel = document.getElementById('errlComfortPanel');
+    const comfortClose = document.getElementById('errlComfortClose');
+    const comfortReduce = document.getElementById('comfortReduce');
+    const comfortContrast = document.getElementById('comfortContrast');
+    const comfortInvert = document.getElementById('comfortInvert');
+    const comfortReset = document.getElementById('comfortResetDefaults');
+    const comfortStatus = document.getElementById('comfortLiveStatus');
+
+    const mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+    function readComfort(){
+      try {
+        const raw = localStorage.getItem(COMFORT_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (_) { return {}; }
     }
-    
-    [reduce,contrast,invert].forEach(el=> el && el.addEventListener('change', apply));
-    apply();
+    function writeComfort(patch){
+      try {
+        const next = { ...readComfort(), ...patch };
+        localStorage.setItem(COMFORT_KEY, JSON.stringify(next));
+      } catch (_) {}
+    }
+    function readVibeInvert(){
+      try {
+        const raw = localStorage.getItem(UI_PREFS_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return !!(parsed && parsed.invertColors);
+      } catch (_) { return false; }
+    }
+    function syncVibeInvert(inv){
+      try {
+        const raw = localStorage.getItem(UI_PREFS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (!!parsed.invertColors !== !!inv) {
+          parsed.invertColors = !!inv;
+          localStorage.setItem(UI_PREFS_KEY, JSON.stringify(parsed));
+          window.dispatchEvent(new CustomEvent('errl:ui-prefs-changed', { detail: parsed }));
+        }
+      } catch (_) {}
+    }
+
+    function announce(msg){
+      if (comfortStatus && msg) comfortStatus.textContent = msg;
+    }
+
+    function applyState({ rm, hc, inv, persist = false, announcement = '' }){
+      body.classList.toggle('reduced-motion', !!rm);
+      setMotionMultiplier(rm ? MOTION.reduced : MOTION.base);
+      body.classList.toggle('high-contrast', !!hc);
+      root.setAttribute('data-errl-contrast', hc ? 'true' : 'false');
+      // Use unified data-ui-invert on <html> so Phone HUD, Comfort popover, and Vibe Invert never double-invert.
+      body.classList.remove('invert-colors');
+      root.setAttribute('data-ui-invert', inv ? 'true' : 'false');
+
+      if (reduce) reduce.checked = !!rm;
+      if (comfortReduce) comfortReduce.checked = !!rm;
+      if (contrast) contrast.checked = !!hc;
+      if (comfortContrast) comfortContrast.checked = !!hc;
+      if (invert) invert.checked = !!inv;
+      if (comfortInvert) comfortInvert.checked = !!inv;
+      if (comfortTrigger) {
+        comfortTrigger.classList.toggle('is-active', !!(rm || hc || inv));
+      }
+
+      if (persist) {
+        writeComfort({ reduce: !!rm, contrast: !!hc, invert: !!inv });
+        syncVibeInvert(!!inv);
+      }
+      if (announcement) announce(announcement);
+      try {
+        window.dispatchEvent(new CustomEvent('errl:a11y-changed', { detail: { reduce: !!rm, contrast: !!hc, invert: !!inv } }));
+      } catch (_) {}
+    }
+
+    const stored = readComfort();
+    const initialRm = typeof stored.reduce === 'boolean' ? stored.reduce : !!(mqReduce && mqReduce.matches);
+    const initialHc = typeof stored.contrast === 'boolean' ? stored.contrast : !!contrast?.checked;
+    const initialInv = typeof stored.invert === 'boolean' ? stored.invert : (readVibeInvert() || !!invert?.checked);
+    applyState({ rm: initialRm, hc: initialHc, inv: initialInv, persist: false });
+
+    function onChangeFrom(src){
+      const rm = src === comfortReduce ? !!comfortReduce.checked : !!reduce?.checked;
+      const hc = src === comfortContrast ? !!comfortContrast.checked : !!contrast?.checked;
+      const inv = src === comfortInvert ? !!comfortInvert.checked : !!invert?.checked;
+      const msg =
+        (src === reduce || src === comfortReduce) ? (rm ? 'Motion paused / reduced.' : 'Motion resumed.') :
+        (src === contrast || src === comfortContrast) ? (hc ? 'High contrast enabled.' : 'High contrast disabled.') :
+        (inv ? 'Colors inverted.' : 'Normal colors restored.');
+      applyState({ rm, hc, inv, persist: true, announcement: msg });
+    }
+
+    [reduce, contrast, invert, comfortReduce, comfortContrast, comfortInvert].forEach((el) => {
+      if (el) el.addEventListener('change', () => onChangeFrom(el));
+    });
+
+    // Sync when Vibe Invert changes from Errl Phone Profile Strip or Browse Drawer
+    window.addEventListener('errl:ui-prefs-changed', () => {
+      const inv = readVibeInvert();
+      const currentInv = root.getAttribute('data-ui-invert') === 'true';
+      if (inv !== currentInv || (invert && invert.checked !== inv) || (comfortInvert && comfortInvert.checked !== inv)) {
+        applyState({
+          rm: !!reduce?.checked,
+          hc: !!contrast?.checked,
+          inv,
+          persist: false,
+        });
+        writeComfort({ invert: inv });
+      }
+    });
+
+    // Follow OS prefers-reduced-motion changes unless the user explicitly saved a preference
+    if (mqReduce && typeof mqReduce.addEventListener === 'function') {
+      mqReduce.addEventListener('change', (ev) => {
+        const cur = readComfort();
+        if (typeof cur.reduce === 'boolean') return;
+        applyState({
+          rm: !!ev.matches,
+          hc: !!contrast?.checked,
+          inv: !!invert?.checked,
+          persist: false,
+          announcement: ev.matches ? 'Reduced motion enabled from system setting.' : 'System reduced motion disabled.',
+        });
+      });
+    }
+
+    // Native Popover state sync + progressive fallback when browser lacks Popover API
+    if (comfortTrigger && comfortPanel) {
+      const hasNativePopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+      if (hasNativePopover) {
+        comfortPanel.addEventListener('toggle', (ev) => {
+          const isOpen = ev.newState === 'open';
+          comfortTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+      } else {
+        comfortTrigger.addEventListener('click', () => {
+          const next = !comfortPanel.classList.contains('is-open');
+          comfortPanel.classList.toggle('is-open', next);
+          comfortTrigger.setAttribute('aria-expanded', next ? 'true' : 'false');
+        });
+        if (comfortClose) {
+          comfortClose.addEventListener('click', () => {
+            comfortPanel.classList.remove('is-open');
+            comfortTrigger.setAttribute('aria-expanded', 'false');
+            comfortTrigger.focus();
+          });
+        }
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && comfortPanel.classList.contains('is-open')) {
+            comfortPanel.classList.remove('is-open');
+            comfortTrigger.setAttribute('aria-expanded', 'false');
+            comfortTrigger.focus();
+          }
+        });
+      }
+    }
+
+    if (comfortReset) {
+      comfortReset.addEventListener('click', () => {
+        if (typeof window.__errlResetAllToAtmospheric === 'function') {
+          window.__errlResetAllToAtmospheric();
+        }
+      });
+    }
+
+    // Global keyboard shortcut: Alt+M toggles Pause / Reduce Motion from anywhere
+    window.addEventListener('keydown', (e) => {
+      if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.key === 'm' || e.key === 'M')) {
+        const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        e.preventDefault();
+        const nextRm = !(reduce ? reduce.checked : body.classList.contains('reduced-motion'));
+        applyState({
+          rm: nextRm,
+          hc: !!contrast?.checked,
+          inv: !!invert?.checked,
+          persist: true,
+          announcement: nextRm ? 'Motion paused / reduced (Alt+M).' : 'Motion resumed (Alt+M).',
+        });
+      }
+    });
   })();
   
   // Random buttons
@@ -3621,22 +3808,44 @@
       }
     });
   }
-  if (resetDefaultsBtn) {
-    resetDefaultsBtn.addEventListener('click', () => {
-      if (!window.confirm('Reset all Errl Phone settings to shipped defaults?')) return;
-      try {
-        [
-          SETTINGS_KEY,
-          'errl_phone_expanded_v1',
-          'errl_phone_expanded_pos_v1',
-          'errl_phone_size_v1',
-          'errl_phone_mobile_large_v1',
-          'errl_phone_min',
-          'errl_scene_last_preset_v1',
-        ].forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
-      } catch (_) {}
+  function performFullDefaultsReset() {
+    if (!window.confirm('Reset all Errl Phone settings to the shipped Atmospheric default?')) return;
+    try {
+      [
+        SETTINGS_KEY,
+        'errl_phone_expanded_v1',
+        'errl_phone_expanded_pos_v1',
+        'errl_phone_size_v1',
+        'errl_phone_mobile_large_v1',
+        'errl_phone_min',
+        'errl_scene_last_preset_v1',
+        'errl_nav_skin_pref_v1',
+        'errl_portal_last_preset_v1',
+        'errl_portal_show_design_nav',
+        'errl_ui_prefs_v1',
+        'errl_a11y_comfort_v1',
+        'errl_debug_flags_v1',
+        'errl_debug_dpr',
+        'errl_devpanel_snapshot',
+        'errl_devpanel_auto',
+      ].forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
+    } catch (_) {}
+    try {
+      const url = new URL(window.location.href);
+      const keepDev = url.searchParams.get('dev');
+      url.search = keepDev ? `?dev=${encodeURIComponent(keepDev)}` : '';
+      window.location.assign(url.toString());
+    } catch (_) {
       window.location.reload();
-    });
+    }
+  }
+  window.__errlResetAllToAtmospheric = performFullDefaultsReset;
+  if (resetDefaultsBtn) {
+    resetDefaultsBtn.addEventListener('click', performFullDefaultsReset);
+  }
+  const hudResetAllBtn = document.getElementById('hudResetAllDefaultsBtn');
+  if (hudResetAllBtn) {
+    hudResetAllBtn.addEventListener('click', performFullDefaultsReset);
   }
 
   // Keep the unified bundle "fresh" as you tweak sliders and record real user changes into Undo/Redo.
@@ -3755,7 +3964,7 @@
       errl: 'Character size and goo behavior.',
       pin: 'Pin widget editing and inject tools.',
       nav: 'Orbit menu bubbles and skins.',
-      scene: 'Nav mode, presets, and orbit physics.',
+      scene: 'Presets, intro preview, and scroll orbit.',
       rb: 'Rising bubble field controls.',
       glb: 'Background WebGL particle layer.',
       bg: 'Backdrop, shimmer, and overlay.',
@@ -4334,8 +4543,8 @@
   (function debugHarness(){
     const DEBUG_KEY = 'errl_debug_flags_v1';
     const DEFAULT_FLAGS = {
-      overlay: true,
-      orbs: true,
+      overlay: false,
+      orbs: false,
       risingBubbles: true,
       vignette: true,
       dprCap: null,
@@ -4398,10 +4607,6 @@
     }
 
     function setOrbsEnabled(enabled) {
-      if (document.body && document.body.classList.contains('errl-nav-mode-metaball')) {
-        withGL(() => window.errlGLShowOrbs && window.errlGLShowOrbs(false));
-        return;
-      }
       if (!enabled) {
         withGL(() => window.errlGLShowOrbs && window.errlGLShowOrbs(false));
         return;
@@ -4609,10 +4814,20 @@
     async function applyRepoTabReset(tab) {
       const repo = await loadRepoDefaults();
       if (!repo) { try { alert('Defaults not available.'); } catch (_) {} return; }
-      if (!window.confirm('Reset ' + String(tab).toUpperCase() + ' tab to shipped defaults in this browser?')) return;
+      if (!window.confirm('Reset ' + String(tab).toUpperCase() + ' tab to Atmospheric default in this browser?')) return;
       const t = String(tab).toLowerCase();
+      const withDormantSkip = (fn) => {
+        const prevSkip = window.__errlHistorySkip;
+        window.__errlHistorySkip = true;
+        try { fn(); } finally {
+          if (prevSkip) window.__errlHistorySkip = prevSkip;
+          else delete window.__errlHistorySkip;
+        }
+      };
+
       if (t === 'rb' && repo.rb) {
-        const rbr = { ...repo.rb, interactionMode: (repo.rb.interactionMode) || 'ambient' };
+        try { window.__errlStopRBAnimation && window.__errlStopRBAnimation(); } catch (_) {}
+        const rbr = { ...repo.rb, interactionMode: repo.rb.interactionMode || 'ambient' };
         updateBundle((B) => { B.rb = rbr; });
         const ids = ['rbSpeed', 'rbDensity', 'rbScale', 'rbAlpha', 'rbWobble', 'rbFreq', 'rbMin', 'rbMax', 'rbSizeHz', 'rbJumboPct', 'rbJumboScale', 'rbAttract', 'rbAttractIntensity', 'rbRipples', 'rbRippleIntensity', 'rbInteractionMode', 'rbAdvAnimSpeed'];
         const u = {};
@@ -4627,22 +4842,36 @@
           B.gl = B.gl || {};
           B.gl.bubbles = { ...repo.gl.bubbles };
         });
-        applyUiSnapshot({ bgSpeed: repo.ui.bgSpeed, bgDensity: repo.ui.bgDensity, glAlpha: repo.ui.glAlpha });
+        withDormantSkip(() => {
+          applyUiSnapshot({ bgSpeed: repo.ui.bgSpeed, bgDensity: repo.ui.bgDensity, glAlpha: repo.ui.glAlpha });
+        });
+        if (window.errlGLLoaded && window.errlGLSetBubbles) {
+          window.errlGLSetBubbles({ ...repo.gl.bubbles, alpha: 0 });
+        }
         return;
       }
       if (t === 'bg') {
+        withDormantSkip(() => {
+          applyUiSnapshot({
+            glOverlayAlpha: repo.ui.glOverlayAlpha,
+            glOverlayDX: repo.ui.glOverlayDX,
+            glOverlayDY: repo.ui.glOverlayDY
+          });
+        });
         applyUiSnapshot({
           shimmerToggle: repo.ui.shimmerToggle,
           vignetteToggle: repo.ui.vignetteToggle,
-          glOverlayAlpha: repo.ui.glOverlayAlpha,
-          glOverlayDX: repo.ui.glOverlayDX,
-          glOverlayDY: repo.ui.glOverlayDY
         });
+        if (window.errlGLLoaded && window.errlGLSetOverlay) {
+          window.errlGLSetOverlay({ alpha: 0, dx: Number(repo.ui.glOverlayDX || 24), dy: Number(repo.ui.glOverlayDY || 18) });
+        }
         updateBundle((B) => { B.ui = B.ui || {}; delete B.ui.customBaseDataUrl; });
         applyCustomBaseFromBundle();
         return;
       }
       if (t === 'errl' && repo.goo) {
+        try { window.__errlStopGooAuto && window.__errlStopGooAuto(); } catch (_) {}
+        try { window.__errlStopNavGradient && window.__errlStopNavGradient(); } catch (_) {}
         updateBundle((B) => { B.goo = JSON.parse(JSON.stringify(repo.goo)); });
         applyUiSnapshot({
           errlSize: repo.ui.errlSize,
@@ -4656,11 +4885,15 @@
           classicGooSpeedAuto: repo.ui.classicGooSpeedAuto,
           classicGooAutoSpeed: repo.ui.classicGooAutoSpeed,
           classicGooMouseReact: repo.ui.classicGooMouseReact,
-          navWiggle: repo.ui.navWiggle,
-          navFlow: repo.ui.navFlow,
-          navGrip: repo.ui.navGrip,
-          navDrip: repo.ui.navDrip,
-          navVisc: repo.ui.navVisc
+        });
+        withDormantSkip(() => {
+          applyUiSnapshot({
+            navWiggle: repo.ui.navWiggle,
+            navFlow: repo.ui.navFlow,
+            navGrip: repo.ui.navGrip,
+            navDrip: repo.ui.navDrip,
+            navVisc: repo.ui.navVisc
+          });
         });
         if (window.errlGLLoaded && window.errlGLSetGoo) {
           window.errlGLSetGoo({ speed: 0, visible: false });
@@ -4668,19 +4901,40 @@
         return;
       }
       if (t === 'nav' && repo.ui) {
-        if (repo.nav) updateBundle((B) => { B.nav = deepMerge(B.nav || { goo: {} }, repo.nav); });
+        try { localStorage.removeItem('errl_nav_skin_pref_v1'); } catch (_) {}
+        updateBundle((B) => {
+          B.nav = { goo: {}, skin: { kind: 'proc' }, skinMode: 'all', bubbleSkins: {} };
+        });
         applyUiSnapshot({
-          navOrbitSpeed: repo.ui.navOrbitSpeed, navRadius: repo.ui.navRadius, navOrbSize: repo.ui.navOrbSize,
+          navOrbitSpeed: repo.ui.navOrbitSpeed,
+          navRadius: repo.ui.navRadius,
+          navOrbSize: repo.ui.navOrbSize,
           glOrbsToggle: repo.ui.glOrbsToggle
         });
+        if (window.errlGLLoaded && window.errlGLShowOrbs) {
+          window.errlGLShowOrbs(false);
+        }
         if (window.__errlRefreshNavSkins) window.__errlRefreshNavSkins();
         return;
       }
       if (t === 'scene' && repo.scene) {
+        try { localStorage.removeItem('errl_scene_last_preset_v1'); } catch (_) {}
         updateBundle((B) => { B.scene = JSON.parse(JSON.stringify(repo.scene)); });
         if (window.errlSceneControls && typeof window.errlSceneControls.reloadFromStorage === 'function') {
           window.errlSceneControls.reloadFromStorage();
         }
+        applyUiSnapshot({
+          rbInteractionMode: (repo.ui && repo.ui.rbInteractionMode) || 'ambient',
+          rbWobble: repo.ui.rbWobble,
+          rbFreq: repo.ui.rbFreq,
+          rbAlpha: repo.ui.rbAlpha,
+          navOrbitSpeed: repo.ui.navOrbitSpeed,
+          navRadius: repo.ui.navRadius,
+          hueEnabled: repo.ui.hueEnabled,
+          shimmerToggle: repo.ui.shimmerToggle,
+          vignetteToggle: repo.ui.vignetteToggle,
+        });
+        try { window.dispatchEvent(new CustomEvent('errl:scene-preset-reset')); } catch (_) {}
         return;
       }
       if (t === 'pin') {
@@ -4689,31 +4943,53 @@
         return;
       }
       if (t === 'hue' && repo.hue) {
+        try {
+          if (window.ErrlHueController) {
+            window.ErrlHueController.pauseTimeline && window.ErrlHueController.pauseTimeline();
+            window.ErrlHueController.stopAnimation && window.ErrlHueController.stopAnimation();
+          }
+        } catch (_) {}
         updateBundle((B) => { B.hue = JSON.parse(JSON.stringify(repo.hue)); });
         if (window.__errlApplyHueLayers && repo.hue.layers) window.__errlApplyHueLayers(repo.hue.layers);
-        applyUiSnapshot({
-          hueEnabled: repo.ui.hueEnabled, hueShift: repo.ui.hueShift, hueSat: repo.ui.hueSat,
-          hueInt: repo.ui.hueInt, hueTimeline: repo.ui.hueTimeline, hueTarget: repo.ui.hueTarget
+        withDormantSkip(() => {
+          applyUiSnapshot({
+            hueTarget: (repo.ui && repo.ui.hueTarget) || 'nav',
+            hueEnabled: false,
+            hueShift: (repo.ui && repo.ui.hueShift) || '0',
+            hueSat: (repo.ui && repo.ui.hueSat) || '1',
+            hueInt: (repo.ui && repo.ui.hueInt) || '1',
+            hueTimeline: '0'
+          });
         });
         return;
       }
       if (t === 'hud' && repo.ui) {
+        try {
+          localStorage.removeItem('errl_phone_size_v1');
+          localStorage.removeItem('errl_phone_mobile_large_v1');
+          localStorage.removeItem('errl_portal_last_preset_v1');
+        } catch (_) {}
         updateBundle((B) => {
           B.ui = B.ui || {};
           B.ui.glMood = 'off';
           B.ui.zenModeToggle = false;
+          delete B.ui.errlPhonePanelSize;
+          B.ui.errlPhoneMobileLarge = false;
         });
         applyUiSnapshot({
           zenModeToggle: false,
+          errlPhoneMobileLarge: false,
           audioEnabled: repo.ui.audioEnabled, audioMaster: repo.ui.audioMaster, audioBass: repo.ui.audioBass,
           prefReduce: repo.ui.prefReduce, prefContrast: repo.ui.prefContrast, prefInvert: repo.ui.prefInvert
         });
+        const ps = document.getElementById('presetStatus');
+        if (ps) ps.textContent = 'No preset applied yet.';
         if (window.__errlSyncGlMoodFromBundle) window.__errlSyncGlMoodFromBundle();
         if (window.__errlSyncZenFromBundle) window.__errlSyncZenFromBundle();
         return;
       }
       if (t === 'dev' && repo.ui) {
-        applyUiSnapshot({ portalShowDesignNav: repo.ui.portalShowDesignNav });
+        applyUiSnapshot({ portalShowDesignNav: !!repo.ui.portalShowDesignNav });
         return;
       }
     }

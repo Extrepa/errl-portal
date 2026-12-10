@@ -43,7 +43,6 @@ const BROWSE_SECTIONS = [
     themeClass: 'errl-browse-group--vault',
     items: [
       { label: 'Element & UI Vault', desc: '36 reusable loaders, coins & CSS primitives', href: '/assets/', tag: 'components css ui vault' },
-      { label: 'Metaball Shader Lab', desc: 'Isolated 3D goo shader sandbox', href: '/fx/metaball-lab/', tag: 'threejs webgl goo' },
       { label: 'Hue Filter Sandbox', desc: 'Interactive color & hue filter tests', href: '/fx/hue-examples.html', tag: 'fx color filter' },
     ],
   },
