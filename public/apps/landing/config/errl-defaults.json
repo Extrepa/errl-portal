@@ -37,7 +37,7 @@
     "navGrip": "0.35",
     "navDrip": "-0.02",
     "navVisc": "0.26",
-    "glOrbsToggle": true,
+    "glOrbsToggle": false,
 
     "bgSpeed": "0.9",
     "bgDensity": "1.2",
@@ -66,6 +66,8 @@
     "prefContrast": false,
     "prefInvert": false,
 
+    "zenModeToggle": false,
+    "glMood": "off",
     "errlPhoneMobileLarge": false
   },
   "hue": {

@@ -335,9 +335,78 @@
 .gallery-toolbar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 0.55rem;
   padding: 0 0 0.35rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gallery-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 24rem;
+}
+
+.gallery-search__input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.36rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--errl-neon-blue-rgb), 0.24);
+  background: rgba(var(--errl-surface-rgb), 0.72);
+  color: var(--errl-text);
+  font: inherit;
+  font-size: 0.74rem;
+  backdrop-filter: blur(8px);
+}
+
+.gallery-search__input::placeholder {
+  color: rgba(var(--errl-muted-rgb), 0.7);
+}
+
+.gallery-search__input:focus-visible {
+  outline: 2px solid rgba(var(--errl-neon-blue-rgb), 0.55);
+  outline-offset: 1px;
+}
+
+.gallery-search__count {
+  flex-shrink: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(var(--errl-neon-blue-rgb), 0.9);
+  white-space: nowrap;
+}
+
+.gallery-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+  color: rgba(var(--errl-muted-rgb), 0.9);
+  font-size: 0.86rem;
+}
+
+.gallery-empty__reset {
+  border: 1px solid rgba(var(--errl-neon-blue-rgb), 0.38);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  background: rgba(var(--errl-surface-rgb), 0.85);
+  color: var(--errl-text);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
 }
 
 .gallery-view-switcher {
@@ -641,6 +710,8 @@
 }
 
 .gallery-lightbox__download,
+.gallery-lightbox__share,
+.gallery-lightbox__forum,
 .gallery-lightbox__close {
   border: 1px solid rgba(var(--errl-neon-blue-rgb), 0.35);
   border-radius: 999px;
@@ -650,7 +721,14 @@
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  text-decoration: none;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.gallery-lightbox__forum {
+  background: rgba(var(--errl-neon-blue-rgb), 0.16);
 }
 
 .gallery-lightbox__download {

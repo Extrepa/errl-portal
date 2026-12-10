@@ -1,7 +1,7 @@
 # Portal Revert & Visual Regression Audit — 2026-12-09
 
-**Status:** Reverted commit `6cfe1d7` via `6f6e330` and pushed to `origin/main` so `errl.wtf` immediately returns to the clean `5e8a017` build.  
-**Preserved history:** All Dec 6 & Dec 9 changes remain intact in git commit `6cfe1d7` for safe, piece-by-piece re-introduction after fixing the root causes below.
+**Status:** All root causes below have been **fixed locally on `main`** (pending `git push origin main` once reviewed at home). Live `errl.wtf` remains on the reverted `5e8a017` build until pushed.  
+**Verification:** Verified with `npm run typecheck`, `npm run portal:build`, `npm run portal:test` (49/49 passing including default-load WebGL cleanliness assertions), and Retina (DPR=2) visual screenshots across fresh load, stale `localStorage` (`glOrbsToggle: true`), Zen Mode (`?zen=1`), WebGL Goo (`Slow Gradient`), and Studio Browse drawer.
 
 ---
 

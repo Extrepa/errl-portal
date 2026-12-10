@@ -130,7 +130,7 @@ function bindScenePresets() {
     btn.dataset.sceneBound = '1';
     btn.addEventListener('click', () => {
       const def = SCENE_PRESETS[id];
-      const msg = `Apply “${def.label}”? Updates scene, Rising Bubbles, and background controls. The panel footer Back button can undo.`;
+      const msg = `Apply “${def.label}”? Updates scene, Rising Bubbles, and background controls. The panel footer Undo button can revert.`;
       if (!window.confirm(msg)) return;
 
       const { needsReload } = applyScenePreset(id);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 // @ts-expect-error — shared scroll helper ships as .mjs
 import { bindHeaderScroll } from '../../../../../shared/scripts/portal-header-scroll.mjs';
@@ -44,8 +44,6 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
   // Landing page is at root, not under /portal
   const portalHome = '/';
 
-  const [pendingExternalHref, setPendingExternalHref] = useState<string | null>(null);
-
   const derivedKeyFromLocation = (): NavItemKey | undefined => {
     if (typeof window === 'undefined') return undefined;
     const { pathname, href } = window.location;
@@ -72,7 +70,7 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
   })();
 
   const navItems: NavItem[] = [
-    { key: 'forum', label: 'Forum', shortLabel: 'F', href: '/forum/', type: 'external' },
+    { key: 'forum', label: 'Forum', shortLabel: 'F', href: 'https://forum.errl.wtf/', type: 'external' },
     {
       key: 'about',
       label: 'About',
@@ -128,13 +126,6 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
                 href={item.href}
                 className={className}
                 aria-label={item.label}
-                onClick={(e) => {
-                  if (item.key === 'forum') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setPendingExternalHref(item.href);
-                  }
-                }}
               >
                 <NavLabel label={item.label} shortLabel={item.shortLabel} />
               </a>
@@ -142,42 +133,6 @@ export default function PortalHeader({ activeKey }: PortalHeaderProps) {
           })}
         </nav>
       </div>
-
-      {pendingExternalHref ? (
-        <div className="errl-external-modal">
-          <div
-            className="errl-external-modal__overlay"
-            onClick={() => setPendingExternalHref(null)}
-            aria-hidden
-          />
-          <div className="errl-external-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="errl-forum-leave-title">
-            <h2 id="errl-forum-leave-title" className="errl-external-modal__title">
-              Leave portal?
-            </h2>
-            <p className="errl-external-modal__copy">You are leaving the Errl Portal and heading to the forum.</p>
-            <div className="errl-external-modal__actions">
-              <button
-                type="button"
-                className="errl-external-modal__btn"
-                onClick={() => setPendingExternalHref(null)}
-              >
-                Stay here
-              </button>
-              <button
-                type="button"
-                className="errl-external-modal__btn errl-external-modal__btn--confirm"
-                onClick={() => {
-                  const href = pendingExternalHref;
-                  setPendingExternalHref(null);
-                  if (href) window.location.assign(href);
-                }}
-              >
-                Continue
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </header>
   );
 }

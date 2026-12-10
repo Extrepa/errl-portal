@@ -14,7 +14,8 @@ export const NAV_ITEMS: NavItemConfig[] = [
   {
     key: 'forum',
     label: 'Forum',
-    href: '/forum/',
+    href: 'https://forum.errl.wtf/',
+    external: true,
     angle: 140,
     dist: 180,
     color: '#7ec8ff',

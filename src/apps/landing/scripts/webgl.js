@@ -232,6 +232,8 @@
 
     app = new PIXI.Application({
       view,
+      width: Math.max(2, window.innerWidth | 0),
+      height: Math.max(2, window.innerHeight | 0),
       backgroundAlpha: 0,
       antialias: true,
       autoDensity: true,
@@ -257,9 +259,9 @@
       fxRoot = new PIXI.Container();
       app.stage.addChild(fxRoot);
 
-      // center sprite
-      sprite.x = app.renderer.width / 2;
-      sprite.y = app.renderer.height / 2;
+      // center sprite in CSS screen coordinates
+      sprite.x = app.screen.width / 2;
+      sprite.y = app.screen.height / 2;
 
       // scale sprite to Errl wrapper size
       const target = getErrlTargetSize();
@@ -267,29 +269,34 @@
       const s = target / maxDim;
       sprite.scale.set(s);
 
-      filter = new PIXI.Filter(vert, frag, {
-        uResolution: new PIXI.Point(app.renderer.width, app.renderer.height),
+      // Use Pixi v7 default filter vertex shader (undefined) and match renderer resolution so Retina/Safari DPR never offsets sprites
+      filter = new PIXI.Filter(undefined, frag, {
+        uResolution: new PIXI.Point(app.screen.width, app.screen.height),
         uTime: 0,
         uDrip: 0.25,
         uViscosity: 0.5,
-        // Start static; nav goo animates only when Slow Gradient runs.
+        // Start static; nav goo animates only when user adjusts Flow speed or Slow Gradient.
         uSpeed: 0,
         uAmp: 0.7,
         uWiggle: 0.6,
       });
+      filter.resolution = app.renderer.resolution;
       sprite.filters = [filter];
+      // Keep WebGL Errl sprite hidden until WebGL Goo is explicitly adjusted so it never ghosts behind floating DOM Errl.
+      sprite.visible = false;
 
       fxRoot.addChild(sprite);
 
-      // WebGL iridescent orbs mirroring DOM bubbles
+      // WebGL iridescent orbs mirroring DOM bubbles (hidden by default until user enables GL Orbs)
       orbContainer = new PIXI.Container();
+      orbContainer.visible = false;
       fxRoot.addChild(orbContainer);
       // simple circular texture
       const g = new PIXI.Graphics();
       g.beginFill(0xffffff, 1).drawCircle(0,0,36).endFill();
       const orbTex = app.renderer.generateTexture(g);
-      // orb filter: fake iridescence via conic hue + edge lighting
-      orbFilter = new PIXI.Filter(vert, `
+      // orb filter: fake iridescence via conic hue + edge lighting (Pixi v7 default vertex shader)
+      orbFilter = new PIXI.Filter(undefined, `
         precision mediump float;
         varying vec2 vTextureCoord;
         uniform sampler2D uSampler;
@@ -318,13 +325,18 @@
           gl_FragColor = vec4(mix(col, c2.rgb, 0.15), base.a * 0.9);
         }
       `, { uTime: 0, uIOR: 1.0 });
+      orbFilter.resolution = app.renderer.resolution;
 
       buildOrbs(orbTex);
 
-      // Overlay gradient + displacement
-      const gradTex = gradientTexture(innerWidth, innerHeight) || PIXI.Texture.EMPTY;
-      overlay = new PIXI.Sprite(gradTex); overlay.alpha = 0.20; overlay.blendMode = PIXI.BLEND_MODES.SCREEN; fxRoot.addChild(overlay);
-      overlayFilter = new PIXI.Filter(vert, `
+      // Overlay gradient + displacement (hidden by default until user adjusts GL overlay)
+      const gradTex = gradientTexture(app.screen.width, app.screen.height) || PIXI.Texture.EMPTY;
+      overlay = new PIXI.Sprite(gradTex);
+      overlay.alpha = 0;
+      overlay.visible = false;
+      overlay.blendMode = PIXI.BLEND_MODES.SCREEN;
+      fxRoot.addChild(overlay);
+      overlayFilter = new PIXI.Filter(undefined, `
         precision mediump float;
         varying vec2 vTextureCoord;
         uniform sampler2D uSampler;
@@ -344,10 +356,10 @@
           gl_FragColor = texture2D(uSampler, uv);
         }
       `, { uDX:24, uDY:18, uTime:0, uPointer: new PIXI.Point(0.5,0.5), uAmp: 0.0 });
+      overlayFilter.resolution = app.renderer.resolution;
       overlay.filters = [overlayFilter];
 
-      // Mood/tint post filter
-      // Use default vertex to avoid uniform mismatch on some platforms
+      // Mood/tint post filter (attached to fxRoot only when mood !== 'off' so nested filters stay crisp and aligned)
       moodFilter = new PIXI.Filter(undefined, `
         precision mediump float;
         varying vec2 vTextureCoord;
@@ -367,7 +379,9 @@
           gl_FragColor = col;
         }
       `, { uTint: new Float32Array([1,1,1]), uAmount: 0.0, uVig: 0.0 });
-      fxRoot.filters = [moodFilter];
+      moodFilter.resolution = app.renderer.resolution;
+      fxRoot.filterArea = app.screen;
+      fxRoot.filters = null;
 
       // Background bubbles FX via ErrlFX; create multiple layers
       if (window.ErrlFX && (window.ErrlFX.Manager || window.ErrlFX.Bubbles)) {
@@ -382,12 +396,15 @@
         try {
           const L0 = fxm.enable('bubbles', base) || new window.ErrlFX.Bubbles(app, app.stage, base);
           if (L0 && L0.init) L0.init();
+          if (L0 && L0.root) L0.root.visible = false;
           bubblesFXLayers.push(L0);
           const L1 = new window.ErrlFX.Bubbles(app, app.stage, { ...base, textureUrl: null, alpha: 0.75 });
           if (L1 && L1.init) L1.init();
+          if (L1 && L1.root) L1.root.visible = false;
           bubblesFXLayers.push(L1);
           const L2 = new window.ErrlFX.Bubbles(app, app.stage, { ...base, textureUrl: null, alpha: 0.55 });
           if (L2 && L2.init) L2.init();
+          if (L2 && L2.root) L2.root.visible = false;
           bubblesFXLayers.push(L2);
         } catch (e) { console.warn('Bubbles init failed', e); }
       }
@@ -400,10 +417,26 @@
         if (filter) filter.uniforms.uTime += 0.016 * delta;
         if (orbFilter) orbFilter.uniforms.uTime += 0.016 * delta;
         if (overlayFilter) overlayFilter.uniforms.uTime += 0.016 * delta;
+        // Keep WebGL Errl sprite aligned with the floating DOM Errl wrapper when visible
+        if (sprite && sprite.visible) {
+          const wrap = document.getElementById('errl');
+          if (wrap) {
+            const r = wrap.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) {
+              sprite.x = r.left + r.width * 0.5;
+              sprite.y = r.top + r.height * 0.5;
+              const maxDim = Math.max(sprite.texture.width || 1, sprite.texture.height || 1);
+              const target = Math.max(r.width, r.height);
+              sprite.scale.set(target / maxDim);
+            }
+          }
+        }
       });
       // pointer -> overlay ripples
       window.addEventListener('pointermove', (e)=>{
-        const x = e.clientX / app.renderer.width; const y = e.clientY / app.renderer.height;
+        const sw = Math.max(1, app.screen.width || window.innerWidth || 1);
+        const sh = Math.max(1, app.screen.height || window.innerHeight || 1);
+        const x = e.clientX / sw; const y = e.clientY / sh;
         if (overlayFilter) { overlayFilter.uniforms.uPointer = new PIXI.Point(x,y); overlayFilter.uniforms.uAmp = 1.0; }
       });
       window.addEventListener('pointerleave', ()=>{ if(overlayFilter){ overlayFilter.uniforms.uAmp = 0.0; }});
@@ -423,26 +456,24 @@
           setTimeout(() => queueResize(), RESIZE_RETRY_DELAY);
           return;
         }
-        view.width = w;
-        view.height = h;
         app.renderer.resize(w, h);
         if (sprite) {
-          sprite.x = app.renderer.width / 2;
-          sprite.y = app.renderer.height / 2;
+          sprite.x = app.screen.width / 2;
+          sprite.y = app.screen.height / 2;
           const target = getErrlTargetSize();
           const maxDim = Math.max(sprite.texture.width, sprite.texture.height);
           const s = target / maxDim;
           sprite.scale.set(s);
         }
         if (filter) {
-          filter.uniforms.uResolution = new PIXI.Point(app.renderer.width, app.renderer.height);
+          filter.uniforms.uResolution = new PIXI.Point(app.screen.width, app.screen.height);
         }
         if (overlay) {
-          const tex = gradientTexture(app.renderer.width, app.renderer.height);
+          const tex = gradientTexture(app.screen.width, app.screen.height);
           if (tex) {
             overlay.texture = tex;
-            overlay.width = app.renderer.width;
-            overlay.height = app.renderer.height;
+            overlay.width = app.screen.width;
+            overlay.height = app.screen.height;
           }
         }
       };
@@ -491,9 +522,15 @@
 
   function enable(){
     paused = false;
+    try {
+      if (document.body) document.body.setAttribute('data-errlMode', 'errl');
+    } catch (_) {}
   }
   function disable(){
     paused = true;
+    try {
+      if (document.body) document.body.setAttribute('data-errlMode', 'stable');
+    } catch (_) {}
   }
 
   function applyGooParams(p){
@@ -503,6 +540,9 @@
     if ('viscosity' in p) filter.uniforms.uViscosity = Math.max(0, Math.min(1, p.viscosity));
     if ('drip' in p) filter.uniforms.uDrip = Math.max(0, Math.min(1, p.drip));
     if ('wiggle' in p) filter.uniforms.uWiggle = Math.max(0, Math.min(1, p.wiggle));
+    if (sprite) {
+      sprite.visible = ('visible' in p) ? !!p.visible : true;
+    }
   }
 
   function mergePendingGoo(p){
@@ -512,6 +552,12 @@
   function applyBubblesParams(params){
     if (!bubblesFXLayers || !params) return;
     const layers = bubblesFXLayers.filter(Boolean);
+    const shouldShow = ('visible' in params)
+      ? !!params.visible
+      : !('alpha' in params && Number(params.alpha) <= 0.001);
+    layers.forEach((l) => {
+      if (l && l.root) l.root.visible = shouldShow;
+    });
     if ('speed' in params) layers.forEach(l=> l.setSpeed && l.setSpeed(params.speed));
     if ('density' in params) layers.forEach(l=> l.setCountFactor && l.setCountFactor(params.density));
     const patch = {};
@@ -550,14 +596,17 @@
     if (pendingOverlay && overlay) {
       const o = pendingOverlay;
       pendingOverlay = null;
-      if ('alpha' in o) overlay.alpha = o.alpha;
+      if ('alpha' in o) {
+        overlay.alpha = o.alpha;
+        overlay.visible = Number(o.alpha) > 0.001;
+      }
       if (overlayFilter) {
         if ('dx' in o) overlayFilter.uniforms.uDX = o.dx;
         if ('dy' in o) overlayFilter.uniforms.uDY = o.dy;
       }
     }
     if (typeof pendingShowOrbs === 'boolean' && orbContainer) {
-      orbContainer.visible = isMetaballNavMode() ? false : pendingShowOrbs;
+      orbContainer.visible = isNavOrbsSuppressed() ? false : pendingShowOrbs;
       pendingShowOrbs = null;
     }
     while (pendingBursts.length) {
@@ -569,9 +618,9 @@
 
   function spawnBurstGL(count = 600, clickX = null, clickY = null){
     if (!particles) return;
-    // Use click position if provided, otherwise center
-    const centerX = clickX !== null ? clickX : (app?.renderer?.width || window.innerWidth) / 2;
-    const centerY = clickY !== null ? clickY : (app?.renderer?.height || window.innerHeight) / 2;
+    // Use click position if provided, otherwise center in CSS screen coords
+    const centerX = clickX !== null ? clickX : (app?.screen?.width || window.innerWidth) / 2;
+    const centerY = clickY !== null ? clickY : (app?.screen?.height || window.innerHeight) / 2;
     
     // Rainbow color palette
     const rainbowColors = [
@@ -630,6 +679,16 @@
     } catch (_) { return false; }
   }
 
+  function isZenMode(){
+    try {
+      return document.body && document.body.classList.contains('errl-zen-mode');
+    } catch (_) { return false; }
+  }
+
+  function isNavOrbsSuppressed(){
+    return isMetaballNavMode() || isZenMode();
+  }
+
   function getNavOrbitDomElements(){
     const all = Array.from(document.querySelectorAll('.nav-orbit .bubble'));
     if (typeof W.__errlGetVisibleNavBubbles === 'function') {
@@ -645,7 +704,7 @@
   function buildOrbs(tex){
     // one orb per visible nav bubble (must match __errlGetVisibleNavBubbles)
     orbBaseTexture = tex;
-    if (isMetaballNavMode()) {
+    if (isNavOrbsSuppressed()) {
       if (orbContainer) orbContainer.visible = false;
       return;
     }
@@ -666,7 +725,7 @@
   }
 
   function syncOrbsPositions(){
-    if (isMetaballNavMode()) {
+    if (isNavOrbsSuppressed()) {
       if (orbContainer) orbContainer.visible = false;
       return;
     }
@@ -695,10 +754,15 @@
       alert:{ tint:[1.0,0.55,0.55], amt:0.45, vig:0.25 },
       neon: { tint:[0.7,1.0,0.9], amt:0.5, vig:0.2 },
     };
-    const p = presets[name] || presets.off;
+    const key = presets[name] ? name : 'off';
+    const p = presets[key];
     moodFilter.uniforms.uTint = new Float32Array(p.tint);
     moodFilter.uniforms.uAmount = p.amt;
     moodFilter.uniforms.uVig = p.vig;
+    if (fxRoot) {
+      fxRoot.filterArea = app?.screen || null;
+      fxRoot.filters = key === 'off' ? null : [moodFilter];
+    }
   }
 
   // expose controls
@@ -716,7 +780,7 @@
     let hasAppliedVelocity = false;
     if (bubblesFXLayers) {
       bubblesFXLayers.forEach((L) => {
-        if (!L) return;
+        if (!L || (L.root && !L.root.visible)) return;
         if (typeof L.burstAt === 'function') n += (L.burstAt(w, h, { strength: 1.15 }) | 0);
         if (typeof L.hasBurstVelocity === 'function' && L.hasBurstVelocity(0.05)) {
           hasAppliedVelocity = true;
@@ -742,7 +806,7 @@
   };
   W.errlGLSyncOrbs = function(){ if (!started) return; syncOrbsPositions(); };
   W.errlGLRebuildNavOrbs = function(){
-    if (isMetaballNavMode()) {
+    if (isNavOrbsSuppressed()) {
       if (orbContainer) orbContainer.visible = false;
       return;
     }
@@ -752,8 +816,14 @@
   W.errlGLOrbHover = function(index, on){ if (!started || !orbs[index]) return; const f=orbs[index].filters && orbs[index].filters[0]; if (f) f.uniforms.uIOR = on ? 1.8 : 1.0; };
   W.errlGLSetOrbScale = function(scale){ if(!started||!orbs.length) return; const s = Math.max(0.2, Math.min(2.5, scale||1)); orbs.forEach(o=> o && o.scale && o.scale.set(0.72*s)); };
   W.errlGLShowOrbs = function(show){
-    if (!started) init();
-    const on = isMetaballNavMode() ? false : !!show;
+    if (!started) {
+      if (!show) {
+        pendingShowOrbs = false;
+        return;
+      }
+      init();
+    }
+    const on = isNavOrbsSuppressed() ? false : !!show;
     if (!orbContainer) {
       pendingShowOrbs = on;
       return;
@@ -779,13 +849,13 @@
     applyBubblesParams(params);
   };
   W.errlGLSetBubblesTexture = function(kind, url){
-    if (!started) init(); if (!bubblesFXLayers) return;
+    if (!started || !bubblesFXLayers) return;
     const layers = bubblesFXLayers.filter(Boolean);
     const apply = (l,k,u)=>{ if(!l||!l.set) return; if (k==='orb') l.set({ textureUrl: `${BASE_URL}assets/shared/fx/Orb_NeedsFriends.png` }); else if (k==='proc') l.set({ textureUrl: null }); else if (k==='custom' && u) l.set({ textureUrl: u }); };
     layers.forEach(l=> apply(l, kind, url));
   };
   W.errlGLSetBubblesLayerTexture = function(index, kind, url){
-    if (!started) init(); if (!bubblesFXLayers || bubblesFXLayers.length<=index) return;
+    if (!started || !bubblesFXLayers || bubblesFXLayers.length<=index) return;
     const l = bubblesFXLayers[index]; if (!l) return;
     if (kind==='orb') l.set({ textureUrl: `${BASE_URL}assets/shared/fx/Orb_NeedsFriends.png` });
     else if (kind==='proc') l.set({ textureUrl: null });
@@ -793,7 +863,7 @@
   };
   /** Per-nav-orb texture (sync with DOM `.nav-orbit .bubble` order). kind: proc | custom | orb */
   W.errlGLSetOrbTexture = function(index, kind, url){
-    if (!started) init();
+    if (!started) return;
     const sprite = orbs[index];
     if (!sprite || !orbBaseTexture) return;
     const applyBase = ()=>{ try { sprite.texture = orbBaseTexture; } catch(_) {} };
@@ -828,7 +898,10 @@
       if ('dy' in params) pendingOverlay = { ...pendingOverlay, dy: params.dy };
       return;
     }
-    if ('alpha' in params) overlay.alpha = params.alpha;
+    if ('alpha' in params) {
+      overlay.alpha = params.alpha;
+      overlay.visible = Number(params.alpha) > 0.001;
+    }
     if (overlayFilter) {
       if ('dx' in params) overlayFilter.uniforms.uDX = params.dx;
       if ('dy' in params) overlayFilter.uniforms.uDY = params.dy;
@@ -856,6 +929,9 @@
     if (!app || !app.renderer) return;
     const nextResolution = resolveResolution(currentResolutionCap);
     app.renderer.resolution = nextResolution;
+    [filter, orbFilter, overlayFilter, moodFilter].forEach((f) => {
+      if (f) f.resolution = nextResolution;
+    });
     try {
       console.log('[errlGL] resolution set to', nextResolution.toFixed(2), 'cap=', currentResolutionCap, 'auto=', autoResolutionCap);
     } catch (_) {}

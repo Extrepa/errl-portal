@@ -1,6 +1,6 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-12-05  
+**Last updated:** 2026-12-09  
 **Purpose:** Single entry point for what is live, what is in progress, and what is legacy.
 
 ---
@@ -11,18 +11,19 @@
 |-------|------------|------|
 | `/` | Classic DOM bubble landing (Errl + orbiting DOM bubbles + Rising Bubbles); Errl Phone hidden until unlocked (double-tap / hold) | `src/index.html`, `src/apps/landing/scripts/portal-app.js` |
 | `/?dev=1` | Phone available immediately without unlock gesture | `dev-phone-unlock.js` |
+| `/?zen=1` | Zen Mode — hides nav bubbles to watch Errl & rising bubbles (`Esc` or `Zen · Show Nav` pill exits) | `boot-shell.js`, `portal-app.js`, `arrival.css` |
 | `/?scene3d=1` | Experimental metaball goo nav (also toggleable inside Phone → Scene tab) | `src/apps/landing/scene/` |
 | `/?intro=1&scene3d=1` | Experimental cinematic Arrival / ENTER overlay + metaball nav (also via Phone → Scene → Preview intro) | `App.tsx`, `scenePrewarm.ts` |
 | `/fx/metaball-lab/` | Isolated metaball shader lab | `src/apps/static/pages/fx/metaball-lab/` |
-| `/forum/` | Internal "Currently in Progress" forum status page (while `forum.errl.wtf` is offline) | `src/apps/static/pages/forum/` |
+| `/forum/` | Live launchpad linking to `https://forum.errl.wtf/` (feed, events, music, art) | `src/apps/static/pages/forum/` |
 | `/gallery/` | Gallery grid + collections | `src/apps/gallery/`, `src/apps/static/pages/gallery/` |
 | `/about/` | About page + Lenis scroll | `src/apps/static/pages/about/` |
 | `/studio/` | Studio hub split into **Interactive Tools & Toys** (LimeWire, Math Lab, Shape Madness, Pin/Face/Color Customizers) and **Site Elements & Lab Vault** | `src/apps/static/pages/studio/` |
 | `/studio/shape-madness/` | Curated interactive shader labs, audio-reactive visuals, and generative studies (32 tiles) | `src/apps/static/pages/studio/shape-madness/` |
 | `/studio/math-lab/` | Psychedelic Math Lab — 100 interactive generative math toys | `src/apps/static/pages/studio/math-lab/` |
 | `/assets/` | **Element Vault** — reusable site elements (loaders, Head Coin v4, Errl UI components, 24 CSS UI primitives) | `src/apps/static/pages/assets/` |
-| `/design/` (and `/designer` → `/design/`) | Coming Soon placeholder (separate designer app kept in `src/apps/designer/`) | `src/apps/static/pages/design/` |
-| `/chat` | Chatbot UI | `src/apps/chatbot/` |
+| `/design/` (and `/designer` → `/studio/`) | Studio tool handoff page (legacy designer app frozen in `src/apps/designer/`) | `src/apps/static/pages/design/` |
+| `/chat` | Placeholder (unlisted from Browse drawer until rebuilt) | `src/apps/chatbot/` |
 
 **Quick verify:** [cinematic-scene-master-plan.md](./cinematic-scene-master-plan.md#how-to-verify-quickly) and [reference/portal-seamless-ux.md](./reference/portal-seamless-ux.md).
 
@@ -34,9 +35,13 @@
 
 2. **Gallery & repo cleanup** — pruned 30 missing images from `manifest.json`, removed broken phone-tab CSS 404s, untracked `.npm-cache/`, and modernized GitHub Actions Cloudflare Pages workflow (`cloudflare/wrangler-action@v3`).
 
-4. **Full-site QA, Phone fixes, Forum status page & Shape Madness (Dec 2026)** — rerouted offline `forum.errl.wtf` links to `/forum/`, wired `/studio/shape-madness/` into the build and Studio hub, fixed header overflow, broken Studio/Hue/Pin-Designer assets, Errl Phone BG/WebGL/sizing/history/defaults controls, and added `tests/site-health.spec.ts`.
+3. **Full-site QA, Phone fixes, Forum status page & Shape Madness (Dec 5, 2026)** — rerouted offline `forum.errl.wtf` links to `/forum/`, wired `/studio/shape-madness/` into the build and Studio hub, fixed header overflow, broken Studio/Hue/Pin-Designer assets, Errl Phone BG/WebGL/sizing/history/defaults controls, and added `tests/site-health.spec.ts`.
 
-5. **Tools vs. Site Resources Audit & Cleanup (Dec 2026)** — split `/studio/` into **Interactive Tools & Toys** vs **Site Elements & Lab Vault**, wired `/studio/math-lab/` (100 toys) into Vite & Studio, moved reusable UI primitives (`#01–#24`) and Errl UI components out of Shape Madness into `/assets/` (Element Vault), deduplicated loaders/coins, deleted 12 Shape Madness stub drafts + duplicate `.zip` backups, and archived unique legacy files under `archive/cleanup-20261205/`.
+4. **Tools vs. Site Resources Audit & Cleanup (Dec 5, 2026)** — split `/studio/` into **Interactive Tools & Toys** vs **Site Elements & Lab Vault**, wired `/studio/math-lab/` (100 toys) into Vite & Studio, moved reusable UI primitives (`#01–#24`) and Errl UI components out of Shape Madness into `/assets/` (Element Vault), deduplicated loaders/coins, deleted 12 Shape Madness stub drafts + duplicate `.zip` backups, and archived unique legacy files under `archive/cleanup-20261205/`.
+
+5. **Ecosystem & Seamlessness Upgrade (Dec 6, 2026)** — reconnected all `Forum` links to live `https://forum.errl.wtf/`, removed the "Leave portal?" interstitial modal, added shared `<dialog>` Browse mega-drawer across subpages + SVG Color Customizer, added cross-collection Gallery search & `?album=&item=` deep-linking + Copy link / Discuss on Forum lightbox actions, added `#preset=` shareable links + Forum publish flow in SVG Colorer, moved unused Gallery spikes (`CrtWall`, `GooVitrine`, `PinShelf`) to `archive/cleanup-20261206/`, upgraded warp nav to zero-delay instant transitions, and wired live Forum Pulse + cross-subdomain identity pill.
+
+6. **Errl Phone Hardening, Zen Mode, Nav Physics, WebGL Opt-in & Security (Dec 9, 2026)** — added Zen Mode (`?zen=1`, Heads-up toggle, `?zen=1` link copier, unobtrusive `Zen · Show Nav` exit pill & `Esc`), upgraded DOM & metaball nav physics (elastic pairwise separation + 4-axis phone-panel avoidance + non-blocking `#errl`/`#navOrbit` hit-testing so upper/lower orbit bubbles stay clickable and separated on mobile), rebuilt Phone Undo/Redo settings history (`↶ Undo` / `Redo ↷` across sliders, presets, GL moods, Zen Mode, and Scene controls), made PixiJS WebGL strictly opt-in with every sub-layer hidden by default (fixing default-load blue-bubble/oval/orb leaks and PixiJS v7 Retina filter/viewport alignment), self-hosted PixiJS (`/vendor/pixi.min.js`), and added Cloudflare Pages security headers (`public/_headers` with CSP/HSTS/Permissions-Policy) + `/.well-known/security.txt`.
 
 ---
 
@@ -45,7 +50,7 @@
 | Area | Notes |
 |------|-------|
 | Metaball / Arrival intro (`?scene3d=1`, `?intro=1`) | Opt-in behind Errl Phone → Scene tab after layout v3 revert |
-| `src/apps/designer/` | Legacy standalone designer app — excluded from default `portal:build`; `/designer` redirects to `/design/` |
+| `src/apps/designer/` | Legacy standalone designer app — excluded from default `portal:build`; `/designer` redirects to `/studio/` |
 | Pixi nav mirror orbs | Guarded/hidden in metaball mode |
 | `archive/legacy/`, `archive/legacy-portal-pages-backup/` | Old HTML pages — reference only |
 
@@ -69,7 +74,7 @@ Details: [internal/implementation/audit-incomplete-tasks.md](./internal/implemen
 ```bash
 npm run portal:dev       # Local Vite (127.0.0.1:5174)
 npm run typecheck
-npm run portal:test      # Playwright: prewarm, unlock, gallery, site-health (40 tests)
+npm run portal:test      # Playwright: prewarm, unlock, gallery, site-health (49 tests)
 npm run portal:build     # Production dist/
 npm run portal:deploy    # Build + wrangler → errl.wtf (Cloudflare Pages)
 ```

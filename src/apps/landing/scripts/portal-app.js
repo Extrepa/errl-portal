@@ -86,62 +86,170 @@
   const historyRedo = [];
   let historyDebounce = null;
   let historyPreState = null;
-  function scheduleHistorySnapshot(beforeJson){
-    if (window.__errlHistorySkip) return;
-    if (historyPreState === null) historyPreState = beforeJson;
-    clearTimeout(historyDebounce);
-    historyDebounce = setTimeout(() => {
-      if (historyPreState != null) {
+  let historyReady = false;
+  let lastCommittedJson = null;
+  let flushAutoSyncNow = null;
+
+  function syncHistoryButtons(){
+    const undoBtn = $('settingsUndoBtn');
+    const redoBtn = $('settingsRedoBtn');
+    let hasPending = false;
+    if (historyPreState !== null) {
+      try {
+        hasPending = JSON.stringify(getBundle()) !== historyPreState;
+      } catch (_) {
+        hasPending = false;
+      }
+    }
+    const canUndo = historyUndo.length > 0 || hasPending;
+    const canRedo = historyRedo.length > 0;
+    if (undoBtn) {
+      undoBtn.disabled = !canUndo;
+      undoBtn.setAttribute('aria-disabled', canUndo ? 'false' : 'true');
+      undoBtn.title = canUndo ? 'Undo last settings change' : 'Nothing to undo';
+    }
+    if (redoBtn) {
+      redoBtn.disabled = !canRedo;
+      redoBtn.setAttribute('aria-disabled', canRedo ? 'false' : 'true');
+      redoBtn.title = canRedo ? 'Redo settings change' : 'Nothing to redo';
+    }
+  }
+
+  function flushPendingHistory(){
+    if (typeof flushAutoSyncNow === 'function') {
+      try { flushAutoSyncNow(); } catch (_) {}
+    }
+    if (historyDebounce) {
+      clearTimeout(historyDebounce);
+      historyDebounce = null;
+    }
+    if (historyPreState !== null) {
+      const cur = JSON.stringify(getBundle());
+      if (cur !== historyPreState) {
         historyUndo.push(historyPreState);
         if (historyUndo.length > HISTORY_MAX) historyUndo.shift();
         historyRedo.length = 0;
       }
+      lastCommittedJson = cur;
       historyPreState = null;
+    }
+    syncHistoryButtons();
+  }
+
+  function markHistoryBaseline(){
+    if (historyDebounce) {
+      clearTimeout(historyDebounce);
+      historyDebounce = null;
+    }
+    historyPreState = null;
+    lastCommittedJson = JSON.stringify(getBundle());
+    historyReady = true;
+    syncHistoryButtons();
+  }
+
+  function scheduleHistorySnapshot(beforeJson){
+    if (window.__errlHistorySkip || window.__errlAutoTick || !historyReady) return;
+    if (historyPreState === null) historyPreState = beforeJson;
+    historyRedo.length = 0;
+    syncHistoryButtons();
+    clearTimeout(historyDebounce);
+    historyDebounce = setTimeout(() => {
+      historyDebounce = null;
+      if (historyPreState !== null) {
+        const cur = JSON.stringify(getBundle());
+        if (cur !== historyPreState) {
+          historyUndo.push(historyPreState);
+          if (historyUndo.length > HISTORY_MAX) historyUndo.shift();
+          historyRedo.length = 0;
+        }
+        lastCommittedJson = cur;
+      }
+      historyPreState = null;
+      syncHistoryButtons();
     }, 420);
   }
+
+  function recordExternalHistory(beforeJson, afterJson){
+    if (window.__errlHistorySkip || window.__errlAutoTick) return;
+    if (!historyReady) {
+      lastCommittedJson = beforeJson || JSON.stringify(getBundle());
+      historyReady = true;
+    }
+    if (beforeJson && afterJson && beforeJson !== afterJson) {
+      scheduleHistorySnapshot(beforeJson);
+    }
+  }
+  window.__errlRecordExternalHistory = recordExternalHistory;
+
   function updateBundle(mutator){
-    const skip = !!window.__errlHistorySkip;
-    const before = skip ? null : JSON.stringify(getBundle());
+    const skip = !!window.__errlHistorySkip || !!window.__errlAutoTick || !historyReady;
+    const before = skip ? null : (lastCommittedJson || JSON.stringify(getBundle()));
     const bundle = getBundle();
     try{ mutator && mutator(bundle); }catch(_){}
     bundle.version = Math.max(typeof bundle.version === 'number' ? bundle.version : 0, PORTAL_LAYOUT_VERSION);
     setBundle(bundle);
     const after = JSON.stringify(getBundle());
-    if (!skip && before != null && after !== before) scheduleHistorySnapshot(before);
+    if (!skip && before != null && after !== before) {
+      scheduleHistorySnapshot(before);
+    } else if (skip && historyReady) {
+      lastCommittedJson = after;
+    }
     return bundle;
   }
+
+  function applyRestoredBundle(parsed){
+    setBundle(parsed);
+    const b = getBundle();
+    applyUiSnapshot(b.ui || {});
+    if (b.rb && window.__errlApplyRbBundle) window.__errlApplyRbBundle(b.rb);
+    if (b.hue && b.hue.layers && window.__errlApplyHueLayers) window.__errlApplyHueLayers(b.hue.layers);
+    if (window.__errlRefreshNavSkins) window.__errlRefreshNavSkins();
+    if (window.__errlApplyCustomBase) window.__errlApplyCustomBase();
+    if (window.__errlSyncGlMoodFromBundle) window.__errlSyncGlMoodFromBundle();
+    if (window.__errlSyncZenFromBundle) window.__errlSyncZenFromBundle();
+  }
+
   function settingsUndo(){
-    if (!historyUndo.length) return false;
+    flushPendingHistory();
+    if (!historyUndo.length) {
+      syncHistoryButtons();
+      return false;
+    }
     const cur = JSON.stringify(getBundle());
     const prev = historyUndo.pop();
     historyRedo.push(cur);
     try {
       window.__errlHistorySkip = true;
-      setBundle(JSON.parse(prev));
-      applyUiSnapshot(getBundle().ui || {});
-      if (getBundle().rb && window.__errlApplyRbBundle) window.__errlApplyRbBundle(getBundle().rb);
+      applyRestoredBundle(JSON.parse(prev));
     } catch (_) {}
     delete window.__errlHistorySkip;
+    lastCommittedJson = JSON.stringify(getBundle());
+    syncHistoryButtons();
     return true;
   }
   function settingsRedo(){
-    if (!historyRedo.length) return false;
+    flushPendingHistory();
+    if (!historyRedo.length) {
+      syncHistoryButtons();
+      return false;
+    }
     const cur = JSON.stringify(getBundle());
     const next = historyRedo.pop();
     historyUndo.push(cur);
     try {
       window.__errlHistorySkip = true;
-      setBundle(JSON.parse(next));
-      applyUiSnapshot(getBundle().ui || {});
-      if (getBundle().rb && window.__errlApplyRbBundle) window.__errlApplyRbBundle(getBundle().rb);
+      applyRestoredBundle(JSON.parse(next));
     } catch (_) {}
     delete window.__errlHistorySkip;
+    lastCommittedJson = JSON.stringify(getBundle());
+    syncHistoryButtons();
     return true;
   }
   window.__errlSettingsUndo = settingsUndo;
   window.__errlSettingsRedo = settingsRedo;
   on($('settingsUndoBtn'), 'click', () => { settingsUndo(); });
   on($('settingsRedoBtn'), 'click', () => { settingsRedo(); });
+  syncHistoryButtons();
   function deepMerge(base, override){
     if (!override || typeof override !== 'object') return base;
     if (!base || typeof base !== 'object') base = Array.isArray(override) ? [] : {};
@@ -232,10 +340,17 @@
 
   function applyUiSnapshot(ui){
     if (!ui || typeof ui !== 'object') return;
+    let urlForcesZen = false;
+    try {
+      urlForcesZen = new URLSearchParams(window.location.search).get('zen') === '1';
+    } catch (_) {}
     Object.keys(ui).forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
-      const v = ui[id];
+      let v = ui[id];
+      if (id === 'zenModeToggle' && urlForcesZen && window.__errlHistorySkip) {
+        v = true;
+      }
       if (el.type === 'checkbox') {
         el.checked = !!v;
         el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -589,17 +704,21 @@
       setTimeout(() => withOverlay(fn, attempt + 1), 250);
     }
 
-    function apply(){
+    function apply(fromUser = false){
+      if (!fromUser && !window.errlGLLoaded) return;
       const a = parseFloat(alpha.value || '0.28');
       const x = parseFloat(dx.value || '24');
       const y = parseFloat(dy.value || '18');
+      if (fromUser && window.enableErrlGL) window.enableErrlGL();
       withOverlay(() => {
         window.errlGLSetOverlay({ alpha: a, dx: x, dy: y });
       });
     }
 
-    ;[alpha, dx, dy].forEach((el) => on(el, 'input', apply));
-    apply();
+    ;[alpha, dx, dy].forEach((el) => on(el, 'input', (ev) => {
+      if (window.__errlHistorySkip) return;
+      apply(!!ev);
+    }));
   })();
 
   // GL background bubbles + persist minimal defaults
@@ -614,9 +733,9 @@
       b.gl.bubbles = obj;
     });
   }
-  on($("bgSpeed"), 'input', ()=> { setBubs({ speed: parseFloat($("bgSpeed").value) }); persistBubs(); });
-  on($("bgDensity"), 'input', ()=> { setBubs({ density: parseFloat($("bgDensity").value) }); persistBubs(); });
-  on($("glAlpha"), 'input', ()=> { setBubs({ alpha: parseFloat($("glAlpha").value) }); persistBubs(); });
+  on($("bgSpeed"), 'input', ()=> { if (window.__errlHistorySkip) return; setBubs({ speed: parseFloat($("bgSpeed").value) }); persistBubs(); });
+  on($("bgDensity"), 'input', ()=> { if (window.__errlHistorySkip) return; setBubs({ density: parseFloat($("bgDensity").value) }); persistBubs(); });
+  on($("glAlpha"), 'input', ()=> { if (window.__errlHistorySkip) return; setBubs({ alpha: parseFloat($("glAlpha").value) }); persistBubs(); });
 
   // Orbiting nav bubbles around Errl
   // Initialize variables - will be set when DOM is ready
@@ -631,8 +750,11 @@
   let keyboardNavActive = false;
   let keyboardNavIndex = -1;
   let bubblesInitialized = false;
-  // Track hovered bubbles and their frozen positions
+  // Track hovered/pressed bubbles and playful 2D bounce physics state
   const hoveredBubbles = new Map(); // Map<bubble element, {x, y}>
+  const pressedBubbles = new Set(); // Set<bubble element>
+  const bubblePhysics = new WeakMap(); // WeakMap<bubble element, {x, y, vx, vy}>
+  let lastPhysicsTs = 0;
 
   function setNavOrbitSpeed(value, { syncInput = true } = {}){
     const min = parseFloat(navOrbitSpeedInput?.min ?? '0');
@@ -802,36 +924,82 @@
   function getPhonePanelDeadZone(){
     const panel = document.getElementById('errlPanel');
     if (!panel) return null;
+    if (document.body && document.body.classList.contains('errl-phone-hidden')) return null;
     const pr = panel.getBoundingClientRect();
     if (pr.width <= 0 || pr.height <= 0) return null;
-    const pad = 12;
+    const pad = panel.classList.contains('minimized') ? 10 : 12;
     return {
-      left: Math.max(0, pr.left - pad),
-      top: Math.max(0, pr.top - pad),
-      right: Math.min(window.innerWidth, pr.right + pad),
-      bottom: Math.min(window.innerHeight, pr.bottom + pad),
+      left: pr.left - pad,
+      top: pr.top - pad,
+      right: pr.right + pad,
+      bottom: pr.bottom + pad,
     };
   }
-  function clampBubblePosition(x, y, bubbleRadiusPx, pad){
-    let minX = pad + bubbleRadiusPx;
-    let minY = pad + bubbleRadiusPx;
-    let maxX = window.innerWidth - pad - bubbleRadiusPx;
-    let maxY = window.innerHeight - pad - bubbleRadiusPx;
-    const dead = getPhonePanelDeadZone();
-    if (dead && x >= dead.left && y >= dead.top) {
-      const toLeft = x - dead.left;
-      const toTop = y - dead.top;
-      if (toLeft <= toTop) x = dead.left - bubbleRadiusPx - 6;
-      else y = dead.top - bubbleRadiusPx - 6;
+  function resolvePhoneAvoidance(state, dead, r, minX, maxX, minY, maxY, bounce){
+    if (!dead) return;
+    const leftEdge = dead.left - r;
+    const rightEdge = dead.right + r;
+    const topEdge = dead.top - r;
+    const bottomEdge = dead.bottom + r;
+    if (state.x <= leftEdge || state.x >= rightEdge || state.y <= topEdge || state.y >= bottomEdge) {
+      return;
     }
-    if (dead) {
-      maxX = Math.min(maxX, dead.left - bubbleRadiusPx);
-      maxY = Math.min(maxY, dead.top - bubbleRadiusPx);
+    // Evaluate all 4 escape axes; strongly prefer axes that stay cleanly inside the viewport.
+    const candidates = [
+      { axis: 'y', target: topEdge, dist: Math.abs(state.y - topEdge), inBounds: topEdge >= minY, sign: -1 },
+      { axis: 'x', target: leftEdge, dist: Math.abs(state.x - leftEdge), inBounds: leftEdge >= minX, sign: -1 },
+      { axis: 'x', target: rightEdge, dist: Math.abs(rightEdge - state.x), inBounds: rightEdge <= maxX, sign: 1 },
+      { axis: 'y', target: bottomEdge, dist: Math.abs(bottomEdge - state.y), inBounds: bottomEdge <= maxY, sign: 1 },
+    ];
+    let best = candidates[0];
+    let bestScore = Infinity;
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      // Add large penalty if pushing along this axis would leave the viewport.
+      const overflow = c.inBounds ? 0 : 10000 + (c.axis === 'x'
+        ? Math.max(minX - c.target, c.target - maxX, 0)
+        : Math.max(minY - c.target, c.target - maxY, 0));
+      const score = c.dist + overflow;
+      if (score < bestScore) {
+        bestScore = score;
+        best = c;
+      }
     }
-    return {
-      x: clamp(x, minX, maxX),
-      y: clamp(y, minY, maxY),
-    };
+    if (best.axis === 'x') {
+      state.x = clamp(best.target, minX, maxX);
+      if (bounce && state.vx * best.sign < 0) {
+        state.vx = -state.vx * 0.65 + best.sign * 24;
+      }
+    } else {
+      state.y = clamp(best.target, minY, maxY);
+      if (bounce && state.vy * best.sign < 0) {
+        state.vy = -state.vy * 0.65 + best.sign * 24;
+      }
+    }
+  }
+  function clampBubbleBounds(state, minX, maxX, minY, maxY, bounce){
+    if (minX <= maxX) {
+      if (state.x < minX) {
+        state.x = minX;
+        if (bounce && state.vx < 0) state.vx = -state.vx * 0.6;
+      } else if (state.x > maxX) {
+        state.x = maxX;
+        if (bounce && state.vx > 0) state.vx = -state.vx * 0.6;
+      }
+    } else {
+      state.x = window.innerWidth * 0.5;
+    }
+    if (minY <= maxY) {
+      if (state.y < minY) {
+        state.y = minY;
+        if (bounce && state.vy < 0) state.vy = -state.vy * 0.6;
+      } else if (state.y > maxY) {
+        state.y = maxY;
+        if (bounce && state.vy > 0) state.vy = -state.vy * 0.6;
+      }
+    } else {
+      state.y = window.innerHeight * 0.5;
+    }
   }
   function updateBubbles(ts){
     // Ensure initialization before updating
@@ -850,11 +1018,20 @@
     if (isMetaballNavModeActive()) {
       return requestAnimationFrame(updateBubbles);
     }
+
+    // Zen mode hides nav bubbles cleanly.
+    if (document.body && document.body.classList.contains('errl-zen-mode')) {
+      lastPhysicsTs = ts;
+      return requestAnimationFrame(updateBubbles);
+    }
     
     const orbitIntervalMs = getOrbitIntervalMs();
     if (ts - lastOrbitUpdate < orbitIntervalMs){
       return requestAnimationFrame(updateBubbles);
     }
+    const rawDt = lastPhysicsTs ? (ts - lastPhysicsTs) * 0.001 : 0.016;
+    const dt = clamp(rawDt, 0.004, 0.05);
+    lastPhysicsTs = ts;
     lastOrbitUpdate = ts;
 
     const rect = errl.getBoundingClientRect();
@@ -904,81 +1081,174 @@
     const radiusWobble = 10 * viewportScale * clamp(navOrbitSpeed, 0, 2);
     const bubbleRadiusPx = getBubbleRadiusPx();
     const minOrbitDist = getMinOrbitDistPx(rect);
+    const dead = getPhonePanelDeadZone();
+    const minX = pad + bubbleRadiusPx;
+    const minY = pad + bubbleRadiusPx;
+    const maxX = window.innerWidth - pad - bubbleRadiusPx;
+    const maxY = window.innerHeight - pad - bubbleRadiusPx;
+    const playfulBounce = !isReducedMotionUi();
+    const pairGap = window.innerWidth <= 480 ? 8 : 12;
+    const minPairDist = bubbleRadiusPx * 2 + pairGap;
+    const springK = playfulBounce ? 9.0 : 18.0;
+    const damping = Math.exp((playfulBounce ? -3.4 : -8.5) * dt);
+    const maxSpeed = 480;
 
-    function placeBubble(el, index, count){
-      // Check if this bubble is hovered - if so, use frozen position
+    // 1. Compute orbit target and integrate spring velocity for each active bubble
+    const states = [];
+    for (let i = 0; i < active.length; i++) {
+      const el = active[i];
       const hoveredPos = hoveredBubbles.get(el);
-      if (hoveredPos && Number.isFinite(hoveredPos.x) && Number.isFinite(hoveredPos.y)) {
-        const x = hoveredPos.x;
-        const y = hoveredPos.y;
-
-        const hysteresis = 10;
-        const currentlyBehind = el.parentElement === orbitBehind;
-        let shouldBeBehind = currentlyBehind;
-        if (y > cy + hysteresis) shouldBeBehind = true;
-        else if (y < cy - hysteresis) shouldBeBehind = false;
-
-        const targetParent = shouldBeBehind ? orbitBehind : orbitFront;
-        if (targetParent && el.parentElement !== targetParent) {
-          targetParent.appendChild(el);
-        }
-
-        el.style.position = 'absolute';
-        el.style.left = x.toFixed(2) + 'px';
-        el.style.top = y.toFixed(2) + 'px';
-        el.style.pointerEvents = 'auto';
-
-        if (shouldBeBehind) el.classList.add('bubble--behind');
-        else el.classList.remove('bubble--behind');
-
-        return;
-      }
+      const isFrozen = !!(hoveredPos && Number.isFinite(hoveredPos.x) && Number.isFinite(hoveredPos.y));
 
       const baseAngleDeg = parseFloat((el.dataset && el.dataset.angle) || '');
       const baseDist = parseFloat((el.dataset && el.dataset.dist) || '160');
       const scrollAngle = scrollNav ? scrollNav.angleOffsetDeg : 0;
       const scrollRadius = scrollNav ? scrollNav.radiusOffset : 0;
-      const angleDeg = (Number.isFinite(baseAngleDeg) ? baseAngleDeg : ((index / Math.max(1, count)) * 360))
+      const angleDeg = (Number.isFinite(baseAngleDeg) ? baseAngleDeg : ((i / Math.max(1, active.length)) * 360))
         + (tSec * speedDegPerSec)
-        + Math.sin(tSec * 0.65 + index * 1.7) * wobbleAmpDeg
+        + Math.sin(tSec * 0.65 + i * 1.7) * wobbleAmpDeg
         + scrollAngle;
       const rad = angleDeg * Math.PI / 180;
       let dist = (Number.isFinite(baseDist) ? baseDist : 160) * navRadius * viewportScale * orbitDistScale
-        + Math.sin(tSec * 0.9 + index * 1.3) * radiusWobble
+        + Math.sin(tSec * 0.9 + i * 1.3) * radiusWobble
         + scrollRadius;
       dist = Math.max(dist, minOrbitDist);
 
-      const rawX = cx + Math.cos(rad) * dist;
-      const rawY = cy + Math.sin(rad) * dist;
+      const targetX = cx + Math.cos(rad) * dist;
+      const targetY = cy + Math.sin(rad) * dist;
 
-      if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return;
+      let st = bubblePhysics.get(el);
+      if (!st || !Number.isFinite(st.x) || !Number.isFinite(st.y)) {
+        st = { x: targetX, y: targetY, vx: 0, vy: 0 };
+        bubblePhysics.set(el, st);
+        resolvePhoneAvoidance(st, dead, bubbleRadiusPx, minX, maxX, minY, maxY, false);
+        clampBubbleBounds(st, minX, maxX, minY, maxY, false);
+      }
 
-      const clamped = clampBubblePosition(rawX, rawY, bubbleRadiusPx, pad);
-      const x = clamped.x;
-      const y = clamped.y;
+      if (isFrozen) {
+        st.x = hoveredPos.x;
+        st.y = hoveredPos.y;
+        st.vx = 0;
+        st.vy = 0;
+      } else if (Number.isFinite(targetX) && Number.isFinite(targetY)) {
+        st.vx += (targetX - st.x) * springK * dt;
+        st.vy += (targetY - st.y) * springK * dt;
+        st.vx *= damping;
+        st.vy *= damping;
+        const spd = Math.hypot(st.vx, st.vy);
+        if (spd > maxSpeed) {
+          const s = maxSpeed / spd;
+          st.vx *= s;
+          st.vy *= s;
+        }
+        st.x += st.vx * dt;
+        st.y += st.vy * dt;
+      }
 
-      const hysteresis = 10;
+      states.push({ el, st, isFrozen, idx: i });
+    }
+
+    // 2. Pairwise elastic collision & phone/viewport separation (3 iterations keep bubbles separated even on tight mobile)
+    const PASSES = 3;
+    for (let pass = 0; pass < PASSES; pass++) {
+      for (let i = 0; i < states.length; i++) {
+        const a = states[i];
+        if (!a.isFrozen) {
+          resolvePhoneAvoidance(a.st, dead, bubbleRadiusPx, minX, maxX, minY, maxY, playfulBounce && pass === 0);
+          clampBubbleBounds(a.st, minX, maxX, minY, maxY, playfulBounce && pass === 0);
+        }
+      }
+      for (let i = 0; i < states.length; i++) {
+        for (let j = i + 1; j < states.length; j++) {
+          const a = states[i];
+          const b = states[j];
+          let dx = b.st.x - a.st.x;
+          let dy = b.st.y - a.st.y;
+          let dist = Math.hypot(dx, dy);
+          if (dist < minPairDist) {
+            let nx, ny;
+            if (dist < 0.001) {
+              const fallbackAng = ((a.idx + b.idx + 1) * 1.6180339) % (Math.PI * 2);
+              nx = Math.cos(fallbackAng);
+              ny = Math.sin(fallbackAng);
+              dist = 0.001;
+            } else {
+              nx = dx / dist;
+              ny = dy / dist;
+            }
+            const overlap = minPairDist - dist;
+            if (a.isFrozen && !b.isFrozen) {
+              b.st.x += nx * overlap;
+              b.st.y += ny * overlap;
+            } else if (b.isFrozen && !a.isFrozen) {
+              a.st.x -= nx * overlap;
+              a.st.y -= ny * overlap;
+            } else if (!a.isFrozen && !b.isFrozen) {
+              a.st.x -= nx * overlap * 0.5;
+              a.st.y -= ny * overlap * 0.5;
+              b.st.x += nx * overlap * 0.5;
+              b.st.y += ny * overlap * 0.5;
+            }
+
+            // Playful elastic bounce impulse on the first pass when approaching
+            if (pass === 0 && playfulBounce) {
+              const rvx = b.st.vx - a.st.vx;
+              const rvy = b.st.vy - a.st.vy;
+              const relNorm = rvx * nx + rvy * ny;
+              if (relNorm < 12) {
+                const restitution = 0.82;
+                const impulse = Math.max(-(1 + restitution) * relNorm * 0.5, 42);
+                if (a.isFrozen && !b.isFrozen) {
+                  b.st.vx += nx * impulse * 1.4;
+                  b.st.vy += ny * impulse * 1.4;
+                } else if (b.isFrozen && !a.isFrozen) {
+                  a.st.vx -= nx * impulse * 1.4;
+                  a.st.vy -= ny * impulse * 1.4;
+                } else if (!a.isFrozen && !b.isFrozen) {
+                  a.st.vx -= nx * impulse;
+                  a.st.vy -= ny * impulse;
+                  b.st.vx += nx * impulse;
+                  b.st.vy += ny * impulse;
+                }
+              }
+            }
+          }
+        }
+      }
+      // Final bounds pass inside loop so pushed bubbles never escape the viewport
+      for (let i = 0; i < states.length; i++) {
+        const a = states[i];
+        if (!a.isFrozen) {
+          resolvePhoneAvoidance(a.st, dead, bubbleRadiusPx, minX, maxX, minY, maxY, false);
+          clampBubbleBounds(a.st, minX, maxX, minY, maxY, false);
+        }
+      }
+    }
+
+    // 3. Apply positions and front/behind layering (skip reparenting while hovered/pressed so clicks never drop)
+    const hysteresis = 10;
+    for (let i = 0; i < states.length; i++) {
+      const { el, st } = states[i];
+      if (!Number.isFinite(st.x) || !Number.isFinite(st.y)) continue;
+      const isInteracting = hoveredBubbles.has(el) || pressedBubbles.has(el);
       const currentlyBehind = el.parentElement === orbitBehind;
       let shouldBeBehind = currentlyBehind;
-      if (y > cy + hysteresis) shouldBeBehind = true;
-      else if (y < cy - hysteresis) shouldBeBehind = false;
-
-      const targetParent = shouldBeBehind ? orbitBehind : orbitFront;
-      if (targetParent && el.parentElement !== targetParent) {
-        targetParent.appendChild(el);
+      if (!isInteracting) {
+        if (st.y > cy + hysteresis) shouldBeBehind = true;
+        else if (st.y < cy - hysteresis) shouldBeBehind = false;
+        const targetParent = shouldBeBehind ? orbitBehind : orbitFront;
+        if (targetParent && el.parentElement !== targetParent) {
+          targetParent.appendChild(el);
+        }
       }
 
       el.style.position = 'absolute';
-      el.style.left = x.toFixed(2) + 'px';
-      el.style.top = y.toFixed(2) + 'px';
+      el.style.left = st.x.toFixed(2) + 'px';
+      el.style.top = st.y.toFixed(2) + 'px';
       el.style.pointerEvents = 'auto';
 
       if (shouldBeBehind) el.classList.add('bubble--behind');
       else el.classList.remove('bubble--behind');
-    }
-
-    for (let i = 0; i < active.length; i++) {
-      placeBubble(active[i], i, active.length);
     }
 
     syncGLNavOrbsIfDom();
@@ -1070,12 +1340,12 @@
       b.addEventListener('mouseenter', applyHoldHover);
       b.addEventListener('mouseleave', clearHoldHover);
 
-      // Touch/pen: press-and-hold hover (active while pointer is down).
+      // Pointer press tracking (all pointer types) prevents mid-click DOM reparenting.
       b.addEventListener('pointerdown', (e)=>{
         try{
+          if (e && e.isPrimary === false) return;
+          pressedBubbles.add(b);
           if (!e || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return;
-          // Only primary contact.
-          if (e.isPrimary === false) return;
           b.dataset.holdPointerId = String(e.pointerId);
           try { b.setPointerCapture && b.setPointerCapture(e.pointerId); } catch(_) {}
           applyHoldHover();
@@ -1083,6 +1353,7 @@
       });
       function onPointerUpCancel(e){
         try{
+          pressedBubbles.delete(b);
           const pid = b.dataset.holdPointerId ? Number(b.dataset.holdPointerId) : null;
           if (pid != null && e && typeof e.pointerId === 'number' && e.pointerId !== pid) return;
           delete b.dataset.holdPointerId;
@@ -1095,6 +1366,7 @@
       b.addEventListener('lostpointercapture', onPointerUpCancel);
 
       b.addEventListener('click', ()=>{
+        pressedBubbles.delete(b);
         if (keyboardNavActive) deactivateKeyboardNav();
       });
     });
@@ -1161,32 +1433,16 @@
   };
   window.addEventListener('keydown', keyboardNavHandler);
 
-  // GL Orbs toggle + auto-init WebGL in DOM mode when enabled
+  // GL Orbs toggle (strictly opt-in: never auto-boot WebGL on default landing load)
   on($("glOrbsToggle"), 'change', ()=>{
     const el = $("glOrbsToggle");
     if (!el || isMetaballNavModeActive()) return;
+    if (window.__errlHistorySkip && !window.errlGLLoaded) return;
     if (el.checked && window.enableErrlGL) window.enableErrlGL();
-    window.errlGLShowOrbs && window.errlGLShowOrbs(!!el.checked);
-  });
-  (function autoInitDomWebGL(){
-    function tryBoot(attempt = 0) {
-      if (isMetaballNavModeActive()) return;
-      if (document.body.classList.contains('perf-safe')) return;
-      try {
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      } catch (_) {}
-      const toggle = $("glOrbsToggle");
-      if (toggle && !toggle.checked) return;
-      if (typeof window.enableErrlGL === 'function' && typeof window.PIXI !== 'undefined') {
-        window.enableErrlGL();
-        window.errlGLShowOrbs && window.errlGLShowOrbs(true);
-        return;
-      }
-      if (attempt < 25) setTimeout(() => tryBoot(attempt + 1), 200);
+    if (el.checked || window.errlGLLoaded) {
+      window.errlGLShowOrbs && window.errlGLShowOrbs(!!el.checked);
     }
-    if (document.readyState === 'complete') tryBoot();
-    else window.addEventListener('load', () => tryBoot(), { once: true });
-  })();
+  });
 
   // Burst button - stop propagation so it doesn't trigger canvas click
   (function errlGlUserHints(){
@@ -1289,25 +1545,22 @@
     function gradientAnimating(){
       return !!window.__errlNavGradientAnimating;
     }
-    function apply(){
-      // Only apply if WebGL goo setter exists; do NOT auto-initialize GL
+    function apply(fromUser = false){
+      if (fromUser && window.enableErrlGL) window.enableErrlGL();
       if (!window.errlGLSetGoo) return;
       const params = {};
       if (w) params.wiggle = parseFloat(w.value);
-      // Keep goo static unless Slow Gradient is active.
-      if (f) params.speed = gradientAnimating() ? parseFloat(f.value) : 0;
-      // Grip affects viscosity - higher grip = more resistance = more visible animation
-      // Use grip if available, otherwise fall back to viscosity
-      if (g) {
-        params.viscosity = parseFloat(g.value);
-      } else if (v) {
-        params.viscosity = parseFloat(v.value);
-      }
+      if (f) params.speed = parseFloat(f.value);
+      if (g) params.intensity = parseFloat(g.value);
+      if (v) params.viscosity = parseFloat(v.value);
       if (d) params.drip = (parseFloat(d.value) + 1) / 2; // convert -1..1 to 0..1
       window.errlGLSetGoo(params);
     }
-    ;[w,f,g,d,v].forEach(el=> el && el.addEventListener('input', apply));
-    // No delayed auto-apply; wait for user to enable GL explicitly
+    ;[w,f,g,d,v].forEach(el=> el && el.addEventListener('input', () => {
+      if (window.__errlHistorySkip) return;
+      apply(true);
+    }));
+    // No delayed auto-apply; wait for user to enable/adjust WebGL goo explicitly
   })();
 
   // Classic SVG goo controls (Errl tab)
@@ -1432,7 +1685,12 @@
       const { step: stepSize, decimals } = getSliderStepInfo(slider);
       const rounded = stepSize ? roundToStep(nextValue, stepSize) : nextValue;
       slider.value = stepSize ? rounded.toFixed(decimals) : String(rounded);
-      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      window.__errlAutoTick = true;
+      try {
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      } finally {
+        window.__errlAutoTick = false;
+      }
     }
 
     function anyAutoEnabled(){
@@ -1664,8 +1922,14 @@
     settingsReady.then(()=>{
       const bundle = getBundle();
       if (bundle && bundle.ui) {
-        // Apply UI snapshot (includes auto speed + toggles). This will dispatch events and sync animation state.
-        applyUiSnapshot(bundle.ui);
+        const prevSkip = window.__errlHistorySkip;
+        window.__errlHistorySkip = true;
+        try {
+          applyUiSnapshot(bundle.ui);
+        } finally {
+          if (prevSkip) window.__errlHistorySkip = prevSkip;
+          else delete window.__errlHistorySkip;
+        }
       }
     }).catch(()=>{});
 
@@ -1709,22 +1973,24 @@
       function readBaseParams(){
         const fEl = $("navFlow");
         const wEl = $("navWiggle");
-        const gEl = $("navGrip") || $("navVisc");
+        const gEl = $("navGrip");
+        const vEl = $("navVisc");
         const dEl = $("navDrip");
         const baseSpeed = clamp(parseFloat(fEl?.value || '0.3'), 0, 2);
         const baseWiggle = clamp(parseFloat(wEl?.value || '0.2'), 0, 1);
-        const baseVisc = clamp(parseFloat(gEl?.value || '0.7'), 0, 1);
+        const baseIntensity = clamp(parseFloat(gEl?.value || '0.5'), 0, 1);
+        const baseVisc = clamp(parseFloat(vEl?.value || '0.35'), 0, 1);
         const baseDrip = dEl
           ? clamp((parseFloat(dEl.value || '0') + 1) / 2, 0, 1)
           : 0.1;
-        return { baseSpeed, baseWiggle, baseVisc, baseDrip };
+        return { baseSpeed, baseWiggle, baseIntensity, baseVisc, baseDrip };
       }
 
       function animate(){
         if (!gradientAnimating) return;
         const elapsed = (Date.now() - startTime) % period;
         const t = elapsed / period; // 0 to 1
-        const { baseSpeed, baseWiggle, baseVisc, baseDrip } = readBaseParams();
+        const { baseSpeed, baseWiggle, baseIntensity, baseVisc, baseDrip } = readBaseParams();
         const wave = t * Math.PI * 2;
         // Respect sliders as the baseline; animate gently around them.
         const speed = clamp(baseSpeed + Math.sin(wave) * 0.10, 0, 2);
@@ -1733,6 +1999,7 @@
         window.errlGLSetGoo({
           speed,
           wiggle,
+          intensity: baseIntensity,
           viscosity: baseVisc,
           drip
         });
@@ -1753,7 +2020,8 @@
       // Immediately stop motion by forcing speed to 0 (keep other params).
       if (typeof window.errlGLSetGoo === 'function') {
         const w = $("navWiggle");
-        const g = $("navGrip") || $("navVisc");
+        const g = $("navGrip");
+        const v = $("navVisc");
         const d = $("navDrip");
         const params = { speed: 0 };
         if (w) {
@@ -1761,7 +2029,11 @@
           if (Number.isFinite(wig)) params.wiggle = wig;
         }
         if (g) {
-          const vis = parseFloat(g.value || '0');
+          const amp = parseFloat(g.value || '0');
+          if (Number.isFinite(amp)) params.intensity = amp;
+        }
+        if (v) {
+          const vis = parseFloat(v.value || '0');
           if (Number.isFinite(vis)) params.viscosity = vis;
         }
         if (d) {
@@ -1775,7 +2047,8 @@
     
     function updateGradientButton(){
       if (!gradientPlayPause) return;
-      gradientPlayPause.style.display = gradientAnimating ? 'block' : 'none';
+      gradientPlayPause.style.display = 'inline-flex';
+      gradientPlayPause.classList.toggle('animating', gradientAnimating);
       if (gradientAnimating) {
         gradientPlayPause.textContent = 'Pause';
         gradientPlayPause.setAttribute('aria-pressed', 'true');
@@ -1786,6 +2059,7 @@
         gradientPlayPause.title = 'Play gradient animation';
       }
     }
+    updateGradientButton();
     
     if (slowGradientBtn) {
       on(slowGradientBtn, 'click', ()=>{
@@ -1794,7 +2068,8 @@
         // Set a pleasant baseline and start animation (animation respects sliders).
         const f = $("navFlow"); if (f) f.value = 0.3;
         const w = $("navWiggle"); if (w) w.value = 0.2;
-        const g = $("navGrip"); if (g) g.value = 0.7;
+        const g = $("navGrip"); if (g) g.value = 0.55;
+        const v = $("navVisc"); if (v) v.value = 0.35;
         // navDrip slider is -1..1 mapped to 0..1 drip; 0.1 => -0.8
         const d = $("navDrip"); if (d) d.value = -0.8;
 
@@ -1803,7 +2078,7 @@
         const bump = (el) => {
           try { el && el.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) {}
         };
-        bump(f); bump(w); bump(g); bump(d);
+        bump(f); bump(w); bump(g); bump(v); bump(d);
 
         // Start animation
         startGradientAnimation();
@@ -1815,6 +2090,7 @@
         if (gradientAnimating) {
           stopGradientAnimation();
         } else {
+          window.enableErrlGL && window.enableErrlGL();
           startGradientAnimation();
         }
       });
@@ -1889,7 +2165,7 @@
   }
 
   function syncBackgroundBubbleLayersFromGlobal(displayUrl){
-    if (!window.errlGLSetBubblesLayerTexture) return;
+    if (!window.errlGLLoaded || !window.errlGLSetBubblesLayerTexture) return;
     const mode = displayUrl ? 'custom' : 'proc';
     for (let i = 0; i < 6; i++) {
       window.errlGLSetBubblesLayerTexture(i, mode, displayUrl || null);
@@ -1911,10 +2187,12 @@
       domBubbles.forEach((bubble) => {
         applySkinToBubbleEl(bubble, disp);
       });
-      const vis = (typeof window.__errlGetVisibleNavBubbles === 'function') ? window.__errlGetVisibleNavBubbles() : domBubbles;
-      vis.forEach((bubble, i) => {
-        if (window.errlGLSetOrbTexture) window.errlGLSetOrbTexture(i, orbArgs.kind, orbArgs.url);
-      });
+      if (window.errlGLLoaded && window.errlGLSetOrbTexture) {
+        const vis = (typeof window.__errlGetVisibleNavBubbles === 'function') ? window.__errlGetVisibleNavBubbles() : domBubbles;
+        vis.forEach((bubble, i) => {
+          window.errlGLSetOrbTexture(i, orbArgs.kind, orbArgs.url);
+        });
+      }
     } else {
       syncBackgroundBubbleLayersFromGlobal(null);
       domBubbles.forEach((bubble) => {
@@ -1923,13 +2201,15 @@
         const disp = displayUrlForRecord(rec);
         applySkinToBubbleEl(bubble, disp);
       });
-      const vis = (typeof window.__errlGetVisibleNavBubbles === 'function') ? window.__errlGetVisibleNavBubbles() : domBubbles;
-      vis.forEach((bubble, i) => {
-        const key = (bubble.getAttribute && bubble.getAttribute('data-nav-bubble-key')) || '';
-        const rec = (key && per[key] && typeof per[key] === 'object') ? per[key] : { kind: 'proc', url: null };
-        const orbArgs = glOrbArgsForRecord(rec);
-        if (window.errlGLSetOrbTexture) window.errlGLSetOrbTexture(i, orbArgs.kind, orbArgs.url);
-      });
+      if (window.errlGLLoaded && window.errlGLSetOrbTexture) {
+        const vis = (typeof window.__errlGetVisibleNavBubbles === 'function') ? window.__errlGetVisibleNavBubbles() : domBubbles;
+        vis.forEach((bubble, i) => {
+          const key = (bubble.getAttribute && bubble.getAttribute('data-nav-bubble-key')) || '';
+          const rec = (key && per[key] && typeof per[key] === 'object') ? per[key] : { kind: 'proc', url: null };
+          const orbArgs = glOrbArgsForRecord(rec);
+          window.errlGLSetOrbTexture(i, orbArgs.kind, orbArgs.url);
+        });
+      }
     }
   }
 
@@ -2209,16 +2489,8 @@
       if (mode) mode.value = normalized;
       withRB((RB)=> { if (RB.setInteractionMode) RB.setInteractionMode(normalized); });
       if (isAmbient) {
-        if (attract) {
-          attract.checked = false;
-          withRB((RB)=> RB.setAttract && RB.setAttract(false));
-        }
-        if (ripples) {
-          ripples.checked = true;
-          withRB((RB)=> RB.setRipples && RB.setRipples(true));
-        }
         setModeStatus('Atmospheric motion only.');
-        if (modeLegend) modeLegend.textContent = 'Ambient drift — bubbles rise and float without game scoring.';
+        if (modeLegend) modeLegend.textContent = 'Ambient drift — bubbles rise gently and respond to pointer attraction or tap ripples below.';
       } else if (isPop) {
         if (attract) {
           attract.checked = false;
@@ -2393,6 +2665,8 @@
     let rbAnimMode = 'loop'; // 'loop' or 'ping'
     let rbAnimRaf = null;
     let rbAnimStartTime = 0;
+    let rbAnimWobbleBase = 1;
+    let rbAnimFreqBase = 1;
     
     // Expose stop function for reset
     window.__errlStopRBAnimation = function() {
@@ -2403,6 +2677,8 @@
       if (rbAnimating) return;
       rbAnimating = true;
       rbAnimStartTime = Date.now();
+      rbAnimWobbleBase = clamp(parseFloat(wobble?.value || '1'), 0, 2);
+      rbAnimFreqBase = clamp(parseFloat(freq?.value || '1'), 0, 2);
       updateRBPlayPauseButton();
       animateRB();
     }
@@ -2418,8 +2694,8 @@
 
     function animateRB(){
       if (!rbAnimating) return;
-      const speed = parseFloat(rbAdvAnimSpeed?.value || '0.1');
-      const period = 10000 / speed; // Period in ms based on speed
+      const speedVal = clamp(parseFloat(rbAdvAnimSpeed?.value || '0.1'), 0.02, 2);
+      const period = 10000 / speedVal; // Period in ms based on speed
       const elapsed = (Date.now() - rbAnimStartTime) % period;
       const t = elapsed / period; // 0 to 1
       
@@ -2429,22 +2705,25 @@
         normalizedT = t < 0.5 ? t * 2 : 2 - (t * 2);
       }
       
-      // Animate wobble and freq together
-      const wobbleBase = parseFloat(wobble?.value || '1');
-      const freqBase = parseFloat(freq?.value || '1');
+      // Oscillate around the baseline captured when Play was pressed
       const wobbleRange = 0.5;
       const freqRange = 0.5;
       
-      const animatedWobble = wobbleBase + (normalizedT - 0.5) * wobbleRange;
-      const animatedFreq = freqBase + (normalizedT - 0.5) * freqRange;
+      const animatedWobble = clamp(rbAnimWobbleBase + (normalizedT - 0.5) * wobbleRange, 0, 2);
+      const animatedFreq = clamp(rbAnimFreqBase + (normalizedT - 0.5) * freqRange, 0, 2);
       
       withRB(RB=> {
-        RB.setWobble(Math.max(0, Math.min(2, animatedWobble)));
-        RB.setFreq(Math.max(0, Math.min(2, animatedFreq)));
+        RB.setWobble(animatedWobble);
+        RB.setFreq(animatedFreq);
       });
       
-      if (wobble) wobble.value = String(Math.max(0, Math.min(2, animatedWobble)).toFixed(2));
-      if (freq) freq.value = String(Math.max(0, Math.min(2, animatedFreq)).toFixed(2));
+      window.__errlAutoTick = true;
+      try {
+        if (wobble) wobble.value = animatedWobble.toFixed(2);
+        if (freq) freq.value = animatedFreq.toFixed(2);
+      } finally {
+        window.__errlAutoTick = false;
+      }
       
       rbAnimRaf = requestAnimationFrame(animateRB);
     }
@@ -2453,6 +2732,7 @@
       if (!rbAdvPlayPause) return;
       rbAdvPlayPause.textContent = rbAnimating ? 'Pause' : 'Play';
       rbAdvPlayPause.setAttribute('aria-pressed', rbAnimating ? 'true' : 'false');
+      rbAdvPlayPause.classList.toggle('animating', rbAnimating);
       rbAdvPlayPause.title = rbAnimating ? 'Pause animation' : 'Play animation';
     }
 
@@ -2518,7 +2798,7 @@
       if (statusEl) statusEl.textContent = text;
     }
     function applyPreset(name){
-      if (!window.confirm('Apply scene preset? This changes multiple systems (Rising Bubbles, Nav, Hue). Use Back in the panel footer to undo.')) return;
+      if (!window.confirm('Apply scene preset? This changes multiple systems (Rising Bubbles, Nav, Hue). Use Undo in the panel footer to revert.')) return;
       if (name === 'clean') {
         setControlValue('rbWobble', '0.40');
         setControlValue('rbFreq', '0.55');
@@ -2629,7 +2909,7 @@
         if (st) st.textContent = `Saved custom preset: ${label}`;
       });
       on(applyEl, 'click', ()=>{
-        if (!window.confirm('Apply custom preset from this slot? This overwrites many panel and effect settings. Use Back to undo.')) return;
+        if (!window.confirm('Apply custom preset from this slot? This overwrites many panel and effect settings. Use Undo to revert.')) return;
         const b = getBundle();
         const slot = b.customPresets && b.customPresets[zero];
         if (!slot || !slot.snap) {
@@ -2681,20 +2961,159 @@
   })();
 
   (function glMoodButtons(){
-    document.querySelectorAll('[data-gl-mood]').forEach((btn)=>{
+    const buttons = Array.from(document.querySelectorAll('[data-gl-mood]'));
+    function setActiveVisual(name){
+      buttons.forEach((btn)=>{
+        const on = (btn.getAttribute('data-gl-mood') || 'off') === name;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    function applyMood(name, { persist = true, activateGL = true } = {}){
+      const mood = ['off', 'calm', 'neon', 'alert'].includes(name) ? name : 'off';
+      setActiveVisual(mood);
+      if (activateGL && mood !== 'off' && window.enableErrlGL) {
+        window.enableErrlGL();
+      }
+      const tryGL = (attempt)=>{
+        if (typeof window.errlGLSetMood === 'function') {
+          window.errlGLSetMood(mood);
+          return;
+        }
+        if (attempt > 30) return;
+        setTimeout(()=> tryGL(attempt + 1), 120);
+      };
+      if (mood !== 'off' || window.errlGLLoaded) tryGL(0);
+      if (persist) {
+        updateBundle((b)=>{
+          b.ui = b.ui || {};
+          b.ui.glMood = mood;
+        });
+      }
+    }
+    buttons.forEach((btn)=>{
       on(btn, 'click', ()=>{
+        if (!historyReady) markHistoryBaseline();
         const name = btn.getAttribute('data-gl-mood') || 'off';
-        const tryGL = (attempt)=>{
-          if (typeof window.errlGLSetMood === 'function') {
-            window.errlGLSetMood(name);
-            return;
-          }
-          if (attempt > 30) return;
-          setTimeout(()=> tryGL(attempt + 1), 120);
-        };
-        tryGL(0);
+        applyMood(name, { persist: true, activateGL: true });
       });
     });
+    function syncFromBundle(){
+      const saved = (getBundle().ui && getBundle().ui.glMood) || 'off';
+      applyMood(String(saved), { persist: false, activateGL: saved !== 'off' });
+    }
+    window.__errlSyncGlMoodFromBundle = syncFromBundle;
+    settingsReady.then(() => syncFromBundle()).catch(() => setActiveVisual('off'));
+  })();
+
+  // Zen Mode: hide navigation bubbles to watch Errl and rising bubbles cleanly
+  (function zenModeControls(){
+    const toggle = $("zenModeToggle");
+    const exitBtn = $("errlZenExitBtn");
+    const copyBtn = $("zenCopyLinkBtn");
+    const statusEl = $("zenModeStatus");
+    let statusTimer = null;
+
+    function setZenStatus(msg){
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      if (statusTimer) clearTimeout(statusTimer);
+      if (msg) {
+        statusTimer = setTimeout(() => { statusEl.textContent = ''; }, 2800);
+      }
+    }
+
+    function applyZenMode(enabled, { syncUrl = false } = {}){
+      const on = !!enabled;
+      if (document.body) {
+        document.body.classList.toggle('errl-zen-mode', on);
+      }
+      const orbitFront = document.getElementById('navOrbit');
+      const orbitBehind = document.getElementById('navOrbitBehind');
+      const metaNav = document.querySelector('.errl-metaball-nav');
+      if (orbitFront) orbitFront.setAttribute('aria-hidden', on ? 'true' : 'false');
+      if (orbitBehind) orbitBehind.setAttribute('aria-hidden', on ? 'true' : 'false');
+      if (metaNav) metaNav.setAttribute('aria-hidden', on ? 'true' : 'false');
+      if (exitBtn) exitBtn.hidden = !on;
+      if (toggle && toggle.checked !== on) toggle.checked = on;
+
+      if (on) {
+        if (window.errlGLLoaded && typeof window.errlGLShowOrbs === 'function') {
+          window.errlGLShowOrbs(false);
+        }
+      } else if (!isMetaballNavModeActive()) {
+        const glToggle = $("glOrbsToggle");
+        if (glToggle && glToggle.checked && window.errlGLLoaded && typeof window.errlGLShowOrbs === 'function') {
+          window.errlGLShowOrbs(true);
+        }
+      }
+
+      if (syncUrl && !on) {
+        try {
+          const u = new URL(window.location.href);
+          if (u.searchParams.has('zen')) {
+            u.searchParams.delete('zen');
+            window.history.replaceState({}, '', u.pathname + u.search + u.hash);
+          }
+        } catch (_) {}
+      }
+    }
+
+    window.errlSetZenMode = (enabled) => {
+      applyZenMode(!!enabled, { syncUrl: !enabled });
+      updateBundle((b) => {
+        b.ui = b.ui || {};
+        b.ui.zenModeToggle = !!enabled;
+      });
+    };
+    window.__errlSyncZenFromBundle = () => {
+      const saved = !!(getBundle().ui && getBundle().ui.zenModeToggle);
+      applyZenMode(saved, { syncUrl: !saved });
+    };
+
+    on(toggle, 'change', () => {
+      const syncUrl = !window.__errlHistorySkip && !toggle.checked;
+      applyZenMode(!!toggle.checked, { syncUrl });
+    });
+
+    on(exitBtn, 'click', () => {
+      if (!historyReady) markHistoryBaseline();
+      if (toggle) {
+        toggle.checked = false;
+        toggle.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        applyZenMode(false, { syncUrl: true });
+      }
+      updateBundle((b) => {
+        b.ui = b.ui || {};
+        b.ui.zenModeToggle = false;
+      });
+    });
+
+    on(copyBtn, 'click', async () => {
+      const url = `${window.location.origin}${window.location.pathname}?zen=1`;
+      try {
+        await navigator.clipboard.writeText(url);
+        setZenStatus('Copied ?zen=1 link.');
+      } catch (_) {
+        setZenStatus('Add ?zen=1 to the page URL.');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!e || e.key !== 'Escape') return;
+      if (!document.body || !document.body.classList.contains('errl-zen-mode')) return;
+      const colorizer = document.getElementById('colorizerPhone');
+      if (colorizer && colorizer.style.display !== 'none') return;
+      const tag = e.target && e.target.tagName ? String(e.target.tagName).toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      if (exitBtn) exitBtn.click();
+      else applyZenMode(false, { syncUrl: true });
+    });
+
+    const bootZen = !!(window.__errlBootShell && window.__errlBootShell.zenMode);
+    applyZenMode(bootZen, { syncUrl: false });
   })();
 
   // Pin guidance hint updates for action clarity
@@ -2725,17 +3144,43 @@
     }catch(_){}
     // If bundle had nothing, fall back to repo defaults (async) and apply.
     loadRepoDefaults().then((repo)=>{
+      const prevSkip = window.__errlHistorySkip;
+      window.__errlHistorySkip = true;
       try{
         if (repo && repo.ui) applyUiSnapshot(repo.ui);
-      }catch(_){}
+      }catch(_){} finally {
+        if (prevSkip) window.__errlHistorySkip = prevSkip;
+        else delete window.__errlHistorySkip;
+      }
+      if (!historyReady) markHistoryBaseline();
     }).catch(()=>{});
   }
 
   // Apply persisted defaults on load (prefer unified bundle UI snapshot)
   (function loadPersisted(){
-    settingsReady.then(()=>{
-      applyDefaultsFromBundleOrRepo();
-    }).catch(()=>{ applyDefaultsFromBundleOrRepo(); });
+    const finishBoot = () => {
+      window.__errlHistorySkip = true;
+      try {
+        applyDefaultsFromBundleOrRepo();
+        // Preserve URL ?zen=1 override over stored bundle state
+        try {
+          const zenParam = new URLSearchParams(window.location.search).get('zen');
+          if (zenParam === '1' && window.__errlBootShell && window.__errlBootShell.zenMode) {
+            const zt = $('zenModeToggle');
+            if (zt && !zt.checked) {
+              zt.checked = true;
+              zt.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+        } catch (_) {}
+      } finally {
+        delete window.__errlHistorySkip;
+      }
+      setTimeout(() => {
+        if (!historyReady) markHistoryBaseline();
+      }, 650);
+    };
+    settingsReady.then(finishBoot).catch(finishBoot);
   })();
 
   // Hue Controller bindings
@@ -2787,24 +3232,60 @@
       syncPlayButton(H);
     });
 
-    on(target,'change', ()=> withHue(H=> { H.setTarget(target.value); H.applyLayerCSS(target.value); }));
+    function syncHueInputsFromTarget(H, layer){
+      if (!H || !layer) return;
+      const st = typeof H.getSettings === 'function' ? H.getSettings(layer) : (H.layers && H.layers[layer]);
+      if (!st) return;
+      const prevSkip = window.__errlHistorySkip;
+      window.__errlHistorySkip = true;
+      try {
+        if (onEl) onEl.checked = !!st.enabled;
+        if (h) h.value = String(Math.round(Number(st.hue) || 0));
+        if (s) s.value = String(Number.isFinite(Number(st.saturation)) ? Number(st.saturation) : 1);
+        if (i) i.value = String(Number.isFinite(Number(st.intensity)) ? Number(st.intensity) : 1);
+      } finally {
+        if (prevSkip) window.__errlHistorySkip = prevSkip;
+        else delete window.__errlHistorySkip;
+      }
+    }
+    function ensureHueWebGLIfNeeded(layer){
+      if (window.__errlHistorySkip) return;
+      if (layer === 'bgBubbles' || layer === 'glOverlay') {
+        if (window.enableErrlGL) window.enableErrlGL();
+        const H = window.ErrlHueController;
+        const refs = window.__ErrlWebGL;
+        if (H && refs) {
+          try { H.registerWebGLLayer('glOverlay', refs.overlay); } catch (_) {}
+          try { H.registerWebGLLayer('bgBubbles', refs.bubbles); } catch (_) {}
+        }
+      }
+    }
+    on(target,'change', ()=> withHue(H=> {
+      H.setTarget(target.value);
+      syncHueInputsFromTarget(H, target.value);
+      H.applyLayerCSS(target.value);
+    }));
     on(onEl,'change', ()=> withHue(H=> { 
       const layer = target?.value || H.currentTarget;
+      if (onEl.checked) ensureHueWebGLIfNeeded(layer);
       H.setEnabled(!!onEl.checked, layer);
       H.applyLayerCSS(layer);
     }));
     on(h,'input', ()=> withHue(H=> { 
       const layer = target?.value || H.currentTarget;
+      ensureHueWebGLIfNeeded(layer);
       H.setHue(+h.value, layer);
       H.applyLayerCSS(layer);
     }));
     on(s,'input', ()=> withHue(H=> { 
       const layer = target?.value || H.currentTarget;
+      ensureHueWebGLIfNeeded(layer);
       H.setSaturation(+s.value, layer);
       H.applyLayerCSS(layer);
     }));
     on(i,'input', ()=> withHue(H=> { 
       const layer = target?.value || H.currentTarget;
+      ensureHueWebGLIfNeeded(layer);
       H.setIntensity(+i.value, layer);
       H.applyLayerCSS(layer);
     }));
@@ -2842,9 +3323,9 @@
     const speed = Math.random() * 3;
     const density = Math.random() * 1.5;
     const alpha = Math.random();
-    const s = $("bgSpeed"); if(s) { s.value = speed.toFixed(2); s.dispatchEvent(new Event('input')); }
-    const d = $("bgDensity"); if(d) { d.value = density.toFixed(2); d.dispatchEvent(new Event('input')); }
-    const a = $("glAlpha"); if(a) { a.value = alpha.toFixed(2); a.dispatchEvent(new Event('input')); }
+    const s = $("bgSpeed"); if(s) { s.value = speed.toFixed(2); s.dispatchEvent(new Event('input', { bubbles: true })); }
+    const d = $("bgDensity"); if(d) { d.value = density.toFixed(2); d.dispatchEvent(new Event('input', { bubbles: true })); }
+    const a = $("glAlpha"); if(a) { a.value = alpha.toFixed(2); a.dispatchEvent(new Event('input', { bubbles: true })); }
   });
   
   on($("navRandom"), 'click', ()=>{
@@ -2854,20 +3335,20 @@
     const grip = Math.random();
     const drip = (Math.random() - 0.5) * 2;
     const visc = Math.random();
-    const w = $("navWiggle"); if(w) { w.value = wiggle.toFixed(2); w.dispatchEvent(new Event('input')); }
-    const f = $("navFlow"); if(f) { f.value = flow.toFixed(2); f.dispatchEvent(new Event('input')); }
-    const g = $("navGrip"); if(g) { g.value = grip.toFixed(2); g.dispatchEvent(new Event('input')); }
-    const d = $("navDrip"); if(d) { d.value = drip.toFixed(2); d.dispatchEvent(new Event('input')); }
-    const v = $("navVisc"); if(v) { v.value = visc.toFixed(2); v.dispatchEvent(new Event('input')); }
+    const w = $("navWiggle"); if(w) { w.value = wiggle.toFixed(2); w.dispatchEvent(new Event('input', { bubbles: true })); }
+    const f = $("navFlow"); if(f) { f.value = flow.toFixed(2); f.dispatchEvent(new Event('input', { bubbles: true })); }
+    const g = $("navGrip"); if(g) { g.value = grip.toFixed(2); g.dispatchEvent(new Event('input', { bubbles: true })); }
+    const d = $("navDrip"); if(d) { d.value = drip.toFixed(2); d.dispatchEvent(new Event('input', { bubbles: true })); }
+    const v = $("navVisc"); if(v) { v.value = visc.toFixed(2); v.dispatchEvent(new Event('input', { bubbles: true })); }
   });
   
   on($("classicGooRandom"), 'click', ()=>{
     const mult = Math.random();
     const wobble = Math.random();
     const speed = Math.random();
-    const m = $("classicGooStrength"); if(m) { m.value = mult.toFixed(2); m.dispatchEvent(new Event('input')); }
-    const w = $("classicGooWobble"); if(w) { w.value = wobble.toFixed(2); w.dispatchEvent(new Event('input')); }
-    const s = $("classicGooSpeed"); if(s) { s.value = speed.toFixed(2); s.dispatchEvent(new Event('input')); }
+    const m = $("classicGooStrength"); if(m) { m.value = mult.toFixed(2); m.dispatchEvent(new Event('input', { bubbles: true })); }
+    const w = $("classicGooWobble"); if(w) { w.value = wobble.toFixed(2); w.dispatchEvent(new Event('input', { bubbles: true })); }
+    const s = $("classicGooSpeed"); if(s) { s.value = speed.toFixed(2); s.dispatchEvent(new Event('input', { bubbles: true })); }
   });
   
   let html2CanvasLoader = null;
@@ -2878,6 +3359,7 @@
         const script = document.createElement('script');
         script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
         script.crossOrigin = 'anonymous';
+        script.referrerPolicy = 'no-referrer';
         const timeout = setTimeout(()=> reject(new Error('Timed out loading html2canvas')), 12000);
         script.onload = ()=>{ clearTimeout(timeout); resolve(window.html2canvas); };
         script.onerror = (err)=>{ clearTimeout(timeout); reject(err); };
@@ -3157,28 +3639,73 @@
     });
   }
 
-  // Keep the unified bundle "fresh" as you tweak sliders (no need to click Save Defaults).
+  // Keep the unified bundle "fresh" as you tweak sliders and record real user changes into Undo/Redo.
   (function autoSyncBundle(){
     const panel = document.getElementById('errlPanel');
     if (!panel) return;
     let t = null;
-    function schedule(){
-      if (t) clearTimeout(t);
-      t = setTimeout(()=>{
+    const IGNORED_HISTORY_IDS = new Set(['hueTarget', 'navSkinTarget', 'devLogAutoScroll', 'customPresetSlot1Name', 'customPresetSlot2Name', 'customPresetSlot3Name']);
+    function commitSync(recordHistory){
+      try{
+        const before = lastCommittedJson || JSON.stringify(getBundle());
+        const existing = getBundle();
+        existing.ui = { ...(existing.ui || {}), ...snapshotUiControls() };
         try{
-          const existing = getBundle();
-          existing.ui = snapshotUiControls();
-          // Keep hue layers updated when available (best-effort)
-          try{
-            const H = window.ErrlHueController;
-            if (H && H.layers){
-              existing.hue = existing.hue || {};
-              existing.hue.layers = H.layers;
-            }
-          }catch(_){}
-          setBundle(existing);
+          const H = window.ErrlHueController;
+          if (H && H.layers){
+            existing.hue = existing.hue || {};
+            existing.hue.layers = H.layers;
+          }
         }catch(_){}
-      }, 250);
+        setBundle(existing);
+        const after = JSON.stringify(getBundle());
+        if (recordHistory && historyReady && !window.__errlHistorySkip && !window.__errlAutoTick && after !== before) {
+          scheduleHistorySnapshot(before);
+        } else if (!recordHistory && historyReady) {
+          lastCommittedJson = after;
+        }
+      }catch(_){}
+    }
+    let pendingRecord = false;
+    flushAutoSyncNow = () => {
+      if (t) {
+        clearTimeout(t);
+        t = null;
+        commitSync(pendingRecord);
+        pendingRecord = false;
+      }
+    };
+    function schedule(ev){
+      if (window.__errlHistorySkip || window.__errlAutoTick) return;
+      const targetId = ev && ev.target && ev.target.id ? String(ev.target.id) : '';
+      // File inputs and non-setting view selectors do not push UI snapshot history directly.
+      if (ev && ev.target && ev.target.type === 'file') return;
+      if (targetId.startsWith('scene')) return;
+      const isUserEvent = !!(ev && ev.isTrusted);
+      const shouldRecord = !IGNORED_HISTORY_IDS.has(targetId) && (historyReady || isUserEvent);
+      if (shouldRecord && !historyReady) {
+        markHistoryBaseline();
+      }
+      if (shouldRecord && historyPreState === null) {
+        // Capture pre-change snapshot synchronously so rapid Undo sees the exact prior state.
+        const before = lastCommittedJson || JSON.stringify(getBundle());
+        scheduleHistorySnapshot(before);
+      }
+      if (t) clearTimeout(t);
+      if (ev && ev.type === 'change') {
+        t = null;
+        pendingRecord = false;
+        commitSync(shouldRecord);
+        syncHistoryButtons();
+        return;
+      }
+      pendingRecord = pendingRecord || shouldRecord;
+      t = setTimeout(() => {
+        t = null;
+        const rec = pendingRecord;
+        pendingRecord = false;
+        commitSync(rec);
+      }, 120);
     }
     panel.addEventListener('input', schedule, true);
     panel.addEventListener('change', schedule, true);
@@ -3807,24 +4334,27 @@
   (function debugHarness(){
     const DEBUG_KEY = 'errl_debug_flags_v1';
     const DEFAULT_FLAGS = {
-      overlay: false,
-      orbs: false,
-      risingBubbles: false,
-      vignette: false,
-      dprCap: 1.0,
+      overlay: true,
+      orbs: true,
+      risingBubbles: true,
+      vignette: true,
+      dprCap: null,
       perfSafe: false,
     };
 
     let flags = { ...DEFAULT_FLAGS };
+    let storedOverrides = null;
     let overlayCache = null;
 
     function loadFlags() {
       try {
         const stored = JSON.parse(localStorage.getItem(DEBUG_KEY) || 'null');
         if (stored && typeof stored === 'object') {
+          storedOverrides = stored;
           flags = { ...DEFAULT_FLAGS, ...stored };
         }
       } catch (_) {
+        storedOverrides = null;
         flags = { ...DEFAULT_FLAGS };
       }
     }
@@ -4012,9 +4542,19 @@
     window.__ERRL_DEBUG = window.__ERRL_DEBUG || {};
     window.__ERRL_DEBUG.flags = flags;
 
-    applyAllFlags();
+    // Only apply debug overrides when explicitly saved in localStorage (never silently disable UI features on default load)
+    if (storedOverrides) {
+      if ('perfSafe' in storedOverrides) setPerfSafeEnabled(flags.perfSafe);
+      if (storedOverrides.overlay === false) setOverlayEnabled(false);
+      if (storedOverrides.orbs === false) setOrbsEnabled(false);
+      if (storedOverrides.risingBubbles === false) setRisingBubblesEnabled(false);
+      if (storedOverrides.vignette === false) setVignetteEnabled(false);
+      if (storedOverrides.dprCap !== undefined && storedOverrides.dprCap !== null) {
+        applyDprCap(flags.dprCap, { persist: false });
+      }
+    }
 
-    if (!flags.overlay || !flags.orbs || !flags.risingBubbles || !flags.vignette || flags.dprCap !== null) {
+    if (storedOverrides && (!flags.overlay || !flags.orbs || !flags.risingBubbles || !flags.vignette || flags.dprCap !== null)) {
       console.info('[errlDebug] Active flags:', { ...flags });
     }
   })();
@@ -4051,6 +4591,7 @@
         el.hidden = true;
       }
     }
+    window.__errlApplyCustomBase = applyCustomBaseFromBundle;
     function syncPresetGates() {
       const a = document.getElementById('hudUnlockPresetScenes');
       const b = document.getElementById('hudUnlockMyPresets');
@@ -4114,18 +4655,37 @@
           classicGooWobbleAuto: repo.ui.classicGooWobbleAuto,
           classicGooSpeedAuto: repo.ui.classicGooSpeedAuto,
           classicGooAutoSpeed: repo.ui.classicGooAutoSpeed,
-          classicGooMouseReact: repo.ui.classicGooMouseReact
+          classicGooMouseReact: repo.ui.classicGooMouseReact,
+          navWiggle: repo.ui.navWiggle,
+          navFlow: repo.ui.navFlow,
+          navGrip: repo.ui.navGrip,
+          navDrip: repo.ui.navDrip,
+          navVisc: repo.ui.navVisc
         });
+        if (window.errlGLLoaded && window.errlGLSetGoo) {
+          window.errlGLSetGoo({ speed: 0, visible: false });
+        }
         return;
       }
       if (t === 'nav' && repo.ui) {
         if (repo.nav) updateBundle((B) => { B.nav = deepMerge(B.nav || { goo: {} }, repo.nav); });
         applyUiSnapshot({
           navOrbitSpeed: repo.ui.navOrbitSpeed, navRadius: repo.ui.navRadius, navOrbSize: repo.ui.navOrbSize,
-          navWiggle: repo.ui.navWiggle, navFlow: repo.ui.navFlow, navGrip: repo.ui.navGrip,
-          navDrip: repo.ui.navDrip, navVisc: repo.ui.navVisc, glOrbsToggle: repo.ui.glOrbsToggle
+          glOrbsToggle: repo.ui.glOrbsToggle
         });
         if (window.__errlRefreshNavSkins) window.__errlRefreshNavSkins();
+        return;
+      }
+      if (t === 'scene' && repo.scene) {
+        updateBundle((B) => { B.scene = JSON.parse(JSON.stringify(repo.scene)); });
+        if (window.errlSceneControls && typeof window.errlSceneControls.reloadFromStorage === 'function') {
+          window.errlSceneControls.reloadFromStorage();
+        }
+        return;
+      }
+      if (t === 'pin') {
+        const resetBtn = document.querySelector('[data-colorizer-action="reset"]');
+        if (resetBtn) resetBtn.click();
         return;
       }
       if (t === 'hue' && repo.hue) {
@@ -4138,10 +4698,18 @@
         return;
       }
       if (t === 'hud' && repo.ui) {
+        updateBundle((B) => {
+          B.ui = B.ui || {};
+          B.ui.glMood = 'off';
+          B.ui.zenModeToggle = false;
+        });
         applyUiSnapshot({
+          zenModeToggle: false,
           audioEnabled: repo.ui.audioEnabled, audioMaster: repo.ui.audioMaster, audioBass: repo.ui.audioBass,
           prefReduce: repo.ui.prefReduce, prefContrast: repo.ui.prefContrast, prefInvert: repo.ui.prefInvert
         });
+        if (window.__errlSyncGlMoodFromBundle) window.__errlSyncGlMoodFromBundle();
+        if (window.__errlSyncZenFromBundle) window.__errlSyncZenFromBundle();
         return;
       }
       if (t === 'dev' && repo.ui) {

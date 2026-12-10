@@ -71,6 +71,10 @@ function emit(settings: SceneSettings) {
 }
 
 function patch(partial: Partial<SceneSettings>) {
+  let beforeRaw: string | null = null;
+  try {
+    beforeRaw = localStorage.getItem(SETTINGS_KEY);
+  } catch (_) {}
   const next = normalizeSceneSettings({
     ...cached,
     ...partial,
@@ -78,6 +82,13 @@ function patch(partial: Partial<SceneSettings>) {
     sculpture: { ...cached.sculpture, ...(partial.sculpture || {}) },
   });
   writeToStorage(next);
+  try {
+    const afterRaw = localStorage.getItem(SETTINGS_KEY);
+    const w = window as unknown as { __errlRecordExternalHistory?: (before: string | null, after: string | null) => void };
+    if (typeof w.__errlRecordExternalHistory === 'function' && beforeRaw && afterRaw && beforeRaw !== afterRaw) {
+      w.__errlRecordExternalHistory(beforeRaw, afterRaw);
+    }
+  } catch (_) {}
   emit(next);
   return next;
 }

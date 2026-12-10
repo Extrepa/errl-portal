@@ -88,7 +88,7 @@
 
     <!-- Orbiting nav bubbles (4 destinations) -->
     <div id="navOrbit" class="nav-orbit nav-orbit--front">
-      <a class="bubble menuOrb" data-nav-bubble-key="forum" data-angle="140" data-dist="180" href="/forum/" data-portal-link="forum/"><span class="label">Forum</span></a>
+      <a class="bubble menuOrb" data-nav-bubble-key="forum" data-angle="140" data-dist="180" href="https://forum.errl.wtf/"><span class="label">Forum</span></a>
       <a class="bubble menuOrb" data-nav-bubble-key="about" data-angle="210" data-dist="180" href="/about/" data-portal-link="about/"><span class="label">About</span></a>
       <a class="bubble menuOrb" data-nav-bubble-key="gallery" data-angle="260" data-dist="175" href="/gallery/" data-portal-link="gallery/"><span class="label">Gallery</span></a>
       <a class="bubble menuOrb" data-nav-bubble-key="studio" data-angle="20" data-dist="200" href="/studio/" data-portal-link="studio/"><span class="label">Studio</span></a>
@@ -243,17 +243,8 @@
     <div class="panel-section" data-tab="rb">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Rising Bubbles</strong> &mdash; 3D field on the <code class="panel-tab-intro__code">#riseBubbles</code> canvas. Not the same as GL Particles. Start here, then Advanced below.</p>
       <div class="sectionLabel" title="3D iridescent bubbles rendered on the #riseBubbles canvas behind the scene">Rising Bubbles (Basic)</div>
-      <div class="sliderRow">
-        <label for="rbInteractionMode" title="Only one interaction profile can be active at a time">Mode</label>
-        <select id="rbInteractionMode" title="Rising bubble atmosphere mode">
-          <option value="ambient" selected>Ambient drift</option>
-        </select>
-      </div>
-      <div class="sliderRow" style="opacity:.8; font-size:9px; line-height:1.35;">
-        <span id="rbModeLegend" class="rb-mode-legend">Ambient drift — bubbles rise and float without game scoring.</span>
-      </div>
-      <div class="sliderRow" style="opacity:.8; font-size:9px; line-height:1.2;">
-        <span id="rbModeStatus">Atmospheric motion only.</span>
+      <div class="sliderRow" style="opacity:.82; font-size:9px; line-height:1.35;">
+        <span id="rbModeLegend" class="rb-mode-legend">Ambient drift &mdash; bubbles rise gently and respond to pointer attraction or tap ripples below.</span>
       </div>
       <div class="sliderRow">
         <label for="rbSpeed" title="How fast bubbles rise upward (vertical motion)">Rise Speed</label>
@@ -380,14 +371,14 @@
       <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
         <span title="Drives errlGLSetGoo: displacement on the central character in the WebGL layer. Does not move menu bubbles.">WebGL Goo affects the <strong>Errl body</strong> only. Menu bubble layout stays in the Nav tab.</span>
       </div>
-      <div class="sliderRow"><label for="navWiggle" title="Displacement noise amplitude on Errl WebGL">Wiggle</label><input type="range" id="navWiggle" min="0" max="1" step="0.01" value="0.57" title="Errl WebGL wiggle"></div>
-      <div class="sliderRow"><label for="navFlow" title="Shader animation speed (when gradient play is on)">Flow speed</label><input type="range" id="navFlow" min="0" max="2" step="0.01" value="1.07" title="WebGL flow speed"></div>
-      <div class="sliderRow"><label for="navGrip" title="Shader viscosity / stickiness">Grip</label><input type="range" id="navGrip" min="0" max="1" step="0.01" value="0.35" title="WebGL grip/viscosity"></div>
+      <div class="sliderRow"><label for="navWiggle" title="Sine wave wobble on Errl WebGL">Wiggle</label><input type="range" id="navWiggle" min="0" max="1" step="0.01" value="0.57" title="Errl WebGL wiggle"></div>
+      <div class="sliderRow"><label for="navFlow" title="WebGL shader flow speed (0 = still)">Flow speed</label><input type="range" id="navFlow" min="0" max="2" step="0.01" value="1.07" title="WebGL flow speed"></div>
+      <div class="sliderRow"><label for="navGrip" title="WebGL goo displacement strength">Strength</label><input type="range" id="navGrip" min="0" max="1" step="0.01" value="0.35" title="WebGL displacement strength"></div>
       <div class="sliderRow"><label for="navDrip" title="Downward bias in shader">Drip</label><input type="range" id="navDrip" min="-1" max="1" step="0.01" value="-0.02" title="WebGL drip"></div>
-      <div class="sliderRow"><label for="navVisc" title="Goo smoothness in shader">Viscosity</label><input type="range" id="navVisc" min="0" max="1" step="0.01" value="0.26" title="WebGL viscosity"></div>
+      <div class="sliderRow"><label for="navVisc" title="Goo viscosity / dampening in shader">Viscosity</label><input type="range" id="navVisc" min="0" max="1" step="0.01" value="0.26" title="WebGL viscosity"></div>
       <div class="sliderRow" style="justify-content:flex-end; gap:8px">
-        <button id="navSlowGradient" class="btn-animate" title="Set up Slow Gradient (uses current sliders as baselines). Animation only runs when Play is active.">Slow Gradient</button>
-        <button id="navGradientPlayPause" class="btn-animate" title="Play/Pause gradient animation" aria-pressed="false" style="display:none;">Play</button>
+        <button id="navSlowGradient" class="btn-animate" type="button" title="Set a gentle melty baseline and animate WebGL goo.">Slow Gradient</button>
+        <button id="navGradientPlayPause" class="btn-animate" type="button" title="Play/Pause WebGL goo animation" aria-pressed="false">Play</button>
       </div>
       <div class="sliderRow" style="justify-content:flex-end"><button id="navRandom" type="button">Randomize WebGL goo</button></div>
     </div>
@@ -420,7 +411,7 @@
       </div>
       <div class="sliderRow">
         <label for="glOrbsToggle" title="Show WebGL orb render layer (3D rendered orbs that sync with nav bubbles)">GL Orbs</label>
-        <input type="checkbox" id="glOrbsToggle" checked title="Toggle WebGL orb render layer (3D rendered orbs that sync with nav bubbles)">
+        <input type="checkbox" id="glOrbsToggle" title="Toggle WebGL orb render layer (3D rendered orbs that sync with nav bubbles)">
         <button id="rotateSkins" style="margin-left:auto" title="Cycle through fun orb textures (faces, patterns, etc.)">Rotate Skins</button>
       </div>
       <div class="sliderRow">
@@ -499,7 +490,16 @@
     </div>
 
     <div class="panel-section" data-tab="hud">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Heads-up</strong> &mdash; panel size, burst, presets, then audio, accessibility, and scene tint in sections below. Read top to bottom.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Heads-up</strong> &mdash; Zen Mode, panel size, presets, then audio, accessibility, and scene tint in sections below. Read top to bottom.</p>
+      <div class="sectionLabel" title="Hide navigation bubbles to watch Errl and rising bubbles">Zen Mode</div>
+      <div class="sliderRow" style="flex-wrap:wrap; align-items:center; gap:8px;">
+        <label class="hud-preset-gate__label errl-noclip" title="Hide navigation bubbles so you can watch Errl and the rising bubbles"><input type="checkbox" id="zenModeToggle" style="width:auto" /> <span>Hide nav bubbles (watch Errl &amp; bubbles)</span></label>
+      </div>
+      <div class="sliderRow" style="gap:6px; flex-wrap:wrap; align-items:center;">
+        <button type="button" id="zenCopyLinkBtn" class="mini-reset" title="Copy a direct link that opens in Zen Mode (?zen=1)">Copy Zen link</button>
+        <span id="zenModeStatus" style="opacity:.82; font-size:8px;" aria-live="polite"></span>
+      </div>
+      <div class="sectionDivider"></div>
       <div class="sectionLabel" title="Control phone panel size on this device">Panel size</div>
       <div class="sliderRow" style="flex-wrap:wrap; align-items:center; gap:8px;">
         <label for="errlPhonePanelSize" class="errl-noclip" title="Continuous scale for the control phone when open (clamped for safety)">Size</label>
@@ -622,7 +622,7 @@
       <p class="panel-tab-intro" role="note">About this tab: <strong>Developer</strong> &mdash; admin flags, export/snapshot, save defaults, and session logs. Use <strong>Reset defaults</strong> if the phone looks wrong.</p>
       <div class="sectionLabel">Portal (admin)</div>
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.3;">
-        <span title="Toggles the Design item in the orbiting nav and pill-style headers (stored in this browser, local only).">Preview the Design entry when the route is not ready. Off by default.</span>
+        <span title="Toggles the Design item in subpage navigation headers (stored in this browser, local only).">Preview the Design entry in subpage headers when the route is not ready. Off by default.</span>
       </div>
       <div class="sliderRow">
         <label for="portalShowDesignNav" class="errl-noclip" title="Show Design in portal navigation (local only)">Show Design in navigation</label>
@@ -671,10 +671,12 @@
     </div>
     <!-- End content wrapper -->
     <div class="settings-history-row" role="group" aria-label="Settings history">
-      <button type="button" id="settingsUndoBtn" title="Undo last settings change">◀ Back</button>
-      <button type="button" id="settingsRedoBtn" title="Redo settings change">Forward ▶</button>
+      <button type="button" id="settingsUndoBtn" title="Nothing to undo" aria-label="Undo last settings change" disabled>↶ Undo</button>
+      <button type="button" id="settingsRedoBtn" title="Nothing to redo" aria-label="Redo settings change" disabled>Redo ↷</button>
     </div>
   </aside>
+
+  <button type="button" id="errlZenExitBtn" class="errl-zen-exit" aria-label="Exit Zen Mode and show navigation" title="Exit Zen Mode (Esc)" hidden>Zen · Show Nav</button>
 
   <script>
     // Developer Log Viewer - must be initialized early
@@ -870,7 +872,7 @@
 
   <!-- Classic ES5 orbit for browsers that do not run type=module (pre-iOS 10.3 Safari); skipped when modules are supported -->
   <script nomodule defer src="./legacy/portal-legacy-bootstrap.js"></script>
-  <script defer src="https://unpkg.com/pixi.js@7/dist/pixi.min.js"></script>
+  <script defer src="/vendor/pixi.min.js"></script>
   <!-- L0/L2 DOM canvases -->
   <script type="module" src="./apps/landing/scripts/bg-particles.js"></script>
   <!-- Three.js rising bubbles positioned behind Errl and between nav bubbles -->

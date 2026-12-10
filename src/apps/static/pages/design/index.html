@@ -17,7 +17,7 @@
         <span>Portal</span>
       </a>
             <nav class="errl-nav" aria-label="Portal sections">
-        <a class="errl-bubble-btn" href="/forum/" data-portal-link="forum/" aria-label="Forum"><span class="errl-nav-label errl-nav-label--full">Forum</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">F</span></a>
+        <a class="errl-bubble-btn" href="https://forum.errl.wtf/" aria-label="Forum"><span class="errl-nav-label errl-nav-label--full">Forum</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">F</span></a>
         <a class="errl-bubble-btn" href="/about/" data-portal-link="about/" aria-label="About"><span class="errl-nav-label errl-nav-label--full">About</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">A</span></a>
         <a class="errl-bubble-btn" href="/gallery/" data-portal-link="gallery/" aria-label="Gallery"><span class="errl-nav-label errl-nav-label--full">Gallery</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">G</span></a>
         <a class="errl-bubble-btn" href="/studio/" data-portal-link="studio/" aria-label="Studio"><span class="errl-nav-label errl-nav-label--full">Studio</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">S</span></a>
@@ -25,82 +25,19 @@
     </div>
   </header>
   <main class="container errl-static-main errl-static-main--center">
-    <h1>Design</h1>
+    <h1>Design Tools Moved to Studio</h1>
     <section class="coming-soon" aria-live="polite">
-      <h2>Coming Soon</h2>
-      <p>The new design hub is on the way.</p>
+      <h2>Create in Errl Studio</h2>
+      <p>The Pin Designer, Face Designer, and SVG Color Customizer now live together inside Errl Studio.</p>
+      <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center;">
+        <a class="errl-bubble-btn active" href="/studio/">Open Studio Hub →</a>
+        <a class="errl-bubble-btn" href="/studio/svg-colorer/">SVG Color Customizer</a>
+        <a class="errl-bubble-btn" href="/pin-designer/">Pin Designer</a>
+        <a class="errl-bubble-btn" href="/pin-designer-face-only/">Face Designer</a>
+      </p>
     </section>
   </main>
 
-  <script type="module">
-    const env = (import.meta && import.meta.env) ? import.meta.env : {};
-    const baseUrl = typeof env.BASE_URL === "string" ? env.BASE_URL : "/";
-    const trimmed = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-    function resolvePortalUrl(pagePath) {
-      let clean = pagePath.replace(/^pages\//, '');
-      clean = clean.replace(/^\//, '');
-      clean = clean.replace(/\/$/, '');
-      clean = clean.replace(/\/index\.html$/, '');
-      clean = clean.replace(/index\.html$/, '');
-      return clean ? `/${clean}/` : '/';
-    }
-
-    document.querySelectorAll("[data-portal-link]").forEach((el) => {
-      const target = el.getAttribute("data-portal-link");
-      if (target) {
-        const url = resolvePortalUrl(target);
-        el.setAttribute("href", url);
-      }
-    });
-
-    // Disabled links (Design): prevent navigation and show “Coming soon”.
-    (() => {
-      const TOAST_ID = 'errl-coming-soon-toast';
-      let hideTimer = null;
-      function showToast(message) {
-        let el = document.getElementById(TOAST_ID);
-        if (!el) {
-          el = document.createElement('div');
-          el.id = TOAST_ID;
-          el.style.position = 'fixed';
-          el.style.left = '50%';
-          el.style.bottom = '18px';
-          el.style.transform = 'translateX(-50%)';
-          el.style.zIndex = '9999';
-          el.style.maxWidth = Math.min(window.innerWidth * 0.92, 520) + 'px';
-          el.style.padding = '10px 14px';
-          el.style.borderRadius = '999px';
-          el.style.border = '1px solid rgba(255,255,255,0.22)';
-          el.style.background = 'rgba(10, 14, 24, 0.88)';
-          el.style.backdropFilter = 'blur(10px)';
-          el.style.color = 'rgba(240, 245, 255, 0.96)';
-          el.style.font = "600 12px/1.2 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif";
-          el.style.letterSpacing = '0.04em';
-          el.style.textTransform = 'uppercase';
-          el.style.boxShadow = '0 10px 24px rgba(0,0,0,0.45)';
-          el.style.opacity = '0';
-          el.style.transition = 'opacity 140ms ease, transform 140ms ease';
-          document.body.appendChild(el);
-        }
-        el.textContent = message;
-        el.style.opacity = '1';
-        el.style.transform = 'translateX(-50%) translateY(0)';
-        if (hideTimer) window.clearTimeout(hideTimer);
-        hideTimer = window.setTimeout(() => {
-          el.style.opacity = '0';
-          el.style.transform = 'translateX(-50%) translateY(6px)';
-        }, 1400);
-      }
-
-      document.querySelectorAll('[data-disabled-link="design"]').forEach((el) => {
-        el.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          showToast('Design — coming soon');
-        });
-      });
-    })();
-  </script>
   <script type="module" src="../../../../shared/scripts/portal-nav-visibility.mjs"></script>
 </body>
 </html>

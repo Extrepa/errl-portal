@@ -32,18 +32,19 @@ export function applyNavRenderModeToDocument(mode?: NavRenderMode) {
   if (m === 'metaball') {
     body.classList.add('errl-nav-mode-metaball', 'errl-scene-3d-nav');
     try {
-      const w = window as Window & { enableErrlGL?: () => void; errlGLShowOrbs?: (show: boolean) => void };
-      w.enableErrlGL?.();
+      const w = window as Window & { errlGLLoaded?: boolean; errlGLShowOrbs?: (show: boolean) => void };
       const hideOrbs = () => w.errlGLShowOrbs?.(false);
-      hideOrbs();
+      if (w.errlGLLoaded) hideOrbs();
       window.addEventListener('errl:webgl-ready', hideOrbs, { once: true });
     } catch (_) {}
   } else {
     body.classList.add('errl-nav-mode-dom');
     try {
       const toggle = document.getElementById('glOrbsToggle') as HTMLInputElement | null;
-      const w = window as Window & { errlGLShowOrbs?: (show: boolean) => void };
-      w.errlGLShowOrbs?.(toggle ? toggle.checked : true);
+      const w = window as Window & { errlGLLoaded?: boolean; errlGLShowOrbs?: (show: boolean) => void };
+      if (w.errlGLLoaded) {
+        w.errlGLShowOrbs?.(toggle ? toggle.checked : false);
+      }
     } catch (_) {}
   }
   try {
