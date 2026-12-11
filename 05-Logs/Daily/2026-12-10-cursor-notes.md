@@ -118,3 +118,14 @@ Unified **Errl Portal (`errl.wtf`)** and **Errl Forum (`forum.errl.wtf`)** into 
 
 ### Part 4 Verification
 - `errl-portal`: `npm run typecheck` (0 errors), `npm run portal:build` (2.65s), and full **38 / 38 Playwright tests** (`tests/portal-upgrades.spec.ts` + `tests/site-health.spec.ts`) passing across all desktop and mobile routes.
+
+---
+
+## 8. Session Part 5 — Mobile Avatar Size Hotfix, Compact Phone Account Tray & Production Deploy
+
+- **Borderless Avatar CSS Cascade Fix (`208b693`)**: Moved `.phone-profile__avatar.phone-profile__avatar--bare` (`20px × 20px`) in `src/apps/landing/styles/styles.css` and `.errl-browse-account__avatar.errl-browse-account__avatar--bare` (`38px × 38px`) in `src/shared/styles/errlPortalHeader.css` *after* their base `width: 100%; height: 100%` rules with explicit `min-width`/`max-width` locks so custom avatars never expand across the Phone on mobile. Added a mocked-avatar bounding-box assertion in `tests/site-health.spec.ts`.
+- **Compact Errl Phone Account Tray (`dc2de07`)**: Collapsed `#phoneProfileTray` (`src/apps/landing/scripts/phone-account-bridge.mjs`, `src/apps/landing/styles/styles.css`) into two slim rows so it no longer pushes the tab switcher down:
+  - Row 1: role badge + `Profile ↗` / `Forum ↗` / `Sign out` on the left, with icon-only **Cloud Back up** (`☁↑`), **Cloud Restore** (`☁↓`), and **`?`** info toggle tucked off to the right.
+  - Row 2: `Edit Errl`, `Forum Avatar ↗`, `Face → Errl`, and `Errl → Forum`.
+  - Clicking **`?`** toggles a compact inline legend explaining the cloud and face-sync controls (hidden by default).
+- **Verification & Production Deploy**: Playwright Phone Profile + Browse/Account tests passed; built and deployed live to Cloudflare Pages (`errl-portal` → `https://errl.wtf/`, preview `https://47aba35f.errl-portal.pages.dev`).
