@@ -15,9 +15,23 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
 
     await trigger.click();
     await expect(page.locator('#errlComfortPanel')).toBeVisible();
+    // No stray status text like "Normal colors restored." on initial open
+    await expect(page.locator('#comfortLiveStatus')).toBeHidden();
 
     await page.locator('#comfortReduce').check();
     await expect(page.locator('body')).toHaveClass(/reduced-motion/);
+
+    // Errl stays centered when Pause / Reduce Motion stops the float animation
+    const box = await page.locator('#errl').boundingBox();
+    const vp = page.viewportSize();
+    expect(box).not.toBeNull();
+    expect(vp).not.toBeNull();
+    if (box && vp) {
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      expect(Math.abs(cx - vp.width / 2)).toBeLessThan(20);
+      expect(Math.abs(cy - vp.height / 2)).toBeLessThan(20);
+    }
 
     await page.locator('#comfortContrast').check();
     await expect(page.locator('html')).toHaveAttribute('data-errl-contrast', 'true');
@@ -26,6 +40,11 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     await expect(page.locator('html')).toHaveAttribute('data-ui-invert', 'true');
     // Unified invert lives on <html>, never duplicating body.invert-colors
     await expect(page.locator('body')).not.toHaveClass(/invert-colors/);
+
+    // Direct jump from Comfort popover opens Errl Phone to HUD tab
+    await page.locator('#comfortOpenPhoneSettings').click();
+    await expect(page.locator('#errlPanel')).not.toHaveClass(/minimized/);
+    await expect(page.locator('#errlPanel')).toHaveAttribute('data-active-tab', 'hud');
   });
 
   test('Atmospheric is the default and RB tab exposes Ambient, Drag & Fling, and Pop modes', async ({ page }) => {

@@ -74,3 +74,28 @@ Unified **Errl Portal (`errl.wtf`)** and **Errl Forum (`forum.errl.wtf`)** into 
 ### Part 2 Verification
 - `errl-portal`: `npm run typecheck` (0 errors), `npm run build` (2.52s), **42 / 42 Playwright tests passed** (`portal-upgrades.spec.ts`, `scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `site-health.spec.ts`), plus visual screenshot QA across `/`, `/studio/`, `/pin-designer/` (Full + Face modes), `/pin-designer-face-only/`, and `/studio/svg-colorer/` (Export flyout).
 - `errl-portal-forum-docs`: `eslint` on modified files (0 warnings/errors) and `npm run build` (`next build`, 50/50 routes) passed.
+
+---
+
+## 6. Session Part 3 — Browse/Header Consolidation, Cloud Sync & Avatar Clarity, Idle Auto Zen, Accessibility Polish & Dev Tab Audit
+
+### Browse Drawer, Header Trigger & Vibe Placement (`errl-portal`)
+- **Single Combined Header Button (`portal-browse-drawer.mjs`, `portal-live-pulse.mjs`, `errlPortalHeader.css`)**: Merged the separate `Browse` trigger and `@username` pill into a single button (`☰ Browse` when signed out; `☰` + avatar + `@handle` + unread badge when signed in) so clicking either never duplicates behavior.
+- **Vibe / Display Style De-emphasized**: Removed `Site Vibe` (and `Invert`) from the top Browse Account card and from the Errl Phone account tray. Moved **Display style** (`Rainbow (default)` / `Mono` / `Neon`) into a collapsed `<details>` footer at the very bottom of the Browse drawer and into a **Site style** section at the bottom of the Phone **HUD** tab (synced with Forum `Account → Settings → UI`, which was already tucked away in Forum settings).
+
+### Errl Phone Account Tray, Undock/Move Handle & Cloud Sync Clarity
+- **Cloud Backup vs. Restore (`phone-account-bridge.mjs`, `styles.css`)**: Renamed `Sync Up` / `Pull Cloud` to **`⬆ Back up`** and **`⬇ Restore`** with `?` tooltips, inline helper text, and a confirmation prompt on destructive restore.
+- **Separate Edit & Directional Face Copy**: Split avatar actions into **`Edit Errl`** (`/studio/svg-colorer/`) and **`Edit Forum Avatar ↗`** links (also added to the Browse Account card), plus explicit **`Forum face → Errl`** and **`Errl face → Forum`** copy buttons with confirmation on Forum overwrite.
+- **Top-Left Phone Handle (`src/index.html`, `portal-app.js`, `styles.css`)**: Flipped the docked diagonal expand arrow (`↗↙`) and switched the expanded/floating icon to a **4-way move crosshair** (`↑↓←→`) with `cursor: grab`; dragging either the 4-way move icon or the top rainbow bar moves the phone freely, while clicking without dragging docks it back to the corner.
+
+### Idle Auto Zen, Accessibility Polish & Reduced-Motion Centering Fix
+- **Idle Auto Zen (`portal-app.js`, `arrival.css`, `styles.css`, `src/index.html`)**: Added **Auto Zen when idle (~60s)** on `/` (on by default, toggleable under **HUD → Zen Mode**, persisted in `errl_auto_zen_v1`). Smoothly fades out the orbiting nav bubbles and corner chrome after 60s of inactivity while panels/overlays are closed; any mouse movement, touch, scroll, or keypress immediately restores everything.
+- **Reduced-Motion Off-Center Fix (`src/apps/landing/styles/styles.css`)**: Fixed duplicate `transform: translateZ(0)` on `.errl-wrapper` that overwrote `translate(-50%, -50%) scale(var(--errlScale, 1))`, which previously snapped Errl and the entire nav orbit down-right whenever `reduced-motion` stopped the `floaty` animation.
+- **Ghosted Corner Accessibility Icon & Popover (`src/index.html`, `styles.css`, `portal-app.js`)**: Replaced the `✦ Comfort` pill with an ultra-subtle neon mini wheelchair SVG (`opacity: 0.2`, glowing cyan on hover/focus/active), suppressed the stray `"Normal colors restored."` boot-hydration announcement (with auto-clear after 2.6s on real changes), and added **Open Phone Settings →** inside the Comfort popover to jump directly to Phone **HUD → Accessibility**.
+
+### Dev Tab Audit (`src/index.html`, `portal-app.js`)
+- Added `errl_auto_zen_v1` to `performFullDefaultsReset()`, added `phoneLoginId` / `phoneLoginPw` / `autoZenToggle` to `IGNORED_HISTORY_IDS` and `snapshotUiControls()` exclusions, included `errl_ui_prefs_v1`, `errl_a11y_comfort_v1`, `errl_auto_zen_v1`, and `errl_rb_score_state_v3` in HTML/JSON Snapshots & Settings Export/Import, and added a live read-only **Ecosystem & Sync** status readout in the Dev tab.
+
+### Part 3 Verification
+- `errl-portal`: `npm run typecheck` (0 errors), `npm run portal:build` (2.67s), **38 / 38 Playwright tests passed** (`tests/portal-upgrades.spec.ts` + `tests/site-health.spec.ts`, including new coverage for merged header trigger, collapsed Display style footer, Idle Auto Zen, centered reduced-motion positioning, clean initial Comfort status, and Comfort → Phone HUD jump).
+- `errl-portal-forum-docs`: clean working tree (no changes required).

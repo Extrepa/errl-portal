@@ -142,7 +142,11 @@
     <button type="button" id="phone-close-button" title="Close" aria-label="Minimize Errl Phone">×</button>
 
     <!-- Expand button (desktop) -->
-    <button type="button" id="phone-expand-button" title="Expand (desktop drag)" aria-label="Expand Errl Phone">⤡</button>
+    <button type="button" id="phone-expand-button" title="Undock &amp; move phone freely" aria-label="Undock Errl Phone to move freely">
+      <svg class="phone-expand-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+        <path d="M9.5 2.5H13.5V6.5M13.5 2.5L8.8 7.2M6.5 13.5H2.5V9.5M2.5 13.5L7.2 8.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+    </button>
 
     <!-- Tabs at top -->
     <div class="panel-tabs" id="panelTabs" role="tablist" aria-label="Errl phone control tabs">
@@ -471,10 +475,13 @@
     </div>
 
     <div class="panel-section" data-tab="hud">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Heads-up</strong> &mdash; Zen Mode, panel size, presets, then audio, accessibility, and scene tint in sections below. Read top to bottom.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Heads-up</strong> &mdash; Zen Mode, panel size, presets, then audio, accessibility, scene tint, and site style in sections below. Read top to bottom.</p>
       <div class="sectionLabel" title="Hide navigation bubbles to watch Errl and rising bubbles">Zen Mode</div>
       <div class="sliderRow" style="flex-wrap:wrap; align-items:center; gap:8px;">
         <label class="hud-preset-gate__label errl-noclip" title="Hide navigation bubbles so you can watch Errl and the rising bubbles"><input type="checkbox" id="zenModeToggle" style="width:auto" /> <span>Hide nav bubbles (watch Errl &amp; bubbles)</span></label>
+      </div>
+      <div class="sliderRow" style="flex-wrap:wrap; align-items:center; gap:8px;">
+        <label class="hud-preset-gate__label errl-noclip" title="After about a minute with no mouse, touch, or keyboard input, the nav and controls fade away. Any movement brings them right back."><input type="checkbox" id="autoZenToggle" style="width:auto" checked /> <span>Auto Zen when idle (~60s)</span></label>
       </div>
       <div class="sliderRow" style="gap:6px; flex-wrap:wrap; align-items:center;">
         <button type="button" id="zenCopyLinkBtn" class="mini-reset" title="Copy a direct link that opens in Zen Mode (?zen=1)">Copy Zen link</button>
@@ -600,6 +607,12 @@
         <button type="button" class="moodBtn2" data-gl-mood="alert" title="Warm punch">Alert</button>
       </div>
     </div>
+
+    <div class="panel-section" data-tab="hud">
+      <p class="panel-tab-intro" role="note">About this section: <strong>Site style</strong> &mdash; UI accent colors across the Portal &amp; Forum (synced with your Errl account). Rainbow is the intended look; Mono is calmer for sensitive eyes.</p>
+      <div class="sectionLabel" title="Site-wide UI accent style, shared with the Forum">Site style</div>
+      <div class="sliderRow" id="hudSiteStyle" role="group" aria-label="Site color style" style="flex-wrap:wrap; gap:6px; align-items:center;"></div>
+    </div>
     <div class="panel-section" data-tab="dev">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Developer</strong> &mdash; admin flags, export/snapshot, save defaults, and session logs. Use <strong>Reset defaults</strong> if the phone looks wrong.</p>
       <div class="sectionLabel">Portal (admin)</div>
@@ -637,6 +650,11 @@
         <span style="opacity:.8; font-size:7px; align-self:center;">(stored in local)</span>
       </div>
       <div class="sectionDivider"></div>
+      <div class="sectionLabel">Ecosystem &amp; Sync</div>
+      <div id="devEcosystemStatus" class="sliderRow" style="display:flex; flex-direction:column; align-items:stretch; gap:3px; font-family:monospace; font-size:8px; line-height:1.35; opacity:0.88;">
+        <span>Loading status…</span>
+      </div>
+      <div class="sectionDivider"></div>
       <div class="sectionLabel">Developer Logs</div>
       <div class="sliderRow" style="display:flex; gap:6px; flex-wrap:wrap; justify-content:space-between;">
         <button id="devLogClearBtn" style="font-size:7px; padding:3px 6px;">Clear</button>
@@ -660,7 +678,7 @@
 
   <button type="button" id="errlZenExitBtn" class="errl-zen-exit" aria-label="Exit Zen Mode and show navigation" title="Exit Zen Mode (Esc)" hidden>Zen · Show Nav</button>
 
-  <!-- Always-accessible Comfort & Accessibility quick control (visible even when Errl Phone is hidden) -->
+  <!-- Always-accessible Comfort & Accessibility quick control (ultra-subtle ghosted neon accessibility icon) -->
   <button
     type="button"
     id="errlComfortTrigger"
@@ -668,11 +686,14 @@
     popovertarget="errlComfortPanel"
     aria-controls="errlComfortPanel"
     aria-expanded="false"
-    aria-label="Comfort and accessibility settings"
-    title="Comfort &amp; Accessibility (Alt+M toggles reduced motion)"
+    aria-label="Accessibility and comfort settings"
+    title="Accessibility &amp; Comfort (Alt+M pauses motion)"
   >
-    <span class="errl-comfort-trigger__icon" aria-hidden="true">✦</span>
-    <span class="errl-comfort-trigger__label">Comfort</span>
+    <svg class="errl-comfort-trigger__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="4.8" r="1.8" fill="currentColor" />
+      <path d="M11.6 8.2v4.6h4.5l1.6 4.2m-6.1-8.8h3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <path d="M14.3 15.8a4.3 4.3 0 1 1-4.8-5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" />
+    </svg>
   </button>
 
   <div
@@ -700,9 +721,10 @@
       <input type="checkbox" id="comfortInvert" />
     </div>
     <div class="errl-comfort-panel__actions">
+      <button type="button" id="comfortOpenPhoneSettings" class="errl-comfort-panel__link" title="Open Errl Phone directly to HUD Accessibility &amp; Site Style">Open Phone Settings →</button>
       <button type="button" id="comfortResetDefaults" class="errl-comfort-panel__reset">Reset to Atmospheric Default</button>
     </div>
-    <p id="comfortLiveStatus" class="errl-comfort-panel__status" role="status" aria-live="polite"></p>
+    <p id="comfortLiveStatus" class="errl-comfort-panel__status" role="status" aria-live="polite" hidden></p>
   </div>
 
   <script>

@@ -399,18 +399,32 @@ body.errl-warp-landing-arrival .scene-layer {
   }
 }
 
-/* Zen Mode: hide DOM navigation bubbles while keeping Errl + rising bubbles active */
+/* Zen Mode: smoothly fade DOM navigation bubbles while keeping Errl + rising bubbles active */
+#navOrbit,
+#navOrbitBehind {
+  transition: opacity 0.38s ease, visibility 0s linear 0s;
+}
+
 body.errl-zen-mode #navOrbit,
 body.errl-zen-mode #navOrbitBehind {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
+  transition: opacity 0.85s ease, visibility 0s linear 0.85s;
 }
 
 body.errl-zen-mode #navOrbit .bubble,
 body.errl-zen-mode #navOrbitBehind .bubble {
-  opacity: 0 !important;
   pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #navOrbit,
+  #navOrbitBehind,
+  body.errl-zen-mode #navOrbit,
+  body.errl-zen-mode #navOrbitBehind {
+    transition: none;
+  }
 }
 
 /* Cinematic scroll runway — Lenis drives nav orbit via scrollBridge */

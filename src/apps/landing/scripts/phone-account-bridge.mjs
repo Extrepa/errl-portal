@@ -51,25 +51,7 @@ function safeReadJsonStorage(key) {
 function renderPhoneProfileStrip(container, sessionSnapshot) {
   if (!container) return;
   const user = sessionSnapshot?.user || null;
-  const prefs = readStoredUiPrefs();
   const forumOrigin = getForumOrigin();
-  const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
-  const borderColor = prefs?.borderColor || '#34e1ff';
-  const invert = Boolean(prefs?.invertColors);
-
-  const vibeRowHtml = `
-    <div class="phone-profile__vibe">
-      <span class="phone-profile__vibe-label">Vibe</span>
-      <div class="phone-profile__vibe-pills">
-        <button type="button" class="phone-profile__chip${mode === 0 ? ' is-active' : ''}" data-phone-color-mode="0">Rainbow</button>
-        <button type="button" class="phone-profile__chip${mode === 1 ? ' is-active' : ''}" data-phone-color-mode="1">Mono</button>
-        <button type="button" class="phone-profile__chip${mode === 2 ? ' is-active' : ''}" data-phone-color-mode="2">Neon</button>
-        <input type="color" class="phone-profile__color-input" id="phoneProfileNeonColor" value="${escapeHtml(borderColor)}" aria-label="Custom neon color"${mode !== 2 ? ' hidden' : ''} />
-        <button type="button" class="phone-profile__chip${invert ? ' is-active' : ''}" data-phone-invert="1">Invert</button>
-      </div>
-    </div>
-  `;
-
   if (user && user.username) {
     const handleColor = getUsernameColorHex(
       user.username,
@@ -106,13 +88,25 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
           <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/feed">Forum ↗</a>
           <button type="button" class="phone-profile__link" id="phoneProfileSignout">Sign out</button>
         </div>
-        <div class="phone-profile__actions">
-          <button type="button" class="phone-profile__chip phone-profile__chip--primary" id="phoneSyncPush" title="Save Phone presets &amp; Rising Bubbles scores to your Errl account">Sync Up</button>
-          <button type="button" class="phone-profile__chip" id="phoneSyncPull" title="Restore saved Phone presets &amp; scores from your Errl account">Pull Cloud</button>
-          <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Apply your Forum avatar face onto your full Home Errl">Wear Forum Face</button>
-          <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Extract your Home Errl's face and set it as your Forum avatar">Set Forum Avatar</button>
+        <div class="phone-profile__group" role="group" aria-labelledby="phoneCloudHead">
+          <span class="phone-profile__group-label" id="phoneCloudHead" title="Your Errl Phone settings normally live only in this browser. A cloud backup lets you carry them to another device.">Cloud backup <span class="phone-profile__info" aria-hidden="true">?</span></span>
+          <div class="phone-profile__actions">
+            <button type="button" class="phone-profile__chip phone-profile__chip--primary" id="phoneSyncPush" title="This browser → your account. Saves your current Errl Phone settings &amp; Rising Bubbles scores as your cloud backup (replaces the previous backup).">⬆ Back up</button>
+            <button type="button" class="phone-profile__chip" id="phoneSyncPull" title="Your account → this browser. Loads your saved backup here, replacing the current phone settings, then reloads the page.">⬇ Restore</button>
+          </div>
+          <p class="phone-profile__hint">Back up on the device you set things up on; Restore on a new device or after clearing your browser.</p>
         </div>
-        ${vibeRowHtml}
+        <div class="phone-profile__group" role="group" aria-labelledby="phoneLooksHead">
+          <span class="phone-profile__group-label" id="phoneLooksHead" title="Your home-page Errl and your Forum avatar are separate. Edit either one, or copy the face from one to the other.">Your looks <span class="phone-profile__info" aria-hidden="true">?</span></span>
+          <div class="phone-profile__actions">
+            <a class="phone-profile__chip" href="/studio/svg-colorer/" title="Open the color editor for the full-body Errl that floats on this page">Edit Errl</a>
+            <a class="phone-profile__chip" href="${escapeHtml(forumOrigin)}/account?tab=profile&amp;subtab=avatar" title="Open the Forum avatar editor (the face shown next to your posts)">Edit Forum Avatar ↗</a>
+          </div>
+          <div class="phone-profile__actions">
+            <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Copy the face from your Forum avatar onto the big Errl on this page. Body colors stay the same.">Forum face → Errl</button>
+            <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Copy this Errl's face up to the Forum as your avatar. Replaces your current Forum avatar.">Errl face → Forum</button>
+          </div>
+        </div>
         <p class="phone-profile__status" id="phoneProfileStatus" role="status"${syncMessage ? '' : ' hidden'}>${escapeHtml(syncMessage)}</p>
       </div>
     `;
@@ -134,18 +128,19 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
     container.querySelector('#phoneSyncPush')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       btn.disabled = true;
-      setStatus('Syncing presets & scores…');
+      setStatus('Backing up presets & scores…');
       const settings = safeReadJsonStorage(SETTINGS_KEY);
       const rbScores = safeReadJsonStorage(RB_SCORES_KEY);
       const res = await savePortalState({ settings, rbScores });
       btn.disabled = false;
-      setStatus(res.ok ? 'Synced to Errl Cloud ✓' : (res.error || 'Sync failed.'));
+      setStatus(res.ok ? 'Backed up to your Errl account ✓' : (res.error || 'Backup failed.'));
     });
 
     container.querySelector('#phoneSyncPull')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
+      if (!window.confirm('Restore your cloud backup? This replaces the Errl Phone settings in this browser and reloads the page.')) return;
       btn.disabled = true;
-      setStatus('Pulling cloud state…');
+      setStatus('Loading your backup…');
       const res = await fetchPortalState();
       btn.disabled = false;
       if (!res.ok) {
@@ -153,13 +148,13 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
         return;
       }
       if (!res.settings && !res.rbScores) {
-        setStatus('No cloud backup saved yet. Tap Sync Up first.');
+        setStatus('No cloud backup yet. Tap ⬆ Back up on the device you want to copy from.');
         return;
       }
       try {
         if (res.settings) window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(res.settings));
         if (res.rbScores) window.localStorage.setItem(RB_SCORES_KEY, JSON.stringify(res.rbScores));
-        setStatus('Cloud state restored ✓ Reloading…');
+        setStatus('Backup restored ✓ Reloading…');
         window.setTimeout(() => window.location.reload(), 500);
       } catch (_) {
         setStatus('Storage blocked in this browser.');
@@ -188,7 +183,7 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
           avatarState: user.avatarState || null,
         });
         if (merged && saveHomeErrlSvg(merged.svg)) {
-          setStatus('Wearing your Forum avatar face on Home Errl ✓');
+          setStatus('Forum face copied onto your Errl ✓');
         } else {
           setStatus('Could not extract face layers from Forum avatar.');
         }
@@ -201,6 +196,7 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
 
     container.querySelector('#phoneSaveAvatar')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
+      if (!window.confirm("Replace your Forum avatar with this Errl's face?")) return;
       btn.disabled = true;
       setStatus('Extracting face & uploading Forum avatar…');
       try {
@@ -249,7 +245,6 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
           </div>
           <p class="phone-profile__status" id="phoneLoginStatus" role="alert" hidden></p>
         </form>
-        ${vibeRowHtml}
       </div>
     `;
 
@@ -286,41 +281,54 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
     trayOpen = !trayOpen;
     renderPhoneProfileStrip(container, getCachedSessionSnapshot());
   });
+}
 
-  // Wire synced Vibe controls
-  container.querySelectorAll('[data-phone-color-mode]').forEach((btn) => {
+/**
+ * (No element ids here on purpose: the HUD settings snapshot captures every input[id] in #errlPanel.)
+ * Site color style (Rainbow / Mono / Custom Neon) — intentionally lives low in the HUD tab,
+ * not in the account tray, so most visitors stay on the default Rainbow look.
+ * Synced with the Forum's Account → Settings → Color theme via errl-session.
+ */
+function renderHudSiteStyle(container) {
+  if (!container) return;
+  const prefs = readStoredUiPrefs();
+  const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
+  const borderColor = prefs?.borderColor || '#34e1ff';
+  const pill = (value, label, title) =>
+    `<button type="button" class="mini-reset${mode === value ? ' active' : ''}" data-hud-color-mode="${value}" aria-pressed="${mode === value ? 'true' : 'false'}" title="${title}">${label}</button>`;
+
+  container.innerHTML = `
+    ${pill(0, 'Rainbow (Default)', 'The standard Errl look (recommended)')}
+    ${pill(1, 'Mono', 'Black &amp; white accents — calmer if bright color cycling bothers you')}
+    ${pill(2, 'Neon', 'One steady neon accent color of your choice')}
+    <input type="color" data-hud-neon-color="1" value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" title="Pick your neon accent color" style="width:22px;height:22px;padding:0;border-radius:999px;"${mode !== 2 ? ' hidden' : ''} />
+  `;
+
+  container.querySelectorAll('[data-hud-color-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const nextMode = Number(btn.getAttribute('data-phone-color-mode'));
+      const nextMode = Number(btn.getAttribute('data-hud-color-mode'));
       const cur = readStoredUiPrefs();
       updateUiPrefs({ colorMode: nextMode, borderColor: cur.borderColor });
     });
   });
-
-  const colorInput = container.querySelector('#phoneProfileNeonColor');
-  if (colorInput) {
-    colorInput.addEventListener('input', () => {
-      updateUiPrefs({ colorMode: 2, borderColor: colorInput.value });
-    });
-  }
-
-  container.querySelector('[data-phone-invert="1"]')?.addEventListener('click', () => {
-    const cur = readStoredUiPrefs();
-    updateUiPrefs({ invertColors: !cur.invertColors });
+  container.querySelector('[data-hud-neon-color]')?.addEventListener('input', (ev) => {
+    updateUiPrefs({ colorMode: 2, borderColor: ev.currentTarget.value });
   });
 }
 
 function initPhoneAccountBridge() {
   const container = document.getElementById('phone-profile-strip');
+  const styleContainer = document.getElementById('hudSiteStyle');
+
+  renderHudSiteStyle(styleContainer);
+  window.addEventListener('errl:ui-prefs-changed', () => renderHudSiteStyle(styleContainer));
+
   if (!container) return;
 
   renderPhoneProfileStrip(container, getCachedSessionSnapshot());
 
   window.addEventListener('errl:session-changed', (ev) => {
     renderPhoneProfileStrip(container, ev.detail || getCachedSessionSnapshot());
-  });
-
-  window.addEventListener('errl:ui-prefs-changed', () => {
-    renderPhoneProfileStrip(container, getCachedSessionSnapshot());
   });
 
   getSession();

@@ -1,7 +1,7 @@
 /**
  * Connects errl.wtf with live forum.errl.wtf state via errl-session.mjs:
- * - Shows logged-in Errl Forum identity pill (with username color & unread badge) in the header
- * - Adds a subtle session dot on the Browse trigger for mobile visibility
+ * - Shows the logged-in identity (avatar + @handle + unread badge) inside the single combined
+ *   Browse trigger in the header (no separate user pill — one button opens Browse + Account)
  * - Hydrates live "Live on Forum" and "Upcoming Events" sections inside the Browse mega-drawer
  */
 
@@ -12,7 +12,7 @@ import {
   sanitizeForumUrl,
   shouldConnectForum,
 } from './errl-session.mjs';
-import { getUsernameColorHex } from './errl-mood-themes.mjs';
+import { renderBrowseTrigger } from './portal-browse-drawer.mjs';
 
 function escapeHtml(str) {
   return String(str || '')
@@ -23,59 +23,9 @@ function escapeHtml(str) {
 }
 
 function syncHeaderUserPill(user) {
-  const nav = document.querySelector('.errl-header .errl-nav');
-  const existing = document.getElementById('errl-forum-user-pill');
-  const browseBtn = document.getElementById('errl-browse-open');
-
-  if (!user || !user.username) {
-    if (existing) existing.remove();
-    browseBtn?.querySelector('.errl-browse-trigger__dot')?.remove();
-    return;
-  }
-
-  if (browseBtn && !browseBtn.querySelector('.errl-browse-trigger__dot')) {
-    const dot = document.createElement('span');
-    dot.className = 'errl-browse-trigger__dot';
-    dot.setAttribute('aria-hidden', 'true');
-    browseBtn.appendChild(dot);
-  }
-
-  if (!nav) return;
-
-  const pill = existing || document.createElement('button');
-  pill.type = 'button';
-  pill.id = 'errl-forum-user-pill';
-  pill.className = 'errl-bubble-btn errl-user-pill';
-  pill.setAttribute('aria-label', `Signed in as ${user.username} on Errl — open account menu`);
-
-  const avatarSrc = sanitizeForumUrl(user.avatarUrl, '');
-  const handleColor = getUsernameColorHex(
-    user.username,
-    user.usernameColorIndex ?? user.preferredUsernameColorIndex ?? null,
-  );
-  const unread = Number(user.unreadNotifications || 0);
-  const badgeHtml =
-    unread > 0
-      ? `<span class="errl-user-pill__badge" aria-label="${unread} unread">${unread > 99 ? '99+' : unread}</span>`
-      : '';
-
-  pill.innerHTML =
-    (avatarSrc
-      ? `<img class="errl-user-pill__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="18" height="18" />`
-      : '') +
-    `<span class="errl-nav-label errl-nav-label--full" style="color:${escapeHtml(handleColor)}">@${escapeHtml(user.username)}</span>` +
-    badgeHtml;
-
-  if (!existing) {
-    pill.addEventListener('click', () => {
-      if (typeof window.errlOpenBrowseDrawer === 'function') {
-        window.errlOpenBrowseDrawer();
-      } else {
-        window.location.href = `${getForumOrigin()}/profile/${encodeURIComponent(user.username)}`;
-      }
-    });
-    nav.appendChild(pill);
-  }
+  // Legacy separate pill (older builds) — remove so Browse + account stay one button.
+  document.getElementById('errl-forum-user-pill')?.remove();
+  renderBrowseTrigger(user && user.username ? user : null);
 }
 
 function renderDrawerPulse(pulse) {

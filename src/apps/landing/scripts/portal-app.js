@@ -281,6 +281,7 @@
       if (!el || !el.id) return;
       if (el.tagName === 'INPUT' && el.type === 'button') return;
       if (el.id.startsWith('scene')) return;
+      if (el.id === 'phoneLoginId' || el.id === 'phoneLoginPw' || el.id === 'autoZenToggle') return;
       if (el.id === 'errlPhonePanelSize') {
         let hasUserScale = el.dataset.userSet === '1';
         if (!hasUserScale) {
@@ -3022,12 +3023,48 @@
   })();
 
   // Zen Mode: hide navigation bubbles to watch Errl and rising bubbles cleanly
+  // Plus Idle Auto Zen: on errl.wtf, gently fades the nav & chrome after ~60s of inactivity
+  // and brings everything right back on any mouse move, touch, scroll, or keypress.
   (function zenModeControls(){
     const toggle = $("zenModeToggle");
+    const autoToggle = $("autoZenToggle");
     const exitBtn = $("errlZenExitBtn");
     const copyBtn = $("zenCopyLinkBtn");
     const statusEl = $("zenModeStatus");
+    const AUTO_ZEN_PREF_KEY = 'errl_auto_zen_v1';
+    const DEFAULT_AUTO_ZEN_MS = 60000;
     let statusTimer = null;
+    let idleTimer = null;
+    let lastActivityResetTs = 0;
+    let manualZenActive = false;
+    let autoZenActive = false;
+
+    function getAutoZenDelayMs(){
+      try {
+        if (typeof window.__errlAutoZenMs === 'number' && window.__errlAutoZenMs >= 100) {
+          return window.__errlAutoZenMs;
+        }
+        const param = new URLSearchParams(window.location.search).get('autoZenMs');
+        if (param) {
+          const parsed = Number(param);
+          if (Number.isFinite(parsed) && parsed >= 100) return parsed;
+        }
+      } catch (_) {}
+      return DEFAULT_AUTO_ZEN_MS;
+    }
+
+    function readAutoZenEnabled(){
+      try {
+        const raw = localStorage.getItem(AUTO_ZEN_PREF_KEY);
+        if (raw === '0' || raw === 'false') return false;
+        if (raw === '1' || raw === 'true') return true;
+      } catch (_) {}
+      return true;
+    }
+
+    function isAutoZenEnabled(){
+      return autoToggle ? !!autoToggle.checked : readAutoZenEnabled();
+    }
 
     function setZenStatus(msg){
       if (!statusEl) return;
@@ -3038,19 +3075,74 @@
       }
     }
 
-    function applyZenMode(enabled, { syncUrl = false } = {}){
+    function clearIdleTimer(){
+      if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+    }
+
+    function canEnterAutoZen(){
+      if (!isAutoZenEnabled() || manualZenActive || autoZenActive) return false;
+      if (document.hidden) return false;
+      const body = document.body;
+      if (!body || body.classList.contains('errl-arrival-active')) return false;
+      const panel = document.getElementById('errlPanel');
+      if (panel && !panel.classList.contains('minimized') && panel.style.display !== 'none') return false;
+      const colorizer = document.getElementById('colorizerPhone');
+      if (colorizer && colorizer.style.display !== 'none') return false;
+      const comfortPanel = document.getElementById('errlComfortPanel');
+      try {
+        if (comfortPanel && comfortPanel.matches(':popover-open')) return false;
+      } catch (_) {}
+      return true;
+    }
+
+    function scheduleAutoZen(){
+      clearIdleTimer();
+      if (!isAutoZenEnabled() || manualZenActive || autoZenActive) return;
+      idleTimer = setTimeout(() => {
+        idleTimer = null;
+        if (!canEnterAutoZen()) {
+          // User has a panel/overlay open or tab hidden; check again on next idle window.
+          scheduleAutoZen();
+          return;
+        }
+        autoZenActive = true;
+        applyZenMode(true, { syncUrl: false, isAuto: true });
+      }, getAutoZenDelayMs());
+    }
+
+    function wakeFromAutoZen(){
+      if (!autoZenActive) return;
+      autoZenActive = false;
+      if (!manualZenActive) {
+        applyZenMode(false, { syncUrl: false, isAuto: false });
+      } else if (document.body) {
+        document.body.classList.remove('errl-zen-auto');
+      }
+    }
+
+    function applyZenMode(enabled, { syncUrl = false, isAuto = false } = {}){
       const on = !!enabled;
+      if (!isAuto) {
+        manualZenActive = on;
+        if (on) autoZenActive = false;
+      }
       if (document.body) {
         document.body.classList.toggle('errl-zen-mode', on);
+        document.body.classList.toggle('errl-zen-auto', on && isAuto);
       }
       const orbitFront = document.getElementById('navOrbit');
       const orbitBehind = document.getElementById('navOrbitBehind');
       if (orbitFront) orbitFront.setAttribute('aria-hidden', on ? 'true' : 'false');
       if (orbitBehind) orbitBehind.setAttribute('aria-hidden', on ? 'true' : 'false');
-      if (exitBtn) exitBtn.hidden = !on;
-      if (toggle && toggle.checked !== on) toggle.checked = on;
+      // Only show the manual exit pill for explicit Zen Mode; Auto Zen wakes on any mouse/key input.
+      if (exitBtn) exitBtn.hidden = !(on && !isAuto);
+      if (!isAuto && toggle && toggle.checked !== on) toggle.checked = on;
 
       if (on) {
+        clearIdleTimer();
         if (window.errlGLLoaded && typeof window.errlGLShowOrbs === 'function') {
           window.errlGLShowOrbs(false);
         }
@@ -3059,6 +3151,7 @@
         if (glToggle && glToggle.checked && window.errlGLLoaded && typeof window.errlGLShowOrbs === 'function') {
           window.errlGLShowOrbs(true);
         }
+        scheduleAutoZen();
       }
 
       if (syncUrl && !on) {
@@ -3071,6 +3164,45 @@
         } catch (_) {}
       }
     }
+
+    if (autoToggle) {
+      autoToggle.checked = readAutoZenEnabled();
+      on(autoToggle, 'change', () => {
+        const enabled = !!autoToggle.checked;
+        try { localStorage.setItem(AUTO_ZEN_PREF_KEY, enabled ? '1' : '0'); } catch (_) {}
+        if (!enabled) {
+          clearIdleTimer();
+          wakeFromAutoZen();
+          setZenStatus('Auto Zen paused.');
+        } else {
+          scheduleAutoZen();
+          setZenStatus('Auto Zen on (~60s idle).');
+        }
+      });
+    }
+
+    function handleUserActivity(){
+      if (autoZenActive) {
+        wakeFromAutoZen();
+        lastActivityResetTs = Date.now();
+        return;
+      }
+      const now = Date.now();
+      if (now - lastActivityResetTs < 250) return;
+      lastActivityResetTs = now;
+      scheduleAutoZen();
+    }
+
+    ['pointermove', 'mousemove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((evt) => {
+      window.addEventListener(evt, handleUserActivity, { passive: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        clearIdleTimer();
+      } else if (!manualZenActive && !autoZenActive) {
+        scheduleAutoZen();
+      }
+    });
 
     window.errlSetZenMode = (enabled) => {
       applyZenMode(!!enabled, { syncUrl: !enabled });
@@ -3121,8 +3253,13 @@
       const tag = e.target && e.target.tagName ? String(e.target.tagName).toUpperCase() : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       e.preventDefault();
-      if (exitBtn) exitBtn.click();
-      else applyZenMode(false, { syncUrl: true });
+      if (autoZenActive) {
+        wakeFromAutoZen();
+      } else if (exitBtn) {
+        exitBtn.click();
+      } else {
+        applyZenMode(false, { syncUrl: true });
+      }
     });
 
     const bootZen = !!(window.__errlBootShell && window.__errlBootShell.zenMode);
@@ -3361,8 +3498,16 @@
       } catch (_) {}
     }
 
+    let comfortStatusTimer = null;
     function announce(msg){
-      if (comfortStatus && msg) comfortStatus.textContent = msg;
+      if (!comfortStatus || !msg) return;
+      comfortStatus.textContent = msg;
+      comfortStatus.hidden = false;
+      if (comfortStatusTimer) clearTimeout(comfortStatusTimer);
+      comfortStatusTimer = setTimeout(() => {
+        comfortStatus.textContent = '';
+        comfortStatus.hidden = true;
+      }, 2600);
     }
 
     function applyState({ rm, hc, inv, persist = false, announcement = '' }){
@@ -3404,11 +3549,14 @@
       const rm = src === comfortReduce ? !!comfortReduce.checked : !!reduce?.checked;
       const hc = src === comfortContrast ? !!comfortContrast.checked : !!contrast?.checked;
       const inv = src === comfortInvert ? !!comfortInvert.checked : !!invert?.checked;
-      const msg =
+      // Never announce during programmatic boot/snapshot hydration (avoids stray "Normal colors restored." on load).
+      const silent = !!window.__errlHistorySkip;
+      const msg = silent ? '' : (
         (src === reduce || src === comfortReduce) ? (rm ? 'Motion paused / reduced.' : 'Motion resumed.') :
         (src === contrast || src === comfortContrast) ? (hc ? 'High contrast enabled.' : 'High contrast disabled.') :
-        (inv ? 'Colors inverted.' : 'Normal colors restored.');
-      applyState({ rm, hc, inv, persist: true, announcement: msg });
+        (inv ? 'Colors inverted.' : 'Normal colors restored.')
+      );
+      applyState({ rm, hc, inv, persist: !silent, announcement: msg });
     }
 
     [reduce, contrast, invert, comfortReduce, comfortContrast, comfortInvert].forEach((el) => {
@@ -3481,6 +3629,25 @@
         if (typeof window.__errlResetAllToAtmospheric === 'function') {
           window.__errlResetAllToAtmospheric();
         }
+      });
+    }
+
+    const comfortOpenPhoneBtn = document.getElementById('comfortOpenPhoneSettings');
+    if (comfortOpenPhoneBtn) {
+      comfortOpenPhoneBtn.addEventListener('click', () => {
+        try {
+          if (comfortPanel && typeof comfortPanel.hidePopover === 'function' && comfortPanel.matches(':popover-open')) {
+            comfortPanel.hidePopover();
+          } else if (comfortPanel) {
+            comfortPanel.classList.remove('is-open');
+            comfortTrigger?.setAttribute('aria-expanded', 'false');
+          }
+        } catch (_) {}
+        try {
+          if (typeof window.__errlOpenPhoneToHudA11y === 'function') {
+            window.__errlOpenPhoneToHudA11y();
+          }
+        } catch (_) {}
       });
     }
 
@@ -3632,7 +3799,11 @@
         // Keep a raw bundle of the keys that map to "defaults" easiest.
         settings._storage = {
           errl_portal_settings_v1: localStorage.getItem(SETTINGS_KEY),
-          errlCustomizedSvg: localStorage.getItem('errlCustomizedSvg')
+          errlCustomizedSvg: localStorage.getItem('errlCustomizedSvg'),
+          errl_ui_prefs_v1: localStorage.getItem('errl_ui_prefs_v1'),
+          errl_a11y_comfort_v1: localStorage.getItem('errl_a11y_comfort_v1'),
+          errl_auto_zen_v1: localStorage.getItem('errl_auto_zen_v1'),
+          errl_rb_score_state_v3: localStorage.getItem('errl_rb_score_state_v3'),
         };
         settings.bundle = getBundle();
       } catch(e) {}
@@ -3734,7 +3905,10 @@
       const payload = {
         ...bundle,
         meta: {
-          exportedAt: new Date().toISOString()
+          exportedAt: new Date().toISOString(),
+          uiPrefs: readJson('errl_ui_prefs_v1'),
+          comfort: readJson('errl_a11y_comfort_v1'),
+          autoZen: localStorage.getItem('errl_auto_zen_v1'),
         }
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -3779,6 +3953,23 @@
         customPresets: rawSlots
       });
       applyBundle(bundle);
+      try {
+        if (obj.meta && obj.meta.uiPrefs && typeof obj.meta.uiPrefs === 'object') {
+          localStorage.setItem('errl_ui_prefs_v1', JSON.stringify(obj.meta.uiPrefs));
+          window.dispatchEvent(new CustomEvent('errl:ui-prefs-changed', { detail: obj.meta.uiPrefs }));
+        }
+        if (obj.meta && obj.meta.comfort && typeof obj.meta.comfort === 'object') {
+          localStorage.setItem('errl_a11y_comfort_v1', JSON.stringify(obj.meta.comfort));
+        }
+        if (obj.meta && (obj.meta.autoZen === '0' || obj.meta.autoZen === '1')) {
+          localStorage.setItem('errl_auto_zen_v1', obj.meta.autoZen);
+          const az = document.getElementById('autoZenToggle');
+          if (az) {
+            az.checked = obj.meta.autoZen === '1';
+            az.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+      } catch (_) {}
       alert('Settings imported.');
     }catch(e){
       console.warn('Import settings failed', e);
@@ -3824,6 +4015,7 @@
         'errl_portal_show_design_nav',
         'errl_ui_prefs_v1',
         'errl_a11y_comfort_v1',
+        'errl_auto_zen_v1',
         'errl_debug_flags_v1',
         'errl_debug_dpr',
         'errl_devpanel_snapshot',
@@ -3853,7 +4045,17 @@
     const panel = document.getElementById('errlPanel');
     if (!panel) return;
     let t = null;
-    const IGNORED_HISTORY_IDS = new Set(['hueTarget', 'navSkinTarget', 'devLogAutoScroll', 'customPresetSlot1Name', 'customPresetSlot2Name', 'customPresetSlot3Name']);
+    const IGNORED_HISTORY_IDS = new Set([
+      'hueTarget',
+      'navSkinTarget',
+      'devLogAutoScroll',
+      'customPresetSlot1Name',
+      'customPresetSlot2Name',
+      'customPresetSlot3Name',
+      'phoneLoginId',
+      'phoneLoginPw',
+      'autoZenToggle',
+    ]);
     function commitSync(recordHistory){
       try{
         const before = lastCommittedJson || JSON.stringify(getBundle());
@@ -4118,11 +4320,26 @@
       panel.style.bottom = 'auto';
     }
 
+    const PHONE_ICON_UNDOCK =
+      '<svg class="phone-expand-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
+      '<path d="M9.5 2.5H13.5V6.5M13.5 2.5L8.8 7.2M6.5 13.5H2.5V9.5M2.5 13.5L7.2 8.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+    const PHONE_ICON_MOVE =
+      '<svg class="phone-expand-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
+      '<path d="M8 1.8v12.4M1.8 8h12.4M6 3.8L8 1.8l2 2M6 12.2L8 14.2l2-2M3.8 6L1.8 8l2 2M12.2 6L14.2 8l-2 2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+
     function applyExpandedState(){
       panel.classList.toggle('expanded', expanded);
       if (expandBtn) {
-        expandBtn.textContent = expanded ? '⤢' : '⤡';
-        expandBtn.title = expanded ? 'Collapse to corner' : 'Expand (desktop drag)';
+        expandBtn.innerHTML = expanded ? PHONE_ICON_MOVE : PHONE_ICON_UNDOCK;
+        expandBtn.title = expanded
+          ? 'Drag to move anywhere · Click to dock back in corner'
+          : 'Undock & move phone freely';
+        expandBtn.setAttribute(
+          'aria-label',
+          expanded
+            ? 'Move Errl Phone freely (drag) or click to dock back in corner'
+            : 'Undock Errl Phone to move freely'
+        );
       }
       if (!expanded) {
         // Back to docked behavior.
@@ -4134,6 +4351,38 @@
       undockFromCorner();
       enforcePanelInViewport(10);
     }
+
+    function refreshDevEcosystemStatus() {
+      const el = document.getElementById('devEcosystemStatus');
+      if (!el) return;
+      const modeNames = { '0': 'Rainbow', '1': 'Mono', '2': 'Neon' };
+      const colorMode = document.documentElement.getAttribute('data-ui-color-mode') || '0';
+      const invertOn = document.documentElement.getAttribute('data-ui-invert') === 'true';
+      const autoZenOn = !!document.getElementById('autoZenToggle')?.checked;
+      const glLoaded = !!window.errlGLLoaded;
+      let sessionLabel = 'Guest';
+      try {
+        const cached = sessionStorage.getItem('errl_forum_session_cache_v1');
+        const parsed = cached ? JSON.parse(cached) : null;
+        if (parsed && parsed.user && parsed.user.username) {
+          sessionLabel = '@' + parsed.user.username + ' (' + (parsed.user.role || 'member') + ')';
+        }
+      } catch (_) {}
+      const hasLocalBundle = !!localStorage.getItem(SETTINGS_KEY);
+      const rows = [
+        ['Account', sessionLabel],
+        ['Site style', (modeNames[colorMode] || 'Rainbow') + (invertOn ? ' · Inverted' : '')],
+        ['WebGL layer', glLoaded ? 'Active' : 'Dormant (DOM)'],
+        ['Auto Zen', autoZenOn ? 'On (~60s idle)' : 'Off'],
+        ['Local bundle', hasLocalBundle ? ('v' + PORTAL_LAYOUT_VERSION + ' saved') : 'Shipped default'],
+      ];
+      el.innerHTML = rows
+        .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;"><span style="opacity:.7">${k}</span><span>${String(v).replace(/</g, '&lt;')}</span></div>`)
+        .join('');
+    }
+    window.addEventListener('errl:session-changed', refreshDevEcosystemStatus);
+    window.addEventListener('errl:ui-prefs-changed', refreshDevEcosystemStatus);
+    refreshDevEcosystemStatus();
 
     function activateTab(key){
       const tabButtons = tabsWrap ? Array.from(tabsWrap.querySelectorAll('.tab')) : [];
@@ -4168,6 +4417,7 @@
         if (activeTab) tabSections[0].setAttribute('aria-labelledby', activeTab.id);
       }
       try { panel.setAttribute('data-active-tab', key); } catch (_) {}
+      if (key === 'dev') refreshDevEcosystemStatus();
       if (contentWrapper) {
         contentWrapper.scrollTop = 0;
         try { contentWrapper.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { contentWrapper.scrollTop = 0; }
@@ -4388,11 +4638,32 @@
       });
     }
 
-    // expand button - toggle expanded mode (desktop-focused)
+    // Expose jump helper so the bottom-left Comfort popover can link directly to HUD Accessibility.
+    window.__errlOpenPhoneToHudA11y = () => {
+      try {
+        document.body.classList.remove('errl-phone-hidden');
+        document.body.classList.add('errl-phone-unlocked');
+      } catch (_) {}
+      if (panel.classList.contains('minimized')) restorePanel();
+      activateTab('hud');
+      requestAnimationFrame(() => {
+        const a11yRow = document.getElementById('prefReduce')?.closest('.panel-section');
+        if (a11yRow && typeof a11yRow.scrollIntoView === 'function') {
+          a11yRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    };
+
+    // expand button - toggle expanded/floating mode; when expanded, dragging it moves the phone freely
+    let expandDragMoved = false;
     if (expandBtn){
       expandBtn.addEventListener('click', (e)=>{
         e.stopPropagation();
         e.preventDefault();
+        if (expandDragMoved) {
+          expandDragMoved = false;
+          return;
+        }
         if (panel.classList.contains('minimized')) restorePanel();
         expanded = !expanded;
         applyExpandedState();
@@ -4467,7 +4738,8 @@
     });
     setTimeout(selfHealPhoneIfTiny, 500);
 
-    // Drag handle (desktop): vibe bar
+    // Drag handles (desktop): top rainbow vibe bar AND the 4-way move button when expanded
+    let dragHandleEl = null;
     function isDesktopPointer(e){
       return e && (e.pointerType === 'mouse');
     }
@@ -4476,14 +4748,16 @@
       if (panel.classList.contains('minimized')) return;
       if (!isDesktopPointer(e)) return;
       dragging = true;
+      dragHandleEl = e.currentTarget || vibeBar;
       dragPid = e.pointerId;
+      expandDragMoved = false;
       const r = panel.getBoundingClientRect();
       dragSX = e.clientX;
       dragSY = e.clientY;
       startLeft = r.left;
       startTop = r.top;
       undockFromCorner();
-      try { vibeBar && vibeBar.setPointerCapture && vibeBar.setPointerCapture(e.pointerId); } catch(_) {}
+      try { dragHandleEl && dragHandleEl.setPointerCapture && dragHandleEl.setPointerCapture(e.pointerId); } catch(_) {}
       panel.classList.add('dragging');
     }
     function onMove(e){
@@ -4491,6 +4765,9 @@
       if (e.pointerId !== dragPid) return;
       const dx = e.clientX - dragSX;
       const dy = e.clientY - dragSY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        expandDragMoved = true;
+      }
       panel.style.left = Math.round(startLeft + dx) + 'px';
       panel.style.top = Math.round(startTop + dy) + 'px';
       panel.style.right = 'auto';
@@ -4502,10 +4779,12 @@
       if (e.pointerId !== dragPid) return;
       dragging = false;
       panel.classList.remove('dragging');
-      try { vibeBar && vibeBar.releasePointerCapture && vibeBar.releasePointerCapture(e.pointerId); } catch(_) {}
+      try { dragHandleEl && dragHandleEl.releasePointerCapture && dragHandleEl.releasePointerCapture(e.pointerId); } catch(_) {}
+      dragHandleEl = null;
     }
     if (vibeBar){
       vibeBar.addEventListener('pointerdown', onDown);
+      if (expandBtn) expandBtn.addEventListener('pointerdown', onDown);
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);

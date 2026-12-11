@@ -448,16 +448,20 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(page.locator('#errl-browse-login-id')).toHaveAttribute('autocomplete', 'username');
     await expect(page.locator('#errl-browse-login-pw')).toHaveAttribute('autocomplete', 'current-password');
 
-    // Site Vibe controls update documentElement attributes matching Forum UiPrefsProvider
+    // Display style lives in a collapsed footer at the bottom of the drawer (not in the account card)
+    const styleDetails = page.locator('details.errl-browse-style');
+    await expect(styleDetails).toBeAttached();
+    await expect(styleDetails).not.toHaveAttribute('open', '');
+    await expect(page.locator('[data-errl-invert-toggle]')).toHaveCount(0);
+    await page.locator('.errl-browse-style__summary').click();
     await page.locator('[data-errl-color-mode="1"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '1');
+    // Footer stays open across re-render after a pref change
+    await expect(styleDetails).toHaveAttribute('open', '');
     await page.locator('[data-errl-color-mode="2"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '2');
     await expect(page.locator('#errl-browse-neon-color')).toBeVisible();
-    await page.locator('[data-errl-invert-toggle="1"]').click();
-    await expect(page.locator('html')).toHaveAttribute('data-ui-invert', 'true');
     // Restore defaults
-    await page.locator('[data-errl-invert-toggle="1"]').click();
     await page.locator('[data-errl-color-mode="0"]').click();
 
     // Mock live Forum /api/auth/me and /api/public/pulse on ?pulse=1
@@ -500,11 +504,12 @@ test.describe('Errl Phone controls end-to-end', () => {
     );
 
     await page.goto('/about/?pulse=1', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#errl-forum-user-pill')).toBeVisible({ timeout: 8000 });
-    await expect(page.locator('#errl-forum-user-pill')).toContainText('@DripGoblin');
-    await expect(page.locator('#errl-forum-user-pill .errl-user-pill__badge')).toHaveText('3');
+    const trigger = page.locator('#errl-browse-open');
+    await expect(trigger).toContainText('@DripGoblin', { timeout: 8000 });
+    await expect(trigger.locator('.errl-browse-trigger__badge')).toHaveText('3');
+    await expect(page.locator('#errl-forum-user-pill')).toHaveCount(0);
 
-    await page.locator('#errl-forum-user-pill').click();
+    await trigger.click();
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText('@DripGoblin');
     await expect(drawer).toContainText('Drip Nomad');
@@ -574,13 +579,60 @@ test.describe('Errl Phone controls end-to-end', () => {
 
     await profileToggle.click();
     await expect(page.locator('#phoneProfileTray')).toBeVisible();
+    await expect(page.locator('#phoneProfileTray [data-phone-color-mode]')).toHaveCount(0);
+    await expect(page.locator('#hudSiteStyle [data-hud-color-mode="0"]')).toBeAttached();
     await page.locator('#phoneSyncPush').click();
-    await expect(page.locator('#phoneProfileStatus')).toContainText('Synced to Errl Cloud');
+    await expect(page.locator('#phoneProfileStatus')).toContainText('Backed up to your Errl account');
     expect(savedPayload).not.toBeNull();
 
     // WebGL remains strictly dormant on landing load
     const glLoaded = await page.evaluate(() => Boolean((window as unknown as { errlGLLoaded?: boolean }).errlGLLoaded));
     expect(glLoaded).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('Idle Auto Zen fades nav after inactivity and wakes immediately on mouse or key input', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?autoZenMs=350', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-layout-ready'), { timeout: 15000 });
+
+    // Wait for Auto Zen to engage after idle window
+    await page.waitForFunction(
+      () =>
+        document.body.classList.contains('errl-zen-mode') &&
+        document.body.classList.contains('errl-zen-auto'),
+      { timeout: 4000 },
+    );
+    await expect(page.locator('#errlZenExitBtn')).toBeHidden();
+    await expect(page.locator('#zenModeToggle')).not.toBeChecked();
+
+    // Moving the mouse immediately wakes the page out of Auto Zen
+    await page.mouse.move(400, 300);
+    await page.waitForFunction(
+      () =>
+        !document.body.classList.contains('errl-zen-mode') &&
+        !document.body.classList.contains('errl-zen-auto'),
+      { timeout: 2000 },
+    );
+
+    // Wait for Auto Zen to engage again, then wake via keyboard
+    await page.waitForFunction(
+      () =>
+        document.body.classList.contains('errl-zen-mode') &&
+        document.body.classList.contains('errl-zen-auto'),
+      { timeout: 4000 },
+    );
+    await page.keyboard.press('Shift');
+    await page.waitForFunction(
+      () =>
+        !document.body.classList.contains('errl-zen-mode') &&
+        !document.body.classList.contains('errl-zen-auto'),
+      { timeout: 2000 },
+    );
+
     expect(errors).toEqual([]);
   });
 });

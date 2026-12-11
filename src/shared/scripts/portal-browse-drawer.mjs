@@ -2,7 +2,11 @@
  * Shared Browse Mega-Drawer & Account Hub for Errl Portal.
  * Built on native modal <dialog> + horizontal scroll-snap swipe-to-dismiss
  * with scroll-driven backdrop fade, pinned Errl Account card, inline sign-in,
- * and Forum-synced UI color mode controls (Rainbow / Mono / Custom Neon / Invert).
+ * and a deliberately low-key "Display style" footer (Rainbow / Mono / Custom Neon)
+ * tucked at the very bottom so most visitors stay on the default Rainbow look.
+ * Invert / contrast / motion live in Comfort & Accessibility instead.
+ *
+ * The header trigger is a single combined button: ☰ menu icon + (Browse label | avatar + @handle).
  */
 
 import {
@@ -78,31 +82,98 @@ function normalizePath(href) {
   }
 }
 
-function buildVibeControlsHtml(prefs) {
+const MENU_ICON_SVG =
+  '<svg class="errl-browse-trigger__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">' +
+  '<path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+
+function buildDisplayStyleFooterHtml(prefs, open) {
   const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
   const borderColor = prefs?.borderColor || '#34e1ff';
-  const invert = Boolean(prefs?.invertColors);
+  const modeLabel = mode === 1 ? 'Mono' : mode === 2 ? 'Neon' : 'Rainbow (default)';
 
   return `
-    <div class="errl-browse-vibe" aria-label="Theme color mode">
-      <div class="errl-browse-vibe__row">
-        <span class="errl-browse-vibe__label">Site Vibe</span>
-        <div class="errl-browse-vibe__pills" role="group" aria-label="Color mode">
-          <button type="button" class="errl-vibe-pill${mode === 0 ? ' is-active' : ''}" data-errl-color-mode="0" aria-pressed="${mode === 0 ? 'true' : 'false'}">Rainbow</button>
-          <button type="button" class="errl-vibe-pill${mode === 1 ? ' is-active' : ''}" data-errl-color-mode="1" aria-pressed="${mode === 1 ? 'true' : 'false'}">Mono</button>
-          <button type="button" class="errl-vibe-pill${mode === 2 ? ' is-active' : ''}" data-errl-color-mode="2" aria-pressed="${mode === 2 ? 'true' : 'false'}">Neon</button>
-          <input type="color" class="errl-vibe-color" id="errl-browse-neon-color" value="${escapeHtml(borderColor)}" aria-label="Custom neon border color" title="Custom neon accent color"${mode !== 2 ? ' hidden' : ''} />
-          <button type="button" class="errl-vibe-pill${invert ? ' is-active' : ''}" data-errl-invert-toggle="1" aria-pressed="${invert ? 'true' : 'false'}" title="Invert UI colors">Invert</button>
+    <details class="errl-browse-style"${open ? ' open' : ''}>
+      <summary class="errl-browse-style__summary" title="Change the site color style (synced with your Forum account)">
+        Display style · <span class="errl-browse-style__current">${escapeHtml(modeLabel)}</span>
+      </summary>
+      <div class="errl-browse-style__body">
+        <div class="errl-browse-style__pills" role="group" aria-label="Site color style">
+          <button type="button" class="errl-vibe-pill${mode === 0 ? ' is-active' : ''}" data-errl-color-mode="0" aria-pressed="${mode === 0 ? 'true' : 'false'}" title="The standard Errl look (recommended)">Rainbow</button>
+          <button type="button" class="errl-vibe-pill${mode === 1 ? ' is-active' : ''}" data-errl-color-mode="1" aria-pressed="${mode === 1 ? 'true' : 'false'}" title="Black &amp; white accents — calmer if bright color cycling bothers you">Mono</button>
+          <button type="button" class="errl-vibe-pill${mode === 2 ? ' is-active' : ''}" data-errl-color-mode="2" aria-pressed="${mode === 2 ? 'true' : 'false'}" title="One steady neon accent color of your choice">Neon</button>
+          <input type="color" class="errl-vibe-color" id="errl-browse-neon-color" value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" title="Pick your neon accent color"${mode !== 2 ? ' hidden' : ''} />
         </div>
+        <p class="errl-browse-style__hint">Rainbow is the intended Errl look. Mono is gentler on sensitive eyes. Invert, contrast &amp; reduced motion live in <strong>Comfort</strong> settings.</p>
       </div>
-    </div>
+    </details>
   `;
+}
+
+function renderDisplayStyleFooter(container) {
+  if (!container) return;
+  const wasOpen = Boolean(container.querySelector('details.errl-browse-style')?.open);
+  container.innerHTML = buildDisplayStyleFooterHtml(readStoredUiPrefs(), wasOpen);
+
+  container.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
+      const current = readStoredUiPrefs();
+      updateUiPrefs({ colorMode: nextMode, borderColor: current.borderColor });
+    });
+  });
+
+  const colorInput = container.querySelector('#errl-browse-neon-color');
+  if (colorInput) {
+    colorInput.addEventListener('input', () => {
+      updateUiPrefs({ colorMode: 2, borderColor: colorInput.value });
+    });
+  }
+}
+
+/**
+ * Paint the single combined header trigger: ☰ + "Browse" (guest) or ☰ + avatar + @handle (signed in).
+ * Exported so portal-live-pulse can refresh it on session changes.
+ */
+export function renderBrowseTrigger(user) {
+  const btn = typeof document !== 'undefined' ? document.getElementById('errl-browse-open') : null;
+  if (!btn) return;
+
+  if (user && user.username) {
+    const avatarSrc = sanitizeForumUrl(user.avatarUrl, '');
+    const initial = String(user.username).charAt(0).toUpperCase() || 'E';
+    const handleColor = getUsernameColorHex(
+      user.username,
+      user.usernameColorIndex ?? user.preferredUsernameColorIndex ?? null,
+    );
+    const unread = Number(user.unreadNotifications || 0);
+    const badgeHtml =
+      unread > 0
+        ? `<span class="errl-browse-trigger__badge" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>`
+        : '';
+    const avatarHtml = avatarSrc
+      ? `<img class="errl-browse-trigger__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="18" height="18" />`
+      : `<span class="errl-browse-trigger__avatar errl-browse-trigger__avatar--fallback" aria-hidden="true">${escapeHtml(initial)}</span>`;
+
+    btn.classList.add('is-signed-in');
+    btn.innerHTML =
+      MENU_ICON_SVG +
+      avatarHtml +
+      `<span class="errl-browse-trigger__handle" style="color:${escapeHtml(handleColor)}">@${escapeHtml(user.username)}</span>` +
+      badgeHtml;
+    const unreadText = unread > 0 ? `, ${unread} unread` : '';
+    btn.setAttribute('aria-label', `Browse menu and account — signed in as ${user.username}${unreadText}`);
+    btn.title = `Browse pages & your Errl account (@${user.username})`;
+  } else {
+    btn.classList.remove('is-signed-in');
+    btn.innerHTML = MENU_ICON_SVG + '<span class="errl-browse-trigger__label">Browse</span>';
+    btn.setAttribute('aria-label', 'Browse all Errl pages and sign in');
+    btn.title = 'Browse pages & sign in';
+  }
 }
 
 function renderAccountHub(container, sessionSnapshot) {
   if (!container) return;
   const user = sessionSnapshot?.user || null;
-  const prefs = readStoredUiPrefs();
   const forumOrigin = getForumOrigin();
 
   if (user && user.username) {
@@ -148,10 +219,12 @@ function renderAccountHub(container, sessionSnapshot) {
         <div class="errl-browse-account__actions">
           <a class="errl-account-chip errl-account-chip--primary" href="${escapeHtml(profileHref)}">Profile ↗</a>
           <a class="errl-account-chip" href="${escapeHtml(alertsHref)}">Alerts${unread > 0 ? ` <span class="errl-account-chip__badge">${unread > 99 ? '99+' : unread}</span>` : ''}</a>
-          <a class="errl-account-chip" href="${escapeHtml(editAvatarHref)}">Avatar ↗</a>
           <button type="button" class="errl-account-chip" id="errl-browse-signout">Sign out</button>
         </div>
-        ${buildVibeControlsHtml(prefs)}
+        <div class="errl-browse-account__actions errl-browse-account__actions--edit" role="group" aria-label="Edit your looks">
+          <a class="errl-account-chip" href="/studio/svg-colorer/" title="Paint the full-body Errl that floats on the Portal home page">Edit Errl</a>
+          <a class="errl-account-chip" href="${escapeHtml(editAvatarHref)}" title="Change the face avatar shown next to your Forum posts">Edit Forum Avatar ↗</a>
+        </div>
       </section>
     `;
 
@@ -170,7 +243,7 @@ function renderAccountHub(container, sessionSnapshot) {
     container.innerHTML = `
       <section class="errl-browse-account" aria-label="Errl account sign in">
         <p class="errl-browse-account__kicker">
-          <strong>Errl Account</strong> · One login for Portal + Forum — sync presets, avatars &amp; vibe.
+          <strong>Errl Account</strong> · One login for Portal + Forum — back up phone presets &amp; share your avatar.
         </p>
         <div class="errl-browse-account__actions">
           <button type="button" class="errl-account-chip errl-account-chip--primary" id="errl-browse-login-toggle" aria-expanded="false" aria-controls="errl-browse-login-form">Sign In</button>
@@ -212,7 +285,6 @@ function renderAccountHub(container, sessionSnapshot) {
             <a class="errl-account-chip" href="${escapeHtml(loginUrl)}">Full Forum Login ↗</a>
           </div>
         </form>
-        ${buildVibeControlsHtml(prefs)}
       </section>
     `;
 
@@ -262,30 +334,6 @@ function renderAccountHub(container, sessionSnapshot) {
         }
       });
     }
-  }
-
-  // Wire vibe mode pills & color picker
-  container.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
-      const current = readStoredUiPrefs();
-      updateUiPrefs({ colorMode: nextMode, borderColor: current.borderColor });
-    });
-  });
-
-  const colorInput = container.querySelector('#errl-browse-neon-color');
-  if (colorInput) {
-    colorInput.addEventListener('input', () => {
-      updateUiPrefs({ colorMode: 2, borderColor: colorInput.value });
-    });
-  }
-
-  const invertBtn = container.querySelector('[data-errl-invert-toggle="1"]');
-  if (invertBtn) {
-    invertBtn.addEventListener('click', () => {
-      const current = readStoredUiPrefs();
-      updateUiPrefs({ invertColors: !current.invertColors });
-    });
   }
 }
 
@@ -343,6 +391,7 @@ function buildDrawerMarkup(currentPath) {
           ${sectionsHtml}
           <p class="errl-browse-drawer__empty" id="errl-browse-empty" hidden>No matching Errl routes found.</p>
         </div>
+        <div class="errl-browse-drawer__foot" id="errl-browse-style-wrap"></div>
       </nav>
     </div>
   `;
@@ -359,12 +408,10 @@ export function mountBrowseDrawer() {
   openBtn.type = 'button';
   openBtn.id = 'errl-browse-open';
   openBtn.className = 'errl-bubble-btn errl-browse-trigger';
-  openBtn.setAttribute('aria-label', 'Browse all Errl pages');
   openBtn.setAttribute('aria-expanded', 'false');
   openBtn.setAttribute('aria-controls', 'errl-browse-drawer');
-  openBtn.innerHTML =
-    '<span class="errl-nav-label errl-nav-label--full">Browse</span><span class="errl-nav-label errl-nav-label--short" aria-hidden="true">☰</span>';
   nav.appendChild(openBtn);
+  renderBrowseTrigger(getCachedSessionSnapshot()?.user || null);
 
   const drawer = document.createElement('dialog');
   drawer.id = 'errl-browse-drawer';
@@ -379,15 +426,19 @@ export function mountBrowseDrawer() {
   const filterInput = drawer.querySelector('#errl-browse-filter');
   const emptyEl = drawer.querySelector('#errl-browse-empty');
   const accountWrap = drawer.querySelector('#errl-browse-account-wrap');
+  const styleWrap = drawer.querySelector('#errl-browse-style-wrap');
   if (!scroller || !sheet || !closeBtn) return;
 
-  // Render Account Hub initially & re-render on live session / UI pref changes
+  // Render Account Hub initially & re-render on live session changes
   renderAccountHub(accountWrap, getCachedSessionSnapshot());
+  renderDisplayStyleFooter(styleWrap);
   window.addEventListener('errl:session-changed', (ev) => {
-    renderAccountHub(accountWrap, ev.detail || getCachedSessionSnapshot());
+    const snap = ev.detail || getCachedSessionSnapshot();
+    renderAccountHub(accountWrap, snap);
+    renderBrowseTrigger(snap?.user || null);
   });
   window.addEventListener('errl:ui-prefs-changed', () => {
-    renderAccountHub(accountWrap, getCachedSessionSnapshot());
+    renderDisplayStyleFooter(styleWrap);
   });
 
   const supportsScrollTimeline =
