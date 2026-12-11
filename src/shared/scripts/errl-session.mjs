@@ -374,6 +374,121 @@ export async function uploadForumAvatar({ svg, state = {} }) {
 // Immediately apply cached UI color preferences on boot (zero flash before /api/auth/me resolves)
 applyUiPrefsToDocument(readStoredUiPrefs());
 
+// Lightweight batched interaction & new-visitor tracker (shares errl_vid cookie with forum.errl.wtf)
+export function initPortalInteractionTracker() {
+  if (typeof window === 'undefined' || window.__errlPortalTrackerInit) return;
+  if (!shouldConnectForum()) return;
+  window.__errlPortalTrackerInit = true;
+
+  const COOKIE_NAME = 'errl_vid';
+  const STORAGE_KEY = 'errl_visitor_id';
+  const queue = [];
+
+  const readCookie = (name) => {
+    const parts = document.cookie ? document.cookie.split('; ') : [];
+    for (const part of parts) {
+      const idx = part.indexOf('=');
+      if (idx > 0 && part.slice(0, idx) === name) {
+        return decodeURIComponent(part.slice(idx + 1));
+      }
+    }
+    return null;
+  };
+
+  let visitorId = readCookie(COOKIE_NAME);
+  if (!visitorId) {
+    try {
+      visitorId = window.localStorage.getItem(STORAGE_KEY);
+    } catch (_) {
+      visitorId = null;
+    }
+  }
+  if (!visitorId) {
+    visitorId =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
+  const host = window.location.hostname.toLowerCase();
+  const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
+  const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${COOKIE_NAME}=${encodeURIComponent(visitorId)}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}${secureAttr}`;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, visitorId);
+  } catch (_) {}
+
+  const readLabel = (el) => {
+    if (!el) return null;
+    const aria = el.getAttribute('aria-label');
+    if (aria && aria.trim()) return aria.trim().slice(0, 240);
+    const title = el.getAttribute('title');
+    if (title && title.trim()) return title.trim().slice(0, 240);
+    const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    return text ? text.slice(0, 240) : null;
+  };
+
+  const flush = () => {
+    if (!queue.length) return;
+    const batch = queue.splice(0, queue.length);
+    const endpoint = `${getForumOrigin()}/api/telemetry/click`;
+    fetch(endpoint, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visitorId, source: 'portal', events: batch }),
+      keepalive: true,
+    }).catch(() => {});
+  };
+
+  const enqueue = (ev) => {
+    queue.push(ev);
+    if (queue.length >= 10) flush();
+  };
+
+  enqueue({
+    eventType: 'pageview',
+    path: `${window.location.pathname}${window.location.search || ''}`,
+    href: null,
+    tagName: 'page',
+    label: (document.title || window.location.pathname).slice(0, 240),
+    createdAt: Date.now(),
+  });
+
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target;
+      if (!target || !(target instanceof Element)) return;
+      const clickable = target.closest(
+        'a,button,summary,[role="button"],input[type="button"],input[type="submit"],.bubble,.menuOrb'
+      );
+      if (!clickable) return;
+      const hrefValue =
+        clickable instanceof HTMLAnchorElement
+          ? clickable.href
+          : clickable.getAttribute('href');
+      enqueue({
+        eventType: 'click',
+        path: `${window.location.pathname}${window.location.search || ''}`,
+        href: hrefValue || null,
+        tagName: clickable.tagName.toLowerCase(),
+        label: readLabel(clickable),
+        createdAt: Date.now(),
+      });
+    },
+    true
+  );
+
+  window.setInterval(flush, 6000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flush();
+  });
+  window.addEventListener('pagehide', flush);
+}
+
+initPortalInteractionTracker();
+
 // Expose global bridge for non-module landing scripts (Errl Phone / SVG Colorer)
 if (typeof window !== 'undefined') {
   window.errlSession = {
@@ -392,5 +507,6 @@ if (typeof window !== 'undefined') {
     fetchPortalState,
     savePortalState,
     uploadForumAvatar,
+    initPortalInteractionTracker,
   };
 }
