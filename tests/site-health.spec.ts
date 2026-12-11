@@ -477,7 +477,7 @@ test.describe('Errl Phone controls end-to-end', () => {
             id: 'u-1',
             username: 'DripGoblin',
             role: 'drip_nomad',
-            avatarUrl: null,
+            avatarUrl: 'https://forum.errl.wtf/api/avatar/u-1.svg',
             uiColorMode: 0,
             uiBorderColor: '#ff34f5',
             uiInvertColors: false,
@@ -544,7 +544,7 @@ test.describe('Errl Phone controls end-to-end', () => {
             id: 'u-1',
             username: 'DripGoblin',
             role: 'admin',
-            avatarUrl: null,
+            avatarUrl: 'https://forum.errl.wtf/api/avatar/u-1.svg',
             uiColorMode: 0,
             uiBorderColor: '#34e1ff',
             uiInvertColors: false,
@@ -554,6 +554,13 @@ test.describe('Errl Phone controls end-to-end', () => {
             unreadNotifications: 2,
           },
         }),
+      }),
+    );
+    await page.route('https://forum.errl.wtf/api/avatar/u-1.svg', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#000" stroke="#fff" stroke-width="4"/></svg>',
       }),
     );
     await page.route('https://forum.errl.wtf/api/account/portal-state', async (route) => {
@@ -586,6 +593,14 @@ test.describe('Errl Phone controls end-to-end', () => {
     const profileToggle = page.locator('#phoneProfileToggle');
     await expect(profileToggle).toBeVisible({ timeout: 8000 });
     await expect(profileToggle).toContainText('@DripGoblin');
+
+    // Borderless avatar stays compact (~20px), never blowing up to 100% width
+    const avatarBox = await profileToggle.locator('.phone-profile__avatar--bare').boundingBox();
+    expect(avatarBox).not.toBeNull();
+    if (avatarBox) {
+      expect(avatarBox.width).toBeLessThanOrEqual(32);
+      expect(avatarBox.height).toBeLessThanOrEqual(32);
+    }
 
     await profileToggle.click();
     await expect(page.locator('#phoneProfileTray')).toBeVisible();

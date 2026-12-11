@@ -1464,18 +1464,6 @@ body.reduced-motion .errl-panel.minimized::after {
   flex-shrink: 0;
 }
 
-.phone-profile__avatar--bare {
-  width: calc(20px * var(--panel-scale));
-  height: calc(20px * var(--panel-scale));
-  border-radius: 999px;
-  object-fit: cover;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  flex-shrink: 0;
-  display: block;
-}
-
 .phone-profile__avatar,
 .phone-profile__avatar-fallback {
   width: 100%;
@@ -1489,6 +1477,20 @@ body.reduced-motion .errl-panel.minimized::after {
   font-size: calc(8px * var(--panel-scale));
   font-weight: 700;
   color: #34e1ff;
+}
+
+.phone-profile__avatar.phone-profile__avatar--bare {
+  width: calc(20px * var(--panel-scale));
+  height: calc(20px * var(--panel-scale));
+  min-width: calc(20px * var(--panel-scale));
+  max-width: calc(20px * var(--panel-scale));
+  border-radius: 999px;
+  object-fit: cover;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  flex-shrink: 0;
+  display: block;
 }
 
 .phone-profile__guest-dot {
