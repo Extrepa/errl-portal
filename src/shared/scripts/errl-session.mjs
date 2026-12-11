@@ -441,12 +441,16 @@ export function initPortalInteractionTracker() {
     }).catch(() => {});
   };
 
-  const enqueue = (ev) => {
-    queue.push(ev);
-    if (queue.length >= 10) flush();
+  let flushTimer = null;
+  const scheduleFlush = () => {
+    if (flushTimer) window.clearTimeout(flushTimer);
+    flushTimer = window.setTimeout(() => {
+      flushTimer = null;
+      flush();
+    }, 2500);
   };
 
-  enqueue({
+  queue.push({
     eventType: 'pageview',
     path: `${window.location.pathname}${window.location.search || ''}`,
     href: null,
@@ -454,33 +458,29 @@ export function initPortalInteractionTracker() {
     label: (document.title || window.location.pathname).slice(0, 240),
     createdAt: Date.now(),
   });
+  scheduleFlush();
 
+  // Track only navigation link clicks passively (no capture-phase interception, no polling interval)
   document.addEventListener(
     'click',
     (event) => {
       const target = event.target;
       if (!target || !(target instanceof Element)) return;
-      const clickable = target.closest(
-        'a,button,summary,[role="button"],input[type="button"],input[type="submit"],.bubble,.menuOrb'
-      );
-      if (!clickable) return;
-      const hrefValue =
-        clickable instanceof HTMLAnchorElement
-          ? clickable.href
-          : clickable.getAttribute('href');
-      enqueue({
+      const link = target.closest('a[href]');
+      if (!link) return;
+      queue.push({
         eventType: 'click',
         path: `${window.location.pathname}${window.location.search || ''}`,
-        href: hrefValue || null,
-        tagName: clickable.tagName.toLowerCase(),
-        label: readLabel(clickable),
+        href: link.href || link.getAttribute('href') || null,
+        tagName: 'a',
+        label: readLabel(link),
         createdAt: Date.now(),
       });
+      scheduleFlush();
     },
-    true
+    { passive: true }
   );
 
-  window.setInterval(flush, 6000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) flush();
   });
