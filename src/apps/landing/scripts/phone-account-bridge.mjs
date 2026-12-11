@@ -29,7 +29,18 @@ const SETTINGS_KEY = 'errl_portal_settings_v1';
 const RB_SCORES_KEY = 'errl_rb_score_state_v3';
 
 let trayOpen = false;
+let infoOpen = false;
 let syncMessage = '';
+
+const CLOUD_UP_SVG =
+  '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
+  '<path d="M4.2 12.2h7.8a2.6 2.6 0 0 0 .4-5.16A3.8 3.8 0 0 0 5.1 5.8a3.1 3.1 0 0 0-.9 6.4Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" fill="none"/>' +
+  '<path d="M8 10.6V6.8M6.3 8.4L8 6.7l1.7 1.7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+
+const CLOUD_DOWN_SVG =
+  '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
+  '<path d="M4.2 12.2h7.8a2.6 2.6 0 0 0 .4-5.16A3.8 3.8 0 0 0 5.1 5.8a3.1 3.1 0 0 0-.9 6.4Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" fill="none"/>' +
+  '<path d="M8 6.7v3.8M6.3 8.9L8 10.6l1.7-1.7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
 
 function escapeHtml(str) {
   return String(str || '')
@@ -85,25 +96,20 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
           <a class="phone-profile__link" href="${escapeHtml(profileHref)}">Profile ↗</a>
           <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/feed">Forum ↗</a>
           <button type="button" class="phone-profile__link" id="phoneProfileSignout">Sign out</button>
+          <span class="phone-profile__cloud-tools" role="group" aria-label="Cloud backup">
+            <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--primary" id="phoneSyncPush" aria-label="Back up settings to cloud" title="Back up: This browser → your Errl account (saves phone settings &amp; Rising Bubbles scores)">${CLOUD_UP_SVG}</button>
+            <button type="button" class="phone-profile__icon-btn" id="phoneSyncPull" aria-label="Restore settings from cloud" title="Restore: Your Errl account → this browser (replaces current phone settings &amp; reloads)">${CLOUD_DOWN_SVG}</button>
+            <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--info${infoOpen ? ' is-active' : ''}" id="phoneProfileInfoToggle" aria-expanded="${infoOpen ? 'true' : 'false'}" aria-controls="phoneProfileInfo" aria-label="About cloud backup and avatar sync" title="What do these icons do?">?</button>
+          </span>
         </div>
-        <div class="phone-profile__group" role="group" aria-labelledby="phoneCloudHead">
-          <span class="phone-profile__group-label" id="phoneCloudHead" title="Your Errl Phone settings normally live only in this browser. A cloud backup lets you carry them to another device.">Cloud backup <span class="phone-profile__info" aria-hidden="true">?</span></span>
-          <div class="phone-profile__actions">
-            <button type="button" class="phone-profile__chip phone-profile__chip--primary" id="phoneSyncPush" title="This browser → your account. Saves your current Errl Phone settings &amp; Rising Bubbles scores as your cloud backup (replaces the previous backup).">⬆ Back up</button>
-            <button type="button" class="phone-profile__chip" id="phoneSyncPull" title="Your account → this browser. Loads your saved backup here, replacing the current phone settings, then reloads the page.">⬇ Restore</button>
-          </div>
-          <p class="phone-profile__hint">Back up on the device you set things up on; Restore on a new device or after clearing your browser.</p>
+        <div class="phone-profile__actions" role="group" aria-label="Edit &amp; sync your looks">
+          <a class="phone-profile__chip" href="/studio/svg-colorer/" title="Open the color editor for the full-body Errl that floats on this page">Edit Errl</a>
+          <a class="phone-profile__chip" href="${escapeHtml(forumOrigin)}/account?tab=profile&amp;subtab=avatar" title="Open the Forum avatar editor (the face shown next to your posts)">Forum Avatar ↗</a>
+          <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Copy your Forum avatar face onto the big Errl on this page (body colors stay the same)">Face → Errl</button>
+          <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Copy this Errl's face up to the Forum as your avatar">Errl → Forum</button>
         </div>
-        <div class="phone-profile__group" role="group" aria-labelledby="phoneLooksHead">
-          <span class="phone-profile__group-label" id="phoneLooksHead" title="Your home-page Errl and your Forum avatar are separate. Edit either one, or copy the face from one to the other.">Your looks <span class="phone-profile__info" aria-hidden="true">?</span></span>
-          <div class="phone-profile__actions">
-            <a class="phone-profile__chip" href="/studio/svg-colorer/" title="Open the color editor for the full-body Errl that floats on this page">Edit Errl</a>
-            <a class="phone-profile__chip" href="${escapeHtml(forumOrigin)}/account?tab=profile&amp;subtab=avatar" title="Open the Forum avatar editor (the face shown next to your posts)">Edit Forum Avatar ↗</a>
-          </div>
-          <div class="phone-profile__actions">
-            <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Copy the face from your Forum avatar onto the big Errl on this page. Body colors stay the same.">Forum face → Errl</button>
-            <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Copy this Errl's face up to the Forum as your avatar. Replaces your current Forum avatar.">Errl face → Forum</button>
-          </div>
+        <div class="phone-profile__info-box" id="phoneProfileInfo"${infoOpen ? '' : ' hidden'}>
+          <span><strong>☁↑ Back up</strong> saves this browser's Phone presets &amp; scores to your account. <strong>☁↓ Restore</strong> loads them onto a new device. <strong>Face → Errl</strong> / <strong>Errl → Forum</strong> copies just the face between your Home Errl and Forum avatar.</span>
         </div>
         <p class="phone-profile__status" id="phoneProfileStatus" role="status"${syncMessage ? '' : ' hidden'}>${escapeHtml(syncMessage)}</p>
       </div>
@@ -121,6 +127,17 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
     container.querySelector('#phoneProfileSignout')?.addEventListener('click', async () => {
       setStatus('Signing out…');
       await logout();
+    });
+
+    container.querySelector('#phoneProfileInfoToggle')?.addEventListener('click', () => {
+      infoOpen = !infoOpen;
+      const box = container.querySelector('#phoneProfileInfo');
+      const btn = container.querySelector('#phoneProfileInfoToggle');
+      if (box) box.hidden = !infoOpen;
+      if (btn) {
+        btn.classList.toggle('is-active', infoOpen);
+        btn.setAttribute('aria-expanded', infoOpen ? 'true' : 'false');
+      }
     });
 
     container.querySelector('#phoneSyncPush')?.addEventListener('click', async (ev) => {
