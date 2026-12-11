@@ -99,3 +99,22 @@ Unified **Errl Portal (`errl.wtf`)** and **Errl Forum (`forum.errl.wtf`)** into 
 ### Part 3 Verification
 - `errl-portal`: `npm run typecheck` (0 errors), `npm run portal:build` (2.67s), **38 / 38 Playwright tests passed** (`tests/portal-upgrades.spec.ts` + `tests/site-health.spec.ts`, including new coverage for merged header trigger, collapsed Display style footer, Idle Auto Zen, centered reduced-motion positioning, clean initial Comfort status, and Comfort → Phone HUD jump).
 - `errl-portal-forum-docs`: clean working tree (no changes required).
+
+---
+
+## 7. Session Part 4 — Header Redesign, True Errl Face SVG, Separate Account Popout & Borderless Avatars
+
+### Minimal Subpage Header & True Errl Face (`errl-portal`)
+- **Removed Inline Header Links (`src/apps/static/pages/*/index.html`, `src/shared/partials/portal-nav-four.html`, `portal-browse-drawer.mjs`)**: Stripped the redundant `Forum / About / Gallery / Studio` links from `<nav class="errl-nav">` across all subpages so every subpage header shows just `← [Errl Face] Portal` on the left and **`☰ Browse`** + **`Sign in` / `@username`** on the right.
+- **Canonical Errl Face SVG (`portal-nav-visibility.mjs`)**: Replaced the generic hand-drawn smiley SVG in `.errl-home-face` with the canonical `src/shared/assets/portal/L4_Central/errl-face-2.svg`, preserving the subtle hue-drifting neon glow.
+- **Moving Rainbow Borders (`errlPortalHeader.css`)**: Moved the animated `neonChase` rainbow border onto the **`☰ Browse`** button itself and extended the Browse Mega-Drawer's moving rainbow gradient to wrap around the **top, right, and bottom** edges (left edge flush) while keeping the directory list scrollable inside.
+
+### Separate Account Button, Anchored Mini-Popout & Borderless Avatars
+- **Account Button & Popout (`portal-browse-drawer.mjs`, `errlPortalHeader.css`)**: Separated the Account button (`#errl-account-trigger`) from Browse with its own anchored `popover="auto"` mini popout (`#errl-account-popover`):
+  - **Signed out**: Clean `Sign in` pill that opens directly to the inline Sign-In form + Create Account / Forum Login links.
+  - **Signed in**: Borderless circular avatar + `@handle` + unread badge framed in the user's chosen Forum username color (`--account-accent`); clicking opens Profile, Alerts, `Edit Errl`, `Edit Forum Avatar ↗`, and `Sign out`.
+  - Removed the duplicate Account card from the top of the Browse drawer and wired sign-in prompts in `svg-colorer/app.js`, `pin-designer.html`, and `pin-designer-face-only.html` to open `errlOpenAccountPopover`.
+- **Borderless Avatars (`errlPortalHeader.css`, `phone-account-bridge.mjs`, `styles.css`)**: Removed extra outer borders/rings around avatar images in the header Account trigger, Account mini popout, and Errl Phone Profile Strip so the circular Errl face itself serves as the border.
+
+### Part 4 Verification
+- `errl-portal`: `npm run typecheck` (0 errors), `npm run portal:build` (2.65s), and full **38 / 38 Playwright tests** (`tests/portal-upgrades.spec.ts` + `tests/site-health.spec.ts`) passing across all desktop and mobile routes.

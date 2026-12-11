@@ -69,13 +69,11 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
 
     container.innerHTML = `
       <button type="button" class="phone-profile__bar" id="phoneProfileToggle" aria-expanded="${trayOpen ? 'true' : 'false'}" aria-controls="phoneProfileTray">
-        <span class="phone-profile__avatar-ring" style="background:${escapeHtml(moodTheme.gradient)}">
-          ${
-            avatarSrc
-              ? `<img class="phone-profile__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="18" height="18" />`
-              : `<span class="phone-profile__avatar-fallback">${escapeHtml(initial)}</span>`
-          }
-        </span>
+        ${
+          avatarSrc
+            ? `<img class="phone-profile__avatar phone-profile__avatar--bare" src="${escapeHtml(avatarSrc)}" alt="" width="20" height="20" />`
+            : `<span class="phone-profile__avatar-ring" style="background:${escapeHtml(moodTheme.gradient)}"><span class="phone-profile__avatar-fallback">${escapeHtml(initial)}</span></span>`
+        }
         <span class="phone-profile__handle" style="color:${escapeHtml(handleColor)}">@${escapeHtml(user.username)}</span>
         ${moodChip}
         ${unread > 0 ? `<span class="phone-profile__badge">${unread > 99 ? '99+' : unread}</span>` : ''}

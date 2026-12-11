@@ -1,12 +1,12 @@
 /**
- * Shared Browse Mega-Drawer & Account Hub for Errl Portal.
- * Built on native modal <dialog> + horizontal scroll-snap swipe-to-dismiss
- * with scroll-driven backdrop fade, pinned Errl Account card, inline sign-in,
- * and a deliberately low-key "Display style" footer (Rainbow / Mono / Custom Neon)
- * tucked at the very bottom so most visitors stay on the default Rainbow look.
- * Invert / contrast / motion live in Comfort & Accessibility instead.
- *
- * The header trigger is a single combined button: ☰ menu icon + (Browse label | avatar + @handle).
+ * Shared Browse Mega-Drawer & separate Account Mini-Popout for Errl Portal.
+ * - Header right-side controls:
+ *   1. `☰ Browse` button (moving rainbow border) → opens the native `<dialog>` Browse Mega-Drawer
+ *      with search, Portal/Studio/Vault/Community directory, live Forum pulse, and a low-key
+ *      collapsed "Display style" footer at the very bottom.
+ *   2. Separate Account button (`Sign in` when signed out; borderless avatar + `@handle` in the
+ *      user's chosen color when signed in) → opens an anchored mini popout (`popover="auto"`)
+ *      with inline sign-in or profile/edit/sign-out actions.
  */
 
 import {
@@ -64,6 +64,10 @@ const BROWSE_SECTIONS = [
   },
 ];
 
+const MENU_ICON_SVG =
+  '<svg class="errl-browse-trigger__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">' +
+  '<path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -81,10 +85,6 @@ function normalizePath(href) {
     return '';
   }
 }
-
-const MENU_ICON_SVG =
-  '<svg class="errl-browse-trigger__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">' +
-  '<path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
 
 function buildDisplayStyleFooterHtml(prefs, open) {
   const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
@@ -131,11 +131,12 @@ function renderDisplayStyleFooter(container) {
 }
 
 /**
- * Paint the single combined header trigger: ☰ + "Browse" (guest) or ☰ + avatar + @handle (signed in).
- * Exported so portal-live-pulse can refresh it on session changes.
+ * Paint the separate header Account button:
+ * - Signed out: clean "Sign in" pill
+ * - Signed in: borderless avatar + @handle + unread badge, framed by the user's chosen color
  */
-export function renderBrowseTrigger(user) {
-  const btn = typeof document !== 'undefined' ? document.getElementById('errl-browse-open') : null;
+export function renderAccountTrigger(user) {
+  const btn = typeof document !== 'undefined' ? document.getElementById('errl-account-trigger') : null;
   if (!btn) return;
 
   if (user && user.username) {
@@ -148,30 +149,36 @@ export function renderBrowseTrigger(user) {
     const unread = Number(user.unreadNotifications || 0);
     const badgeHtml =
       unread > 0
-        ? `<span class="errl-browse-trigger__badge" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>`
+        ? `<span class="errl-account-trigger__badge" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>`
         : '';
     const avatarHtml = avatarSrc
-      ? `<img class="errl-browse-trigger__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="18" height="18" />`
-      : `<span class="errl-browse-trigger__avatar errl-browse-trigger__avatar--fallback" aria-hidden="true">${escapeHtml(initial)}</span>`;
+      ? `<img class="errl-account-trigger__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="20" height="20" />`
+      : `<span class="errl-account-trigger__avatar errl-account-trigger__avatar--fallback" aria-hidden="true">${escapeHtml(initial)}</span>`;
 
     btn.classList.add('is-signed-in');
+    btn.style.setProperty('--account-accent', handleColor);
     btn.innerHTML =
-      MENU_ICON_SVG +
       avatarHtml +
-      `<span class="errl-browse-trigger__handle" style="color:${escapeHtml(handleColor)}">@${escapeHtml(user.username)}</span>` +
+      `<span class="errl-account-trigger__handle">@${escapeHtml(user.username)}</span>` +
       badgeHtml;
     const unreadText = unread > 0 ? `, ${unread} unread` : '';
-    btn.setAttribute('aria-label', `Browse menu and account — signed in as ${user.username}${unreadText}`);
-    btn.title = `Browse pages & your Errl account (@${user.username})`;
+    btn.setAttribute('aria-label', `Errl account — signed in as ${user.username}${unreadText}`);
+    btn.title = `Your Errl account (@${user.username})`;
   } else {
     btn.classList.remove('is-signed-in');
-    btn.innerHTML = MENU_ICON_SVG + '<span class="errl-browse-trigger__label">Browse</span>';
-    btn.setAttribute('aria-label', 'Browse all Errl pages and sign in');
-    btn.title = 'Browse pages & sign in';
+    btn.style.removeProperty('--account-accent');
+    btn.innerHTML = '<span class="errl-account-trigger__signin">Sign in</span>';
+    btn.setAttribute('aria-label', 'Sign in to your Errl account');
+    btn.title = 'Sign in to your Errl account';
   }
 }
 
-function renderAccountHub(container, sessionSnapshot) {
+// Keep backward-compatible export name for portal-live-pulse
+export function renderBrowseTrigger(user) {
+  renderAccountTrigger(user);
+}
+
+function renderAccountPopover(container, sessionSnapshot) {
   if (!container) return;
   const user = sessionSnapshot?.user || null;
   const forumOrigin = getForumOrigin();
@@ -197,17 +204,16 @@ function renderAccountHub(container, sessionSnapshot) {
     const editAvatarHref = `${forumOrigin}/account?tab=profile&subtab=avatar`;
     const alertsHref = `${forumOrigin}/feed`;
 
+    container.style.setProperty('--account-accent', usernameColor);
     container.innerHTML = `
-      <section class="errl-browse-account" aria-label="Signed-in Errl account"
+      <section class="errl-browse-account errl-browse-account--popout" aria-label="Signed-in Errl account"
         style="--account-username-color:${escapeHtml(usernameColor)};--account-role-color:${escapeHtml(roleMeta.color)};--account-mood-gradient:${escapeHtml(moodTheme.gradient)};">
         <div class="errl-browse-account__top">
-          <span class="errl-browse-account__avatar-ring">
-            ${
-              avatarSrc
-                ? `<img class="errl-browse-account__avatar" src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(user.username)} avatar" width="36" height="36" />`
-                : `<span class="errl-browse-account__avatar-fallback" aria-hidden="true">${escapeHtml(initial)}</span>`
-            }
-          </span>
+          ${
+            avatarSrc
+              ? `<img class="errl-browse-account__avatar errl-browse-account__avatar--bare" src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(user.username)} avatar" width="38" height="38" />`
+              : `<span class="errl-browse-account__avatar-fallback" aria-hidden="true">${escapeHtml(initial)}</span>`
+          }
           <div class="errl-browse-account__meta">
             <div class="errl-browse-account__name-row">
               <a class="errl-browse-account__handle" href="${escapeHtml(profileHref)}">@${escapeHtml(user.username)}</a>
@@ -240,16 +246,13 @@ function renderAccountHub(container, sessionSnapshot) {
     const loginUrl = getForumLoginUrl('login');
     const signupUrl = getForumLoginUrl('signup');
 
+    container.style.removeProperty('--account-accent');
     container.innerHTML = `
-      <section class="errl-browse-account" aria-label="Errl account sign in">
+      <section class="errl-browse-account errl-browse-account--popout" aria-label="Errl account sign in">
         <p class="errl-browse-account__kicker">
           <strong>Errl Account</strong> · One login for Portal + Forum — back up phone presets &amp; share your avatar.
         </p>
-        <div class="errl-browse-account__actions">
-          <button type="button" class="errl-account-chip errl-account-chip--primary" id="errl-browse-login-toggle" aria-expanded="false" aria-controls="errl-browse-login-form">Sign In</button>
-          <a class="errl-account-chip" href="${escapeHtml(signupUrl)}">Create Account ↗</a>
-        </div>
-        <form class="errl-browse-login-form" id="errl-browse-login-form" hidden>
+        <form class="errl-browse-login-form" id="errl-browse-login-form">
           <div class="errl-browse-login-field">
             <label for="errl-browse-login-id">Username or email</label>
             <input
@@ -282,28 +285,19 @@ function renderAccountHub(container, sessionSnapshot) {
           <p class="errl-browse-login-status" id="errl-browse-login-status" role="alert" hidden></p>
           <div class="errl-browse-account__actions">
             <button type="submit" class="errl-account-chip errl-account-chip--primary" id="errl-browse-login-submit">Sign In</button>
-            <a class="errl-account-chip" href="${escapeHtml(loginUrl)}">Full Forum Login ↗</a>
+            <a class="errl-account-chip" href="${escapeHtml(signupUrl)}">Create Account ↗</a>
+            <a class="errl-account-chip" href="${escapeHtml(loginUrl)}">Forum Login ↗</a>
           </div>
         </form>
       </section>
     `;
 
-    const toggleBtn = container.querySelector('#errl-browse-login-toggle');
     const form = container.querySelector('#errl-browse-login-form');
     const idInput = container.querySelector('#errl-browse-login-id');
     const pwInput = container.querySelector('#errl-browse-login-pw');
     const pwToggle = container.querySelector('#errl-browse-pw-show');
     const statusEl = container.querySelector('#errl-browse-login-status');
     const submitBtn = container.querySelector('#errl-browse-login-submit');
-
-    if (toggleBtn && form) {
-      toggleBtn.addEventListener('click', () => {
-        const nextOpen = form.hidden;
-        form.hidden = !nextOpen;
-        toggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
-        if (nextOpen) idInput?.focus();
-      });
-    }
 
     if (pwToggle && pwInput) {
       pwToggle.addEventListener('click', () => {
@@ -376,7 +370,6 @@ function buildDrawerMarkup(currentPath) {
           </div>
           <button type="button" class="errl-browse-drawer__close" id="errl-browse-close" aria-label="Close browse menu" autofocus>✕</button>
         </div>
-        <div class="errl-browse-account-wrap" id="errl-browse-account-wrap"></div>
         <div class="errl-browse-drawer__search-wrap">
           <input
             type="search"
@@ -404,15 +397,91 @@ export function mountBrowseDrawer() {
   const nav = document.querySelector('.errl-header .errl-nav');
   if (!nav) return;
 
+  // Clear any legacy inline section links so the header stays minimal (Browse + Account)
+  nav.querySelectorAll(':scope > a.errl-bubble-btn').forEach((a) => a.remove());
+
+  // 1. Browse button (carries the moving rainbow border)
   const openBtn = document.createElement('button');
   openBtn.type = 'button';
   openBtn.id = 'errl-browse-open';
   openBtn.className = 'errl-bubble-btn errl-browse-trigger';
+  openBtn.setAttribute('aria-label', 'Browse all Errl pages');
   openBtn.setAttribute('aria-expanded', 'false');
   openBtn.setAttribute('aria-controls', 'errl-browse-drawer');
+  openBtn.title = 'Browse all Errl pages, tools & forum rooms';
+  openBtn.innerHTML = MENU_ICON_SVG + '<span class="errl-browse-trigger__label">Browse</span>';
   nav.appendChild(openBtn);
-  renderBrowseTrigger(getCachedSessionSnapshot()?.user || null);
 
+  // 2. Separate Account trigger button (anchored to its own mini popout)
+  const accountBtn = document.createElement('button');
+  accountBtn.type = 'button';
+  accountBtn.id = 'errl-account-trigger';
+  accountBtn.className = 'errl-bubble-btn errl-account-trigger';
+  accountBtn.setAttribute('popovertarget', 'errl-account-popover');
+  accountBtn.setAttribute('aria-controls', 'errl-account-popover');
+  accountBtn.setAttribute('aria-expanded', 'false');
+  nav.appendChild(accountBtn);
+
+  // 3. Anchored Account Mini-Popout
+  const accountPopover = document.createElement('div');
+  accountPopover.id = 'errl-account-popover';
+  accountPopover.className = 'errl-account-popover';
+  accountPopover.setAttribute('popover', 'auto');
+  accountPopover.setAttribute('role', 'dialog');
+  accountPopover.setAttribute('aria-label', 'Errl Account');
+  document.body.appendChild(accountPopover);
+
+  const hasNativePopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+  function openAccountPopover() {
+    if (hasNativePopover) {
+      try {
+        if (!accountPopover.matches(':popover-open')) accountPopover.showPopover();
+      } catch (_) {}
+    } else {
+      accountPopover.classList.add('is-open');
+      accountBtn.setAttribute('aria-expanded', 'true');
+    }
+  }
+  function closeAccountPopover() {
+    if (hasNativePopover) {
+      try {
+        if (accountPopover.matches(':popover-open')) accountPopover.hidePopover();
+      } catch (_) {}
+    } else {
+      accountPopover.classList.remove('is-open');
+      accountBtn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  if (hasNativePopover) {
+    accountPopover.addEventListener('toggle', (ev) => {
+      const isOpen = ev.newState === 'open';
+      accountBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      if (isOpen) {
+        const idInput = accountPopover.querySelector('#errl-browse-login-id');
+        if (idInput) requestAnimationFrame(() => idInput.focus());
+      }
+    });
+  } else {
+    accountBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (accountPopover.classList.contains('is-open')) closeAccountPopover();
+      else openAccountPopover();
+    });
+    document.addEventListener('click', (ev) => {
+      if (accountPopover.classList.contains('is-open') && !accountPopover.contains(ev.target) && !accountBtn.contains(ev.target)) {
+        closeAccountPopover();
+      }
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && accountPopover.classList.contains('is-open')) {
+        closeAccountPopover();
+        accountBtn.focus();
+      }
+    });
+  }
+
+  // 4. Browse Mega-Drawer (<dialog>)
   const drawer = document.createElement('dialog');
   drawer.id = 'errl-browse-drawer';
   drawer.className = 'errl-browse-drawer';
@@ -425,17 +494,19 @@ export function mountBrowseDrawer() {
   const closeBtn = drawer.querySelector('#errl-browse-close');
   const filterInput = drawer.querySelector('#errl-browse-filter');
   const emptyEl = drawer.querySelector('#errl-browse-empty');
-  const accountWrap = drawer.querySelector('#errl-browse-account-wrap');
   const styleWrap = drawer.querySelector('#errl-browse-style-wrap');
   if (!scroller || !sheet || !closeBtn) return;
 
-  // Render Account Hub initially & re-render on live session changes
-  renderAccountHub(accountWrap, getCachedSessionSnapshot());
+  // Render Account trigger + mini popout + Display style footer initially & on live changes
+  const initialSnap = getCachedSessionSnapshot();
+  renderAccountTrigger(initialSnap?.user || null);
+  renderAccountPopover(accountPopover, initialSnap);
   renderDisplayStyleFooter(styleWrap);
+
   window.addEventListener('errl:session-changed', (ev) => {
     const snap = ev.detail || getCachedSessionSnapshot();
-    renderAccountHub(accountWrap, snap);
-    renderBrowseTrigger(snap?.user || null);
+    renderAccountTrigger(snap?.user || null);
+    renderAccountPopover(accountPopover, snap);
   });
   window.addEventListener('errl:ui-prefs-changed', () => {
     renderDisplayStyleFooter(styleWrap);
@@ -462,6 +533,7 @@ export function mountBrowseDrawer() {
 
   async function openDrawer() {
     if (drawer.open) return;
+    closeAccountPopover();
     isClosing = false;
     drawer.showModal();
 
@@ -517,6 +589,7 @@ export function mountBrowseDrawer() {
 
   try {
     window.errlOpenBrowseDrawer = openDrawer;
+    window.errlOpenAccountPopover = openAccountPopover;
   } catch (_) {}
 
   drawer.addEventListener('click', (event) => {

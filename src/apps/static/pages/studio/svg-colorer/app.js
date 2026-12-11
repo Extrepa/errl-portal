@@ -869,10 +869,11 @@ exportStack.addEventListener('click', async (e)=>{
     const syncApi = window.ErrlDesignSync;
     const snap = sessionApi?.getCachedSessionSnapshot?.();
     if (!sessionApi || !snap?.user) {
-      if (typeof window.errlOpenBrowseDrawer === 'function') {
-        itemBtn.textContent = 'Sign in via Browse first';
+      const openSignIn = window.errlOpenAccountPopover || window.errlOpenBrowseDrawer;
+      if (typeof openSignIn === 'function') {
+        itemBtn.textContent = 'Sign in first';
         setTimeout(() => { itemBtn.textContent = prev; }, 2200);
-        window.errlOpenBrowseDrawer();
+        openSignIn();
       } else {
         window.location.href = sessionApi?.getForumLoginUrl?.('login') || 'https://forum.errl.wtf/';
       }
@@ -917,10 +918,11 @@ exportStack.addEventListener('click', async (e)=>{
     const syncApi = window.ErrlDesignSync;
     const snap = sessionApi?.getCachedSessionSnapshot?.();
     if (!sessionApi || !snap?.user) {
-      if (typeof window.errlOpenBrowseDrawer === 'function') {
-        itemBtn.textContent = 'Sign in via Browse first';
+      const openSignIn = window.errlOpenAccountPopover || window.errlOpenBrowseDrawer;
+      if (typeof openSignIn === 'function') {
+        itemBtn.textContent = 'Sign in first';
         setTimeout(() => { itemBtn.textContent = prev; }, 2200);
-        window.errlOpenBrowseDrawer();
+        openSignIn();
       } else {
         window.location.href = sessionApi?.getForumLoginUrl?.('login') || 'https://forum.errl.wtf/';
       }

@@ -4,6 +4,8 @@ import { bindHeaderScroll } from './portal-header-scroll.mjs';
 import { mountBrowseDrawer } from './portal-browse-drawer.mjs';
 import { mountForumPulse } from './portal-live-pulse.mjs';
 
+const ERRL_FACE_SVG_URL = new URL('../assets/portal/L4_Central/errl-face-2.svg', import.meta.url).href;
+
 /**
  * Syncs Design nav visibility with localStorage (errl_portal_show_design_nav),
  * tags the active section for Forum-derived chromatic washes,
@@ -56,13 +58,7 @@ function enhanceHomeButton() {
       const badge = document.createElement('span');
       badge.className = 'errl-home-face';
       badge.setAttribute('aria-hidden', 'true');
-      badge.innerHTML =
-        '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">' +
-        '<circle class="errl-home-face__path" cx="32" cy="32" r="24" stroke-width="3.2" />' +
-        '<ellipse class="errl-home-face__path" cx="23" cy="27" rx="4.2" ry="6.2" stroke-width="2.4" />' +
-        '<ellipse class="errl-home-face__path" cx="41" cy="27" rx="4.2" ry="6.2" stroke-width="2.4" />' +
-        '<path class="errl-home-face__path" d="M22 41 Q32 48 42 41 Q32 44 22 41 Z" stroke-width="2.2" />' +
-        '</svg>';
+      badge.innerHTML = `<img class="errl-home-face__img" src="${ERRL_FACE_SVG_URL}" alt="" width="22" height="22" decoding="async" />`;
       const chevron = btn.querySelector('.chevron');
       if (chevron && chevron.nextSibling) {
         btn.insertBefore(badge, chevron.nextSibling);

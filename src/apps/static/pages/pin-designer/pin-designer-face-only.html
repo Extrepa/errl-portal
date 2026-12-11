@@ -1569,8 +1569,8 @@ window.addEventListener('DOMContentLoaded',()=>{
     const syncApi = getHostSync();
     const snap = sessionApi?.getCachedSessionSnapshot?.() || (sessionApi?.getSession ? await sessionApi.getSession() : null);
     if(!sessionApi || !snap?.user){
-      setFaceSyncMsg('Sign in via the Portal Browse menu first.');
-      try { window.parent?.errlOpenBrowseDrawer?.(); } catch(_) {}
+      setFaceSyncMsg('Sign in via the header Sign in menu first.');
+      try { (window.parent?.errlOpenAccountPopover || window.parent?.errlOpenBrowseDrawer)?.(); } catch(_) {}
       return;
     }
     setFaceSyncMsg('Pulling Forum avatar…');
@@ -1600,8 +1600,8 @@ window.addEventListener('DOMContentLoaded',()=>{
     const syncApi = getHostSync();
     const snap = sessionApi?.getCachedSessionSnapshot?.() || (sessionApi?.getSession ? await sessionApi.getSession() : null);
     if(!sessionApi || !snap?.user){
-      setFaceSyncMsg('Sign in via the Portal Browse menu first.');
-      try { window.parent?.errlOpenBrowseDrawer?.(); } catch(_) {}
+      setFaceSyncMsg('Sign in via the header Sign in menu first.');
+      try { (window.parent?.errlOpenAccountPopover || window.parent?.errlOpenBrowseDrawer)?.(); } catch(_) {}
       return;
     }
     setFaceSyncMsg('Uploading Forum avatar…');

@@ -433,22 +433,25 @@ test.describe('Errl Phone controls end-to-end', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/about/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toHaveAttribute('data-errl-section', 'about');
-    await expect(page.locator('.errl-home-btn .errl-home-face')).toBeVisible();
+    await expect(page.locator('.errl-home-btn .errl-home-face__img')).toBeVisible();
+    // Individual section links are removed from the header; Browse + Account are separate triggers
+    await expect(page.locator('.errl-header .errl-nav > a.errl-bubble-btn')).toHaveCount(0);
+    await expect(page.locator('#errl-browse-open')).toContainText('Browse');
+    await expect(page.locator('#errl-account-trigger')).toContainText('Sign in');
 
+    // Signed-out Account mini popout opens inline Sign-In form with autofill attributes
+    await page.locator('#errl-account-trigger').click();
+    const accountPop = page.locator('#errl-account-popover');
+    await expect(accountPop).toBeVisible();
+    await expect(accountPop.locator('#errl-browse-login-form')).toBeVisible();
+    await expect(accountPop.locator('#errl-browse-login-id')).toHaveAttribute('autocomplete', 'username');
+    await expect(accountPop.locator('#errl-browse-login-pw')).toHaveAttribute('autocomplete', 'current-password');
+
+    // Browse drawer opens cleanly with Display style tucked in a collapsed footer at the bottom
     await page.locator('#errl-browse-open').click();
     const drawer = page.locator('#errl-browse-drawer');
     await expect(drawer).toBeVisible();
 
-    // Signed-out quick sign-in form toggle & autofill attributes
-    const loginToggle = page.locator('#errl-browse-login-toggle');
-    await expect(loginToggle).toBeVisible();
-    await loginToggle.click();
-    const loginForm = page.locator('#errl-browse-login-form');
-    await expect(loginForm).toBeVisible();
-    await expect(page.locator('#errl-browse-login-id')).toHaveAttribute('autocomplete', 'username');
-    await expect(page.locator('#errl-browse-login-pw')).toHaveAttribute('autocomplete', 'current-password');
-
-    // Display style lives in a collapsed footer at the bottom of the drawer (not in the account card)
     const styleDetails = page.locator('details.errl-browse-style');
     await expect(styleDetails).toBeAttached();
     await expect(styleDetails).not.toHaveAttribute('open', '');
@@ -504,16 +507,23 @@ test.describe('Errl Phone controls end-to-end', () => {
     );
 
     await page.goto('/about/?pulse=1', { waitUntil: 'domcontentloaded' });
-    const trigger = page.locator('#errl-browse-open');
-    await expect(trigger).toContainText('@DripGoblin', { timeout: 8000 });
-    await expect(trigger.locator('.errl-browse-trigger__badge')).toHaveText('3');
+    const accountTrigger = page.locator('#errl-account-trigger');
+    await expect(accountTrigger).toContainText('@DripGoblin', { timeout: 8000 });
+    await expect(accountTrigger.locator('.errl-account-trigger__badge')).toHaveText('3');
     await expect(page.locator('#errl-forum-user-pill')).toHaveCount(0);
 
-    await trigger.click();
+    // Account mini popout shows signed-in profile, role, mood, and edit actions
+    await accountTrigger.click();
+    await expect(accountPop).toBeVisible();
+    await expect(accountPop).toContainText('@DripGoblin');
+    await expect(accountPop).toContainText('Drip Nomad');
+    await expect(accountPop).toContainText('Drippy');
+    await expect(accountPop).toContainText('Edit Errl');
+    await expect(accountPop).toContainText('Edit Forum Avatar');
+
+    // Browse drawer stays focused on directory + live Forum pulse
+    await page.locator('#errl-browse-open').click();
     await expect(drawer).toBeVisible();
-    await expect(drawer).toContainText('@DripGoblin');
-    await expect(drawer).toContainText('Drip Nomad');
-    await expect(drawer).toContainText('Drippy');
     await expect(drawer).toContainText('Neon Drip Study');
     await expect(drawer).toContainText('Errl Listening Night');
 
