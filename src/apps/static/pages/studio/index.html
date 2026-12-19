@@ -100,13 +100,23 @@
     <script type="module">
       import { studioPageContent } from "../../content/studio-projects-content.mjs";
       import { mountStudioPage } from "../../../../shared/scripts/static-content-renderers.mjs";
+      import { getCachedSessionSnapshot, getSession } from "../../../../shared/scripts/errl-session.mjs";
 
       if (window.ErrlBG && typeof ErrlBG.mount === "function") {
         ErrlBG.mount({ headerVariant: 1, basePath: "/", hud: false });
       }
 
       const root = document.getElementById("studio-root");
-      mountStudioPage(root, studioPageContent);
+      const renderStudio = (user) => {
+        mountStudioPage(root, studioPageContent, { userRole: user?.role || null });
+      };
+
+      const cached = getCachedSessionSnapshot();
+      renderStudio(cached?.user || null);
+      getSession().then((snap) => renderStudio(snap?.user || null)).catch(() => {});
+      window.addEventListener("errl:session-changed", (ev) => {
+        renderStudio(ev?.detail?.user || null);
+      });
 
       const TOAST_ID = "errl-coming-soon-toast";
       let hideTimer = null;

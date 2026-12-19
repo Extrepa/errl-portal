@@ -1129,19 +1129,20 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
   bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
 }
 .errl-panel .panel-minimized-label,
+.errl-panel .panel-minimized-ring,
 .errl-panel .panel-minimized-face {
   display: none;
 }
-/* Minimize to Forum-matched arrowless neon Errl orb — docked bottom-right */
+/* Minimize to Forum-matched neon Errl orb with orbiting counter-rotating CUSTOMIZE ring — docked bottom-right */
 .errl-panel.minimized {
   left: auto !important;
   right: calc(14px + env(safe-area-inset-right, 0px)) !important;
   top: auto !important;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
   z-index: 16;
-  width: 52px !important;
-  height: 52px !important;
-  margin-bottom: calc(18px * var(--panel-scale, 1)) !important; /* room for label below orb */
+  width: 64px !important;
+  height: 64px !important;
+  margin-bottom: 0 !important;
   padding: 0 !important;
   border-radius: 50% !important;
   overflow: visible !important;
@@ -1149,9 +1150,9 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
-  min-width: 52px !important;
-  max-width: 52px !important;
-  max-height: 52px !important;
+  min-width: 64px !important;
+  max-width: 64px !important;
+  max-height: 64px !important;
   background: rgba(4, 12, 20, 0.94) !important;
   border: none !important;
   box-shadow:
@@ -1197,15 +1198,41 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
   content: none !important;
   display: none !important;
 }
+.errl-panel.minimized .panel-minimized-ring {
+  display: block;
+  position: absolute;
+  inset: 2px;
+  z-index: 2;
+  pointer-events: none;
+}
+.errl-panel.minimized .panel-minimized-ring-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.errl-panel.minimized .panel-minimized-ring-text {
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-size: 9.4px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  fill: rgba(232, 249, 255, 0.96);
+  filter: drop-shadow(0 0 3px rgba(52, 225, 255, 0.72));
+  transition: fill 0.16s ease;
+}
+.errl-panel.minimized:hover .panel-minimized-ring-text {
+  fill: #ffffff;
+}
 .errl-panel.minimized .panel-minimized-face {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   color: hsl(193, 95%, 72%);
   position: relative;
-  z-index: 2;
+  z-index: 3;
   transition: color 0.16s ease, transform 0.16s ease;
   pointer-events: none;
 }
@@ -1222,7 +1249,11 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
   body:not(.reduced-motion) .errl-panel.minimized .panel-minimized-face {
     animation: portalOrbGentleSpin 16s linear infinite;
   }
-  body:not(.reduced-motion) .errl-panel.minimized:hover .panel-minimized-face {
+  body:not(.reduced-motion) .errl-panel.minimized .panel-minimized-ring {
+    animation: portalOrbCounterSpin 22s linear infinite;
+  }
+  body:not(.reduced-motion) .errl-panel.minimized:hover .panel-minimized-face,
+  body:not(.reduced-motion) .errl-panel.minimized:hover .panel-minimized-ring {
     animation-play-state: paused;
   }
 }
@@ -1230,27 +1261,12 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+@keyframes portalOrbCounterSpin {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
 .errl-panel.minimized .panel-minimized-label {
-  display: block;
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  margin-top: calc(4px * var(--panel-scale, 1));
-  transform: translateX(-50%);
-  z-index: 2;
-  width: max-content;
-  max-width: min(92px, 28vw);
-  font-size: calc(8px * var(--panel-scale, 1));
-  line-height: 1.1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: rgba(var(--errl-text-rgb), 0.98);
-  text-shadow:
-    0 0 6px rgba(var(--errl-neon-cyan-rgb), 0.9),
-    0 0 1px rgba(0, 0, 0, 0.9);
-  pointer-events: none;
-  text-align: center;
+  display: none !important;
 }
 .errl-panel.minimized .panel-header,
 .errl-panel.minimized .panel-tabs,

@@ -12,9 +12,12 @@
 *{box-sizing:border-box} html,body{height:100%;margin:0}
 body{font-family:Inter,system-ui,sans-serif; background:#0a0f18; color:var(--ink);}
 
-.box{ position:relative; display:flex; flex-direction:column; border-radius:16px; background:#ffffff06; border:1px solid #ffffff14; box-shadow:0 12px 30px rgba(0,0,0,.38); overflow:hidden; width: calc(100% - 2 * var(--outer-pad)); max-width: 1400px; margin: 16px auto var(--outer-pad); min-height: 80vh; }
+.box{ position:relative; display:flex; flex-direction:column; border-radius:16px; background:#ffffff06; border:1px solid #ffffff14; box-shadow:0 12px 30px rgba(0,0,0,.38); overflow:hidden; width: calc(100% - 2 * var(--outer-pad)); max-width: 1400px; margin: 16px auto var(--outer-pad); min-height: 80vh; transition: border-radius 0.16s ease; }
+.box.is-fullscreen{ position:fixed; inset:0; width:100vw; max-width:none; height:100dvh; min-height:100dvh; margin:0; border-radius:0; z-index:9990; background:#0a0f18; border:0; }
 .box header{ position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 20px; font-weight:700; color:#cfe9ff; border-bottom:1px solid #ffffff14; background:linear-gradient(180deg, rgba(12,18,32,.7), rgba(10,15,24,.6)); flex-wrap:wrap; }
 .box header .box-meta{ display:inline-flex; align-items:center; gap:10px; font-size:0.78rem; font-weight:500; color:#9bb2d4; }
+.box-fs-btn{ appearance:none; border:1px solid rgba(126,200,255,.32); background:rgba(14,24,42,.82); color:#e6f4ff; border-radius:999px; padding:5px 12px; font-size:0.75rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:background .15s ease, border-color .15s ease; }
+.box-fs-btn:hover{ background:rgba(24,40,68,.95); border-color:rgba(52,225,255,.72); }
 .box .frame{ position:relative; flex:1; display:grid; place-items:center; background:
   radial-gradient(80% 60% at 50% 35%, rgba(123,92,255,.18), rgba(123,92,255,0) 60%),
   radial-gradient(120% 100% at 50% 120%, rgba(0,229,255,.10), rgba(0,229,255,0) 60%),
@@ -47,20 +50,65 @@ body{font-family:Inter,system-ui,sans-serif; background:#0a0f18; color:var(--ink
       <nav class="errl-nav" aria-label="Portal navigation"></nav>
     </div>
   </header>
-  <article class="box">
+  <article class="box" id="errlDesignerBox">
     <header>
       <span>Errl Designer</span>
+      <button type="button" class="box-fs-btn" id="errlDesignerFsBtn" aria-pressed="false" title="Toggle Fullscreen Designer">⛶ Fullscreen</button>
     </header>
     <div class="frame">
-      <iframe id="errlDesignerFrame" src="./errl-designer.html" loading="lazy" title="Errl Designer"></iframe>
+      <iframe id="errlDesignerFrame" src="./errl-designer.html" loading="lazy" title="Errl Designer" allowfullscreen></iframe>
     </div>
   </article>
 <script type="module">
   // Forward ?mode=face (or other query params) into the embedded designer iframe
   const frame = document.getElementById('errlDesignerFrame');
+  const box = document.getElementById('errlDesignerBox');
+  const fsBtn = document.getElementById('errlDesignerFsBtn');
   if (frame && window.location.search) {
     frame.src = `./errl-designer.html${window.location.search}`;
   }
+
+  function updateFsUi(active) {
+    if (!box || !fsBtn) return;
+    box.classList.toggle('is-fullscreen', active);
+    fsBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    fsBtn.textContent = active ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+  }
+
+  async function toggleFullscreen() {
+    const isNativeFs = Boolean(document.fullscreenElement);
+    const isCssFs = box?.classList.contains('is-fullscreen');
+    if (isNativeFs) {
+      try { await document.exitFullscreen(); } catch {}
+      updateFsUi(false);
+      return;
+    }
+    if (isCssFs) {
+      updateFsUi(false);
+      return;
+    }
+    updateFsUi(true);
+    try {
+      if (box?.requestFullscreen) await box.requestFullscreen();
+    } catch {
+      // CSS fullscreen fallback remains active
+    }
+  }
+
+  fsBtn?.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) updateFsUi(false);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && box?.classList.contains('is-fullscreen') && !document.fullscreenElement) {
+      updateFsUi(false);
+    }
+  });
+  window.addEventListener('message', (ev) => {
+    if (ev?.data?.type === 'errl-designer:toggle-fullscreen') {
+      toggleFullscreen();
+    }
+  });
 
   // Hide header when embedded in iframe (e.g., in React Studio shell)
   if (window.self !== window.top) {

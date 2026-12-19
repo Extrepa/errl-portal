@@ -461,11 +461,20 @@ export function mountSubpageBackdrop() {
     window.requestAnimationFrame(tick);
   }
 
-  window.addEventListener('storage', (e) => {
-    if (e.key === SETTINGS_STORAGE_KEY) {
-      fx = readCurrentFx();
+  const refreshFromStorage = () => {
+    const next = readCurrentFx();
+    if (JSON.stringify(next) !== JSON.stringify(fx)) {
+      fx = next;
       applyLayerState();
       if (ctx) resetBubbles();
     }
+  };
+
+  window.addEventListener('storage', (e) => {
+    if (!e.key || e.key === SETTINGS_STORAGE_KEY) refreshFromStorage();
+  });
+  window.addEventListener('focus', refreshFromStorage, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshFromStorage();
   });
 }

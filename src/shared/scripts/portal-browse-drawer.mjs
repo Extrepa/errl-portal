@@ -41,11 +41,11 @@ const BROWSE_SECTIONS = [
     ],
   },
   {
-    title: 'Vault & Shader Labs',
+    title: 'Themes & Labs',
     themeClass: 'errl-browse-group--vault',
     items: [
-      { label: 'Element Vault', desc: 'Protected Errl loaders, UI & Forum elements (Admin/Nomad)', href: '/assets/', tag: 'components ui vault admin nomad' },
-      { label: 'Hue Filter Sandbox', desc: 'Interactive color & hue filter tests', href: '/fx/hue-examples.html', tag: 'fx color filter' },
+      { label: 'Theme Studio', desc: 'Live preview for Forum color modes, neon borders & Portal FX', href: '/fx/hue-examples.html', tag: 'theme fx color rainbow mono neon filter' },
+      { label: 'Element Vault', desc: 'Protected Errl loaders, UI & Forum elements', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
     ],
   },
   {
@@ -336,8 +336,11 @@ function buildDrawerMarkup(currentPath) {
         const isCurrent = !item.external && normalizePath(item.href) === currentPath;
         const searchText = `${item.label} ${item.desc} ${item.tag || ''} ${section.title}`.toLowerCase();
         const badge = item.external ? '<span class="errl-browse-link__ext" aria-hidden="true">↗</span>' : '';
+        const rolesAttr = Array.isArray(item.roles) && item.roles.length
+          ? ` data-roles="${item.roles.join(',')}" hidden`
+          : '';
         return `
-          <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}">
+          <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}"${rolesAttr}>
             <a class="errl-browse-link${isCurrent ? ' is-current' : ''}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>
               <span class="errl-browse-link__row">
                 <span class="errl-browse-link__title">${item.label}</span>
@@ -612,6 +615,10 @@ export function mountBrowseDrawer() {
       drawer.querySelectorAll('[data-browse-group="1"]').forEach((group) => {
         let groupVisible = 0;
         group.querySelectorAll('.errl-browse-item').forEach((li) => {
+          if (li.dataset.roleBlocked === '1') {
+            li.hidden = true;
+            return;
+          }
           const hay = li.getAttribute('data-search') || '';
           const match = !q || hay.includes(q);
           li.hidden = !match;
@@ -625,4 +632,22 @@ export function mountBrowseDrawer() {
       if (emptyEl) emptyEl.hidden = visibleTotal > 0;
     });
   }
+
+  const syncRoleGatedDrawerItems = (user) => {
+    const role = String(user?.role || '').toLowerCase();
+    drawer.querySelectorAll('.errl-browse-item[data-roles]').forEach((li) => {
+      const allowed = String(li.getAttribute('data-roles') || '').split(',').map((r) => r.trim().toLowerCase()).filter(Boolean);
+      const ok = Boolean(role && allowed.includes(role));
+      li.dataset.roleBlocked = ok ? '0' : '1';
+      li.hidden = !ok;
+    });
+    drawer.querySelectorAll('[data-browse-group="1"]').forEach((group) => {
+      const anyVisible = Array.from(group.querySelectorAll('.errl-browse-item')).some((li) => !li.hidden);
+      group.hidden = !anyVisible;
+    });
+  };
+  syncRoleGatedDrawerItems(getCachedSessionSnapshot()?.user || null);
+  window.addEventListener('errl:session-changed', (ev) => {
+    syncRoleGatedDrawerItems(ev?.detail?.user || null);
+  });
 }

@@ -1,330 +1,728 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Errl Hue Controls - Examples</title>
-<style>
-body { 
-  font-family: system-ui; 
-  background: #0a0f18; 
-  color: #e5eaf1; 
-  padding: 20px;
-  line-height: 1.6;
-}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Errl Theme Studio — Live Forum &amp; Portal Theme Preview</title>
+  <link rel="stylesheet" href="../../../shared/styles/errlDesignSystem.css" />
+  <link rel="stylesheet" href="../../../shared/styles/errlPortalHeader.css" />
+  <style>
+    :root {
+      --ts-bg: #04060f;
+      --ts-card: rgba(10, 16, 30, 0.9);
+      --ts-border: rgba(126, 200, 255, 0.24);
+      --ts-ink: #eaf4ff;
+      --ts-muted: #9ab0d2;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--ts-bg);
+      color: var(--ts-ink);
+      font-family: 'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .ts-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .ts-hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .ts-hero h1 {
+      margin: 0;
+      font-size: clamp(1.75rem, 3.2vw, 2.4rem);
+      letter-spacing: -0.02em;
+    }
+    .ts-hero p {
+      margin: 6px 0 0;
+      color: var(--ts-muted);
+      max-width: 640px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .ts-actions-top {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ts-btn {
+      appearance: none;
+      border-radius: 999px;
+      border: 1px solid rgba(126, 200, 255, 0.34);
+      background: rgba(14, 24, 42, 0.88);
+      color: #eaf4ff;
+      padding: 9px 16px;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .ts-btn:hover {
+      background: rgba(24, 40, 68, 0.94);
+      border-color: rgba(52, 225, 255, 0.72);
+    }
+    .ts-btn--primary {
+      background: linear-gradient(135deg, rgba(52, 225, 255, 0.24), rgba(255, 52, 245, 0.24));
+      border-color: rgba(52, 225, 255, 0.65);
+      color: #ffffff;
+    }
+    .ts-btn--primary:hover {
+      background: linear-gradient(135deg, rgba(52, 225, 255, 0.38), rgba(255, 52, 245, 0.36));
+    }
+    .ts-status {
+      font-size: 0.82rem;
+      color: #7eeeff;
+      min-height: 1.2em;
+    }
+    .ts-grid {
+      display: grid;
+      grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .ts-panel {
+      background: var(--ts-card);
+      border: 1px solid var(--ts-border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      backdrop-filter: blur(12px);
+    }
+    .ts-section-title {
+      margin: 0 0 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #8cc9ff;
+    }
+    .ts-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .ts-chip {
+      appearance: none;
+      border-radius: 999px;
+      border: 1px solid rgba(126, 200, 255, 0.26);
+      background: rgba(8, 16, 30, 0.85);
+      color: #d6e9ff;
+      padding: 6px 11px;
+      font: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ts-chip:hover {
+      border-color: rgba(52, 225, 255, 0.6);
+      color: #fff;
+    }
+    .ts-chip.is-active {
+      border-color: #34e1ff;
+      background: rgba(52, 225, 255, 0.2);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(52, 225, 255, 0.24);
+    }
+    .ts-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 6px 0;
+      font-size: 0.84rem;
+    }
+    .ts-row label {
+      color: #cfe2ff;
+      font-weight: 500;
+    }
+    .ts-slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin: 8px 0;
+    }
+    .ts-slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #bfd6f6;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #34e1ff;
+    }
+    input[type="color"] {
+      width: 38px;
+      height: 28px;
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: transparent;
+      cursor: pointer;
+    }
 
-.demo-section {
-  margin: 30px 0;
-  padding: 20px;
-  border: 1px solid #2a3550;
-  border-radius: 10px;
-  background: rgba(10, 14, 22, 0.8);
-}
-
-.controls {
-  display: flex;
-  gap: 15px;
-  flex-wrap: wrap;
-  margin: 15px 0;
-}
-
-.control-group {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 150px;
-}
-
-label {
-  font-weight: 600;
-  opacity: 0.9;
-}
-
-input[type="range"] {
-  width: 150px;
-}
-
-button {
-  background: #1a2340;
-  color: #eaf6ff;
-  border: 1px solid #2a3a6a;
-  border-radius: 8px;
-  padding: 8px 12px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-button:hover {
-  background: #213056;
-}
-
-button.active {
-  background: linear-gradient(135deg, rgba(123,92,255,.22), rgba(0,229,255,.22));
-  border-color: rgba(0,229,255,.45);
-}
-
-.preview-box {
-  width: 200px;
-  height: 100px;
-  border-radius: 10px;
-  margin: 10px 0;
-  background: linear-gradient(45deg, #7b5cff, #00e5ff);
-  transition: filter 0.3s ease;
-}
-
-code {
-  background: rgba(0,0,0,0.5);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: 'Courier New', monospace;
-}
-
-.theme-buttons {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.theme-buttons button {
-  padding: 6px 10px;
-  font-size: 12px;
-}
-
-/* Mobile responsive improvements */
-@media (max-width: 768px) {
-  body {
-    padding: 12px;
-  }
-  
-  h1 {
-    font-size: 2rem;
-  }
-  
-  .demo-section {
-    margin: 20px 0;
-    padding: 15px;
-  }
-  
-  .controls {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-  
-  .control-group {
-    min-width: auto;
-  }
-  
-  input[type="range"] {
-    width: 100%;
-  }
-  
-  .theme-buttons {
-    justify-content: center;
-  }
-  
-  .theme-buttons button {
-    flex: 1;
-    min-width: 0;
-    padding: 8px 6px;
-  }
-  
-  .preview-box {
-    width: 100%;
-    max-width: 300px;
-    margin: 15px auto;
-  }
-}
-
-@media (max-width: 480px) {
-  body {
-    padding: 8px;
-  }
-  
-  h1 {
-    font-size: 1.5rem;
-  }
-  
-  .demo-section {
-    margin: 15px 0;
-    padding: 12px;
-  }
-  
-  .theme-buttons {
-    flex-direction: column;
-    gap: 6px;
-  }
-  
-  .theme-buttons button {
-    width: 100%;
-  }
-}
-</style>
-<link rel="stylesheet" href="/apps/landing/fx/hue-effects.css">
+    /* Live Preview Stage */
+    .ts-stage-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ts-stage {
+      --preview-accent: #34e1ff;
+      --preview-border: linear-gradient(120deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff);
+      position: relative;
+      border-radius: 20px;
+      border: 1px solid rgba(126, 200, 255, 0.28);
+      overflow: hidden;
+      padding: 18px;
+      min-height: 540px;
+      background:
+        radial-gradient(64% 58% at 50% 42%, rgba(92, 68, 172, 0.22), transparent 64%),
+        radial-gradient(50% 48% at 18% 22%, rgba(36, 86, 132, 0.18), transparent 60%),
+        linear-gradient(180deg, #04060f 0%, #050816 50%, #03050c 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: filter 0.22s ease;
+    }
+    .ts-stage[data-preview-invert="true"] {
+      filter: invert(1) hue-rotate(180deg);
+    }
+    .ts-stage[data-preview-mode="1"] {
+      --preview-accent: #e5eef7;
+      --preview-border: linear-gradient(120deg, rgba(255,255,255,0.55), rgba(255,255,255,0.22), rgba(255,255,255,0.55));
+    }
+    .ts-stage[data-preview-mode="2"] {
+      --preview-border: linear-gradient(120deg, var(--preview-accent), color-mix(in srgb, var(--preview-accent) 45%, #ffffff), var(--preview-accent));
+    }
+    .ts-stage__bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .ts-stage__content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .ts-mock-card {
+      position: relative;
+      border-radius: 14px;
+      background: rgba(6, 12, 22, 0.88);
+      padding: 14px 16px;
+      border: 1px solid rgba(126, 200, 255, 0.22);
+    }
+    .ts-mock-card::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 1.5px;
+      background: var(--preview-border);
+      background-size: 260% 260%;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: 0.78;
+      pointer-events: none;
+    }
+    .ts-mock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .ts-mock-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ts-mock-brand strong {
+      font-size: 1.05rem;
+      color: var(--preview-accent);
+    }
+    .ts-mock-nav {
+      display: flex;
+      gap: 10px;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #c2daf6;
+    }
+    .ts-mock-nav span.is-active {
+      color: var(--preview-accent);
+      font-weight: 700;
+    }
+    .ts-mock-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--preview-accent);
+      background: color-mix(in srgb, var(--preview-accent) 16%, transparent);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .ts-mock-rooms {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .ts-mock-room-title {
+      margin: 0 0 4px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #f0f7ff;
+    }
+    .ts-mock-room-meta {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--ts-muted);
+    }
+    .ts-mock-tag {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      border: 1px solid color-mix(in srgb, var(--preview-accent) 55%, transparent);
+      color: var(--preview-accent);
+      background: color-mix(in srgb, var(--preview-accent) 12%, transparent);
+    }
+    .ts-preview-bubbles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .ts-bubble-dot {
+      position: absolute;
+      border-radius: 50%;
+      border: 1.2px solid rgba(160, 230, 255, 0.55);
+      background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.45), rgba(52,225,255,0.14) 55%, rgba(255,52,245,0.22));
+      box-shadow: inset 0 0 8px rgba(255,255,255,0.2);
+    }
+    @media (max-width: 900px) {
+      .ts-grid { grid-template-columns: 1fr; }
+      .ts-mock-rooms { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
-
-<h1>Errl Hue Control System</h1>
-<p>Interactive demonstration of the hue rotation system for WebGL and CSS effects.</p>
-
-<div class="demo-section">
-  <h2>Basic Hue Controls</h2>
-  <p>Adjust the hue, saturation, and intensity of effects:</p>
-  
-  <div class="controls">
-    <div class="control-group">
-      <label>Hue: <span id="hue-display">0°</span></label>
-      <input type="range" id="hue-control" min="0" max="360" value="0">
+  <header class="errl-header">
+    <div class="errl-header-content">
+      <a class="errl-home-btn" href="/"><span class="chevron">◀</span><span>Portal</span></a>
+      <nav class="errl-nav" aria-label="Portal navigation"></nav>
     </div>
-    <div class="control-group">
-      <label>Saturation: <span id="saturation-display">100%</span></label>
-      <input type="range" id="saturation-control" min="0" max="2" step="0.01" value="1.0">
+  </header>
+
+  <main class="ts-shell">
+    <div class="ts-hero">
+      <div>
+        <h1>Errl Theme Studio</h1>
+        <p>Preview real Forum &amp; Portal themes live before saving them to your account — switch between Rainbow, Mono, Custom Neon accents, Invert, and background bubble FX.</p>
+      </div>
+      <div class="ts-actions-top">
+        <button type="button" class="ts-btn" id="tsResetBtn">Reset Defaults</button>
+        <button type="button" class="ts-btn ts-btn--primary" id="tsApplyBtn">Apply to Account &amp; Portal</button>
+      </div>
     </div>
-    <div class="control-group">
-      <label>Intensity: <span id="intensity-display">100%</span></label>
-      <input type="range" id="intensity-control" min="0" max="1" step="0.01" value="1.0">
+    <div id="tsStatus" class="ts-status" role="status" aria-live="polite"></div>
+
+    <div class="ts-grid">
+      <section class="ts-panel" aria-label="Theme Controls">
+        <div>
+          <h2 class="ts-section-title">Quick Theme Presets</h2>
+          <div class="ts-presets" id="tsPresets">
+            <button type="button" class="ts-chip is-active" data-preset="rainbow">Errl Rainbow</button>
+            <button type="button" class="ts-chip" data-preset="mono">Calm Mono</button>
+            <button type="button" class="ts-chip" data-preset="cyber-cyan">Cyber Cyan</button>
+            <button type="button" class="ts-chip" data-preset="ultraviolet">Ultraviolet Drip</button>
+            <button type="button" class="ts-chip" data-preset="acid-lime">Acid Lime</button>
+            <button type="button" class="ts-chip" data-preset="sunset-ember">Sunset Ember</button>
+            <button type="button" class="ts-chip" data-preset="inverted">Inverted Light</button>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="ts-section-title">Forum &amp; Portal Color Style</h2>
+          <div class="ts-presets" id="tsColorModes" role="group" aria-label="Color mode">
+            <button type="button" class="ts-chip is-active" data-mode="0">Rainbow (Default)</button>
+            <button type="button" class="ts-chip" data-mode="1">Mono</button>
+            <button type="button" class="ts-chip" data-mode="2">Custom Neon</button>
+          </div>
+          <div class="ts-row" id="tsBorderColorRow" style="margin-top:10px">
+            <label for="tsBorderColor">Custom Neon Accent</label>
+            <input type="color" id="tsBorderColor" value="#34e1ff" />
+          </div>
+          <div class="ts-row">
+            <label for="tsInvertToggle">Invert Colors</label>
+            <input type="checkbox" id="tsInvertToggle" />
+          </div>
+        </div>
+
+        <div>
+          <h2 class="ts-section-title">Backdrop &amp; Rising Bubbles FX</h2>
+          <div class="ts-row">
+            <label for="tsHueEnabled">Enable Backdrop Hue Filter</label>
+            <input type="checkbox" id="tsHueEnabled" />
+          </div>
+          <div class="ts-slider-wrap">
+            <div class="ts-slider-head"><span>Hue Shift</span><span id="tsHueVal">0°</span></div>
+            <input type="range" id="tsHueDeg" min="0" max="360" value="0" />
+          </div>
+          <div class="ts-slider-wrap">
+            <div class="ts-slider-head"><span>Saturation</span><span id="tsSatVal">100%</span></div>
+            <input type="range" id="tsSatPct" min="0" max="200" value="100" />
+          </div>
+          <div class="ts-row">
+            <label for="tsStarsToggle">Starfield</label>
+            <input type="checkbox" id="tsStarsToggle" checked />
+          </div>
+          <div class="ts-row">
+            <label for="tsVignetteToggle">Cosmic Vignette</label>
+            <input type="checkbox" id="tsVignetteToggle" checked />
+          </div>
+          <div class="ts-row">
+            <label for="tsRbEnabled">Rising Bubbles</label>
+            <input type="checkbox" id="tsRbEnabled" checked />
+          </div>
+          <div class="ts-row">
+            <label for="tsRbMode">Bubble Interaction</label>
+            <select id="tsRbMode" class="ts-chip" style="padding:5px 10px">
+              <option value="ambient">Ambient Drift</option>
+              <option value="classic">Drag &amp; Fling</option>
+              <option value="pop">Pop Bubbles</option>
+            </select>
+          </div>
+          <div class="ts-slider-wrap">
+            <div class="ts-slider-head"><span>Bubble Density</span><span id="tsDensityVal">1.0x</span></div>
+            <input type="range" id="tsRbDensity" min="0.3" max="2.0" step="0.1" value="1.0" />
+          </div>
+          <div class="ts-slider-wrap">
+            <div class="ts-slider-head"><span>Bubble Speed</span><span id="tsSpeedVal">1.0x</span></div>
+            <input type="range" id="tsRbSpeed" min="0.25" max="2.5" step="0.05" value="1.0" />
+          </div>
+        </div>
+      </section>
+
+      <section class="ts-stage-wrap" aria-label="Live Forum and Portal Preview">
+        <div class="ts-stage" id="tsStage" data-preview-mode="0" data-preview-invert="false">
+          <div class="ts-stage__bg" id="tsStageBg">
+            <div class="ts-preview-bubbles" id="tsPreviewBubbles">
+              <span class="ts-bubble-dot" style="width:28px;height:28px;left:12%;bottom:16%"></span>
+              <span class="ts-bubble-dot" style="width:18px;height:18px;left:28%;bottom:44%"></span>
+              <span class="ts-bubble-dot" style="width:36px;height:36px;left:76%;bottom:24%"></span>
+              <span class="ts-bubble-dot" style="width:22px;height:22px;left:86%;bottom:62%"></span>
+              <span class="ts-bubble-dot" style="width:16px;height:16px;left:54%;bottom:74%"></span>
+            </div>
+          </div>
+
+          <div class="ts-stage__content">
+            <div class="ts-mock-card ts-mock-header">
+              <div class="ts-mock-brand">
+                <img src="../../../shared/assets/portal/L4_Central/errl-face-2.svg" alt="" width="28" height="28" />
+                <div>
+                  <strong>Errl Forum</strong>
+                  <div class="ts-mock-room-meta">Pulled together by chance and light.</div>
+                </div>
+              </div>
+              <div class="ts-mock-nav">
+                <span class="is-active">Home</span>
+                <span>Feed</span>
+                <span>Library ▾</span>
+              </div>
+              <span class="ts-mock-btn">+ New Post</span>
+            </div>
+
+            <div class="ts-mock-card">
+              <div class="ts-mock-header">
+                <div>
+                  <div class="ts-mock-room-title">Welcome back, @you</div>
+                  <p class="ts-mock-room-meta">Live preview of how your chosen Forum color mode, border glow, and backdrop FX look across cards.</p>
+                </div>
+                <span class="ts-mock-tag" id="tsPreviewModeBadge">Rainbow Mode</span>
+              </div>
+            </div>
+
+            <div class="ts-mock-rooms">
+              <div class="ts-mock-card">
+                <h3 class="ts-mock-room-title">Announcements</h3>
+                <p class="ts-mock-room-meta">Official updates, theme releases, and community notes.</p>
+                <span class="ts-mock-tag">Latest Drip</span>
+              </div>
+              <div class="ts-mock-card">
+                <h3 class="ts-mock-room-title">Art &amp; Nostalgia</h3>
+                <p class="ts-mock-room-meta">Art drops, throwbacks, Errl Designer creations, and shared memories.</p>
+                <span class="ts-mock-tag">Creative</span>
+              </div>
+              <div class="ts-mock-card">
+                <h3 class="ts-mock-room-title">Development</h3>
+                <p class="ts-mock-room-meta">Build updates, dev notes, and Portal &amp; Forum parity progress.</p>
+                <span class="ts-mock-tag">Build Log</span>
+              </div>
+              <div class="ts-mock-card">
+                <h3 class="ts-mock-room-title">Music &amp; Vibes</h3>
+                <p class="ts-mock-room-meta">Tracks, mixes, Boombox playlists, and live experiments.</p>
+                <span class="ts-mock-tag">Now Playing</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
-  </div>
-  
-  <div class="preview-box hue-controlled" id="preview-box"></div>
-  
-  <p><strong>Code:</strong></p>
-  <code>ErrlHueController.setHue(180); // Blue shift</code><br>
-  <code>ErrlHueController.setSaturation(1.5); // More vibrant</code><br>
-  <code>ErrlHueController.setIntensity(0.7); // Subtle effect</code>
-</div>
+  </main>
 
-<div class="demo-section">
-  <h2>Preset Themes</h2>
-  <p>Quick presets for different color moods:</p>
-  
-  <div class="theme-buttons">
-    <button onclick="applyTheme('normal')">Normal</button>
-    <button onclick="applyTheme('warm')">Warm</button>
-    <button onclick="applyTheme('cool')">Cool</button>
-    <button onclick="applyTheme('electric')">Electric</button>
-    <button onclick="applyTheme('sunset')">Sunset</button>
-    <button onclick="applyTheme('ocean')">Ocean</button>
-    <button onclick="applyTheme('forest')">Forest</button>
-  </div>
-  
-  <p><strong>Code:</strong></p>
-  <code>ErrlHueController.applyTheme('ocean');</code>
-</div>
+  <script type="module" src="../../../shared/scripts/portal-nav-visibility.mjs"></script>
+  <script type="module">
+    import { readStoredUiPrefs, updateUiPrefs, applyUiPrefsToDocument } from '../../../shared/scripts/errl-session.mjs';
 
-<div class="demo-section">
-  <h2>Animation Controls</h2>
-  <p>Animate hue rotation automatically:</p>
-  
-  <div class="controls">
-    <button id="animate-btn" onclick="toggleAnimation()">Start Animation</button>
-    <button onclick="ErrlHueController.reset()">Reset All</button>
-  </div>
-  
-  <p><strong>Code:</strong></p>
-  <code>ErrlHueController.startAnimation(1); // Speed 1</code><br>
-  <code>ErrlHueController.stopAnimation();</code>
-</div>
+    const SETTINGS_KEY = 'errl_portal_settings_v1';
+    const FX_COOKIE = 'errl_fx_v1';
 
-<div class="demo-section">
-  <h2>CSS Classes</h2>
-  <p>Apply hue effects using CSS classes:</p>
-  
-  <div style="display: flex; gap: 15px; flex-wrap: wrap;">
-    <div class="preview-box hue-cycle-slow" style="width: 150px; height: 60px;"></div>
-    <div class="preview-box hue-cycle-medium" style="width: 150px; height: 60px;"></div>
-    <div class="preview-box hue-cycle-fast" style="width: 150px; height: 60px;"></div>
-    <div class="preview-box hue-cycle-pulse" style="width: 150px; height: 60px;"></div>
-  </div>
-  
-  <p><strong>CSS Classes:</strong></p>
-  <code>.hue-cycle-slow</code> - 30s cycle<br>
-  <code>.hue-cycle-medium</code> - 15s cycle<br>
-  <code>.hue-cycle-fast</code> - 8s cycle<br>
-  <code>.hue-cycle-pulse</code> - 4s pulse
-</div>
+    const PRESETS = {
+      rainbow: { colorMode: 0, borderColor: '#34e1ff', invertColors: false, hueEnabled: false, hueDeg: 0, satPct: 100, stars: true, vignette: true, rbEnabled: true, rbMode: 'ambient', rbDensity: 1.0, rbSpeed: 1.0 },
+      mono: { colorMode: 1, borderColor: '#e5eef7', invertColors: false, hueEnabled: false, hueDeg: 0, satPct: 80, stars: true, vignette: true, rbEnabled: true, rbMode: 'ambient', rbDensity: 0.7, rbSpeed: 0.8 },
+      'cyber-cyan': { colorMode: 2, borderColor: '#34e1ff', invertColors: false, hueEnabled: true, hueDeg: 185, satPct: 120, stars: true, vignette: true, rbEnabled: true, rbMode: 'ambient', rbDensity: 1.1, rbSpeed: 1.1 },
+      ultraviolet: { colorMode: 2, borderColor: '#b026ff', invertColors: false, hueEnabled: true, hueDeg: 270, satPct: 135, stars: true, vignette: true, rbEnabled: true, rbMode: 'classic', rbDensity: 1.2, rbSpeed: 1.0 },
+      'acid-lime': { colorMode: 2, borderColor: '#00f5a0', invertColors: false, hueEnabled: true, hueDeg: 115, satPct: 130, stars: true, vignette: true, rbEnabled: true, rbMode: 'pop', rbDensity: 1.2, rbSpeed: 1.25 },
+      'sunset-ember': { colorMode: 2, borderColor: '#ff6b00', invertColors: false, hueEnabled: true, hueDeg: 35, satPct: 140, stars: true, vignette: true, rbEnabled: true, rbMode: 'ambient', rbDensity: 1.0, rbSpeed: 0.9 },
+      inverted: { colorMode: 0, borderColor: '#34e1ff', invertColors: true, hueEnabled: false, hueDeg: 0, satPct: 100, stars: true, vignette: false, rbEnabled: true, rbMode: 'ambient', rbDensity: 0.9, rbSpeed: 1.0 },
+    };
 
-<div class="demo-section">
-  <h2>Integration with Portal</h2>
-  <p>In your main portal, the hue system automatically applies to:</p>
-  <ul>
-    <li><strong>WebGL Bubbles:</strong> Background floating bubbles with shader-based hue rotation</li>
-    <li><strong>CSS Elements:</strong> Background layers, motes, HUD elements, navigation buttons</li>
-    <li><strong>Overlay Effects:</strong> Shimmer and refraction overlays</li>
-    <li><strong>Errl Character:</strong> Main character hue shifts (when not using WebGL)</li>
-  </ul>
-  
-  <p><strong>Developer Panel:</strong> Press <code>D</code> in the main portal to access hue controls in the WebGL section.</p>
-</div>
+    const storedUi = readStoredUiPrefs();
+    let state = {
+      colorMode: storedUi.colorMode ?? 0,
+      borderColor: storedUi.borderColor || '#34e1ff',
+      invertColors: Boolean(storedUi.invertColors),
+      hueEnabled: false,
+      hueDeg: 0,
+      satPct: 100,
+      stars: true,
+      vignette: true,
+      rbEnabled: true,
+      rbMode: 'ambient',
+      rbDensity: 1.0,
+      rbSpeed: 1.0,
+    };
 
-<script type="module" src="/apps/landing/fx/hue-controller.ts"></script>
-<script type="module">
-// Initialize the demo
-let animationActive = false;
+    try {
+      const rawPortal = localStorage.getItem(SETTINGS_KEY);
+      if (rawPortal) {
+        const s = JSON.parse(rawPortal);
+        const bgHue = s?.hue?.layers?.background;
+        const rb = s?.rb || {};
+        const ui = s?.ui || {};
+        if (bgHue) {
+          state.hueEnabled = Boolean(bgHue.enabled);
+          if (Number.isFinite(Number(bgHue.hue))) state.hueDeg = Math.round(Number(bgHue.hue));
+          if (Number.isFinite(Number(bgHue.saturation))) state.satPct = Math.round(Number(bgHue.saturation) * 100);
+        }
+        state.stars = ui.bgStars !== '0' && ui.bgStars !== false;
+        state.vignette = ui.bgVignette !== '0' && ui.bgVignette !== false;
+        state.rbEnabled = s?.flags?.risingBubbles !== false;
+        if (rb.interactionMode) state.rbMode = rb.interactionMode;
+        if (Number.isFinite(Number(rb.density))) state.rbDensity = Number(rb.density);
+        if (Number.isFinite(Number(rb.speed))) state.rbSpeed = Number(rb.speed);
+      }
+    } catch {}
 
-function updateDisplays() {
-  const settings = ErrlHueController.getSettings();
-  document.getElementById('hue-display').textContent = Math.round(settings.hue) + '°';
-  document.getElementById('saturation-display').textContent = Math.round(settings.saturation * 100) + '%';
-  document.getElementById('intensity-display').textContent = Math.round(settings.intensity * 100) + '%';
-}
+    const stage = document.getElementById('tsStage');
+    const stageBg = document.getElementById('tsStageBg');
+    const previewBubbles = document.getElementById('tsPreviewBubbles');
+    const previewBadge = document.getElementById('tsPreviewModeBadge');
+    const statusEl = document.getElementById('tsStatus');
 
-// Bind controls
-document.getElementById('hue-control').addEventListener('input', (e) => {
-  ErrlHueController.setHue(+e.target.value);
-  updateDisplays();
-});
+    const borderColorInput = document.getElementById('tsBorderColor');
+    const invertToggle = document.getElementById('tsInvertToggle');
+    const hueEnabledToggle = document.getElementById('tsHueEnabled');
+    const hueDegInput = document.getElementById('tsHueDeg');
+    const satPctInput = document.getElementById('tsSatPct');
+    const starsToggle = document.getElementById('tsStarsToggle');
+    const vignetteToggle = document.getElementById('tsVignetteToggle');
+    const rbEnabledToggle = document.getElementById('tsRbEnabled');
+    const rbModeSelect = document.getElementById('tsRbMode');
+    const rbDensityInput = document.getElementById('tsRbDensity');
+    const rbSpeedInput = document.getElementById('tsRbSpeed');
 
-document.getElementById('saturation-control').addEventListener('input', (e) => {
-  ErrlHueController.setSaturation(+e.target.value);
-  updateDisplays();
-});
+    function syncInputs() {
+      document.querySelectorAll('#tsColorModes [data-mode]').forEach((b) => {
+        b.classList.toggle('is-active', Number(b.dataset.mode) === state.colorMode);
+      });
+      borderColorInput.value = state.borderColor;
+      invertToggle.checked = state.invertColors;
+      hueEnabledToggle.checked = state.hueEnabled;
+      hueDegInput.value = String(state.hueDeg);
+      satPctInput.value = String(state.satPct);
+      starsToggle.checked = state.stars;
+      vignetteToggle.checked = state.vignette;
+      rbEnabledToggle.checked = state.rbEnabled;
+      rbModeSelect.value = state.rbMode;
+      rbDensityInput.value = String(state.rbDensity);
+      rbSpeedInput.value = String(state.rbSpeed);
 
-document.getElementById('intensity-control').addEventListener('input', (e) => {
-  ErrlHueController.setIntensity(+e.target.value);
-  updateDisplays();
-});
+      document.getElementById('tsHueVal').textContent = `${state.hueDeg}°`;
+      document.getElementById('tsSatVal').textContent = `${state.satPct}%`;
+      document.getElementById('tsDensityVal').textContent = `${Number(state.rbDensity).toFixed(1)}x`;
+      document.getElementById('tsSpeedVal').textContent = `${Number(state.rbSpeed).toFixed(2)}x`;
+    }
 
-function applyTheme(theme) {
-  ErrlHueController.applyTheme(theme);
-  // Update sliders to reflect theme values
-  const settings = ErrlHueController.getSettings();
-  document.getElementById('hue-control').value = settings.hue;
-  document.getElementById('saturation-control').value = settings.saturation;  
-  document.getElementById('intensity-control').value = settings.intensity;
-  updateDisplays();
-  
-  // Visual feedback
-  document.querySelectorAll('.theme-buttons button').forEach(btn => {
-    btn.classList.toggle('active', btn.textContent.toLowerCase() === theme);
-  });
-}
+    function renderPreview() {
+      stage.setAttribute('data-preview-mode', String(state.colorMode));
+      stage.setAttribute('data-preview-invert', String(state.invertColors));
+      stage.style.setProperty('--preview-accent', state.colorMode === 1 ? '#e5eef7' : state.borderColor);
+      stageBg.style.filter = state.hueEnabled ? `hue-rotate(${state.hueDeg}deg) saturate(${state.satPct}%)` : '';
+      previewBubbles.style.display = state.rbEnabled ? '' : 'none';
+      const labels = ['Rainbow Mode', 'Mono Mode', `Custom Neon (${state.borderColor})`];
+      previewBadge.textContent = labels[state.colorMode] || 'Rainbow Mode';
+    }
 
-function toggleAnimation() {
-  const btn = document.getElementById('animate-btn');
-  ErrlHueController.toggleAnimation(1);
-  animationActive = ErrlHueController.animation.active;
-  btn.textContent = animationActive ? 'Stop Animation' : 'Start Animation';
-  btn.classList.toggle('active', animationActive);
-}
+    function setPresetActive(name) {
+      document.querySelectorAll('#tsPresets [data-preset]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.preset === name);
+      });
+    }
 
-// Listen for hue updates
-document.addEventListener('hueUpdate', updateDisplays);
+    document.querySelectorAll('#tsPresets [data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        state = { ...state, ...p };
+        setPresetActive(btn.dataset.preset);
+        syncInputs();
+        renderPreview();
+      });
+    });
 
-// Expose button handlers for inline onclick attributes
-window.applyTheme = applyTheme;
-window.toggleAnimation = toggleAnimation;
+    document.querySelectorAll('#tsColorModes [data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.colorMode = Number(btn.dataset.mode);
+        setPresetActive('');
+        syncInputs();
+        renderPreview();
+      });
+    });
 
-// Initialize displays and register preview box as active demo layer
-if (window.ErrlHueController) {
-  if (typeof ErrlHueController.registerDOMLayer === 'function') {
-    ErrlHueController.registerDOMLayer('demoPreview', ['#preview-box'], 'Preview');
-    ErrlHueController.setTarget('demoPreview');
-    ErrlHueController.setEnabled(true, 'demoPreview');
-  }
-  updateDisplays();
-}
-</script>
+    const bindInput = (el, eventName, handler) => {
+      el.addEventListener(eventName, () => {
+        handler();
+        setPresetActive('');
+        syncInputs();
+        renderPreview();
+      });
+    };
 
+    bindInput(borderColorInput, 'input', () => { state.borderColor = borderColorInput.value; state.colorMode = 2; });
+    bindInput(invertToggle, 'change', () => { state.invertColors = invertToggle.checked; });
+    bindInput(hueEnabledToggle, 'change', () => { state.hueEnabled = hueEnabledToggle.checked; });
+    bindInput(hueDegInput, 'input', () => { state.hueDeg = Number(hueDegInput.value); state.hueEnabled = true; });
+    bindInput(satPctInput, 'input', () => { state.satPct = Number(satPctInput.value); state.hueEnabled = true; });
+    bindInput(starsToggle, 'change', () => { state.stars = starsToggle.checked; });
+    bindInput(vignetteToggle, 'change', () => { state.vignette = vignetteToggle.checked; });
+    bindInput(rbEnabledToggle, 'change', () => { state.rbEnabled = rbEnabledToggle.checked; });
+    bindInput(rbModeSelect, 'change', () => { state.rbMode = rbModeSelect.value; });
+    bindInput(rbDensityInput, 'input', () => { state.rbDensity = Number(rbDensityInput.value); });
+    bindInput(rbSpeedInput, 'input', () => { state.rbSpeed = Number(rbSpeedInput.value); });
+
+    function writePortalFxSettings() {
+      let existing = {};
+      try {
+        existing = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {};
+      } catch {}
+      const next = {
+        ...existing,
+        flags: { ...(existing.flags || {}), risingBubbles: state.rbEnabled },
+        ui: { ...(existing.ui || {}), bgStars: state.stars ? '1' : '0', bgVignette: state.vignette ? '1' : '0' },
+        rb: {
+          ...(existing.rb || {}),
+          interactionMode: state.rbMode,
+          density: state.rbDensity,
+          speed: state.rbSpeed,
+        },
+        hue: {
+          ...(existing.hue || {}),
+          layers: {
+            ...(existing.hue?.layers || {}),
+            background: {
+              ...(existing.hue?.layers?.background || {}),
+              enabled: state.hueEnabled,
+              hue: state.hueDeg,
+              saturation: state.satPct / 100,
+              intensity: 1,
+            },
+          },
+        },
+      };
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch {}
+
+      const compact = {
+        h: state.hueDeg,
+        s: state.satPct,
+        b: 104,
+        he: state.hueEnabled ? 1 : 0,
+        vg: state.vignette ? 1 : 0,
+        st: state.stars ? 1 : 0,
+        rb: state.rbEnabled ? 1 : 0,
+        rbm: state.rbMode,
+        rbs: state.rbSpeed,
+        rbd: state.rbDensity,
+        rba: 0.95,
+        rbw: 1,
+        rbat: 1,
+        rbrip: 1,
+        pr: 'atmospheric',
+      };
+      const host = window.location.hostname.toLowerCase();
+      const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
+      const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${FX_COOKIE}=${encodeURIComponent(JSON.stringify(compact))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}${secureAttr}`;
+    }
+
+    document.getElementById('tsApplyBtn').addEventListener('click', async () => {
+      statusEl.textContent = 'Applying theme across Portal & Forum…';
+      applyUiPrefsToDocument({
+        colorMode: state.colorMode,
+        borderColor: state.borderColor,
+        invertColors: state.invertColors,
+      });
+      writePortalFxSettings();
+      await updateUiPrefs({
+        colorMode: state.colorMode,
+        borderColor: state.borderColor,
+        invertColors: state.invertColors,
+      }).catch(() => {});
+      window.dispatchEvent(new StorageEvent('storage', { key: SETTINGS_KEY }));
+      statusEl.textContent = 'Theme applied! Synced to Portal, subpages, and your Forum account.';
+    });
+
+    document.getElementById('tsResetBtn').addEventListener('click', () => {
+      state = { ...PRESETS.rainbow };
+      setPresetActive('rainbow');
+      syncInputs();
+      renderPreview();
+      statusEl.textContent = 'Reset preview to Errl Rainbow defaults (click Apply to save).';
+    });
+
+    syncInputs();
+    renderPreview();
+  </script>
 </body>
 </html>

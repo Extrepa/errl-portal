@@ -1450,22 +1450,38 @@ html.errl-warp-departing .about-shell {
 }
 
 .errl-portal-scroll-top__face {
-  width: 28px;
-  height: 28px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
   color: hsl(193, 95%, 72%);
+  border-radius: 50%;
   transition: color 0.16s ease, transform 0.16s ease;
+}
+
+.errl-portal-scroll-top__avatar {
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.16s ease;
 }
 
 .errl-portal-scroll-top:hover .errl-portal-scroll-top__face {
   color: hsl(300, 95%, 74%);
-  transform: scale(1.06);
+  transform: scale(1.04);
+}
+
+.errl-portal-scroll-top:hover .errl-portal-scroll-top__avatar {
+  transform: scale(1.04);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .errl-portal-scroll-top.is-visible .errl-portal-scroll-top__face {
+  .errl-portal-scroll-top.is-visible .errl-portal-scroll-top__face,
+  .errl-portal-scroll-top.is-visible .errl-portal-scroll-top__avatar {
     animation: errlSubpageOrbSpin 16s linear infinite;
   }
-  .errl-portal-scroll-top:hover .errl-portal-scroll-top__face {
+  .errl-portal-scroll-top:hover .errl-portal-scroll-top__face,
+  .errl-portal-scroll-top:hover .errl-portal-scroll-top__avatar {
     animation-play-state: paused;
   }
 }

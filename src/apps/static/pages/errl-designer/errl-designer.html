@@ -150,6 +150,28 @@
   .pin-library-buttons button:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(8,12,22,0.45);}
   .pin-library-buttons button.primary{background:linear-gradient(180deg,#7b5cff,#5a46ff);border-color:rgba(123,92,255,0.55);color:#fff;}
   .pin-library-buttons button:disabled{opacity:0.5;cursor:not-allowed;box-shadow:none;transform:none;}
+  .pin-library-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:rgba(52,225,255,.16);color:#7eeeff;border:1px solid rgba(52,225,255,.35);}
+  dialog#errlLivePreviewDialog{width:min(94vw,860px);max-height:90vh;padding:0;border:1px solid rgba(52,225,255,.38);border-radius:18px;background:linear-gradient(165deg,#0c1428,#060b16);color:#eaf4ff;box-shadow:0 28px 64px rgba(0,0,0,.78);overflow:hidden;overscroll-behavior:contain;}
+  dialog#errlLivePreviewDialog::backdrop{background:rgba(2,6,14,.78);backdrop-filter:blur(6px);overflow:hidden;overscroll-behavior:contain;}
+  dialog#errlLivePreviewDialog[open]{display:flex;flex-direction:column;}
+  .lp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.1);}
+  .lp-head h1{margin:0;font-size:1rem;font-weight:700;color:#eaf4ff;}
+  .lp-sub{margin:2px 0 0;font-size:11.5px;color:#9bb2d4;}
+  .lp-body{padding:16px 18px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media (max-width:720px){.lp-body{grid-template-columns:1fr;}}
+  .lp-card{border-radius:14px;border:1px solid rgba(126,200,255,.22);background:rgba(5,10,22,.88);padding:12px;display:flex;flex-direction:column;gap:10px;}
+  .lp-card h2{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:#8cc9ff;}
+  .lp-portal-stage{position:relative;height:220px;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 45%,rgba(102,70,190,.28),#04060f 70%);display:grid;place-items:center;border:1px solid rgba(255,255,255,.08);}
+  .lp-portal-stage img{max-height:155px;max-width:155px;object-fit:contain;filter:drop-shadow(0 0 18px rgba(52,225,255,.25));}
+  .lp-orb-deco{position:absolute;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffd1ff,#7eeeff 55%,#7b5cff);opacity:.82;display:grid;place-items:center;font-size:7px;font-weight:800;color:#050b16;letter-spacing:.06em;box-shadow:0 0 16px rgba(126,238,255,.35);}
+  .lp-forum-stack{display:flex;flex-direction:column;gap:10px;}
+  .lp-forum-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:rgba(12,20,38,.9);border:1px solid rgba(52,225,255,.2);}
+  .lp-avatar-circle{width:46px;height:46px;border-radius:50%;overflow:hidden;border:1.5px solid #34e1ff;background:#040a14;flex-shrink:0;display:grid;place-items:center;}
+  .lp-avatar-circle img{width:100%;height:100%;object-fit:cover;display:block;}
+  .lp-avatar-mini{width:28px;height:28px;border-radius:50%;overflow:hidden;border:1.5px solid #ff34f5;background:#040a14;flex-shrink:0;}
+  .lp-avatar-mini img{width:100%;height:100%;object-fit:cover;display:block;}
+  .lp-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px;border-top:1px solid rgba(255,255,255,.1);background:rgba(4,8,18,.9);}
+  .lp-foot-actions{display:flex;flex-wrap:wrap;gap:8px;}
   html.is-embedded .errl-header {
     position: static;
     background: transparent;
@@ -225,8 +247,12 @@
         <button class="btn" id="exportFacePNG" title="Export face only as PNG">Export Face PNG</button>
       </div>
       <div class="designer-toolbar__right">
-        <button class="btn brand" id="saveDesign" title="Save this design to the shared library">Save Design</button>
-        <button class="btn" id="openLibrary" title="Browse saved designs">Library</button>
+        <button class="btn" id="undoBtn" title="Undo (Ctrl/Cmd+Z)" disabled>↶ Undo</button>
+        <button class="btn" id="redoBtn" title="Redo (Ctrl/Cmd+Shift+Z)" disabled>↷ Redo</button>
+        <button class="btn" id="openLivePreview" title="Preview how this looks on Portal Home &amp; Forum before saving">Preview Live</button>
+        <button class="btn brand" id="saveDesign" title="Save this design to your library">Save Design</button>
+        <button class="btn" id="openLibrary" title="Browse saved &amp; example designs">Library</button>
+        <button class="btn" id="toggleFullscreenBtn" title="Toggle Fullscreen">⛶</button>
       </div>
     </div>
   </div>
@@ -252,6 +278,8 @@
           <button type="button" class="sync-btn" id="syncLoadHome" title="Load your current Portal Home Errl">Load Home</button>
           <button type="button" class="sync-btn sync-btn--accent" id="syncPushForum" title="Extract face and set as your Forum avatar">Set Forum Avatar</button>
           <button type="button" class="sync-btn" id="syncPullForum" title="Pull your Forum avatar face onto this Errl body">Pull Forum Face</button>
+          <button type="button" class="sync-btn sync-btn--accent" id="syncPreviewBtn" title="Preview Portal Home &amp; Forum Avatar before saving" style="grid-column:span 2">Preview Before Saving</button>
+          <button type="button" class="sync-btn" id="syncRestorePrev" title="Restore the previous live design from before your last save" style="grid-column:span 2">Restore Previous Live</button>
         </div>
         <div id="syncStatusMsg" class="sync-status" role="status" aria-live="polite"></div>
       </div>
@@ -447,6 +475,56 @@
   <input type="color" id="ctxColor" value="#7b5cff"/>
 </div>
 
+<dialog id="errlLivePreviewDialog" closedby="any" aria-labelledby="errlPreviewTitle">
+  <div class="lp-head">
+    <div>
+      <h1 id="errlPreviewTitle">Live Preview — Before You Save</h1>
+      <p class="lp-sub">Check how your Errl looks on Portal Home and as your Forum Avatar before making it live.</p>
+    </div>
+    <button type="button" class="pin-library-close" id="closeLivePreview" aria-label="Close preview" autofocus>×</button>
+  </div>
+  <div class="lp-body">
+    <section class="lp-card">
+      <h2>Portal Home Preview</h2>
+      <div class="lp-portal-stage">
+        <span class="lp-orb-deco" style="top:16px;left:22%">FORUM</span>
+        <span class="lp-orb-deco" style="bottom:20px;left:14%">STUDIO</span>
+        <span class="lp-orb-deco" style="top:46%;right:14%">GALLERY</span>
+        <img id="lpPortalImg" alt="Portal Home Errl preview" />
+      </div>
+      <div class="mini">Full-body Errl floating in the cosmic Portal scene.</div>
+    </section>
+    <section class="lp-card">
+      <h2>Forum Avatar Preview</h2>
+      <div class="lp-forum-stack">
+        <div class="lp-forum-row">
+          <div class="lp-avatar-circle"><img id="lpForumAvatarLg" alt="Forum welcome card avatar preview" /></div>
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#eaf4ff">Welcome back, @you</div>
+            <div class="mini">Forum header &amp; profile avatar</div>
+          </div>
+        </div>
+        <div class="lp-forum-row">
+          <div class="lp-avatar-mini"><img id="lpForumAvatarSm" alt="Forum post avatar preview" /></div>
+          <div style="font-size:12px;color:#cfe2ff"><strong>@you</strong> posted in <em>Art &amp; Nostalgia</em> · just now</div>
+        </div>
+        <div class="lp-forum-row">
+          <div class="lp-avatar-circle" style="border-color:#00f5a0;box-shadow:0 0 12px rgba(52,225,255,.35)"><img id="lpCornerOrb" alt="Subpage corner orb preview" /></div>
+          <div class="mini">Full-circle subpage corner return-to-top orb</div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="lp-foot">
+    <button type="button" class="btn" id="lpKeepEditing">Keep Editing</button>
+    <div class="lp-foot-actions">
+      <button type="button" class="btn" id="lpSaveHome">Save to Portal Home</button>
+      <button type="button" class="btn" id="lpSaveForum">Publish Forum Avatar</button>
+      <button type="button" class="btn brand" id="lpSaveBoth">Save &amp; Publish Both</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
 // --- Errl Pin Designer v0.5-embedded ---
 const pinSupportsMessaging = typeof window !== 'undefined' && window.parent && window.parent !== window;
@@ -485,54 +563,157 @@ function pinFormatTimestamp(value){
   }
 }
 
+const ERRL_LIBRARY_STORAGE_KEY = 'errl_designer_library_v1';
+const ERRL_PREV_HOME_KEY = 'errlDesignerPrevHomeSvg';
+const ERRL_PREV_FORUM_KEY = 'errlDesignerPrevForumSvg';
+
+const BUILTIN_LIBRARY_EXAMPLES = [
+  {
+    id: 'builtin-classic-void',
+    name: 'Classic Void Errl',
+    builtIn: true,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    presetState: {
+      plating: '#0a0a0c',
+      outlineW: '8',
+      selected: 'body',
+      wires: { body: 6, face: 6, eyeL: 5, eyeR: 5, mouth: 5 },
+      regions: {
+        body: { finish: 'solid', color: '#7b5cff' },
+        face: { finish: 'solid', color: '#ffffff' },
+        eyeL: { finish: 'solid', color: '#000000' },
+        eyeR: { finish: 'solid', color: '#000000' },
+        mouth: { finish: 'solid', color: '#000000' },
+      },
+    },
+  },
+  {
+    id: 'builtin-neon-cyber',
+    name: 'Neon Cyber Drip',
+    builtIn: true,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    presetState: {
+      plating: '#11a39a',
+      outlineW: '8',
+      selected: 'body',
+      wires: { body: 6, face: 6, eyeL: 5, eyeR: 5, mouth: 5 },
+      regions: {
+        body: { finish: 'glow', color: '#06b6d4' },
+        face: { finish: 'solid', color: '#0f172a' },
+        eyeL: { finish: 'glow', color: '#ff34f5' },
+        eyeR: { finish: 'glow', color: '#ff34f5' },
+        mouth: { finish: 'glow', color: '#34e1ff' },
+      },
+    },
+  },
+  {
+    id: 'builtin-glitter-stardust',
+    name: 'Glitter Stardust',
+    builtIn: true,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    presetState: {
+      plating: '#6a43ff',
+      outlineW: '9',
+      selected: 'body',
+      wires: { body: 6, face: 6, eyeL: 5, eyeR: 5, mouth: 5 },
+      regions: {
+        body: { finish: 'glitter', color: '#8b5cf6' },
+        face: { finish: 'solid', color: '#f8fafc' },
+        eyeL: { finish: 'solid', color: '#eab308' },
+        eyeR: { finish: 'solid', color: '#eab308' },
+        mouth: { finish: 'solid', color: '#e879f9' },
+      },
+    },
+  },
+  {
+    id: 'builtin-sunset-ember',
+    name: 'Sunset Ember',
+    builtIn: true,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    presetState: {
+      plating: '#e0b84a',
+      outlineW: '8',
+      selected: 'body',
+      wires: { body: 6, face: 6, eyeL: 5, eyeR: 5, mouth: 5 },
+      regions: {
+        body: { finish: 'solid', color: '#f97316' },
+        face: { finish: 'solid', color: '#fff7ed' },
+        eyeL: { finish: 'solid', color: '#991b1b' },
+        eyeR: { finish: 'solid', color: '#991b1b' },
+        mouth: { finish: 'solid', color: '#ef4444' },
+      },
+    },
+  },
+];
+
 function createPinAssetBridge(){
-  if (!pinSupportsMessaging) {
-    return {
-      available: false,
-      list: async () => [],
-      get: async () => { throw new Error('Asset bridge unavailable outside the Studio hub.'); },
-      save: async () => { throw new Error('Asset bridge unavailable outside the Studio hub.'); },
-      remove: async () => { throw new Error('Asset bridge unavailable outside the Studio hub.'); },
-    };
-  }
-
-  let counter = 0;
-  const pending = new Map();
-
-  window.addEventListener('message', (event) => {
-    const data = event.data;
-    if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
-    if (!data.type.startsWith('legacy-asset')) return;
-    const requestId = data.requestId;
-    if (!requestId || !pending.has(requestId)) return;
-    const entry = pending.get(requestId);
-    pending.delete(requestId);
-    clearTimeout(entry.timeout);
-    if (data.type === 'legacy-asset:error') {
-      entry.reject(new Error((data.payload && data.payload.message) || 'Asset bridge error'));
-    } else {
-      entry.resolve(data.payload);
+  function readSaved() {
+    try {
+      const raw = localStorage.getItem(ERRL_LIBRARY_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
-  });
-
-  function send(type, payload){
-    return new Promise((resolve, reject) => {
-      const requestId = `pin-${Date.now()}-${(++counter).toString(16)}`;
-      const timeout = window.setTimeout(() => {
-        pending.delete(requestId);
-        reject(new Error('Asset bridge request timed out'));
-      }, 12000);
-      pending.set(requestId, { resolve, reject, timeout });
-      window.parent.postMessage({ type, requestId, payload }, '*');
-    });
+  }
+  function writeSaved(items) {
+    try {
+      localStorage.setItem(ERRL_LIBRARY_STORAGE_KEY, JSON.stringify(items));
+    } catch (err) {
+      throw new Error('Storage full — delete an older design first.');
+    }
   }
 
   return {
     available: true,
-    list: () => send('legacy-asset:list'),
-    get: (id) => send('legacy-asset:get', { id }),
-    save: (payload) => send('legacy-asset:save', payload),
-    remove: (id) => send('legacy-asset:remove', { id }),
+    list: async () => {
+      const saved = readSaved().map((item) => ({
+        id: item.id,
+        name: item.name,
+        size: item.dataUrl ? item.dataUrl.length : 0,
+        updatedAt: item.updatedAt,
+        builtIn: false,
+      }));
+      const examples = BUILTIN_LIBRARY_EXAMPLES.map((ex) => ({
+        id: ex.id,
+        name: ex.name,
+        size: 0,
+        updatedAt: '',
+        builtIn: true,
+      }));
+      return [...saved, ...examples];
+    },
+    get: async (id) => {
+      const example = BUILTIN_LIBRARY_EXAMPLES.find((ex) => ex.id === id);
+      if (example) return { id: example.id, name: example.name, builtIn: true, presetState: example.presetState };
+      const found = readSaved().find((item) => item.id === id);
+      if (!found) throw new Error('Design not found in library.');
+      return found;
+    },
+    save: async (payload) => {
+      const items = readSaved();
+      const now = new Date().toISOString();
+      const id = payload.id && !String(payload.id).startsWith('builtin-')
+        ? payload.id
+        : `errl-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
+      const entry = {
+        id,
+        name: payload.name || 'Untitled Errl',
+        mimeType: payload.mimeType || 'application/json',
+        dataUrl: payload.dataUrl,
+        updatedAt: now,
+      };
+      const idx = items.findIndex((i) => i.id === id);
+      if (idx >= 0) items[idx] = entry;
+      else items.unshift(entry);
+      writeSaved(items.slice(0, 30));
+      return entry;
+    },
+    remove: async (id) => {
+      const items = readSaved().filter((i) => i.id !== id);
+      writeSaved(items);
+      return { ok: true };
+    },
   };
 }
 
@@ -638,11 +819,17 @@ window.addEventListener('DOMContentLoaded',()=>{
       const info = document.createElement('div');
       const title = document.createElement('div');
       title.className = 'pin-library-title';
-      title.textContent = asset.name || 'Untitled Pin';
+      title.textContent = asset.name || 'Untitled Errl';
+      if (asset.builtIn) {
+        const badge = document.createElement('span');
+        badge.className = 'pin-library-badge';
+        badge.textContent = 'Example';
+        title.appendChild(badge);
+      }
       const meta = document.createElement('div');
       meta.className = 'pin-library-meta';
       const size = asset.size ? `${Math.max(1, Math.round(asset.size / 1024))} KB` : '';
-      const time = asset.updatedAt ? pinFormatTimestamp(asset.updatedAt) : '';
+      const time = asset.updatedAt ? pinFormatTimestamp(asset.updatedAt) : (asset.builtIn ? 'Built-in starter' : '');
       meta.textContent = [time, size].filter(Boolean).join(' • ');
       info.appendChild(title);
       info.appendChild(meta);
@@ -661,42 +848,70 @@ window.addEventListener('DOMContentLoaded',()=>{
         loadBtnEl.textContent = 'Loading…';
         try {
           const payload = await pinAssetBridge.get(asset.id);
+          if (payload && payload.presetState) {
+            pushUndoHistory();
+            const ps = payload.presetState;
+            setPlating(ps.plating || '#0a0a0c');
+            if (ps.outlineW) {
+              outlineW.value = ps.outlineW;
+              outline.setAttribute('stroke-width', ps.outlineW);
+            }
+            regionKeys.forEach((k) => {
+              if (ps.regions && ps.regions[k]) {
+                state.regions[k] = { ...ps.regions[k] };
+              }
+              if (ps.wires && ps.wires[k]) {
+                state.wires[k] = ps.wires[k];
+                if (regions[k]) regions[k].setAttribute('stroke-width', ps.wires[k]);
+              }
+              applyPaint(k);
+            });
+            selectRegion(ps.selected || 'body');
+            updateBubbleFills();
+            currentAssetId = asset.id;
+            currentAssetName = asset.name || '';
+            setSyncMsg(`Loaded "${asset.name}" ✓`);
+            closeLibraryOverlay();
+            return;
+          }
           if (!payload || !payload.dataUrl) throw new Error('Empty design payload');
+          pushUndoHistory();
           const snapshot = pinDecodeSnapshot(payload.dataUrl);
           await applyDesignSnapshot(snapshot);
           currentAssetId = asset.id;
           currentAssetName = asset.name || '';
-          alert('Design loaded from library.');
+          setSyncMsg(`Loaded "${asset.name}" ✓`);
           closeLibraryOverlay();
         } catch (error) {
           console.error(error);
-          alert(`Failed to load design: ${(error && error.message) || error}`);
+          setSyncMsg(`Failed to load: ${(error && error.message) || error}`);
         } finally {
           loadBtnEl.disabled = false;
           loadBtnEl.textContent = asset.id === currentAssetId ? 'Reload' : 'Load';
         }
       });
 
-      deleteBtnEl.addEventListener('click', async ()=>{
-        if (!asset.id) return;
-        if (!confirm('Delete this design from the library?')) return;
-        deleteBtnEl.disabled = true;
-        try {
-          await pinAssetBridge.remove(asset.id);
-          if (asset.id === currentAssetId) {
-            currentAssetId = null;
-            currentAssetName = '';
-          }
-          await refreshLibrary();
-        } catch (error) {
-          console.error(error);
-          alert(`Failed to delete design: ${(error && error.message) || error}`);
-          deleteBtnEl.disabled = false;
-        }
-      });
-
       buttons.appendChild(loadBtnEl);
-      buttons.appendChild(deleteBtnEl);
+      if (!asset.builtIn) {
+        deleteBtnEl.addEventListener('click', async ()=>{
+          if (!asset.id) return;
+          if (!confirm('Delete this design from the library?')) return;
+          deleteBtnEl.disabled = true;
+          try {
+            await pinAssetBridge.remove(asset.id);
+            if (asset.id === currentAssetId) {
+              currentAssetId = null;
+              currentAssetName = '';
+            }
+            await refreshLibrary();
+          } catch (error) {
+            console.error(error);
+            setSyncMsg(`Delete failed: ${(error && error.message) || error}`);
+            deleteBtnEl.disabled = false;
+          }
+        });
+        buttons.appendChild(deleteBtnEl);
+      }
       item.appendChild(info);
       item.appendChild(buttons);
       frag.appendChild(item);
@@ -749,7 +964,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       });
       currentAssetId = (payload && payload.id) || currentAssetId;
       currentAssetName = name.trim();
-      alert('Design saved to the shared library.');
+      setSyncMsg(`Saved "${currentAssetName}" to Library ✓`);
       await refreshLibraryIfOpen();
     } catch (error) {
       console.error(error);
@@ -1622,39 +1837,135 @@ window.addEventListener('DOMContentLoaded',()=>{
     return out;
   }
 
-  document.getElementById('syncUseHome')?.addEventListener('click', ()=>{
-    const fullSvg = buildFullSvgRestoringHidden();
-    const syncApi = getHostSync();
-    if(syncApi && syncApi.saveHomeErrlSvg(fullSvg)){
-      setSyncMsg('Saved to Portal Home ✓');
+  // --- Undo / Redo history stack ---
+  const undoBtn = document.getElementById('undoBtn');
+  const redoBtn = document.getElementById('redoBtn');
+  const undoStack = [];
+  const redoStack = [];
+  let isApplyingHistory = false;
+
+  function captureStyleState(){
+    return {
+      plating: state.plating,
+      selected: state.selected,
+      outlineW: outline ? outline.getAttribute('stroke-width') || '8' : '8',
+      wires: { ...state.wires },
+      regions: {
+        body: { ...state.regions.body },
+        face: { ...state.regions.face },
+        eyeL: { ...state.regions.eyeL },
+        eyeR: { ...state.regions.eyeR },
+        mouth: { ...state.regions.mouth },
+      },
+    };
+  }
+  function updateUndoButtons(){
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+  }
+  function pushUndoHistory(){
+    if (isApplyingHistory) return;
+    undoStack.push(captureStyleState());
+    if (undoStack.length > 40) undoStack.shift();
+    redoStack.length = 0;
+    updateUndoButtons();
+  }
+  function restoreStyleState(snap){
+    if (!snap) return;
+    isApplyingHistory = true;
+    try {
+      state.plating = snap.plating;
+      if (outline) {
+        outline.setAttribute('stroke', snap.plating);
+        outline.setAttribute('stroke-width', snap.outlineW || '8');
+      }
+      if (outlineW && snap.outlineW) outlineW.value = snap.outlineW;
+      regionKeys.forEach((k) => {
+        if (snap.regions[k]) state.regions[k] = { ...snap.regions[k] };
+        if (snap.wires && snap.wires[k]) {
+          state.wires[k] = snap.wires[k];
+          if (regions[k]) regions[k].setAttribute('stroke-width', snap.wires[k]);
+        }
+        applyPaint(k);
+      });
+      selectRegion(snap.selected || 'body');
+      updateBubbleFills();
+    } finally {
+      isApplyingHistory = false;
+      updateUndoButtons();
+    }
+  }
+  function doUndo(){
+    if (!undoStack.length) return;
+    redoStack.push(captureStyleState());
+    restoreStyleState(undoStack.pop());
+    setSyncMsg('Undid last change');
+  }
+  function doRedo(){
+    if (!redoStack.length) return;
+    undoStack.push(captureStyleState());
+    restoreStyleState(redoStack.pop());
+    setSyncMsg('Redid change');
+  }
+  undoBtn?.addEventListener('click', doUndo);
+  redoBtn?.addEventListener('click', doRedo);
+  window.addEventListener('keydown', (e) => {
+    const mod = e.metaKey || e.ctrlKey;
+    if (!mod) return;
+    if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      doUndo();
+    } else if ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      doRedo();
+    }
+  });
+  // Record undo checkpoints on palette/plating/finish/preset/randomize interactions
+  [platingSwatches, colorSwatches, finishRow, ctxFinishRow, document.getElementById('presetsRow')].forEach((el) => {
+    el?.addEventListener('pointerdown', () => pushUndoHistory(), { capture: true });
+  });
+  [wheel, ctxColor, outlineW, wireW].forEach((el) => {
+    el?.addEventListener('pointerdown', () => pushUndoHistory(), { capture: true });
+  });
+  randomizeBtn?.addEventListener('pointerdown', () => pushUndoHistory(), { capture: true });
+
+  // --- Fullscreen toggle ---
+  document.getElementById('toggleFullscreenBtn')?.addEventListener('click', async () => {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'errl-designer:toggle-fullscreen' }, '*');
       return;
     }
     try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {}
+  });
+
+  // --- Save helpers with automatic Previous-Live backup ---
+  async function saveToPortalHome(){
+    const fullSvg = buildFullSvgRestoringHidden();
+    try {
+      const existing = localStorage.getItem('errlCustomizedSvg');
+      if (existing && existing.includes('<svg')) {
+        localStorage.setItem(ERRL_PREV_HOME_KEY, existing);
+      }
+    } catch(_) {}
+    const syncApi = getHostSync();
+    if(syncApi && syncApi.saveHomeErrlSvg(fullSvg)){
+      setSyncMsg('Saved to Portal Home ✓ (previous backed up)');
+      return true;
+    }
+    try {
       localStorage.setItem('errlCustomizedSvg', fullSvg);
-      setSyncMsg('Saved to Portal Home ✓');
+      setSyncMsg('Saved to Portal Home ✓ (previous backed up)');
+      return true;
     } catch(_) {
       setSyncMsg('Could not save to storage.');
+      return false;
     }
-  });
+  }
 
-  document.getElementById('syncLoadHome')?.addEventListener('click', async ()=>{
-    try {
-      const syncApi = getHostSync();
-      const homeSvg = syncApi ? await syncApi.getFullHomeErrlSvg() : localStorage.getItem('errlCustomizedSvg');
-      if(!homeSvg || !homeSvg.includes('<svg')){
-        setSyncMsg('No saved Portal Home Errl found yet.');
-        return;
-      }
-      const doc = new DOMParser().parseFromString(homeSvg, 'image/svg+xml');
-      await importFromDoc(doc);
-      if(designerViewMode === 'face') setDesignerViewMode('face');
-      setSyncMsg('Loaded Portal Home Errl ✓');
-    } catch(_) {
-      setSyncMsg('Could not load Portal Home Errl.');
-    }
-  });
-
-  document.getElementById('syncPushForum')?.addEventListener('click', async ()=>{
+  async function publishToForumAvatar(){
     const sessionApi = getHostSession();
     const syncApi = getHostSync();
     let snap = sessionApi?.getCachedSessionSnapshot?.() || null;
@@ -1664,19 +1975,125 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(!sessionApi || !snap?.user){
       setSyncMsg('Sign in via the header Sign in menu first.');
       try { (window.parent?.errlOpenAccountPopover || window.parent?.errlOpenBrowseDrawer)?.(); } catch(_) {}
-      return;
+      return false;
     }
-    setSyncMsg('Extracting face & uploading to Forum…');
+    setSyncMsg('Backing up previous & uploading to Forum…');
     try {
+      if (snap.user.avatarUrl) {
+        try {
+          const prevRes = await fetch(snap.user.avatarUrl);
+          if (prevRes.ok) {
+            const prevTxt = await prevRes.text();
+            if (prevTxt && prevTxt.includes('<svg')) localStorage.setItem(ERRL_PREV_FORUM_KEY, prevTxt);
+          }
+        } catch(_) {}
+      }
       const fullSvg = buildFullSvgRestoringHidden();
       const extracted = syncApi ? syncApi.extractFaceFromFullSvg(fullSvg, { source: 'errl-designer' }) : null;
       const svgPayload = extracted ? extracted.svg : buildFaceOnlySVG();
       const statePayload = extracted ? extracted.avatarState : { source: 'errl-designer' };
       const res = await sessionApi.uploadForumAvatar({ svg: svgPayload, state: statePayload });
-      setSyncMsg(res.ok ? 'Forum Avatar updated from face ✓' : (res.error || 'Upload failed.'));
+      setSyncMsg(res.ok ? 'Forum Avatar updated ✓ (previous backed up)' : (res.error || 'Upload failed.'));
+      return Boolean(res.ok);
     } catch(_) {
       setSyncMsg('Forum upload failed.');
+      return false;
     }
+  }
+
+  document.getElementById('syncUseHome')?.addEventListener('click', saveToPortalHome);
+
+  document.getElementById('syncLoadHome')?.addEventListener('click', async ()=>{
+    try {
+      const syncApi = getHostSync();
+      const homeSvg = syncApi ? await syncApi.getFullHomeErrlSvg() : localStorage.getItem('errlCustomizedSvg');
+      if(!homeSvg || !homeSvg.includes('<svg')){
+        setSyncMsg('No saved Portal Home Errl found yet.');
+        return;
+      }
+      pushUndoHistory();
+      const doc = new DOMParser().parseFromString(homeSvg, 'image/svg+xml');
+      await importFromDoc(doc);
+      if(designerViewMode === 'face') setDesignerViewMode('face');
+      setSyncMsg('Loaded Portal Home Errl ✓');
+    } catch(_) {
+      setSyncMsg('Could not load Portal Home Errl.');
+    }
+  });
+
+  document.getElementById('syncPushForum')?.addEventListener('click', publishToForumAvatar);
+
+  document.getElementById('syncRestorePrev')?.addEventListener('click', async () => {
+    try {
+      const prevHome = localStorage.getItem(ERRL_PREV_HOME_KEY);
+      if (prevHome && prevHome.includes('<svg')) {
+        pushUndoHistory();
+        const doc = new DOMParser().parseFromString(prevHome, 'image/svg+xml');
+        await importFromDoc(doc);
+        if (designerViewMode === 'face') setDesignerViewMode('face');
+        setSyncMsg('Restored previous Portal Home Errl into canvas ✓');
+        return;
+      }
+      setSyncMsg('No previous backup saved yet (backups are saved automatically when you publish).');
+    } catch (_) {
+      setSyncMsg('Could not restore previous backup.');
+    }
+  });
+
+  // --- MySpace-style Live Preview modal before saving ---
+  const livePreviewDialog = document.getElementById('errlLivePreviewDialog');
+  let lpBlobUrls = [];
+  function clearPreviewBlobs(){
+    lpBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch {} });
+    lpBlobUrls = [];
+  }
+  function openLivePreviewDialog(){
+    if (!livePreviewDialog) return;
+    clearPreviewBlobs();
+    const fullSvg = buildFullSvgRestoringHidden();
+    const syncApi = getHostSync();
+    const extracted = syncApi ? syncApi.extractFaceFromFullSvg(fullSvg, { source: 'errl-designer' }) : null;
+    const faceSvg = extracted ? extracted.svg : buildFaceOnlySVG();
+
+    const fullUrl = URL.createObjectURL(new Blob([fullSvg], { type: 'image/svg+xml' }));
+    const faceUrl = URL.createObjectURL(new Blob([faceSvg], { type: 'image/svg+xml' }));
+    lpBlobUrls.push(fullUrl, faceUrl);
+
+    const pImg = document.getElementById('lpPortalImg');
+    const fLg = document.getElementById('lpForumAvatarLg');
+    const fSm = document.getElementById('lpForumAvatarSm');
+    const orb = document.getElementById('lpCornerOrb');
+    if (pImg) pImg.src = fullUrl;
+    if (fLg) fLg.src = faceUrl;
+    if (fSm) fSm.src = faceUrl;
+    if (orb) orb.src = faceUrl;
+
+    if (typeof livePreviewDialog.showModal === 'function') livePreviewDialog.showModal();
+    else livePreviewDialog.setAttribute('open', '');
+  }
+  function closeLivePreviewDialog(){
+    if (!livePreviewDialog) return;
+    if (typeof livePreviewDialog.close === 'function') livePreviewDialog.close();
+    else livePreviewDialog.removeAttribute('open');
+    clearPreviewBlobs();
+  }
+  document.getElementById('openLivePreview')?.addEventListener('click', openLivePreviewDialog);
+  document.getElementById('syncPreviewBtn')?.addEventListener('click', openLivePreviewDialog);
+  document.getElementById('closeLivePreview')?.addEventListener('click', closeLivePreviewDialog);
+  document.getElementById('lpKeepEditing')?.addEventListener('click', closeLivePreviewDialog);
+  livePreviewDialog?.addEventListener('close', clearPreviewBlobs);
+  document.getElementById('lpSaveHome')?.addEventListener('click', async () => {
+    await saveToPortalHome();
+    closeLivePreviewDialog();
+  });
+  document.getElementById('lpSaveForum')?.addEventListener('click', async () => {
+    await publishToForumAvatar();
+    closeLivePreviewDialog();
+  });
+  document.getElementById('lpSaveBoth')?.addEventListener('click', async () => {
+    await saveToPortalHome();
+    await publishToForumAvatar();
+    closeLivePreviewDialog();
   });
 
   document.getElementById('syncPullForum')?.addEventListener('click', async ()=>{

@@ -98,7 +98,7 @@
         rbm: typeof rb.interactionMode === 'string' ? rb.interactionMode : 'ambient',
         rbs: Number.isFinite(Number(rb.speed)) ? Number(rb.speed) : 1,
         rbd: Number.isFinite(Number(rb.density)) ? Number(rb.density) : 1,
-        rba: Number.isFinite(Number(rb.alpha)) ? Number(rb.alpha) : 0.85,
+        rba: Number.isFinite(Number(rb.alpha)) ? Number(rb.alpha) : 0.95,
         rbw: Number.isFinite(Number(rb.wobble)) ? Number(rb.wobble) : 1,
         rbat: rb.attract === false ? 0 : 1,
         rbrip: rb.ripples === false ? 0 : 1,

@@ -90,8 +90,13 @@ export function mountAboutPage(root, content) {
   `;
 }
 
-export function mountStudioPage(root, content) {
+export function mountStudioPage(root, content, options = {}) {
   if (!root || !content) return;
+  const userRole = String(options?.userRole || "").toLowerCase();
+  const isAllowedByRole = (item) => {
+    if (!Array.isArray(item?.roles) || item.roles.length === 0) return true;
+    return Boolean(userRole && item.roles.includes(userRole));
+  };
 
   const renderPreview = (item, primaryHref, eager = false) => {
     if (!item.preview?.src) return "";
@@ -117,6 +122,7 @@ export function mountStudioPage(root, content) {
   };
 
   const projects = (content.projects || [])
+    .filter(isAllowedByRole)
     .map((project, idx) => {
       const showReadiness =
         project.showReadiness === true ||
@@ -136,7 +142,6 @@ export function mountStudioPage(root, content) {
           <div class="studio-card__body">
             <div class="studio-card__header">
               <h3 class="studio-card__title">${escapeHtml(project.title)}</h3>
-              ${project.status ? `<span class="studio-card__badge${badgeVariant}">${escapeHtml(project.status)}</span>` : ""}
             </div>
             <p class="studio-card__description">${escapeHtml(project.description)}</p>
             ${
@@ -174,6 +179,7 @@ export function mountStudioPage(root, content) {
     .join("");
 
   const resources = (content.resources || [])
+    .filter(isAllowedByRole)
     .map((resource) => {
       const tags = (resource.tags || []).map((tag) => `<li>${escapeHtml(tag)}</li>`).join("");
       const primaryHref = resource.links?.[0]?.href || "";
@@ -183,7 +189,6 @@ export function mountStudioPage(root, content) {
           <div class="studio-card__body">
             <div class="studio-card__header">
               <h3 class="studio-card__title">${escapeHtml(resource.title)}</h3>
-              ${resource.kind ? `<span class="studio-card__badge studio-card__badge--resource">${escapeHtml(resource.kind)}</span>` : ""}
             </div>
             <p class="studio-card__description">${escapeHtml(resource.description)}</p>
             ${tags ? `<ul class="studio-chip-list">${tags}</ul>` : ""}
