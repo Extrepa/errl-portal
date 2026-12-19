@@ -92,8 +92,32 @@ export function mountAboutPage(root, content) {
 
 export function mountStudioPage(root, content) {
   if (!root || !content) return;
+
+  const renderPreview = (item, primaryHref, eager = false) => {
+    if (!item.preview?.src) return "";
+    const loadingAttr = eager ? 'fetchpriority="high"' : 'loading="lazy"';
+    const widthAttr = item.preview.width ? ` width="${escapeHtml(item.preview.width)}"` : "";
+    const heightAttr = item.preview.height ? ` height="${escapeHtml(item.preview.height)}"` : "";
+    const img = `<img class="studio-card__preview-img" src="${escapeHtml(item.preview.src)}" alt="${escapeHtml(item.preview.alt || `${item.title} preview`)}" decoding="async" ${loadingAttr}${widthAttr}${heightAttr} />`;
+    if (primaryHref) {
+      return `<a class="studio-card__preview" href="${escapeHtml(primaryHref)}" tabindex="-1" aria-hidden="true">${img}</a>`;
+    }
+    return `<div class="studio-card__preview">${img}</div>`;
+  };
+
+  const renderActions = (links, isResource = false) => {
+    if (!Array.isArray(links) || links.length === 0) return "";
+    const primaryClass = isResource ? "studio-card__cta studio-card__cta--resource" : "studio-card__cta";
+    return `<div class="studio-card__actions">${links
+      .map((link, idx) => {
+        const cls = idx === 0 ? primaryClass : "studio-card__cta studio-card__cta--secondary";
+        return `<a class="${cls}" href="${escapeHtml(link.href)}">${escapeHtml(link.label || "Open")}</a>`;
+      })
+      .join("")}</div>`;
+  };
+
   const projects = (content.projects || [])
-    .map((project) => {
+    .map((project, idx) => {
       const showReadiness =
         project.showReadiness === true ||
         (typeof project.readinessScore === "number" && project.readinessScore < 5);
@@ -102,70 +126,47 @@ export function mountStudioPage(root, content) {
         .map((item) => `<li>${escapeHtml(item)}</li>`)
         .join("");
       const tags = (project.tags || []).map((tag) => `<li>${escapeHtml(tag)}</li>`).join("");
-      const blockers = (project.blockers || [])
-        .map((item) => `<li>${escapeHtml(item)}</li>`)
-        .join("");
-      const contributions = (project.contributionIdeas || [])
-        .map((item) => `<li>${escapeHtml(item)}</li>`)
-        .join("");
       const badgeVariant = project.statusVariant
         ? ` studio-card__badge--${escapeHtml(project.statusVariant)}`
         : "";
-      const link = project.links?.[0];
+      const primaryHref = project.links?.[0]?.href || "";
       return `
         <article class="studio-card">
-          <div class="studio-card__header">
-            <h3 class="studio-card__title">${escapeHtml(project.title)}</h3>
-            <span class="studio-card__badge${badgeVariant}">${escapeHtml(project.status)}</span>
-          </div>
-          <p class="studio-card__description">${escapeHtml(project.description)}</p>
-          ${
-            highlights
-              ? `<div class="studio-card__meta studio-card__highlights">
-                  <p class="studio-card__meta-title">Highlights</p>
-                  <ul>${highlights}</ul>
-                </div>`
-              : ""
-          }
-          ${
-            showReadiness
-              ? `<div class="studio-readiness">
-                  <span class="studio-readiness__label">Readiness ${escapeHtml(project.readinessScore)}/5</span>
-                  <div class="studio-readiness__meter" aria-hidden="true">
-                    <span style="width:${Math.max(0, Math.min(100, project.readinessScore * 20))}%"></span>
-                  </div>
-                  <p class="studio-readiness__text">${escapeHtml(readinessLabel)}</p>
-                </div>`
-              : ""
-          }
-          ${tags ? `<ul class="studio-chip-list">${tags}</ul>` : ""}
-          ${
-            blockers
-              ? `<div class="studio-card__meta">
-                  <p class="studio-card__meta-title">Blockers</p>
-                  <ul>${blockers}</ul>
-                </div>`
-              : ""
-          }
-          ${
-            contributions
-              ? `<div class="studio-card__meta">
-                  <p class="studio-card__meta-title">Contribution ideas</p>
-                  <ul>${contributions}</ul>
-                </div>`
-              : ""
-          }
-          <div class="studio-card__footer">
+          ${renderPreview(project, primaryHref, idx < 2)}
+          <div class="studio-card__body">
+            <div class="studio-card__header">
+              <h3 class="studio-card__title">${escapeHtml(project.title)}</h3>
+              ${project.status ? `<span class="studio-card__badge${badgeVariant}">${escapeHtml(project.status)}</span>` : ""}
+            </div>
+            <p class="studio-card__description">${escapeHtml(project.description)}</p>
             ${
-              link
-                ? `<a class="studio-card__cta" href="${escapeHtml(link.href)}">${escapeHtml(link.label || "Open")}</a>`
+              highlights
+                ? `<div class="studio-card__meta studio-card__highlights">
+                    <p class="studio-card__meta-title">Highlights</p>
+                    <ul>${highlights}</ul>
+                  </div>`
                 : ""
             }
             ${
-              project.lastUpdated
-                ? `<p class="studio-card__updated">Updated ${escapeHtml(project.lastUpdated)}</p>`
+              showReadiness
+                ? `<div class="studio-readiness">
+                    <span class="studio-readiness__label">Readiness ${escapeHtml(project.readinessScore)}/5</span>
+                    <div class="studio-readiness__meter" aria-hidden="true">
+                      <span style="width:${Math.max(0, Math.min(100, project.readinessScore * 20))}%"></span>
+                    </div>
+                    <p class="studio-readiness__text">${escapeHtml(readinessLabel)}</p>
+                  </div>`
                 : ""
             }
+            ${tags ? `<ul class="studio-chip-list">${tags}</ul>` : ""}
+            <div class="studio-card__footer">
+              ${renderActions(project.links, false)}
+              ${
+                project.lastUpdated
+                  ? `<p class="studio-card__updated">Updated ${escapeHtml(project.lastUpdated)}</p>`
+                  : ""
+              }
+            </div>
           </div>
         </article>
       `;
@@ -175,21 +176,20 @@ export function mountStudioPage(root, content) {
   const resources = (content.resources || [])
     .map((resource) => {
       const tags = (resource.tags || []).map((tag) => `<li>${escapeHtml(tag)}</li>`).join("");
-      const link = resource.links?.[0];
+      const primaryHref = resource.links?.[0]?.href || "";
       return `
         <article class="studio-card studio-card--resource">
-          <div class="studio-card__header">
-            <h3 class="studio-card__title">${escapeHtml(resource.title)}</h3>
-            <span class="studio-card__badge studio-card__badge--resource">${escapeHtml(resource.kind || "Resource")}</span>
-          </div>
-          <p class="studio-card__description">${escapeHtml(resource.description)}</p>
-          ${tags ? `<ul class="studio-chip-list">${tags}</ul>` : ""}
-          <div class="studio-card__footer">
-            ${
-              link
-                ? `<a class="studio-card__cta studio-card__cta--resource" href="${escapeHtml(link.href)}">${escapeHtml(link.label || "Open")}</a>`
-                : ""
-            }
+          ${renderPreview(resource, primaryHref, false)}
+          <div class="studio-card__body">
+            <div class="studio-card__header">
+              <h3 class="studio-card__title">${escapeHtml(resource.title)}</h3>
+              ${resource.kind ? `<span class="studio-card__badge studio-card__badge--resource">${escapeHtml(resource.kind)}</span>` : ""}
+            </div>
+            <p class="studio-card__description">${escapeHtml(resource.description)}</p>
+            ${tags ? `<ul class="studio-chip-list">${tags}</ul>` : ""}
+            <div class="studio-card__footer">
+              ${renderActions(resource.links, true)}
+            </div>
           </div>
         </article>
       `;
@@ -197,34 +197,36 @@ export function mountStudioPage(root, content) {
     .join("");
 
   const toolsSection = content.toolsSection || {
-    eyebrow: "Playable Creations",
     title: "Interactive Tools & Toys",
-    subtitle: "",
   };
 
   const resourcesSection = content.resourcesSection || {
-    eyebrow: "Building Blocks",
-    title: "Site Elements & Lab Vault",
-    subtitle: "",
+    title: "Site Elements & Labs",
   };
+
+  const hasHeroMeta = Boolean(content.hero?.metaTitle || content.hero?.metaText);
 
   root.innerHTML = `
     <header class="studio-header" id="studio">
-      <span class="studio-header__pill">${escapeHtml(content.hero?.pill || "")}</span>
+      ${content.hero?.pill ? `<span class="studio-header__pill">${escapeHtml(content.hero.pill)}</span>` : ""}
       <div class="studio-header__body">
         <div class="studio-header__copy">
           <h1 class="studio-header__title">${escapeHtml(content.hero?.title || "")}</h1>
-          <p class="studio-header__subtitle">${escapeHtml(content.hero?.subtitle || "")}</p>
+          ${content.hero?.subtitle ? `<p class="studio-header__subtitle">${escapeHtml(content.hero.subtitle)}</p>` : ""}
         </div>
-        <aside class="studio-header__meta">
-          <p class="studio-header__meta-title">${escapeHtml(content.hero?.metaTitle || "")}</p>
-          <p>${escapeHtml(content.hero?.metaText || "")}</p>
-        </aside>
+        ${
+          hasHeroMeta
+            ? `<aside class="studio-header__meta">
+                ${content.hero?.metaTitle ? `<p class="studio-header__meta-title">${escapeHtml(content.hero.metaTitle)}</p>` : ""}
+                ${content.hero?.metaText ? `<p>${escapeHtml(content.hero.metaText)}</p>` : ""}
+              </aside>`
+            : ""
+        }
       </div>
     </header>
     <section class="studio-section" aria-labelledby="studio-tools-heading">
       <div class="studio-section__header">
-        <span class="studio-section__eyebrow">${escapeHtml(toolsSection.eyebrow)}</span>
+        ${toolsSection.eyebrow ? `<span class="studio-section__eyebrow">${escapeHtml(toolsSection.eyebrow)}</span>` : ""}
         <h2 class="studio-section__title" id="studio-tools-heading">${escapeHtml(toolsSection.title)}</h2>
         ${toolsSection.subtitle ? `<p class="studio-section__subtitle">${escapeHtml(toolsSection.subtitle)}</p>` : ""}
       </div>
@@ -235,7 +237,7 @@ export function mountStudioPage(root, content) {
         ? `
     <section class="studio-section studio-section--resources" aria-labelledby="studio-resources-heading">
       <div class="studio-section__header">
-        <span class="studio-section__eyebrow studio-section__eyebrow--resource">${escapeHtml(resourcesSection.eyebrow)}</span>
+        ${resourcesSection.eyebrow ? `<span class="studio-section__eyebrow studio-section__eyebrow--resource">${escapeHtml(resourcesSection.eyebrow)}</span>` : ""}
         <h2 class="studio-section__title" id="studio-resources-heading">${escapeHtml(resourcesSection.title)}</h2>
         ${resourcesSection.subtitle ? `<p class="studio-section__subtitle">${escapeHtml(resourcesSection.subtitle)}</p>` : ""}
       </div>

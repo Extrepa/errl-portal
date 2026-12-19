@@ -7,7 +7,7 @@
 const DEFAULT_FORUM_ORIGIN = 'https://forum.errl.wtf';
 const UI_PREFS_STORAGE_KEY = 'errl_ui_prefs_v1';
 const SESSION_CACHE_KEY = 'errl_session_cache_v1';
-const SESSION_CACHE_TTL_MS = 45_000;
+const SESSION_CACHE_TTL_MS = 10 * 60_000;
 
 let currentSession = {
   loaded: false,
@@ -15,6 +15,7 @@ let currentSession = {
   user: null,
 };
 let inflightSessionPromise = null;
+let lastSessionCheckAt = 0;
 
 export function getForumOrigin() {
   if (typeof window === 'undefined') return DEFAULT_FORUM_ORIGIN;
@@ -33,7 +34,7 @@ export function getForumOrigin() {
 export function shouldConnectForum() {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname.toLowerCase();
-  if (host === 'errl.wtf' || host === 'www.errl.wtf') return true;
+  if (host === 'errl.wtf' || host.endsWith('.errl.wtf')) return true;
   try {
     if (window.localStorage.getItem('errl_forum_origin')) return true;
     const params = new URLSearchParams(window.location.search);
@@ -129,7 +130,9 @@ export function applyUiPrefsToDocument(prefs) {
 function readCachedSession() {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(SESSION_CACHE_KEY);
+    const raw =
+      window.localStorage.getItem(SESSION_CACHE_KEY) ||
+      window.sessionStorage.getItem(SESSION_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || Date.now() - Number(parsed.ts || 0) > SESSION_CACHE_TTL_MS) return null;
@@ -141,13 +144,20 @@ function readCachedSession() {
 
 function writeCachedSession(user) {
   if (typeof window === 'undefined') return;
+  const payload = JSON.stringify({ ts: Date.now(), user: user || null });
   try {
-    window.sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ ts: Date.now(), user: user || null }));
+    window.localStorage.setItem(SESSION_CACHE_KEY, payload);
+  } catch (_) {}
+  try {
+    window.sessionStorage.setItem(SESSION_CACHE_KEY, payload);
   } catch (_) {}
 }
 
 function clearCachedSession() {
   if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SESSION_CACHE_KEY);
+  } catch (_) {}
   try {
     window.sessionStorage.removeItem(SESSION_CACHE_KEY);
   } catch (_) {}
@@ -196,8 +206,8 @@ export async function getSession({ forceRefresh = false } = {}) {
 
   if (!forceRefresh) {
     const cached = readCachedSession();
-    if (cached) {
-      currentSession = { loaded: true, connected: true, user: cached };
+    if (cached && !currentSession.user) {
+      currentSession = { loaded: false, connected: false, user: cached };
       emitSessionChanged();
     }
   }
@@ -207,34 +217,60 @@ export async function getSession({ forceRefresh = false } = {}) {
   }
 
   const origin = getForumOrigin();
-  inflightSessionPromise = (async () => {
-    const { ok, data } = await fetchJsonWithTimeout(`${origin}/api/auth/me`, {
-      method: 'GET',
-      credentials: 'include',
-    });
+  const requestPromise = (async () => {
+    lastSessionCheckAt = Date.now();
+    let res = await fetchJsonWithTimeout(
+      `${origin}/api/auth/me`,
+      {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      },
+      6000
+    );
 
+    // Retry once on transient network/timeout failure so subpages don't get stuck signed out
+    if (!res.ok && res.status === 0) {
+      await new Promise((resolve) => window.setTimeout(resolve, 750));
+      res = await fetchJsonWithTimeout(
+        `${origin}/api/auth/me`,
+        {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+        },
+        7500
+      );
+    }
+
+    const { ok, data } = res;
     if (ok && data && 'user' in data) {
       const user = data.user || null;
       currentSession = { loaded: true, connected: true, user };
-      writeCachedSession(user);
       if (user) {
+        writeCachedSession(user);
         applyUiPrefsToDocument({
           colorMode: user.uiColorMode ?? 0,
           borderColor: user.uiBorderColor ?? '#34e1ff',
           invertColors: Boolean(user.uiInvertColors),
           loreEnabled: Boolean(user.uiLoreEnabled),
         });
+      } else {
+        clearCachedSession();
       }
     } else {
       currentSession = { loaded: true, connected: false, user: currentSession.user || null };
     }
 
     emitSessionChanged();
-    inflightSessionPromise = null;
+    if (inflightSessionPromise === requestPromise) {
+      inflightSessionPromise = null;
+    }
     return { ...currentSession };
   })();
 
-  return inflightSessionPromise;
+  inflightSessionPromise = requestPromise;
+  return requestPromise;
 }
 
 export async function loginWithPassword(identifier, password) {
@@ -373,6 +409,38 @@ export async function uploadForumAvatar({ svg, state = {} }) {
 
 // Immediately apply cached UI color preferences on boot (zero flash before /api/auth/me resolves)
 applyUiPrefsToDocument(readStoredUiPrefs());
+
+// Synchronously pre-hydrate cached user on boot so subpages render signed-in state immediately
+if (typeof window !== 'undefined' && shouldConnectForum()) {
+  const bootCachedUser = readCachedSession();
+  if (bootCachedUser) {
+    currentSession = { loaded: false, connected: false, user: bootCachedUser };
+  }
+
+  // Keep session in sync across tabs (e.g. signing in/out on another subpage)
+  window.addEventListener('storage', (ev) => {
+    if (ev.key !== SESSION_CACHE_KEY) return;
+    const nextUser = readCachedSession();
+    currentSession = { ...currentSession, user: nextUser };
+    emitSessionChanged();
+  });
+
+  // Revalidate when returning from bfcache (e.g. Back button after signing in on Forum)
+  window.addEventListener('pageshow', (ev) => {
+    if (ev.persisted) {
+      getSession({ forceRefresh: true });
+    }
+  });
+
+  // Revalidate when tab regains focus if not connected or currently signed out
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    const stale = Date.now() - lastSessionCheckAt > 10_000;
+    if (!currentSession.connected || (!currentSession.user && stale)) {
+      getSession({ forceRefresh: true });
+    }
+  });
+}
 
 // Lightweight batched interaction & new-visitor tracker (shares errl_vid cookie with forum.errl.wtf)
 export function initPortalInteractionTracker() {

@@ -1657,7 +1657,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('syncPushForum')?.addEventListener('click', async ()=>{
     const sessionApi = getHostSession();
     const syncApi = getHostSync();
-    const snap = sessionApi?.getCachedSessionSnapshot?.() || (sessionApi?.getSession ? await sessionApi.getSession() : null);
+    let snap = sessionApi?.getCachedSessionSnapshot?.() || null;
+    if(!snap?.user && sessionApi?.getSession){
+      snap = await sessionApi.getSession({ forceRefresh: !snap?.connected });
+    }
     if(!sessionApi || !snap?.user){
       setSyncMsg('Sign in via the header Sign in menu first.');
       try { (window.parent?.errlOpenAccountPopover || window.parent?.errlOpenBrowseDrawer)?.(); } catch(_) {}
@@ -1679,7 +1682,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('syncPullForum')?.addEventListener('click', async ()=>{
     const sessionApi = getHostSession();
     const syncApi = getHostSync();
-    const snap = sessionApi?.getCachedSessionSnapshot?.() || (sessionApi?.getSession ? await sessionApi.getSession() : null);
+    let snap = sessionApi?.getCachedSessionSnapshot?.() || null;
+    if(!snap?.user && sessionApi?.getSession){
+      snap = await sessionApi.getSession({ forceRefresh: !snap?.connected });
+    }
     if(!sessionApi || !snap?.user){
       setSyncMsg('Sign in via the header Sign in menu first.');
       try { (window.parent?.errlOpenAccountPopover || window.parent?.errlOpenBrowseDrawer)?.(); } catch(_) {}

@@ -337,29 +337,26 @@
   <main class="vault-shell">
     <section class="vault-hero">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span class="vault-eyebrow">Protected Errl Brand &amp; UI Vault</span>
         <span class="vault-role-pill" id="vaultRolePill" hidden>Admin / Nomad Access</span>
       </div>
-      <h1>Errl Element Vault</h1>
+      <h1>Element Vault</h1>
       <p>
-        Curated reusable Errl loaders, mascot coins, Errl-styled components, and Forum UI building blocks.
-        Restricted to Admin and Drip Nomad accounts to protect the Errl mark.
+        Reusable Errl loaders, badges, and Forum UI components.
       </p>
       <div class="vault-links">
-        <a class="vault-link-pill" href="/studio/">← Back to Studio Hub</a>
-        <a class="vault-link-pill" href="/fx/hue-examples.html">Hue Filter Sandbox ↗</a>
+        <a class="vault-link-pill" href="/studio/">← Studio</a>
+        <a class="vault-link-pill" href="/fx/hue-examples.html">Hue Sandbox ↗</a>
       </div>
     </section>
 
     <section class="vault-gate" id="vaultGate" hidden aria-live="polite">
       <h2 id="vaultGateTitle">Admin or Drip Nomad Access Required</h2>
       <p id="vaultGateDesc">
-        The Errl Element Vault contains canonical Errl mark vectors, loaders, and internal UI components.
-        Sign in with an authorized Admin or Drip Nomad account to browse, inspect, or download elements.
+        Sign in with an Admin or Drip Nomad account to browse or download elements.
       </p>
       <div class="vault-links">
         <a class="vault-link-pill" id="vaultSignInLink" href="https://forum.errl.wtf/">Sign in with Errl Forum ↗</a>
-        <a class="vault-link-pill" href="/studio/">Back to Studio Hub</a>
+        <a class="vault-link-pill" href="/studio/">Back to Studio</a>
       </div>
     </section>
 
@@ -458,7 +455,7 @@
           if (signInLink) signInLink.hidden = true;
         } else {
           gateTitle.textContent = 'Admin or Drip Nomad Access Required';
-          gateDesc.textContent = 'The Errl Element Vault contains canonical Errl mark vectors, loaders, and internal UI components. Sign in with an authorized Admin or Drip Nomad account to browse, inspect, or download elements.';
+          gateDesc.textContent = 'Sign in with an Admin or Drip Nomad account to browse or download elements.';
           if (signInLink) {
             signInLink.href = getForumLoginUrl('login');
             signInLink.hidden = false;
