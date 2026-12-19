@@ -734,7 +734,7 @@ html.errl-browse-open body {
 }
 
 .errl-browse-drawer {
-  --drawer-width: min(22.5rem, 84dvw, 100dvw - 24px);
+  --drawer-width: min(22.5rem, 86dvw, 100dvw - 24px);
   --drawer-backdrop: 0;
   inset: 0;
   width: auto;
@@ -746,13 +746,19 @@ html.errl-browse-open body {
   background: transparent;
   border: 0;
   overflow: visible;
-  color: #eaf4ff;
+  color: #edf4fc;
   font-family: 'Space Grotesk', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
+.errl-browse-drawer *,
+.errl-browse-drawer *::before,
+.errl-browse-drawer *::after {
+  box-sizing: border-box;
+}
+
 .errl-browse-drawer::backdrop {
-  background: #020612;
-  opacity: calc(var(--drawer-backdrop) * 0.68);
+  background: #01040a;
+  opacity: calc(var(--drawer-backdrop) * 0.34);
 }
 
 .errl-browse-drawer__scroller {
@@ -786,33 +792,20 @@ html.errl-browse-open body {
   display: grid;
   grid-template-rows: auto auto 1fr auto;
   height: 100svh;
-  background:
-    radial-gradient(circle at 14% 8%, rgba(52, 225, 255, 0.16), transparent 44%),
-    radial-gradient(circle at 90% 18%, rgba(255, 52, 245, 0.14), transparent 48%),
-    radial-gradient(circle at 45% 92%, rgba(0, 245, 160, 0.08), transparent 50%),
-    linear-gradient(175deg, rgba(6, 15, 26, 0.98), rgba(2, 7, 14, 0.99));
+  background: rgba(5, 10, 18, 0.56);
+  backdrop-filter: blur(26px) saturate(135%);
+  -webkit-backdrop-filter: blur(26px) saturate(135%);
   border: 0;
-  box-shadow: 16px 0 48px rgba(0, 0, 0, 0.65), 4px 0 28px rgba(52, 225, 255, 0.14);
-  color: #eaf4ff;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 18px 0 48px rgba(0, 0, 0, 0.45), inset -1px 0 0 rgba(255, 255, 255, 0.05);
+  color: #edf4fc;
   overflow: hidden;
   scroll-snap-align: start;
 }
 
-/* Moving rainbow border around top, right, and bottom of Browse drawer (left edge flush) */
+/* Remove loud RGB box outline around the glass sheet — keep clean frosted glass edge */
 .errl-browse-drawer__sheet::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: 2px 2px 2px 0;
-  z-index: 6;
-  background: var(--errl-neon-chase, linear-gradient(120deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff));
-  background-size: 300% 300%;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  animation: neonChase 22s linear infinite;
-  pointer-events: none;
+  display: none;
 }
 
 .errl-browse-drawer__body {
@@ -861,8 +854,8 @@ html.errl-browse-open body {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1rem 1rem 0.65rem;
-  border-bottom: 1px solid rgba(126, 200, 255, 0.14);
+  padding: 0.9rem 0.95rem 0.55rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .errl-browse-drawer__brand {
@@ -908,19 +901,19 @@ html.errl-browse-open body {
 }
 
 .errl-browse-drawer__search-wrap {
-  padding: 0.75rem 1rem 0.5rem;
+  padding: 0.65rem 0.95rem 0.45rem;
 }
 
 .errl-browse-drawer__search {
   width: 100%;
   box-sizing: border-box;
-  padding: 0.55rem 0.75rem;
+  padding: 0.5rem 0.72rem;
   border-radius: 10px;
-  border: 1px solid rgba(126, 200, 255, 0.24);
-  background: rgba(6, 12, 26, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
   color: #f3f9ff;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
 }
 
 .errl-browse-drawer__search::placeholder {
@@ -933,20 +926,20 @@ html.errl-browse-open body {
 }
 
 .errl-browse-drawer__body {
-  padding: 0.45rem 0.9rem 1.15rem;
+  padding: 0.4rem 0.95rem 1rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.9rem;
 }
 
 .errl-browse-group__title {
-  margin: 0 0 0.42rem;
-  font-size: 0.66rem;
+  margin: 0 0 0.36rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--browse-group-accent, rgba(167, 212, 255, 0.78));
+  color: rgba(210, 224, 240, 0.62);
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -954,20 +947,20 @@ html.errl-browse-open body {
 
 .errl-browse-group__title::before {
   content: '';
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 999px;
-  background: var(--browse-group-accent, #34e1ff);
-  box-shadow: 0 0 8px var(--browse-group-accent, #34e1ff);
+  background: var(--browse-group-accent, rgba(255, 255, 255, 0.45));
+  opacity: 0.85;
   flex-shrink: 0;
 }
 
-.errl-browse-group--pulse { --browse-group-accent: #ff34f5; }
+.errl-browse-group--pulse { --browse-group-accent: #ff5cf7; }
 .errl-browse-group--events { --browse-group-accent: #f5ffb7; }
 .errl-browse-group--core { --browse-group-accent: #34e1ff; }
 .errl-browse-group--studio { --browse-group-accent: #00f5a0; }
-.errl-browse-group--vault { --browse-group-accent: #b026ff; }
-.errl-browse-group--community { --browse-group-accent: #ff34f5; }
+.errl-browse-group--vault { --browse-group-accent: #b77cff; }
+.errl-browse-group--community { --browse-group-accent: #ff5cf7; }
 
 .errl-browse-list {
   list-style: none;
@@ -975,13 +968,14 @@ html.errl-browse-open body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.35rem;
 }
 
 .errl-browse-list--grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.32rem;
+  gap: 0.4rem;
+  align-items: stretch;
 }
 
 @media (max-width: 400px) {
@@ -990,15 +984,44 @@ html.errl-browse-open body {
   }
 }
 
+.errl-browse-item {
+  min-width: 0;
+  display: flex;
+}
+
+.errl-browse-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.14rem;
+  width: 100%;
+  padding: 0.52rem 0.64rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.04);
+  text-decoration: none;
+  color: #eef5fc;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.errl-browse-link:hover,
+.errl-browse-link:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.errl-browse-link.is-current {
+  background: rgba(52, 225, 255, 0.12);
+  border-color: rgba(52, 225, 255, 0.42);
+}
+
 .errl-browse-list--grid .errl-browse-link {
-  padding: 0.48rem 0.58rem;
-  background: rgba(10, 22, 38, 0.52);
-  border-color: rgba(126, 200, 255, 0.14);
-  height: 100%;
+  padding: 0.5rem 0.6rem;
 }
 
 .errl-browse-list--grid .errl-browse-link__title {
-  font-size: 0.8rem;
+  font-size: 0.79rem;
 }
 
 .errl-browse-list--grid .errl-browse-link__desc {
@@ -1006,28 +1029,33 @@ html.errl-browse-open body {
   line-height: 1.25;
 }
 
-.errl-browse-link {
-  display: flex;
-  flex-direction: column;
-  gap: 0.12rem;
-  padding: 0.5rem 0.65rem;
+/* Live on Forum / Events pulse rows grouped in one sleek glass container */
+.errl-browse-group--pulse .errl-browse-list,
+.errl-browse-group--events .errl-browse-list {
+  gap: 0;
   border-radius: 10px;
-  border: 1px solid transparent;
-  text-decoration: none;
-  color: #eaf4ff;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+  overflow: hidden;
 }
 
-.errl-browse-link:hover,
-.errl-browse-link:focus-visible {
-  outline: none;
-  background: rgba(52, 225, 255, 0.1);
-  border-color: rgba(52, 225, 255, 0.25);
+.errl-browse-group--pulse .errl-browse-link,
+.errl-browse-group--events .errl-browse-link {
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 0;
+  background: transparent;
+  padding: 0.46rem 0.62rem;
 }
 
-.errl-browse-link.is-current {
-  background: rgba(123, 92, 255, 0.18);
-  border-color: rgba(167, 139, 250, 0.45);
+.errl-browse-group--pulse .errl-browse-item:last-child .errl-browse-link,
+.errl-browse-group--events .errl-browse-item:last-child .errl-browse-link {
+  border-bottom: 0;
+}
+
+.errl-browse-group--pulse .errl-browse-link:hover,
+.errl-browse-group--events .errl-browse-link:hover {
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .errl-browse-link__row {

@@ -27,18 +27,19 @@ const BROWSE_SECTIONS = [
     themeClass: 'errl-browse-group--core',
     layout: 'grid',
     items: [
-      { label: 'Home', desc: 'Cosmic landing & Phone', href: '/', tag: 'home portal landing phone' },
-      { label: 'Gallery', desc: '315 works · 8 collections', href: '/gallery/', tag: 'art images collections gallery' },
-      { label: 'Studio', desc: 'Toys & customizers', href: '/studio/', tag: 'tools create studio hub' },
+      { label: 'Home', desc: 'Landing & Phone', href: '/', tag: 'home portal landing phone' },
+      { label: 'Gallery', desc: '315 works · 8 sets', href: '/gallery/', tag: 'art images collections gallery' },
+      { label: 'Studio', desc: 'Toys & tools', href: '/studio/', tag: 'tools create studio hub' },
       { label: 'About', desc: 'Errl lore & story', href: '/about/', tag: 'lore info about' },
     ],
   },
   {
-    title: 'Tools & Toys',
+    title: 'Tools',
     themeClass: 'errl-browse-group--studio',
+    layout: 'grid',
     items: [
-      { label: 'Errl Designer', desc: 'Full body & face avatar studio with live preview & Forum sync', href: '/errl-designer/', tag: 'errl designer pin face color svg paint customizer avatar merch' },
-      { label: 'LimeWire Simulator', desc: 'Retro 2000s P2P nostalgia desktop toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia limewire' },
+      { label: 'Errl Designer', desc: 'Avatar & pin studio', href: '/errl-designer/', tag: 'errl designer pin face color svg paint customizer avatar merch' },
+      { label: 'LimeWire', desc: 'Retro XP desktop toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia limewire simulator' },
     ],
   },
   {
@@ -59,7 +60,7 @@ const BROWSE_SECTIONS = [
     themeClass: 'errl-browse-group--vault',
     roles: ['admin', 'drip_nomad'],
     items: [
-      { label: 'Element Vault', desc: 'Protected Errl loaders, badges & Forum UI blocks', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
+      { label: 'Element Vault', desc: 'Errl loaders, badges & Forum UI blocks', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
     ],
   },
 ];
