@@ -8,13 +8,12 @@ const DESKTOP_ROUTES = [
   '/gallery/',
   '/studio/',
   '/studio/limewire-simulator/',
-  '/studio/svg-colorer/',
+  '/errl-designer/',
+  '/errl-designer/?mode=face',
   '/design/',
   '/chat/',
   '/fx/hue-examples.html',
   '/assets/',
-  '/pin-designer/',
-  '/pin-designer-face-only/',
 ];
 
 const MOBILE_ROUTES = [
@@ -26,8 +25,7 @@ const MOBILE_ROUTES = [
   '/assets/',
   '/design/',
   '/chat/',
-  '/pin-designer/',
-  '/pin-designer-face-only/',
+  '/errl-designer/',
 ];
 
 async function collectHealth(page: Page, route: string, viewport: { width: number; height: number }) {
@@ -127,10 +125,10 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
 
     const drawer = page.locator('#errl-browse-drawer');
     await expect(drawer).toHaveAttribute('open', '');
-    await page.fill('#errl-browse-filter', 'Color Customizer');
+    await page.fill('#errl-browse-filter', 'Errl Designer');
     const visibleItems = drawer.locator('.errl-browse-item:not([hidden])');
     expect(await visibleItems.count()).toBe(1);
-    await expect(visibleItems.first()).toContainText(/SVG Color Customizer/i);
+    await expect(visibleItems.first()).toContainText(/Errl Designer/i);
 
     await page.locator('#errl-browse-close').click();
     await page.waitForTimeout(500);
@@ -153,22 +151,20 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
     await expect(page.locator('.gallery-lightbox__forum')).toHaveAttribute('href', 'https://forum.errl.wtf/art-nostalgia');
   });
 
-  test('SVG Color Customizer includes portal header and restores URL-hash presets', async ({ page }) => {
+  test('Errl Designer loads unified shell and retired customizer URLs redirect cleanly', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/studio/svg-colorer/', { waitUntil: 'networkidle' });
+    await page.goto('/errl-designer/', { waitUntil: 'networkidle' });
     await expect(page.locator('.errl-header')).toBeVisible();
     await expect(page.locator('#errl-browse-open')).toBeVisible();
 
-    const shareUrl = await page.evaluate(() => {
-      const api = (window as unknown as { ErrlCustomizer?: { applyPreset: (p: unknown) => boolean; buildShareUrl: () => string } }).ErrlCustomizer;
-      api?.applyPreset({ v: 1, f: { 'region-body': '#ff00aa' }, p: '#00ffff', t: { all: 8, body: 4, face: 3 }, e: { glitter: false, glow: true } });
-      return api?.buildShareUrl() || '';
-    });
-    expect(shareUrl).toContain('#preset=');
+    await page.goto('/studio/svg-colorer/', { waitUntil: 'networkidle' });
+    expect(page.url()).toContain('/errl-designer/');
 
-    await page.goto(shareUrl, { waitUntil: 'networkidle' });
-    const bodyFill = await page.evaluate(() => document.querySelector('#region-body path')?.getAttribute('fill'));
-    expect(bodyFill).toBe('#ff00aa');
+    await page.goto('/pin-designer/', { waitUntil: 'networkidle' });
+    expect(page.url()).toContain('/errl-designer/');
+
+    await page.goto('/pin-designer-face-only/', { waitUntil: 'networkidle' });
+    expect(page.url()).toContain('/errl-designer/?mode=face');
   });
 
   test('Studio separates public-ready Tools vs Site Elements and omits archived experiments', async ({ page }) => {
@@ -176,10 +172,12 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
     await page.goto('/studio/', { waitUntil: 'networkidle' });
     await expect(page.locator('#studio-tools-heading')).toContainText(/Interactive Tools/i);
     await expect(page.locator('#studio-resources-heading')).toContainText(/Site Elements/i);
-    await expect(page.locator('a[href="/studio/svg-colorer/"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/errl-designer/"]').first()).toBeVisible();
     await expect(page.locator('a[href="/studio/limewire-simulator/"]').first()).toBeVisible();
-    await expect(page.locator('a[href="/pin-designer/"]').first()).toBeVisible();
     await expect(page.locator('a[href="/assets/"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/studio/svg-colorer/"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/pin-designer/"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/pin-designer-face-only/"]')).toHaveCount(0);
     await expect(page.locator('a[href="/studio/math-lab/"]')).toHaveCount(0);
     await expect(page.locator('a[href="/studio/shape-madness/"]')).toHaveCount(0);
     await expect(page.locator('a[href="/fx/metaball-lab/"]')).toHaveCount(0);

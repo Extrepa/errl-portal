@@ -91,8 +91,8 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     await expect(page.locator('#vignetteToggle')).toBeChecked();
   });
 
-  test('Pin Designer Full/Face toggle & ErrlDesignSync two-way extract/merge preserve body and face', async ({ page }) => {
-    await page.goto('/pin-designer/', { waitUntil: 'networkidle' });
+  test('Errl Designer Full/Face toggle, ?mode=face deep-link & ErrlDesignSync preserve body and face', async ({ page }) => {
+    await page.goto('/errl-designer/', { waitUntil: 'networkidle' });
 
     const roundTrip = await page.evaluate(async () => {
       const sync = (window as unknown as { ErrlDesignSync?: {
@@ -141,8 +141,8 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     expect(roundTrip.mergedHasBody).toBe(true);
     expect(roundTrip.mergedHasCustomFace).toBe(true);
 
-    // Check Full Errl / Face Avatar mode toggle inside Pin Designer iframe
-    const frame = page.frameLocator('iframe[src*="pin-designer.html"]');
+    // Check Full Errl / Face Avatar mode toggle inside Errl Designer iframe
+    const frame = page.frameLocator('iframe[src*="errl-designer.html"]');
     await expect(frame.locator('#modeFullErrl')).toBeVisible({ timeout: 15000 });
     await expect(frame.locator('#modeFaceAvatar')).toBeVisible();
     await frame.locator('#modeFaceAvatar').click();
@@ -150,5 +150,11 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     await expect(frame.locator('#pinSVG')).toHaveAttribute('viewBox', '70 191 983 983');
     await frame.locator('#modeFullErrl').click();
     await expect(frame.locator('#modeFullErrl')).toHaveAttribute('aria-pressed', 'true');
+
+    // Check ?mode=face boots directly into Face / Avatar view
+    await page.goto('/errl-designer/?mode=face', { waitUntil: 'networkidle' });
+    const faceFrame = page.frameLocator('iframe[src*="errl-designer.html"]');
+    await expect(faceFrame.locator('#modeFaceAvatar')).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+    await expect(faceFrame.locator('#pinSVG')).toHaveAttribute('viewBox', '70 191 983 983');
   });
 });

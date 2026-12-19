@@ -1385,3 +1385,92 @@ html.errl-warp-departing .about-shell {
   font-size: 0.7rem;
   color: #ff99d6;
 }
+
+/* Arrowless Forum-style Return-to-Top Errl Orb on scrollable Portal subpages */
+.errl-portal-scroll-top {
+  position: fixed;
+  right: max(18px, calc(env(safe-area-inset-right, 0px) + 10px));
+  bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+  z-index: 950;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(4, 12, 20, 0.94);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(14px) scale(0.86);
+  pointer-events: none;
+  box-shadow:
+    0 0 18px rgba(52, 225, 255, 0.16),
+    0 4px 16px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.18s ease, transform 0.18s ease, background-color 0.16s ease;
+}
+
+.errl-portal-scroll-top.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.errl-portal-scroll-top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 1.5px;
+  background: linear-gradient(
+    120deg,
+    rgba(52, 225, 255, 0.95),
+    rgba(255, 52, 245, 0.9),
+    rgba(245, 255, 183, 0.9),
+    rgba(0, 245, 160, 0.9),
+    rgba(52, 225, 255, 0.95)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.78;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+}
+
+.errl-portal-scroll-top:hover {
+  background: rgba(13, 51, 68, 0.94);
+  transform: translateY(-2px) scale(1.06);
+}
+
+.errl-portal-scroll-top:hover::before {
+  opacity: 1;
+}
+
+.errl-portal-scroll-top__face {
+  width: 28px;
+  height: 28px;
+  color: hsl(193, 95%, 72%);
+  transition: color 0.16s ease, transform 0.16s ease;
+}
+
+.errl-portal-scroll-top:hover .errl-portal-scroll-top__face {
+  color: hsl(300, 95%, 74%);
+  transform: scale(1.06);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .errl-portal-scroll-top.is-visible .errl-portal-scroll-top__face {
+    animation: errlSubpageOrbSpin 16s linear infinite;
+  }
+  .errl-portal-scroll-top:hover .errl-portal-scroll-top__face {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes errlSubpageOrbSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

@@ -6,8 +6,13 @@ const ERRL_ORB_FACE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
 
 function ensureSubpageScrollTopButton() {
   if (typeof document === 'undefined') return null;
-  // Don't collide with Portal Home's minimized Customize orb
+  // Don't collide with Portal Home's minimized Customize orb or run inside iframes
   if (document.getElementById('errlPanel')) return null;
+  try {
+    if (window.self !== window.top) return null;
+  } catch {
+    return null;
+  }
   let btn = document.getElementById('errlPortalScrollTop');
   if (btn) return btn;
 

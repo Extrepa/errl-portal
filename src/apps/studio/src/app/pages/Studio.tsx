@@ -43,11 +43,11 @@ const tools: ToolLink[] = [
     external: true,
   },
   {
-    id: 'pin-designer',
-    title: 'Pin Designer',
-    description: 'Interactive enamel pin mockup designer. Create custom pin designs with multiple finish options (glow, glitter, matte), color customization, and real-time preview. Perfect for visualizing pin concepts before production.',
+    id: 'errl-designer',
+    title: 'Errl Designer',
+    description: 'Unified full-body & face avatar Errl studio with enamel finishes (glow, glitter, solid, metal), color customization, and real-time preview.',
     badge: 'available',
-    to: '/pin-designer/',
+    to: '/errl-designer/',
     external: true,
   },
   {

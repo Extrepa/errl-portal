@@ -55,9 +55,22 @@ const portalPagesRewritePlugin = () => ({
           req.url = `/apps/landing${req.url}`;
           return next();
         }
+        // Retired customizers -> unified Errl Designer
+        if (pathOnly === '/studio/svg-colorer' || pathOnly.startsWith('/studio/svg-colorer/') || pathOnly === '/pin-designer' || pathOnly.startsWith('/pin-designer/')) {
+          res.statusCode = 301;
+          res.setHeader('Location', '/errl-designer/');
+          res.end();
+          return;
+        }
+        if (pathOnly === '/pin-designer-face-only' || pathOnly.startsWith('/pin-designer-face-only/')) {
+          res.statusCode = 301;
+          res.setHeader('Location', '/errl-designer/?mode=face');
+          res.end();
+          return;
+        }
         // Rewrite root-level portal pages to source location
         // Match paths like /about/, /gallery/, /assets/errl-head-coin/, etc.
-        if (req.url.match(/^\/(about|forum|gallery|assets|studio|design|pin-designer|pin-designer-face-only|fx)(\/|$)/)) {
+        if (req.url.match(/^\/(about|forum|gallery|assets|studio|design|errl-designer|fx)(\/|$)/)) {
           req.url = `/apps/static/pages${req.url}`;
         }
         // Rewrite /chat to chatbot app
@@ -73,7 +86,25 @@ const portalPagesRewritePlugin = () => ({
     });
   },
   configurePreviewServer(server: import('vite').PreviewServer) {
-    // No rewrite needed in preview - pages are already built at root level
+    // Mirror Cloudflare Pages _redirects for retired customizers in local preview
+    server.middlewares.use((req, res, next) => {
+      if (req.url && req.method === 'GET') {
+        const pathOnly = req.url.split('?')[0] ?? '';
+        if (pathOnly === '/studio/svg-colorer' || pathOnly.startsWith('/studio/svg-colorer/') || pathOnly === '/pin-designer' || pathOnly.startsWith('/pin-designer/')) {
+          res.statusCode = 301;
+          res.setHeader('Location', '/errl-designer/');
+          res.end();
+          return;
+        }
+        if (pathOnly === '/pin-designer-face-only' || pathOnly.startsWith('/pin-designer-face-only/')) {
+          res.statusCode = 301;
+          res.setHeader('Location', '/errl-designer/?mode=face');
+          res.end();
+          return;
+        }
+      }
+      next();
+    });
   },
 });
 
@@ -226,8 +257,7 @@ const copyIframeHtmlFilesPlugin = () => ({
     // Copy HTML files that are loaded in iframes to their final locations
     // These files need to be in the same directories as their index.html files
     const iframeHtmlFiles = [
-      { src: resolve(srcPagesDir, 'pin-designer/pin-designer.html'), dest: resolve(distDir, 'pin-designer/pin-designer.html') },
-      { src: resolve(srcPagesDir, 'pin-designer/pin-designer-face-only.html'), dest: resolve(distDir, 'pin-designer/pin-designer-face-only.html') },
+      { src: resolve(srcPagesDir, 'errl-designer/errl-designer.html'), dest: resolve(distDir, 'errl-designer/errl-designer.html') },
     ];
     
     for (const { src, dest } of iframeHtmlFiles) {
@@ -444,10 +474,8 @@ export default defineConfig(({ command }) => ({
         'design/index': resolve(process.cwd(), 'src/apps/static/pages/design/index.html'),
         'studio/index': resolve(process.cwd(), 'src/apps/static/pages/studio/index.html'),
         'studio/pin-widget/ErrlPin.Widget/designer': resolve(process.cwd(), 'src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html'),
-        'studio/svg-colorer/index': resolve(process.cwd(), 'src/apps/static/pages/studio/svg-colorer/index.html'),
         'studio/limewire-simulator/index': resolve(process.cwd(), 'src/apps/static/pages/studio/limewire-simulator/index.html'),
-        'pin-designer/index': resolve(process.cwd(), 'src/apps/static/pages/pin-designer/index.html'),
-        'pin-designer-face-only/index': resolve(process.cwd(), 'src/apps/static/pages/pin-designer-face-only/index.html'),
+        'errl-designer/index': resolve(process.cwd(), 'src/apps/static/pages/errl-designer/index.html'),
         'chat': resolve(process.cwd(), 'src/apps/chatbot/index.html'),
         'fx/hue-examples': resolve(process.cwd(), 'src/apps/landing/fx/hue-examples.html'),
       },

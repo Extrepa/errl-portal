@@ -3,11 +3,18 @@
 
 # Studio hub and tools
 # Note: Cloudflare Pages serves existing files first, so HTML files like
-# /studio/svg-colorer/index.html and /studio/pin-widget/... will be served directly
-/studio/svg-colorer/*  /studio/svg-colorer/:splat  200
+# /studio/pin-widget/... will be served directly
 /studio/pin-widget/ErrlPin.Widget/*  /studio/pin-widget/ErrlPin.Widget/:splat  200
 /studio  /studio/index.html  200
 /studio/  /studio/index.html  200
+
+# Unified Errl Designer — retired SVG Colorer, Pin Designer & Face Designer redirect here
+/studio/svg-colorer  /errl-designer/  301
+/studio/svg-colorer/*  /errl-designer/  301
+/pin-designer  /errl-designer/  301
+/pin-designer/*  /errl-designer/  301
+/pin-designer-face-only  /errl-designer/?mode=face  301
+/pin-designer-face-only/*  /errl-designer/?mode=face  301
 
 # Designer app & archived studio experiments — folded into Studio hub
 /designer  /studio/  302

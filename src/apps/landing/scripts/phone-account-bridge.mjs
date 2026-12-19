@@ -103,7 +103,7 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
           </span>
         </div>
         <div class="phone-profile__actions" role="group" aria-label="Edit &amp; sync your looks">
-          <a class="phone-profile__chip" href="/studio/svg-colorer/" title="Open the color editor for the full-body Errl that floats on this page">Edit Errl</a>
+          <a class="phone-profile__chip" href="/errl-designer/" title="Open Errl Designer for your full-body Errl and face avatar">Edit Errl</a>
           <a class="phone-profile__chip" href="${escapeHtml(forumOrigin)}/account?tab=profile&amp;subtab=avatar" title="Open the Forum avatar editor (the face shown next to your posts)">Forum Avatar ↗</a>
           <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Copy your Forum avatar face onto the big Errl on this page (body colors stay the same)">Face → Errl</button>
           <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Copy this Errl's face up to the Forum as your avatar">Errl → Forum</button>

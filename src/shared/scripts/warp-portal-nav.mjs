@@ -28,7 +28,7 @@ function resolveSectionChroma(href) {
     if (p.startsWith('/gallery')) {
       return { primary: '#f5ffb7', secondary: '#ff34f5', tertiary: '#34e1ff', label: 'Opening Gallery…' };
     }
-    if (p.startsWith('/studio') || p.startsWith('/pin-designer')) {
+    if (p.startsWith('/studio') || p.startsWith('/errl-designer') || p.startsWith('/pin-designer')) {
       return { primary: '#00f5a0', secondary: '#34e1ff', tertiary: '#ff34f5', label: 'Opening Studio…' };
     }
     if (p.startsWith('/about')) {

@@ -36,9 +36,7 @@ const BROWSE_SECTIONS = [
     title: 'Studio Tools & Toys',
     themeClass: 'errl-browse-group--studio',
     items: [
-      { label: 'SVG Color Customizer', desc: 'Paint Errl, metallic finishes & Forum avatar sync', href: '/studio/svg-colorer/', tag: 'color svg paint customizer avatar' },
-      { label: 'Pin Designer', desc: 'Interactive Errl enamel pin designer', href: '/pin-designer/', tag: 'pin merch design' },
-      { label: 'Face Designer', desc: 'Errl face & expression customizer', href: '/pin-designer-face-only/', tag: 'face avatar design' },
+      { label: 'Errl Designer', desc: 'Full body & face avatar studio with enamel finishes & Forum sync', href: '/errl-designer/', tag: 'errl designer pin face color svg paint customizer avatar merch' },
       { label: 'LimeWire Simulator', desc: 'Retro 2000s P2P nostalgia toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia' },
     ],
   },
@@ -228,7 +226,7 @@ function renderAccountPopover(container, sessionSnapshot) {
           <button type="button" class="errl-account-chip" id="errl-browse-signout">Sign out</button>
         </div>
         <div class="errl-browse-account__actions errl-browse-account__actions--edit" role="group" aria-label="Edit your looks">
-          <a class="errl-account-chip" href="/studio/svg-colorer/" title="Paint the full-body Errl that floats on the Portal home page">Edit Errl</a>
+          <a class="errl-account-chip" href="/errl-designer/" title="Open Errl Designer to customize your full-body Errl or face avatar">Edit Errl</a>
           <a class="errl-account-chip" href="${escapeHtml(editAvatarHref)}" title="Change the face avatar shown next to your Forum posts">Edit Forum Avatar ↗</a>
         </div>
       </section>

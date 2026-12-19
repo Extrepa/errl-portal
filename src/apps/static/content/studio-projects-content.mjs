@@ -22,52 +22,23 @@ export const studioPageContent = {
   },
   projects: [
     {
-      slug: "svg-colorer",
-      title: "SVG Color Customizer",
+      slug: "errl-designer",
+      title: "Errl Designer",
       description:
-        "Fast full-body Errl colorizer with solid and animated gradient fills, metallic plating outlines, glow/glitter effects, and shareable #preset URLs.",
+        "Unified full-body & face avatar Errl studio with metallic plating, solid/glitter/glow finishes, presets, and an instant Full Errl ↔ Face / Avatar toggle.",
       readinessScore: 5,
       status: "Complete",
       statusVariant: "complete",
       highlights: [
-        "Use on Portal Home or extract the face straight to your Forum avatar",
-        "Pull your current Forum avatar face back onto any full Errl body",
-        "Export PNG, SVG, JSON, or copy a shareable preset link",
-      ],
-      links: [{ label: "Open Color Customizer", href: "/studio/svg-colorer/" }],
-      lastUpdated: "2026-12-10",
-    },
-    {
-      slug: "pin-designer",
-      title: "Pin Designer",
-      description:
-        "Full enamel pin studio for crafting custom Errl colorways with metallic plating, glitter/glow finishes, and a built-in Full Errl / Face Avatar view toggle.",
-      readinessScore: 5,
-      status: "Complete",
-      statusVariant: "complete",
-      highlights: [
-        "Switch between Full Errl and Face / Avatar framing without losing body colors",
+        "Toggle between Full Errl and Face / Avatar framing without losing body colors",
         "Two-way sync with Portal Home and your Forum avatar",
         "Save to local library and export Full or Face-only SVG & PNG proofs",
       ],
-      links: [{ label: "Open Pin Designer", href: "/pin-designer/" }],
-      lastUpdated: "2026-12-10",
-    },
-    {
-      slug: "face-designer",
-      title: "Face Designer",
-      description:
-        "Dedicated Errl face, eyes, and mouth studio framed specifically for crisp Forum avatars and quick expression studies.",
-      readinessScore: 5,
-      status: "Complete",
-      statusVariant: "complete",
-      highlights: [
-        "Pull your face from Portal Home or your live Forum avatar in one click",
-        "Apply face edits back onto your full Home Errl body or save to Forum",
-        "Clean face-only SVG and PNG exports with glitter, glow, and enamel finishes",
+      links: [
+        { label: "Open Errl Designer", href: "/errl-designer/" },
+        { label: "Face / Avatar Mode", href: "/errl-designer/?mode=face" },
       ],
-      links: [{ label: "Open Face Designer", href: "/pin-designer-face-only/" }],
-      lastUpdated: "2026-12-10",
+      lastUpdated: "2026-12-19",
     },
     {
       slug: "limewire-simulator",

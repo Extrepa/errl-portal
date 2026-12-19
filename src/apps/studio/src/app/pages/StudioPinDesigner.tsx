@@ -8,16 +8,16 @@ export default function StudioPinDesigner() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   useLegacyAssetBridge(iframeRef);
   const legacyUrl = useMemo(() => {
-    return resolvePortalPageUrl('pages/pin-designer/index.html');
+    return resolvePortalPageUrl('pages/errl-designer/index.html');
   }, []);
   const breadcrumbs = [
     { label: 'Errl Hub', to: '/' },
-    { label: 'Pin Designer' },
+    { label: 'Errl Designer' },
   ];
 
   return (
     <StudioShell
-      title="Pin Designer"
+      title="Errl Designer"
       subtitle="Mock up enamel pins, glow finishes, and sticker packs while we migrate the legacy editor into the shared Studio runtime."
       breadcrumbs={breadcrumbs}
       status={<span className="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-0.5 text-xs font-medium text-amber-200">Legacy Surface</span>}
