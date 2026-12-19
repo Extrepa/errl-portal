@@ -417,11 +417,14 @@
     const closeSourceBtn = document.getElementById('closeSourceBtn');
 
     async function loadCatalog() {
-      const mainRes = await fetch('./manifest.json', { credentials: 'include' })
+      const mainRes = await fetch('./manifest.json', { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
       if (!mainRes) {
+        gateTitle.textContent = 'Unable to load Vault catalog';
+        gateDesc.textContent = 'Could not fetch manifest.json. Try hard-refreshing the page.';
+        if (signInLink) signInLink.hidden = true;
         gate.hidden = false;
         controls.hidden = true;
         grid.hidden = true;
@@ -434,27 +437,32 @@
         ...(mainRes.forumElements || []),
       ];
 
+      gate.hidden = true;
       controls.hidden = false;
       grid.hidden = false;
       renderGrid();
     }
 
-    async function initVaultAccess() {
-      if (signInLink) {
-        signInLink.href = getForumLoginUrl(window.location.href);
-      }
-      const session = await getSession().catch(() => null);
-      const role = session?.user?.role || null;
+    async function applySessionToVault(session) {
+      const role = String(session?.user?.role || '').toLowerCase();
       const isAuthorized = role === 'admin' || role === 'drip_nomad';
 
       if (!isAuthorized) {
         gate.hidden = false;
         controls.hidden = true;
         grid.hidden = true;
+        if (rolePill) rolePill.hidden = true;
         if (session?.user?.username) {
           gateTitle.textContent = 'Restricted to Admin & Drip Nomad Accounts';
-          gateDesc.textContent = `Signed in as @${session.user.username}. The Element Vault is currently limited to Admin and Drip Nomad roles to protect the Errl mark.`;
+          gateDesc.textContent = `Signed in as @${session.user.username} (${role || 'member'}). The Element Vault is limited to Admin and Drip Nomad roles to protect the Errl mark.`;
           if (signInLink) signInLink.hidden = true;
+        } else {
+          gateTitle.textContent = 'Admin or Drip Nomad Access Required';
+          gateDesc.textContent = 'The Errl Element Vault contains canonical Errl mark vectors, loaders, and internal UI components. Sign in with an authorized Admin or Drip Nomad account to browse, inspect, or download elements.';
+          if (signInLink) {
+            signInLink.href = getForumLoginUrl('login');
+            signInLink.hidden = false;
+          }
         }
         return;
       }
@@ -465,6 +473,20 @@
       }
       await loadCatalog();
     }
+
+    async function initVaultAccess() {
+      if (signInLink) {
+        signInLink.href = getForumLoginUrl('login');
+      }
+      const session = await getSession({ forceRefresh: true }).catch(() => null);
+      await applySessionToVault(session);
+    }
+
+    window.addEventListener('errl:session-changed', (ev) => {
+      if (ev?.detail?.loaded) {
+        applySessionToVault(ev.detail);
+      }
+    });
 
     function observeStages() {
       if (frameObserver) frameObserver.disconnect();
