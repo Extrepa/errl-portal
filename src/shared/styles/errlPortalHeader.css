@@ -727,6 +727,12 @@ html.errl-warp-departing .about-shell {
   padding: 0.85rem;
 }
 
+html.errl-browse-open,
+html.errl-browse-open body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
 .errl-browse-drawer {
   --drawer-width: min(22.5rem, 84dvw, 100dvw - 24px);
   --drawer-backdrop: 0;
@@ -811,6 +817,8 @@ html.errl-warp-departing .about-shell {
 
 .errl-browse-drawer__body {
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   min-height: 0;
   scrollbar-width: thin;
 }
@@ -925,11 +933,11 @@ html.errl-warp-departing .about-shell {
 }
 
 .errl-browse-drawer__body {
-  padding: 0.35rem 1rem 1.4rem;
+  padding: 0.45rem 0.9rem 1.15rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .errl-browse-group__title {
@@ -968,6 +976,28 @@ html.errl-warp-departing .about-shell {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+
+.errl-browse-list--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.32rem;
+}
+
+.errl-browse-list--grid .errl-browse-link {
+  padding: 0.48rem 0.58rem;
+  background: rgba(10, 22, 38, 0.52);
+  border-color: rgba(126, 200, 255, 0.14);
+  height: 100%;
+}
+
+.errl-browse-list--grid .errl-browse-link__title {
+  font-size: 0.8rem;
+}
+
+.errl-browse-list--grid .errl-browse-link__desc {
+  font-size: 0.66rem;
+  line-height: 1.25;
 }
 
 .errl-browse-link {
@@ -1292,6 +1322,113 @@ html.errl-warp-departing .about-shell {
   margin: 0;
   line-height: 1.4;
   color: rgba(167, 196, 225, 0.62);
+}
+
+.errl-browse-style__footer-row {
+  display: flex;
+  align-items: center;
+  padding-top: 0.15rem;
+}
+
+.errl-browse-style__lab-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.24rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.32);
+  background: rgba(52, 225, 255, 0.08);
+  color: #a9f0ff;
+  text-decoration: none;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.errl-browse-style__lab-link:hover,
+.errl-browse-style__lab-link:focus-visible {
+  outline: none;
+  border-color: rgba(255, 52, 245, 0.58);
+  background: rgba(255, 52, 245, 0.14);
+  color: #ffffff;
+}
+
+/* Tiny left-edge half-circle RGB tab to peek & hover-open Browse drawer */
+.errl-browse-edge-tab {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 11px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 999px 999px 0;
+  background: rgba(6, 16, 28, 0.86);
+  box-shadow: 2px 0 12px rgba(52, 225, 255, 0.26);
+  cursor: pointer;
+  z-index: 940;
+  overflow: hidden;
+  opacity: 0.72;
+  transition: width 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+}
+
+.errl-browse-edge-tab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2px 2px 2px 0;
+  border-radius: inherit;
+  background: var(--errl-neon-chase, linear-gradient(180deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff));
+  background-size: 300% 300%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: neonChase 10s linear infinite;
+  pointer-events: none;
+}
+
+.errl-browse-edge-tab:hover,
+.errl-browse-edge-tab:focus-visible,
+.errl-browse-edge-tab.is-dwelling {
+  width: 16px;
+  opacity: 1;
+  outline: none;
+  box-shadow: 3px 0 18px rgba(255, 52, 245, 0.45), 2px 0 10px rgba(52, 225, 255, 0.45);
+}
+
+.errl-browse-edge-tab.is-dwelling::after {
+  content: '';
+  position: absolute;
+  inset: 3px 3px 3px 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(52, 225, 255, 0.42), rgba(255, 52, 245, 0.42));
+  animation: errlEdgeDwell 0.75s ease-out forwards;
+  pointer-events: none;
+}
+
+.errl-browse-edge-tab.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes errlEdgeDwell {
+  from { opacity: 0.15; transform: scaleY(0.25); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+@media (pointer: coarse) {
+  .errl-browse-edge-tab {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .errl-browse-edge-tab::before {
+    animation: none;
+  }
 }
 
 .errl-vibe-pill {

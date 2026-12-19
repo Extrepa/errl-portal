@@ -68,11 +68,13 @@ function renderDrawerPulse(pulse) {
       <h3 class="errl-browse-group__title">Upcoming Events</h3>
       <ul class="errl-browse-list">${evItems}</ul>
     `;
-    container.insertBefore(evSection, container.firstChild);
+    const emptyEl = document.getElementById('errl-browse-empty');
+    if (emptyEl) container.insertBefore(evSection, emptyEl);
+    else container.appendChild(evSection);
   }
 
-  // Latest forum activity section
-  const latest = Array.isArray(pulse.latest) ? pulse.latest.slice(0, 4) : [];
+  // Latest forum activity section (compact 3 items below primary nav)
+  const latest = Array.isArray(pulse.latest) ? pulse.latest.slice(0, 3) : [];
   if (latest.length === 0 || document.getElementById('errl-browse-live-pulse')) return;
 
   const section = document.createElement('section');
@@ -104,7 +106,9 @@ function renderDrawerPulse(pulse) {
     <ul class="errl-browse-list">${itemsHtml}</ul>
   `;
 
-  container.insertBefore(section, container.firstChild);
+  const emptyEl = document.getElementById('errl-browse-empty');
+  if (emptyEl) container.insertBefore(section, emptyEl);
+  else container.appendChild(section);
 }
 
 export function mountForumPulse() {

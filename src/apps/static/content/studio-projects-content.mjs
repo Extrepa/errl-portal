@@ -2,7 +2,7 @@ export const studioPageContent = {
   hero: {
     pill: "Errl Studio",
     title: "Studio",
-    subtitle: "Interactive tools, retro toys, and live theme labs.",
+    subtitle: "Interactive tools and retro toys.",
   },
   toolsSection: {
     title: "Interactive Tools & Toys",
@@ -39,22 +39,9 @@ export const studioPageContent = {
     },
   ],
   resourcesSection: {
-    title: "Themes & Site Labs",
+    title: "Site Resources",
   },
   resources: [
-    {
-      slug: "theme-lab",
-      title: "Theme Lab",
-      description:
-        "Live preview for Portal/Forum design themes (Rainbow, Mono, Custom Neon, Invert) separated from background FX.",
-      preview: {
-        src: "/shared/assets/studio/hue-sandbox-preview.jpg",
-        alt: "Theme Lab showing separated Portal/Forum UI theme presets and Background FX controls",
-        width: 1200,
-        height: 750,
-      },
-      links: [{ label: "Open Theme Lab", href: "/fx/hue-examples.html" }],
-    },
     {
       slug: "element-vault",
       title: "Element Vault",

@@ -23,41 +23,43 @@ import { getMoodTheme, getRoleMeta, getUsernameColorHex } from './errl-mood-them
 
 const BROWSE_SECTIONS = [
   {
-    title: 'Portal Core',
+    title: 'Portal',
     themeClass: 'errl-browse-group--core',
+    layout: 'grid',
     items: [
-      { label: 'Portal Home', desc: 'Interactive cosmic landing & Errl Phone', href: '/', tag: 'home' },
-      { label: 'Art Gallery', desc: '315 artworks across 8 collections', href: '/gallery/', tag: 'art images collections' },
-      { label: 'Studio Hub', desc: 'Interactive toys, customizers & labs', href: '/studio/', tag: 'tools create' },
-      { label: 'About & Lore', desc: 'Story of Errl & Extrepa Continuum', href: '/about/', tag: 'lore info' },
+      { label: 'Home', desc: 'Cosmic landing & Phone', href: '/', tag: 'home portal landing phone' },
+      { label: 'Gallery', desc: '315 works · 8 collections', href: '/gallery/', tag: 'art images collections gallery' },
+      { label: 'Studio', desc: 'Toys & customizers', href: '/studio/', tag: 'tools create studio hub' },
+      { label: 'About', desc: 'Errl lore & story', href: '/about/', tag: 'lore info about' },
     ],
   },
   {
-    title: 'Studio Tools & Toys',
+    title: 'Tools & Toys',
     themeClass: 'errl-browse-group--studio',
     items: [
-      { label: 'Errl Designer', desc: 'Full body & face avatar studio with enamel finishes & Forum sync', href: '/errl-designer/', tag: 'errl designer pin face color svg paint customizer avatar merch' },
-      { label: 'LimeWire Simulator', desc: 'Retro 2000s P2P nostalgia toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia' },
+      { label: 'Errl Designer', desc: 'Full body & face avatar studio with live preview & Forum sync', href: '/errl-designer/', tag: 'errl designer pin face color svg paint customizer avatar merch' },
+      { label: 'LimeWire Simulator', desc: 'Retro 2000s P2P nostalgia desktop toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia limewire' },
     ],
   },
   {
-    title: 'Themes & Labs',
-    themeClass: 'errl-browse-group--vault',
-    items: [
-      { label: 'Theme Lab', desc: 'Live preview for Portal/Forum UI themes & Background FX', href: '/fx/hue-examples.html', tag: 'theme lab fx color rainbow mono neon filter' },
-      { label: 'Element Vault', desc: 'Protected Errl loaders, UI & Forum elements', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
-    ],
-  },
-  {
-    title: 'Community (forum.errl.wtf)',
+    title: 'Community',
     themeClass: 'errl-browse-group--community',
+    layout: 'grid',
     items: [
-      { label: 'Forum Feed', desc: 'Latest posts & activity across the community', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
-      { label: 'Explore Sections', desc: 'All 10 forum rooms & categories', href: 'https://forum.errl.wtf/?home=1', external: true, tag: 'forum directory rooms' },
-      { label: 'Events & RSVPs', desc: 'Upcoming gatherings & attendance', href: 'https://forum.errl.wtf/events', external: true, tag: 'events calendar rsvp' },
-      { label: 'Music & Vibes', desc: 'Tracks, SoundCloud embeds & vibe ratings', href: 'https://forum.errl.wtf/music', external: true, tag: 'music boombox soundcloud' },
-      { label: 'Art & Nostalgia', desc: 'Share creations, throws & retro finds', href: 'https://forum.errl.wtf/art-nostalgia', external: true, tag: 'art nostalgia showcase' },
-      { label: 'Projects & Devlog', desc: 'Builds, prototypes & forum updates', href: 'https://forum.errl.wtf/projects', external: true, tag: 'projects devlog builds' },
+      { label: 'Forum Feed', desc: 'Latest activity', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
+      { label: 'Sections', desc: 'All 10 rooms', href: 'https://forum.errl.wtf/?home=1', external: true, tag: 'forum directory rooms explore' },
+      { label: 'Events', desc: 'Meetups & RSVPs', href: 'https://forum.errl.wtf/events', external: true, tag: 'events calendar rsvp' },
+      { label: 'Music', desc: 'Tracks & vibes', href: 'https://forum.errl.wtf/music', external: true, tag: 'music boombox soundcloud' },
+      { label: 'Art & Retro', desc: 'Drops & finds', href: 'https://forum.errl.wtf/art-nostalgia', external: true, tag: 'art nostalgia showcase' },
+      { label: 'Projects', desc: 'Builds & devlog', href: 'https://forum.errl.wtf/projects', external: true, tag: 'projects devlog builds' },
+    ],
+  },
+  {
+    title: 'Admin & Nomads',
+    themeClass: 'errl-browse-group--vault',
+    roles: ['admin', 'drip_nomad'],
+    items: [
+      { label: 'Element Vault', desc: 'Protected Errl loaders, badges & Forum UI blocks', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
     ],
   },
 ];
@@ -101,7 +103,10 @@ function buildDisplayStyleFooterHtml(prefs, open) {
           <button type="button" class="errl-vibe-pill${mode === 2 ? ' is-active' : ''}" data-errl-color-mode="2" aria-pressed="${mode === 2 ? 'true' : 'false'}" title="One steady neon accent color of your choice">Neon</button>
           <input type="color" class="errl-vibe-color" id="errl-browse-neon-color" value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" title="Pick your neon accent color"${mode !== 2 ? ' hidden' : ''} />
         </div>
-        <p class="errl-browse-style__hint">Rainbow is the intended Errl look. Mono is gentler on sensitive eyes. Invert, contrast &amp; reduced motion live in <strong>Comfort</strong> settings.</p>
+        <p class="errl-browse-style__hint">Rainbow is the intended Errl look. Mono is gentler on sensitive eyes.</p>
+        <div class="errl-browse-style__footer-row">
+          <a class="errl-browse-style__lab-link" href="/fx/hue-examples.html" title="Open Theme Lab to preview Portal/Forum themes &amp; Background FX">Open Theme Lab ↗</a>
+        </div>
       </div>
     </details>
   `;
@@ -353,10 +358,15 @@ function buildDrawerMarkup(currentPath) {
       })
       .join('');
 
+    const listClass = section.layout === 'grid' ? 'errl-browse-list errl-browse-list--grid' : 'errl-browse-list';
+    const groupRolesAttr = Array.isArray(section.roles) && section.roles.length
+      ? ` data-roles="${section.roles.join(',')}" hidden`
+      : '';
+
     return `
-      <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1">
+      <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1"${groupRolesAttr}>
         <h3 class="errl-browse-group__title">${section.title}</h3>
-        <ul class="errl-browse-list">${itemsHtml}</ul>
+        <ul class="${listClass}">${itemsHtml}</ul>
       </section>
     `;
   }).join('');
@@ -531,12 +541,82 @@ export function mountBrowseDrawer() {
   }
 
   let isClosing = false;
+  let lastClosedAt = 0;
+
+  // Tiny RGB half-circle left-edge tab (hover for ~750ms or click to open Browse)
+  const edgeTab = document.createElement('button');
+  edgeTab.type = 'button';
+  edgeTab.id = 'errl-browse-edge-tab';
+  edgeTab.className = 'errl-browse-edge-tab';
+  edgeTab.setAttribute('aria-label', 'Open browse menu');
+  edgeTab.title = 'Hover or click to open Browse';
+  document.body.appendChild(edgeTab);
+
+  let dwellTimer = null;
+  function cancelDwell() {
+    if (dwellTimer) {
+      window.clearTimeout(dwellTimer);
+      dwellTimer = null;
+    }
+    edgeTab.classList.remove('is-dwelling');
+  }
+  function startDwell() {
+    if (drawer.open || isClosing || dwellTimer) return;
+    if (Date.now() - lastClosedAt < 900) return;
+    edgeTab.classList.add('is-dwelling');
+    dwellTimer = window.setTimeout(() => {
+      dwellTimer = null;
+      edgeTab.classList.remove('is-dwelling');
+      if (!drawer.open && !isClosing) {
+        openDrawer();
+      }
+    }, 750);
+  }
+
+  edgeTab.addEventListener('click', () => {
+    cancelDwell();
+    openDrawer();
+  });
+  edgeTab.addEventListener('pointerenter', startDwell);
+  edgeTab.addEventListener('pointerleave', cancelDwell);
+
+  if (window.matchMedia?.('(pointer: fine)').matches) {
+    document.addEventListener(
+      'pointermove',
+      (ev) => {
+        if (ev.pointerType !== 'mouse' || drawer.open || isClosing) {
+          cancelDwell();
+          return;
+        }
+        if (ev.clientX <= 6) {
+          startDwell();
+        } else if (ev.clientX > 26 && !edgeTab.matches(':hover')) {
+          cancelDwell();
+        }
+      },
+      { passive: true },
+    );
+    document.addEventListener('pointerleave', cancelDwell);
+  }
+
+  function preventOutsideScroll(ev) {
+    if (!drawer.open) return;
+    if (!sheet.contains(ev.target)) {
+      ev.preventDefault();
+    }
+  }
 
   async function openDrawer() {
     if (drawer.open) return;
+    cancelDwell();
     closeAccountPopover();
+    syncRoleGatedDrawerItems(getCachedSessionSnapshot()?.user || null);
     isClosing = false;
+    document.documentElement.classList.add('errl-browse-open');
+    edgeTab.classList.add('is-hidden');
     drawer.showModal();
+    drawer.addEventListener('wheel', preventOutsideScroll, { passive: false });
+    drawer.addEventListener('touchmove', preventOutsideScroll, { passive: false });
 
     if (!supportsInitialTarget) {
       scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'instant' });
@@ -563,6 +643,11 @@ export function mountBrowseDrawer() {
   function finishClose() {
     if (drawer.open) drawer.close();
     isClosing = false;
+    lastClosedAt = Date.now();
+    document.documentElement.classList.remove('errl-browse-open');
+    edgeTab.classList.remove('is-hidden');
+    drawer.removeEventListener('wheel', preventOutsideScroll);
+    drawer.removeEventListener('touchmove', preventOutsideScroll);
     openBtn.setAttribute('aria-expanded', 'false');
     if (!supportsScrollTimeline) {
       drawer.style.setProperty('--drawer-backdrop', '0');
@@ -642,6 +727,16 @@ export function mountBrowseDrawer() {
       li.hidden = !ok;
     });
     drawer.querySelectorAll('[data-browse-group="1"]').forEach((group) => {
+      const groupRolesAttr = group.getAttribute('data-roles');
+      if (groupRolesAttr) {
+        const allowed = groupRolesAttr.split(',').map((r) => r.trim().toLowerCase()).filter(Boolean);
+        const groupAllowed = Boolean(role && allowed.includes(role));
+        group.dataset.roleBlocked = groupAllowed ? '0' : '1';
+        if (!groupAllowed) {
+          group.hidden = true;
+          return;
+        }
+      }
       const anyVisible = Array.from(group.querySelectorAll('.errl-browse-item')).some((li) => !li.hidden);
       group.hidden = !anyVisible;
     });
