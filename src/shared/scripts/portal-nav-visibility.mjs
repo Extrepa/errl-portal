@@ -3,6 +3,7 @@ import './errl-session.mjs';
 import { bindHeaderScroll } from './portal-header-scroll.mjs';
 import { mountBrowseDrawer } from './portal-browse-drawer.mjs';
 import { mountForumPulse } from './portal-live-pulse.mjs';
+import { mountSubpageBackdrop } from './portal-subpage-backdrop.mjs';
 
 const ERRL_FACE_SVG_URL = new URL('../assets/portal/L4_Central/errl-face-2.svg', import.meta.url).href;
 
@@ -41,7 +42,7 @@ function tagCurrentSection() {
   let section = 'portal';
   if (p.startsWith('/about')) section = 'about';
   else if (p.startsWith('/gallery')) section = 'gallery';
-  else if (p.startsWith('/studio') || p.startsWith('/pin-designer')) section = 'studio';
+  else if (p.startsWith('/studio') || p.startsWith('/errl-designer') || p.startsWith('/pin-designer')) section = 'studio';
   else if (p.startsWith('/assets') || p.startsWith('/fx')) section = 'assets';
   else if (p.startsWith('/forum')) section = 'forum';
   else if (p.startsWith('/design')) section = 'studio';
@@ -80,6 +81,7 @@ function enhanceHomeButton() {
 
 apply();
 tagCurrentSection();
+mountSubpageBackdrop();
 enhanceHomeButton();
 bindHeaderScroll();
 mountBrowseDrawer();

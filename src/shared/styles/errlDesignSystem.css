@@ -71,13 +71,12 @@
   --errl-glow-purple: rgba(var(--errl-neon-purple-rgb), 0.5);
   --errl-text-soft: rgba(var(--errl-text-rgb), 0.76);
 
-  /* Forum-matched layered cosmic backdrop */
+  /* Main Portal-matched deep cosmic backdrop */
   --errl-bg-gradient:
-    radial-gradient(circle at 12% 15%, rgba(52, 225, 255, 0.17), transparent 40%),
-    radial-gradient(circle at 88% 18%, rgba(255, 52, 245, 0.14), transparent 45%),
-    radial-gradient(circle at 50% 82%, rgba(245, 255, 183, 0.09), transparent 55%),
-    linear-gradient(135deg, rgba(2, 7, 10, 0.96), rgba(4, 16, 23, 0.92)),
-    repeating-linear-gradient(45deg, rgba(52, 225, 255, 0.055) 0 1px, transparent 1px 12px);
+    radial-gradient(64% 58% at 50% 42%, rgba(92, 68, 172, 0.14), transparent 64%),
+    radial-gradient(50% 48% at 18% 22%, rgba(36, 86, 132, 0.12), transparent 60%),
+    radial-gradient(48% 50% at 84% 74%, rgba(88, 36, 128, 0.1), transparent 62%),
+    linear-gradient(180deg, #04060f 0%, #050816 50%, #03050c 100%);
   --errl-panel-gradient: linear-gradient(135deg, rgba(2, 7, 10, 0.94) 0%, rgba(12, 18, 36, 0.96) 100%);
 }
 
