@@ -320,6 +320,7 @@
         <button class="vault-tab active" data-cat="all" role="tab" aria-selected="true">All</button>
         <button class="vault-tab" data-cat="Loaders & Badges" role="tab" aria-selected="false">Loaders &amp; Badges</button>
         <button class="vault-tab" data-cat="Errl UI Components" role="tab" aria-selected="false">Errl UI Components</button>
+        <button class="vault-tab" data-cat="Forum Elements" role="tab" aria-selected="false">Forum Elements</button>
         <button class="vault-tab" data-cat="CSS UI Primitives" role="tab" aria-selected="false">CSS UI Primitives</button>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -378,6 +379,7 @@
       allItems = [
         ...(mainRes.loaders || []),
         ...(mainRes.errlComponents || []),
+        ...(mainRes.forumElements || []),
         ...uiPrimitives,
       ];
 

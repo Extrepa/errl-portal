@@ -24,6 +24,27 @@ const DEFAULT_LAYER_STATE = { hue: 0, saturation: 1.0, intensity: 1.0, enabled: 
   function writeBundle(bundle: any) {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
+      if (typeof document !== 'undefined' && bundle && typeof bundle === 'object') {
+        const bgHue = bundle.hue?.layers?.background || null;
+        const ui = bundle.ui || {};
+        const hueDeg = bgHue && Number.isFinite(Number(bgHue.hue)) ? Math.round(((Number(bgHue.hue) % 360) + 360) % 360) : 0;
+        const sat = bgHue && Number.isFinite(Number(bgHue.saturation)) ? Number(bgHue.saturation) : 1;
+        const intensity = bgHue && Number.isFinite(Number(bgHue.intensity)) ? Number(bgHue.intensity) : 1;
+        const compact = {
+          h: hueDeg,
+          s: Math.round(Math.max(0, Math.min(2.6, sat)) * 100),
+          b: Math.round(100 + (0.05 + 0.25 * intensity) * 10),
+          he: bgHue?.enabled ? 1 : 0,
+          sh: ui.bgShimmer === '0' || ui.bgShimmer === false ? 0 : 1,
+          vg: ui.bgVignette === '0' || ui.bgVignette === false ? 0 : 1,
+          st: ui.bgStars === '0' || ui.bgStars === false ? 0 : 1,
+          pr: typeof bundle.scene?.preset === 'string' ? bundle.scene.preset : 'atmospheric',
+        };
+        const host = (window.location?.hostname || '').toLowerCase();
+        const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
+        const secureAttr = window.location?.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `errl_fx_v1=${encodeURIComponent(JSON.stringify(compact))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}${secureAttr}`;
+      }
     } catch (e) {}
   }
 

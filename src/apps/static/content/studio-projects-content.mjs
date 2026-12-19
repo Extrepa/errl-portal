@@ -96,7 +96,7 @@ export const studioPageContent = {
       title: "Element & UI Vault",
       kind: "Reusable Site Elements",
       description:
-        "Animated Errl loaders (Walking Errl, Face Popout, Shatter), Head Coin v4, Errl-styled buttons/cards/text, and 24 drop-in CSS UI primitives with source inspect & download.",
+        "Animated Errl loaders (Walking Errl, Face Popout, Shatter), Head Coin v4, Errl-styled buttons/cards/text, reusable Forum UI elements, and 24 drop-in CSS UI primitives with source inspect & download.",
       links: [{ label: "Browse Element Vault", href: "/assets/" }],
     },
     {

@@ -98,5 +98,71 @@
       "description": "Alternate halo ring with layered rim highlights.",
       "tags": ["halo", "remix", "errl"]
     }
+  ],
+  "forumElements": [
+    {
+      "title": "Errl Return-to-Top Orb (Arrowless)",
+      "path": "./forum-elements/return-to-top-orb.html",
+      "filename": "Forum_Return_To_Top_Orb.html",
+      "category": "Forum Elements",
+      "description": "Floating dark-glass circular orb with rainbow neon ring and lightweight vector Errl face (used on Forum & Portal).",
+      "tags": ["forum", "orb", "button", "scroll", "errl"]
+    },
+    {
+      "title": "Neon Gradient Border Card",
+      "path": "./forum-elements/neon-gradient-card.html",
+      "filename": "Forum_Neon_Gradient_Card.html",
+      "category": "Forum Elements",
+      "description": "Calm static rainbow mask-composite card border with fast hover glow.",
+      "tags": ["forum", "card", "neon", "border"]
+    },
+    {
+      "title": "Errl Forum Logo Badge",
+      "path": "./forum-elements/forum-logo-badge.html",
+      "filename": "Forum_Logo_Badge.html",
+      "category": "Forum Elements",
+      "description": "Pill brand badge featuring the lightweight vector Errl face and hover tilt.",
+      "tags": ["forum", "logo", "badge", "header"]
+    },
+    {
+      "title": "Section-Coded Neon Nav Pills",
+      "path": "./forum-elements/neon-nav-pills.html",
+      "filename": "Forum_Neon_Nav_Pills.html",
+      "category": "Forum Elements",
+      "description": "Interactive navigation pill bar paired with the gradient + New Post CTA.",
+      "tags": ["forum", "nav", "pills", "cta"]
+    },
+    {
+      "title": "User Role & Mood Chips",
+      "path": "./forum-elements/user-role-mood-chip.html",
+      "filename": "Forum_User_Role_Mood_Chip.html",
+      "category": "Forum Elements",
+      "description": "Colored @username handles with Admin, Drip Nomad, and Member badges plus mood status.",
+      "tags": ["forum", "user", "badge", "mood"]
+    },
+    {
+      "title": "Welcome Back Mini Profile Card",
+      "path": "./forum-elements/welcome-profile-mini-card.html",
+      "filename": "Forum_Welcome_Profile_Card.html",
+      "category": "Forum Elements",
+      "description": "Forum Home welcome hero with avatar, mini stat pills, and collapsible latest-post preview.",
+      "tags": ["forum", "profile", "home", "collapsible"]
+    },
+    {
+      "title": "Post Action Pill Popover",
+      "path": "./forum-elements/post-action-popover.html",
+      "filename": "Forum_Post_Action_Popover.html",
+      "category": "Forum Elements",
+      "description": "Floating neon pill toolbar for quick Reply, Edit, Pin, and Hide actions.",
+      "tags": ["forum", "popover", "toolbar", "actions"]
+    },
+    {
+      "title": "Forum Tagline Hover Bar",
+      "path": "./forum-elements/tagline-hover-bar.html",
+      "filename": "Forum_Tagline_Hover_Bar.html",
+      "category": "Forum Elements",
+      "description": "Three-phrase neon rainbow footer tagline strip with crisp hover border highlight.",
+      "tags": ["forum", "footer", "tagline", "neon"]
+    }
   ]
 }

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Forum Tagline Hover Bar</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: #040912;
+    color: #eaf6ff;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .tagline-bar {
+    position: relative;
+    padding: 12px 20px;
+    border-radius: 18px;
+    background: rgba(6, 18, 28, 0.9);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .tagline-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(120deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0.72;
+    transition: opacity 0.16s ease;
+    pointer-events: none;
+  }
+  .tagline-bar:hover::before { opacity: 1; }
+  .p0 { color: hsl(193, 95%, 72%); }
+  .p1 { color: hsl(300, 92%, 74%); }
+  .p2 { color: hsl(64, 95%, 74%); }
+  .sep { color: rgba(255, 255, 255, 0.35); }
+</style>
+</head>
+<body>
+  <div class="tagline-bar">
+    <span class="p0">Stay weird.</span>
+    <span class="sep">•</span>
+    <span class="p1">Stay drippy.</span>
+    <span class="sep">•</span>
+    <span class="p2">Stay Errl.</span>
+  </div>
+</body>
+</html>

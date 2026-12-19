@@ -77,11 +77,38 @@
     }
   }
 
+  function syncCompactFxCookie(bundle){
+    try{
+      if (typeof document === 'undefined' || !bundle || typeof bundle !== 'object') return;
+      const bgHue = bundle.hue && bundle.hue.layers ? bundle.hue.layers.background : null;
+      const ui = bundle.ui || {};
+      const hueDeg = bgHue && Number.isFinite(Number(bgHue.hue)) ? Math.round(((Number(bgHue.hue) % 360) + 360) % 360) : 0;
+      const sat = bgHue && Number.isFinite(Number(bgHue.saturation)) ? Number(bgHue.saturation) : 1;
+      const intensity = bgHue && Number.isFinite(Number(bgHue.intensity)) ? Number(bgHue.intensity) : 1;
+      const compact = {
+        h: hueDeg,
+        s: Math.round(Math.max(0, Math.min(2.6, sat)) * 100),
+        b: Math.round(100 + (0.05 + 0.25 * intensity) * 10),
+        he: bgHue && bgHue.enabled ? 1 : 0,
+        sh: ui.bgShimmer === '0' || ui.bgShimmer === false ? 0 : 1,
+        vg: ui.bgVignette === '0' || ui.bgVignette === false ? 0 : 1,
+        st: ui.bgStars === '0' || ui.bgStars === false ? 0 : 1,
+        pr: (bundle.scene && typeof bundle.scene.preset === 'string') ? bundle.scene.preset : 'atmospheric',
+      };
+      const host = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
+      const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
+      const secureAttr = window.location && window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = 'errl_fx_v1=' + encodeURIComponent(JSON.stringify(compact)) + '; Path=/; Max-Age=31536000; SameSite=Lax' + domainAttr + secureAttr;
+    }catch(_){}
+  }
+
   function getBundle(){
     return normalizeBundle(readJson(SETTINGS_KEY));
   }
   function setBundle(bundle){
-    const ok = writeJson(SETTINGS_KEY, normalizeBundle(bundle));
+    const normalized = normalizeBundle(bundle);
+    const ok = writeJson(SETTINGS_KEY, normalized);
+    syncCompactFxCookie(normalized);
     try {
       const api = window.errlSceneControls;
       if (api && typeof api.reloadFromStorage === 'function') api.reloadFromStorage();

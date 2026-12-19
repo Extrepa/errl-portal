@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Errl Return-to-Top Orb</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: radial-gradient(circle at 30% 25%, rgba(52, 225, 255, 0.16), transparent 55%), #050a14;
+    color: #eaf6ff;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .demo {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+  .orb-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .orb-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #9bc4dc;
+  }
+  .errl-orb {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(4, 12, 20, 0.94);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 0 22px rgba(52, 225, 255, 0.22), 0 0 30px rgba(255, 52, 245, 0.14), 0 4px 16px rgba(0, 0, 0, 0.45);
+    transition: transform 0.16s ease, background-color 0.16s ease;
+  }
+  .errl-orb::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    padding: 1.5px;
+    background: linear-gradient(120deg, rgba(52, 225, 255, 0.95), rgba(255, 52, 245, 0.9), rgba(245, 255, 183, 0.9), rgba(0, 245, 160, 0.9), rgba(52, 225, 255, 0.95));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0.82;
+    transition: opacity 0.16s ease;
+  }
+  .errl-orb:hover {
+    background: rgba(13, 51, 68, 0.95);
+    transform: translateY(-2px) scale(1.06);
+  }
+  .errl-orb:hover::before { opacity: 1; }
+  .errl-orb svg {
+    width: 30px;
+    height: 30px;
+    color: hsl(193, 95%, 72%);
+    transition: color 0.16s ease, transform 0.16s ease;
+  }
+  .errl-orb:hover svg { color: hsl(300, 95%, 74%); transform: scale(1.06); }
+  @media (prefers-reduced-motion: no-preference) {
+    .errl-orb--spin svg { animation: spin 16s linear infinite; }
+    .errl-orb--spin:hover svg { animation-play-state: paused; }
+  }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div class="demo">
+    <div class="orb-wrap">
+      <button type="button" class="errl-orb errl-orb--spin" aria-label="Errl Orb">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="43" fill="#05080f" stroke="currentColor" stroke-width="3.2" />
+          <ellipse cx="33.5" cy="42" rx="8.2" ry="13.5" transform="rotate(-8 33.5 42)" fill="#05080f" stroke="currentColor" stroke-width="3.2" />
+          <ellipse cx="66.5" cy="41.5" rx="8.6" ry="13.8" transform="rotate(7 66.5 41.5)" fill="#05080f" stroke="currentColor" stroke-width="3.2" />
+          <rect x="34" y="69" width="31" height="11.5" rx="5.75" fill="#05080f" stroke="currentColor" stroke-width="3.2" />
+        </svg>
+      </button>
+      <span class="orb-label">Arrowless Orb</span>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Forum Section-Coded Nav Pills</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: #040912;
+    color: #eaf6ff;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .pill-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 999px;
+    background: rgba(5, 16, 26, 0.9);
+    border: 1px solid rgba(52, 225, 255, 0.25);
+  }
+  .pill {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #9bc4dc;
+    font: 600 13px/1 Inter, system-ui, sans-serif;
+    padding: 8px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  }
+  .pill:hover { color: #fff; border-color: rgba(52, 225, 255, 0.55); background: rgba(13, 46, 64, 0.6); }
+  .pill.is-active { color: #fff; border-color: rgba(52, 225, 255, 0.92); background: rgba(16, 62, 84, 0.85); }
+  .pill--cta {
+    color: #eaf9ff;
+    border-color: rgba(52, 225, 255, 0.65);
+    background: linear-gradient(135deg, rgba(11, 46, 62, 0.92), rgba(32, 16, 52, 0.92));
+  }
+  .pill--cta:hover { border-color: #34e1ff; }
+</style>
+</head>
+<body>
+  <nav class="pill-bar" aria-label="Forum nav pills">
+    <button class="pill is-active" type="button">Home</button>
+    <button class="pill" type="button">Feed</button>
+    <button class="pill" type="button">Library ▾</button>
+    <button class="pill pill--cta" type="button">+ New Post</button>
+  </nav>
+  <script>
+    document.querySelectorAll('.pill:not(.pill--cta)').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.pill:not(.pill--cta)').forEach((b) => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+      });
+    });
+  </script>
+</body>
+</html>

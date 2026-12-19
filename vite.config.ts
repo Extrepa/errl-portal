@@ -90,7 +90,7 @@ const copyElementVaultContentPlugin = () => ({
       cpSync(manifestSrc, resolve(distAssetsDir, 'manifest.json'));
     }
 
-    for (const sub of ['errl-components', 'ui-elements']) {
+    for (const sub of ['errl-components', 'ui-elements', 'forum-elements']) {
       const srcSub = resolve(srcAssetsDir, sub);
       if (!existsSync(srcSub)) continue;
       const destSub = resolve(distAssetsDir, sub);

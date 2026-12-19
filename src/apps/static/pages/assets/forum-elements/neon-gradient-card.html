@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Forum Neon Gradient Card</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: #040912;
+    color: #eaf6ff;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .forum-card {
+    position: relative;
+    width: min(320px, 100%);
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: rgba(7, 22, 33, 0.88);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    isolation: isolate;
+  }
+  .forum-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(120deg, rgba(52, 225, 255, 0.92), rgba(255, 52, 245, 0.88), rgba(245, 255, 183, 0.88), rgba(0, 245, 160, 0.88));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0.62;
+    transition: opacity 0.16s ease;
+    pointer-events: none;
+  }
+  .forum-card:hover::before { opacity: 1; }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #34e1ff;
+  }
+  h3 { margin: 6px 0 4px; font-size: 16px; color: #f5ffb7; }
+  p { margin: 0; font-size: 13px; color: #9bc4dc; line-height: 1.45; }
+</style>
+</head>
+<body>
+  <article class="forum-card">
+    <span class="eyebrow">Errl Forum Surface</span>
+    <h3>Neon Gradient Border Card</h3>
+    <p>Calm static rainbow mask border with fast compositor-only opacity glow on hover.</p>
+  </article>
+</body>
+</html>

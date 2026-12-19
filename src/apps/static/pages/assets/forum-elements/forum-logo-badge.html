@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Errl Forum Logo Badge</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: #040912;
+    color: #eaf6ff;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 225, 255, 0.35);
+    background: rgba(4, 14, 22, 0.86);
+    color: #eaf6ff;
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+  }
+  .logo-badge:hover {
+    border-color: rgba(52, 225, 255, 0.92);
+    background: rgba(13, 46, 64, 0.9);
+    transform: translateY(-1px);
+  }
+  .logo-badge svg {
+    width: 30px;
+    height: 30px;
+    color: #34e1ff;
+    transition: color 0.16s ease, transform 0.16s ease;
+  }
+  .logo-badge:hover svg { color: #ff34f5; transform: scale(1.08) rotate(-4deg); }
+  .logo-title { font-weight: 700; font-size: 15px; letter-spacing: 0.02em; }
+  .logo-sub { display: block; font-size: 11px; color: #ff8df8; }
+</style>
+</head>
+<body>
+  <a href="#top" class="logo-badge" onclick="return false;">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="43" fill="#05080f" stroke="currentColor" stroke-width="3.4" />
+      <ellipse cx="33.5" cy="42" rx="8.2" ry="13.5" transform="rotate(-8 33.5 42)" fill="#05080f" stroke="currentColor" stroke-width="3.4" />
+      <ellipse cx="66.5" cy="41.5" rx="8.6" ry="13.8" transform="rotate(7 66.5 41.5)" fill="#05080f" stroke="currentColor" stroke-width="3.4" />
+      <rect x="34" y="69" width="31" height="11.5" rx="5.75" fill="#05080f" stroke="currentColor" stroke-width="3.4" />
+    </svg>
+    <span>
+      <span class="logo-title">Errl Forum</span>
+      <span class="logo-sub">Stay weird. Stay drippy.</span>
+    </span>
+  </a>
+</body>
+</html>

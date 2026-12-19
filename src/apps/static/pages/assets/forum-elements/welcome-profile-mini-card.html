@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Forum Welcome Back Mini Profile Card</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: #040912;
+    color: #eaf6ff;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+  .hero {
+    width: min(360px, 100%);
+    padding: 14px;
+    border-radius: 16px;
+    background: rgba(7, 22, 33, 0.92);
+    border: 1px solid rgba(52, 225, 255, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .top { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(52, 225, 255, 0.6);
+    background: #050d16;
+    display: grid;
+    place-items: center;
+    color: #34e1ff;
+    flex-shrink: 0;
+  }
+  .avatar svg { width: 32px; height: 32px; }
+  .title { margin: 0; font-size: 14px; font-weight: 700; }
+  .title span { color: #34e1ff; }
+  .stats { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+  .stat {
+    font-size: 11px;
+    color: #9bc4dc;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(4, 15, 24, 0.78);
+    border: 1px solid rgba(52, 225, 255, 0.2);
+  }
+  .stat strong { color: #fff; }
+  details {
+    border-radius: 10px;
+    border: 1px solid rgba(52, 225, 255, 0.22);
+    background: rgba(4, 14, 22, 0.72);
+    overflow: hidden;
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 7px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #34e1ff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .preview {
+    padding: 8px 10px;
+    border-top: 1px solid rgba(52, 225, 255, 0.14);
+    font-size: 12px;
+    color: #f5ffb7;
+  }
+</style>
+</head>
+<body>
+  <section class="hero">
+    <div class="top">
+      <div class="avatar">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="43" fill="#05080f" stroke="currentColor" stroke-width="3.2" />
+          <ellipse cx="33.5" cy="42" rx="8.2" ry="13.5" transform="rotate(-8 33.5 42)" fill="#05080f" stroke="currentColor" stroke-width="3.2" />
+          <ellipse cx="66.5" cy="41.5" rx="8.6" ry="13.8" transform="rotate(7 66.5 41.5)" fill="#05080f" stroke="currentColor" stroke-width="3.2" />
+          <rect x="34" y="69" width="31" height="11.5" rx="5.75" fill="#05080f" stroke="currentColor" stroke-width="3.2" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="title">Welcome back, <span>@extrepa</span></h3>
+        <div class="stats">
+          <span class="stat"><strong>42</strong> posts</span>
+          <span class="stat"><strong>118</strong> replies</span>
+          <span class="stat"><strong>4h 12m</strong> active</span>
+        </div>
+      </div>
+    </div>
+    <details open>
+      <summary><span>Latest Post · General</span><span>▾</span></summary>
+      <div class="preview">New Errl Portal FX now sync straight into the Forum!</div>
+    </details>
+  </section>
+</body>
+</html>

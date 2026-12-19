@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Forum User Role &amp; Mood Chips</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: #040912;
+    color: #eaf6ff;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .chip-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(7, 22, 33, 0.88);
+    border: 1px solid rgba(52, 225, 255, 0.24);
+  }
+  .handle { font-weight: 700; font-size: 13px; }
+  .handle--cyan { color: #34e1ff; }
+  .handle--pink { color: #ff6cf5; }
+  .handle--lime { color: #a7ff6b; }
+  .role {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .role--admin { color: #ff8df8; background: rgba(255, 52, 245, 0.14); border: 1px solid rgba(255, 52, 245, 0.45); }
+  .role--nomad { color: #6fffe0; background: rgba(0, 245, 160, 0.12); border: 1px solid rgba(0, 245, 160, 0.45); }
+  .role--member { color: #7ce8ff; background: rgba(52, 225, 255, 0.12); border: 1px solid rgba(52, 225, 255, 0.4); }
+  .mood { font-size: 12px; color: #c7e6f7; }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <div class="chip-row">
+      <span class="handle handle--cyan">@extrepa</span>
+      <span class="role role--admin">Admin</span>
+      <span class="mood">✨ shipping drip</span>
+    </div>
+    <div class="chip-row">
+      <span class="handle handle--pink">@nomad_errl</span>
+      <span class="role role--nomad">Drip Nomad</span>
+      <span class="mood">🌊 late-night synth</span>
+    </div>
+    <div class="chip-row">
+      <span class="handle handle--lime">@goo_enjoyer</span>
+      <span class="role role--member">Member</span>
+      <span class="mood">🎨 sketching</span>
+    </div>
+  </div>
+</body>
+</html>
