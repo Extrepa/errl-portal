@@ -81,6 +81,8 @@
     try{
       if (typeof document === 'undefined' || !bundle || typeof bundle !== 'object') return;
       const bgHue = bundle.hue && bundle.hue.layers ? bundle.hue.layers.background : null;
+      const rbHue = bundle.hue && bundle.hue.layers ? bundle.hue.layers.riseBubbles : null;
+      const rb = bundle.rb || {};
       const ui = bundle.ui || {};
       const hueDeg = bgHue && Number.isFinite(Number(bgHue.hue)) ? Math.round(((Number(bgHue.hue) % 360) + 360) % 360) : 0;
       const sat = bgHue && Number.isFinite(Number(bgHue.saturation)) ? Number(bgHue.saturation) : 1;
@@ -90,9 +92,17 @@
         s: Math.round(Math.max(0, Math.min(2.6, sat)) * 100),
         b: Math.round(100 + (0.05 + 0.25 * intensity) * 10),
         he: bgHue && bgHue.enabled ? 1 : 0,
-        sh: ui.bgShimmer === '0' || ui.bgShimmer === false ? 0 : 1,
         vg: ui.bgVignette === '0' || ui.bgVignette === false ? 0 : 1,
         st: ui.bgStars === '0' || ui.bgStars === false ? 0 : 1,
+        rb: bundle.flags && bundle.flags.risingBubbles === false ? 0 : 1,
+        rbm: typeof rb.interactionMode === 'string' ? rb.interactionMode : 'ambient',
+        rbs: Number.isFinite(Number(rb.speed)) ? Number(rb.speed) : 1,
+        rbd: Number.isFinite(Number(rb.density)) ? Number(rb.density) : 1,
+        rba: Number.isFinite(Number(rb.alpha)) ? Number(rb.alpha) : 0.85,
+        rbw: Number.isFinite(Number(rb.wobble)) ? Number(rb.wobble) : 1,
+        rbat: rb.attract === false ? 0 : 1,
+        rbrip: rb.ripples === false ? 0 : 1,
+        rbh: rbHue && rbHue.enabled && Number.isFinite(Number(rbHue.hue)) ? Math.round(((Number(rbHue.hue) % 360) + 360) % 360) : null,
         pr: (bundle.scene && typeof bundle.scene.preset === 'string') ? bundle.scene.preset : 'atmospheric',
       };
       const host = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
