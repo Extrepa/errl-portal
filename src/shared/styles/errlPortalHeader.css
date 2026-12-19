@@ -803,9 +803,21 @@ html.errl-browse-open body {
   scroll-snap-align: start;
 }
 
-/* Remove loud RGB box outline around the glass sheet — keep clean frosted glass edge */
+/* Moving rainbow gradient border around top, right, and bottom of frosted glass Browse drawer */
 .errl-browse-drawer__sheet::before {
-  display: none;
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2px 2px 2px 0;
+  z-index: 6;
+  background: var(--errl-neon-chase, linear-gradient(120deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff));
+  background-size: 300% 300%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: neonChase 22s linear infinite;
+  pointer-events: none;
 }
 
 .errl-browse-drawer__body {
@@ -990,6 +1002,9 @@ html.errl-browse-open body {
 }
 
 .errl-browse-link {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1001,19 +1016,64 @@ html.errl-browse-open body {
   background: rgba(255, 255, 255, 0.04);
   text-decoration: none;
   color: #eef5fc;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: border-color 0.35s ease, transform 0.18s ease, box-shadow 0.45s ease;
+}
+
+/* Slow, silky translucent fill glow on hover & click */
+.errl-browse-link::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    125deg,
+    rgba(52, 225, 255, 0.18) 0%,
+    rgba(130, 92, 255, 0.16) 52%,
+    rgba(255, 52, 245, 0.14) 100%
+  );
+  opacity: 0;
+  transform: scaleX(0.65);
+  transform-origin: left center;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 
 .errl-browse-link:hover,
 .errl-browse-link:focus-visible {
   outline: none;
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(120, 224, 255, 0.36);
+  box-shadow: 0 0 18px rgba(52, 225, 255, 0.12), inset 0 0 14px rgba(130, 92, 255, 0.1);
+}
+
+.errl-browse-link:hover::before,
+.errl-browse-link:focus-visible::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.errl-browse-link:active {
+  transform: scale(0.985);
+  border-color: rgba(255, 110, 248, 0.52);
+  box-shadow: 0 0 22px rgba(255, 52, 245, 0.2), inset 0 0 16px rgba(52, 225, 255, 0.16);
+}
+
+.errl-browse-link:active::before {
+  opacity: 1;
+  transform: scaleX(1);
+  filter: brightness(1.3);
 }
 
 .errl-browse-link.is-current {
-  background: rgba(52, 225, 255, 0.12);
+  background: rgba(52, 225, 255, 0.1);
   border-color: rgba(52, 225, 255, 0.42);
+  box-shadow: inset 0 0 14px rgba(52, 225, 255, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .errl-browse-link,
+  .errl-browse-link::before {
+    transition: none;
+  }
 }
 
 .errl-browse-list--grid .errl-browse-link {
@@ -1029,7 +1089,120 @@ html.errl-browse-open body {
   line-height: 1.25;
 }
 
-/* Live on Forum / Events pulse rows grouped in one sleek glass container */
+/* Mini signed-in greeting strip inside Browse drawer */
+.errl-browse-mini {
+  margin-top: 0.5rem;
+  padding: 0.48rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.errl-browse-mini__top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.errl-browse-mini__avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.errl-browse-mini__avatar--fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--mini-accent, #34e1ff);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.errl-browse-mini__hi {
+  font-size: 0.76rem;
+  color: rgba(226, 238, 250, 0.85);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.errl-browse-mini__name {
+  color: var(--mini-accent, #34e1ff);
+  font-weight: 700;
+}
+
+.errl-browse-mini__guest-text {
+  font-size: 0.7rem;
+  color: rgba(200, 218, 236, 0.72);
+}
+
+.errl-browse-mini__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.errl-browse-mini__chip {
+  padding: 0.22rem 0.54rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(232, 244, 255, 0.9);
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.45s ease;
+}
+
+.errl-browse-mini__chip:hover,
+.errl-browse-mini__chip:focus-visible {
+  outline: none;
+  background: linear-gradient(120deg, rgba(52, 225, 255, 0.18), rgba(255, 52, 245, 0.14));
+  border-color: rgba(120, 224, 255, 0.42);
+  box-shadow: 0 0 12px rgba(52, 225, 255, 0.15);
+}
+
+/* Flowing Forum Pulse tucked inside Community & Forum section */
+.errl-browse-pulse-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.55rem;
+}
+
+.errl-browse-pulse-slot:empty {
+  display: none;
+}
+
+.errl-browse-pulse__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  padding: 0 0.1rem;
+}
+
+.errl-browse-pulse__label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(235, 196, 242, 0.78);
+}
+
+.errl-browse-pulse__hint {
+  font-size: 0.65rem;
+  color: rgba(190, 208, 226, 0.58);
+}
+
+.errl-browse-list--pulse,
 .errl-browse-group--pulse .errl-browse-list,
 .errl-browse-group--events .errl-browse-list {
   gap: 0;
@@ -1039,6 +1212,7 @@ html.errl-browse-open body {
   overflow: hidden;
 }
 
+.errl-browse-list--pulse .errl-browse-link,
 .errl-browse-group--pulse .errl-browse-link,
 .errl-browse-group--events .errl-browse-link {
   border: 0;
@@ -1048,14 +1222,84 @@ html.errl-browse-open body {
   padding: 0.46rem 0.62rem;
 }
 
+.errl-browse-list--pulse .errl-browse-item:last-child .errl-browse-link,
 .errl-browse-group--pulse .errl-browse-item:last-child .errl-browse-link,
 .errl-browse-group--events .errl-browse-item:last-child .errl-browse-link {
   border-bottom: 0;
 }
 
-.errl-browse-group--pulse .errl-browse-link:hover,
-.errl-browse-group--events .errl-browse-link:hover {
-  background: rgba(255, 255, 255, 0.07);
+/* Collapsible Recent Updates & Changes (closed by default) */
+.errl-browse-updates {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+  overflow: hidden;
+}
+
+.errl-browse-updates__summary {
+  padding: 0.48rem 0.65rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(208, 224, 240, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background 0.35s ease, color 0.35s ease;
+}
+
+.errl-browse-updates__summary::-webkit-details-marker {
+  display: none;
+}
+
+.errl-browse-updates__summary::after {
+  content: '▸';
+  font-size: 0.7rem;
+  opacity: 0.7;
+  transition: transform 0.2s ease;
+}
+
+.errl-browse-updates[open] > .errl-browse-updates__summary::after {
+  transform: rotate(90deg);
+}
+
+.errl-browse-updates__summary:hover,
+.errl-browse-updates__summary:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4faff;
+}
+
+.errl-browse-updates__list {
+  list-style: none;
+  margin: 0;
+  padding: 0.1rem 0.65rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.errl-browse-updates__item {
+  display: flex;
+  gap: 0.48rem;
+  font-size: 0.66rem;
+  line-height: 1.32;
+  color: rgba(196, 214, 232, 0.78);
+  padding-top: 0.32rem;
+}
+
+.errl-browse-updates__date {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: rgba(126, 224, 255, 0.85);
+}
+
+/* Docked Admin & Nomads footer strip */
+#errl-browse-admin-dock:not(:empty) {
+  margin-bottom: 0.45rem;
 }
 
 .errl-browse-link__row {

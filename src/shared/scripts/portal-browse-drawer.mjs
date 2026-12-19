@@ -43,9 +43,10 @@ const BROWSE_SECTIONS = [
     ],
   },
   {
-    title: 'Community',
+    title: 'Community & Forum',
     themeClass: 'errl-browse-group--community',
     layout: 'grid',
+    forumPulseSlot: true,
     items: [
       { label: 'Forum Feed', desc: 'Latest activity', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
       { label: 'Sections', desc: 'All 10 rooms', href: 'https://forum.errl.wtf/?home=1', external: true, tag: 'forum directory rooms explore' },
@@ -55,14 +56,22 @@ const BROWSE_SECTIONS = [
       { label: 'Projects', desc: 'Builds & devlog', href: 'https://forum.errl.wtf/projects', external: true, tag: 'projects devlog builds' },
     ],
   },
-  {
-    title: 'Admin & Nomads',
-    themeClass: 'errl-browse-group--vault',
-    roles: ['admin', 'drip_nomad'],
-    items: [
-      { label: 'Element Vault', desc: 'Errl loaders, badges & Forum UI blocks', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
-    ],
-  },
+];
+
+const ADMIN_SECTION = {
+  title: 'Admin & Nomads',
+  themeClass: 'errl-browse-group--vault',
+  roles: ['admin', 'drip_nomad'],
+  items: [
+    { label: 'Element Vault', desc: 'Errl loaders, badges & Forum UI blocks', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
+  ],
+};
+
+const RECENT_UPDATES = [
+  { date: 'Dec 19', text: 'Frosted glass Browse drawer, left-edge RGB peek tab & scroll lock.' },
+  { date: 'Dec 19', text: 'Theme Lab reworked with UI & Background FX tabs (in Account & Phone).' },
+  { date: 'Dec 19', text: 'Errl Designer polish: contrast pills, outline plating rings & live preview.' },
+  { date: 'Dec 19', text: 'Forum notifications widened, inline feed sort & mobile nav drawer.' },
 ];
 
 const MENU_ICON_SVG =
@@ -335,42 +344,95 @@ function renderAccountPopover(container, sessionSnapshot) {
   }
 }
 
-function buildDrawerMarkup(currentPath) {
-  const sectionsHtml = BROWSE_SECTIONS.map((section) => {
-    const itemsHtml = section.items
-      .map((item) => {
-        const isCurrent = !item.external && normalizePath(item.href) === currentPath;
-        const searchText = `${item.label} ${item.desc} ${item.tag || ''} ${section.title}`.toLowerCase();
-        const badge = item.external ? '<span class="errl-browse-link__ext" aria-hidden="true">↗</span>' : '';
-        const rolesAttr = Array.isArray(item.roles) && item.roles.length
-          ? ` data-roles="${item.roles.join(',')}" hidden`
-          : '';
-        return `
-          <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}"${rolesAttr}>
-            <a class="errl-browse-link${isCurrent ? ' is-current' : ''}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>
-              <span class="errl-browse-link__row">
-                <span class="errl-browse-link__title">${item.label}</span>
-                ${badge}
-              </span>
-              <span class="errl-browse-link__desc">${item.desc}</span>
-            </a>
-          </li>
-        `;
-      })
-      .join('');
-
-    const listClass = section.layout === 'grid' ? 'errl-browse-list errl-browse-list--grid' : 'errl-browse-list';
-    const groupRolesAttr = Array.isArray(section.roles) && section.roles.length
-      ? ` data-roles="${section.roles.join(',')}" hidden`
-      : '';
+function buildMiniGreetingHtml(user) {
+  const forumOrigin = getForumOrigin();
+  if (user && user.username) {
+    const color = getUsernameColorHex(
+      user.username,
+      user.usernameColorIndex ?? user.preferredUsernameColorIndex ?? null,
+    );
+    const avatarSrc = sanitizeForumUrl(user.avatarUrl, '');
+    const initial = String(user.username).charAt(0).toUpperCase() || 'E';
+    const profileHref = `${forumOrigin}/profile/${encodeURIComponent(user.username)}`;
+    const accountHref = `${forumOrigin}/account?tab=account`;
+    const avatarHtml = avatarSrc
+      ? `<img class="errl-browse-mini__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="24" height="24" />`
+      : `<span class="errl-browse-mini__avatar errl-browse-mini__avatar--fallback" aria-hidden="true">${escapeHtml(initial)}</span>`;
 
     return `
-      <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1"${groupRolesAttr}>
-        <h3 class="errl-browse-group__title">${section.title}</h3>
-        <ul class="${listClass}">${itemsHtml}</ul>
-      </section>
+      <div class="errl-browse-mini" style="--mini-accent:${escapeHtml(color)};">
+        <div class="errl-browse-mini__top">
+          ${avatarHtml}
+          <span class="errl-browse-mini__hi">Hi, <strong class="errl-browse-mini__name">@${escapeHtml(user.username)}</strong></span>
+        </div>
+        <div class="errl-browse-mini__links">
+          <a class="errl-browse-mini__chip" href="${escapeHtml(profileHref)}">Profile ↗</a>
+          <a class="errl-browse-mini__chip" href="${escapeHtml(accountHref)}">Account ↗</a>
+          <a class="errl-browse-mini__chip" href="/errl-designer/">Edit Errl</a>
+        </div>
+      </div>
     `;
-  }).join('');
+  }
+
+  const loginUrl = getForumLoginUrl('login');
+  const signupUrl = getForumLoginUrl('signup');
+  return `
+    <div class="errl-browse-mini errl-browse-mini--guest">
+      <span class="errl-browse-mini__guest-text">One login for Portal + Forum</span>
+      <div class="errl-browse-mini__links">
+        <a class="errl-browse-mini__chip" href="${escapeHtml(loginUrl)}">Sign in ↗</a>
+        <a class="errl-browse-mini__chip" href="${escapeHtml(signupUrl)}">Join ↗</a>
+      </div>
+    </div>
+  `;
+}
+
+function renderSectionHtml(section, currentPath) {
+  const itemsHtml = section.items
+    .map((item) => {
+      const isCurrent = !item.external && normalizePath(item.href) === currentPath;
+      const searchText = `${item.label} ${item.desc} ${item.tag || ''} ${section.title}`.toLowerCase();
+      const badge = item.external ? '<span class="errl-browse-link__ext" aria-hidden="true">↗</span>' : '';
+      const rolesAttr = Array.isArray(item.roles) && item.roles.length
+        ? ` data-roles="${item.roles.join(',')}" hidden`
+        : '';
+      return `
+        <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}"${rolesAttr}>
+          <a class="errl-browse-link${isCurrent ? ' is-current' : ''}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>
+            <span class="errl-browse-link__row">
+              <span class="errl-browse-link__title">${item.label}</span>
+              ${badge}
+            </span>
+            <span class="errl-browse-link__desc">${item.desc}</span>
+          </a>
+        </li>
+      `;
+    })
+    .join('');
+
+  const listClass = section.layout === 'grid' ? 'errl-browse-list errl-browse-list--grid' : 'errl-browse-list';
+  const groupRolesAttr = Array.isArray(section.roles) && section.roles.length
+    ? ` data-roles="${section.roles.join(',')}" hidden`
+    : '';
+  const pulseSlot = section.forumPulseSlot
+    ? '<div class="errl-browse-pulse-slot" id="errl-browse-forum-pulse"></div>'
+    : '';
+
+  return `
+    <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1"${groupRolesAttr}>
+      <h3 class="errl-browse-group__title">${section.title}</h3>
+      <ul class="${listClass}">${itemsHtml}</ul>
+      ${pulseSlot}
+    </section>
+  `;
+}
+
+function buildDrawerMarkup(currentPath) {
+  const sectionsHtml = BROWSE_SECTIONS.map((s) => renderSectionHtml(s, currentPath)).join('');
+  const adminHtml = renderSectionHtml(ADMIN_SECTION, currentPath);
+  const updatesHtml = RECENT_UPDATES.map(
+    (u) => `<li class="errl-browse-updates__item"><span class="errl-browse-updates__date">${escapeHtml(u.date)}</span><span class="errl-browse-updates__text">${escapeHtml(u.text)}</span></li>`,
+  ).join('');
 
   return `
     <div class="errl-browse-drawer__scroller">
@@ -387,16 +449,24 @@ function buildDrawerMarkup(currentPath) {
             type="search"
             class="errl-browse-drawer__search"
             id="errl-browse-filter"
-            placeholder="Filter tools, labs, forum rooms…"
+            placeholder="Filter tools, rooms, pages…"
             aria-label="Filter Errl routes and tools"
             autocomplete="off"
           />
+          <div id="errl-browse-mini-account"></div>
         </div>
         <div class="errl-browse-drawer__body" id="errl-browse-groups">
           ${sectionsHtml}
+          <details class="errl-browse-updates">
+            <summary class="errl-browse-updates__summary">Recent Updates &amp; Changes</summary>
+            <ul class="errl-browse-updates__list">${updatesHtml}</ul>
+          </details>
           <p class="errl-browse-drawer__empty" id="errl-browse-empty" hidden>No matching Errl routes found.</p>
         </div>
-        <div class="errl-browse-drawer__foot" id="errl-browse-style-wrap"></div>
+        <div class="errl-browse-drawer__foot">
+          <div id="errl-browse-admin-dock">${adminHtml}</div>
+          <div id="errl-browse-style-wrap"></div>
+        </div>
       </nav>
     </div>
   `;
@@ -507,18 +577,21 @@ export function mountBrowseDrawer() {
   const filterInput = drawer.querySelector('#errl-browse-filter');
   const emptyEl = drawer.querySelector('#errl-browse-empty');
   const styleWrap = drawer.querySelector('#errl-browse-style-wrap');
+  const miniAccountWrap = drawer.querySelector('#errl-browse-mini-account');
   if (!scroller || !sheet || !closeBtn) return;
 
-  // Render Account trigger + mini popout + Display style footer initially & on live changes
+  // Render Account trigger + mini popout + drawer greeting + Display style footer initially & on live changes
   const initialSnap = getCachedSessionSnapshot();
   renderAccountTrigger(initialSnap?.user || null);
   renderAccountPopover(accountPopover, initialSnap);
+  if (miniAccountWrap) miniAccountWrap.innerHTML = buildMiniGreetingHtml(initialSnap?.user || null);
   renderDisplayStyleFooter(styleWrap);
 
   window.addEventListener('errl:session-changed', (ev) => {
     const snap = ev.detail || getCachedSessionSnapshot();
     renderAccountTrigger(snap?.user || null);
     renderAccountPopover(accountPopover, snap);
+    if (miniAccountWrap) miniAccountWrap.innerHTML = buildMiniGreetingHtml(snap?.user || null);
   });
   window.addEventListener('errl:ui-prefs-changed', () => {
     renderDisplayStyleFooter(styleWrap);

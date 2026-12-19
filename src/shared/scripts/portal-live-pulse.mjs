@@ -29,18 +29,54 @@ function syncHeaderUserPill(user) {
 }
 
 function renderDrawerPulse(pulse) {
-  const container = document.getElementById('errl-browse-groups');
+  const slot = document.getElementById('errl-browse-forum-pulse');
+  const container = slot || document.getElementById('errl-browse-groups');
   if (!container || !pulse?.ok) return;
 
   const forumOrigin = getForumOrigin();
 
+  // Latest forum activity section (flows directly beneath Community grid)
+  const latest = Array.isArray(pulse.latest) ? pulse.latest.slice(0, 3) : [];
+  if (latest.length > 0 && !document.getElementById('errl-browse-live-pulse')) {
+    const section = document.createElement('div');
+    section.id = 'errl-browse-live-pulse';
+    section.className = 'errl-browse-pulse';
+
+    const membersLabel = pulse.stats?.members ? ` · ${pulse.stats.members} members` : '';
+    const itemsHtml = latest
+      .map((item) => {
+        const safeHref = sanitizeForumUrl(item.url, `${forumOrigin}/`);
+        const searchText = `${item.title} ${item.section} ${item.author} forum live`.toLowerCase();
+        return `
+          <li class="errl-browse-item" data-search="${escapeHtml(searchText)}">
+            <a class="errl-browse-link" href="${escapeHtml(safeHref)}">
+              <span class="errl-browse-link__row">
+                <span class="errl-browse-link__title">${escapeHtml(item.title)}</span>
+                <span class="errl-browse-link__ext" aria-hidden="true">↗</span>
+              </span>
+              <span class="errl-browse-link__desc">${escapeHtml(item.section)} · by ${escapeHtml(item.author)}</span>
+            </a>
+          </li>
+        `;
+      })
+      .join('');
+
+    section.innerHTML = `
+      <div class="errl-browse-pulse__head">
+        <span class="errl-browse-pulse__label">Recent Forum Posts${escapeHtml(membersLabel)}</span>
+        <span class="errl-browse-pulse__hint">Live activity &amp; replies from forum.errl.wtf</span>
+      </div>
+      <ul class="errl-browse-list errl-browse-list--pulse">${itemsHtml}</ul>
+    `;
+    container.appendChild(section);
+  }
+
   // Upcoming events section (if present)
   const events = Array.isArray(pulse.upcomingEvents) ? pulse.upcomingEvents.slice(0, 3) : [];
   if (events.length > 0 && !document.getElementById('errl-browse-upcoming-events')) {
-    const evSection = document.createElement('section');
+    const evSection = document.createElement('div');
     evSection.id = 'errl-browse-upcoming-events';
-    evSection.className = 'errl-browse-group errl-browse-group--events';
-    evSection.setAttribute('data-browse-group', '1');
+    evSection.className = 'errl-browse-pulse';
 
     const evItems = events
       .map((ev) => {
@@ -65,50 +101,13 @@ function renderDrawerPulse(pulse) {
       .join('');
 
     evSection.innerHTML = `
-      <h3 class="errl-browse-group__title">Upcoming Events</h3>
-      <ul class="errl-browse-list">${evItems}</ul>
+      <div class="errl-browse-pulse__head">
+        <span class="errl-browse-pulse__label">Upcoming Events</span>
+      </div>
+      <ul class="errl-browse-list errl-browse-list--pulse">${evItems}</ul>
     `;
-    const emptyEl = document.getElementById('errl-browse-empty');
-    if (emptyEl) container.insertBefore(evSection, emptyEl);
-    else container.appendChild(evSection);
+    container.appendChild(evSection);
   }
-
-  // Latest forum activity section (compact 3 items below primary nav)
-  const latest = Array.isArray(pulse.latest) ? pulse.latest.slice(0, 3) : [];
-  if (latest.length === 0 || document.getElementById('errl-browse-live-pulse')) return;
-
-  const section = document.createElement('section');
-  section.id = 'errl-browse-live-pulse';
-  section.className = 'errl-browse-group errl-browse-group--pulse';
-  section.setAttribute('data-browse-group', '1');
-
-  const membersLabel = pulse.stats?.members ? ` · ${pulse.stats.members} members` : '';
-  const itemsHtml = latest
-    .map((item) => {
-      const safeHref = sanitizeForumUrl(item.url, `${forumOrigin}/`);
-      const searchText = `${item.title} ${item.section} ${item.author} forum live`.toLowerCase();
-      return `
-        <li class="errl-browse-item" data-search="${escapeHtml(searchText)}">
-          <a class="errl-browse-link" href="${escapeHtml(safeHref)}">
-            <span class="errl-browse-link__row">
-              <span class="errl-browse-link__title">${escapeHtml(item.title)}</span>
-              <span class="errl-browse-link__ext" aria-hidden="true">↗</span>
-            </span>
-            <span class="errl-browse-link__desc">${escapeHtml(item.section)} · by ${escapeHtml(item.author)}</span>
-          </a>
-        </li>
-      `;
-    })
-    .join('');
-
-  section.innerHTML = `
-    <h3 class="errl-browse-group__title">Live on Forum${escapeHtml(membersLabel)}</h3>
-    <ul class="errl-browse-list">${itemsHtml}</ul>
-  `;
-
-  const emptyEl = document.getElementById('errl-browse-empty');
-  if (emptyEl) container.insertBefore(section, emptyEl);
-  else container.appendChild(section);
 }
 
 export function mountForumPulse() {
