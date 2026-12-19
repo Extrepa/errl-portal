@@ -42,12 +42,18 @@
   .wires-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:4px}
   label{font-size:11px;color:var(--muted);margin-bottom:2px;display:block}
-  .swatches-grid{display:grid;grid-template-columns:repeat(6, 1fr);gap:6px}
+  .swatches-grid{display:grid;grid-template-columns:repeat(6, 1fr);gap:5px}
+  .swatches-grid--plating{grid-template-columns:repeat(5, 1fr);gap:6px 5px}
+  .swatches-grid--colors{grid-template-columns:repeat(7, 1fr);gap:4px}
   .swatchwrap{display:flex;flex-direction:column;align-items:center;gap:2px}
-  .swatch{position:relative;width:40px;height:40px;border-radius:6px;border:1px solid var(--line);cursor:pointer;overflow:hidden}
+  .swatch{position:relative;width:100%;aspect-ratio:1/1;border-radius:7px;border:1px solid rgba(255,255,255,.16);cursor:pointer;overflow:hidden;transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease}
+  .swatch:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.55)}
   .swatch>span{position:absolute;inset:0}
-  .swatch-label{font-size:9px;color:var(--muted);text-align:center}
-  .swatch.selected{outline:2px solid var(--brand);outline-offset:1px}
+  .swatch--plating{background:radial-gradient(circle,#141b2e 42%,#080c16 100%);border:3.5px solid var(--plate-color,#fff);border-radius:9px;box-shadow:inset 0 0 6px rgba(0,0,0,.65)}
+  .swatch--plating>span{display:none}
+  .swatch--plating.selected{box-shadow:0 0 0 2px #fff,0 0 10px var(--plate-color,#7b5cff)}
+  .swatch-label{font-size:9px;line-height:1.12;color:#b8cbe6;text-align:center}
+  .swatch.selected{outline:2px solid #ffffff;outline-offset:1px}
   .chip{padding:.25rem .45rem;border-radius:999px;border:1px solid var(--line);background:var(--chip);font-size:11px;cursor:pointer;color:var(--ink);transition:background .15s ease,border-color .15s ease,color .15s ease}
   .chip:hover{border-color:#53628a;background:#222b44}
   .chip:focus-visible{outline:2px solid #34e1ff;outline-offset:2px}
@@ -68,16 +74,25 @@
   .sync-status{font-size:10.5px;line-height:1.35;color:#7eeeff;padding:2px 2px 0}
   .sync-status:empty{display:none}
   .bubble-row{display:flex;gap:4px;padding:2px;justify-content:center;flex-wrap:wrap}
-  .bubble{padding:.2rem .4rem;border-radius:999px;background:var(--chip);border:1px solid var(--line);cursor:pointer;font-size:11px;color:var(--ink);min-width:44px;text-align:center;transition:background .2s,border-color .2s}
-  .bubble.active{outline:2px solid var(--brand);outline-offset:1px}
-  .finish-bubbles{display:flex;gap:4px;flex-wrap:wrap}
-  .finish{display:flex;align-items:center;gap:4px;padding:.2rem .4rem;border-radius:999px;border:1px solid var(--line);background:var(--chip);cursor:pointer;font-size:11px}
-  .finish.active{outline:2px solid var(--brand);outline-offset:1px}
+  .bubble{padding:.22rem .5rem;border-radius:999px;background:var(--chip);border:1.5px solid rgba(255,255,255,.2);cursor:pointer;font-size:11px;font-weight:700;color:var(--ink);min-width:44px;text-align:center;transition:background .15s,border-color .15s,transform .12s}
+  .bubble:hover{transform:translateY(-1px)}
+  .bubble.active{outline:2px solid #ffffff;outline-offset:1px;border-color:transparent}
+  .finish-bubbles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .finish{display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 8px;border-radius:9px;border:1.5px solid var(--line);background:#141b2d;color:#eaf2ff;cursor:pointer;font-size:11px;font-weight:600;transition:border-color .15s,box-shadow .15s,transform .12s}
+  .finish:hover{transform:translateY(-1px)}
+  .finish[data-finish="solid"]{border-color:#7b5cff}
+  .finish[data-finish="glitter"]{border-color:#d8b4fe;background:linear-gradient(135deg,rgba(123,92,255,.22),rgba(232,121,249,.2))}
+  .finish[data-finish="glow"]{border-color:#34e1ff;box-shadow:inset 0 0 8px rgba(52,225,255,.22)}
+  .finish[data-finish="none"]{border-style:dashed;border-color:#9aa3b2;background:rgba(154,163,178,.08)}
+  .finish.active{outline:2px solid #ffffff;outline-offset:1px}
+  .color-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:4px 8px;border-radius:8px;background:#0a0f1d;border:1px solid var(--line)}
+  .color-bar__left{display:flex;align-items:center;gap:7px;font-size:11px;color:#cfe2ff}
+  .color-hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-weight:700;color:#eaf4ff}
   .ico{width:14px;height:14px;border-radius:50%;border:1px solid #ffffff22;background:#7b5cff}
   .ico.glow{filter:blur(.2px);box-shadow:0 0 6px #7bff8a}
   .ico.glitter{background:repeating-conic-gradient(from 0deg,#9e7bff 0 10%, #7b5cff 10% 20%, #c9a6ff 20% 30%)}
   .ico.none{background:linear-gradient(180deg,#dfe4ee,#9aa3b2);border:1px solid #cbd2e2}
-  .mini{font-size:11px;color:var(--muted)}
+  .mini{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#a8c0e0;margin-bottom:4px}
   svg{width:100%;height:100%;display:block}
   .zoombar{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
   .fitBtn{position:absolute;top:8px;right:8px;z-index:2}
@@ -87,10 +102,11 @@
   body.dense .btn{padding:4px 6px;font-size:11px}
   body.cozy .btn{padding:6px 8px;font-size:12px}
   body.roomy .btn{padding:8px 10px;font-size:13px}
-  body.dense .swatch{width:36px;height:36px}
-  body.cozy .swatch{width:42px;height:42px}
-  body.roomy .swatch{width:50px;height:50px}
-  body.dense .swatch-label{font-size:8px}
+  body.dense .swatch{width:100%;height:auto}
+  body.cozy .swatch{width:100%;height:auto}
+  body.roomy .swatch{width:100%;height:auto}
+  body.dense .swatch--plating{height:28px;aspect-ratio:auto}
+  body.dense .swatch-label{font-size:8.5px}
   body.roomy .swatch-label{font-size:10px}
   body.dense .bubble{padding:.16rem .32rem;min-width:40px}
   body.roomy .bubble{padding:.3rem .6rem;min-width:56px}
@@ -247,12 +263,11 @@
         <button class="btn" id="exportFacePNG" title="Export face only as PNG">Export Face PNG</button>
       </div>
       <div class="designer-toolbar__right">
-        <button class="btn" id="undoBtn" title="Undo (Ctrl/Cmd+Z)" disabled>↶ Undo</button>
-        <button class="btn" id="redoBtn" title="Redo (Ctrl/Cmd+Shift+Z)" disabled>↷ Redo</button>
-        <button class="btn" id="openLivePreview" title="Preview how this looks on Portal Home &amp; Forum before saving">Preview Live</button>
-        <button class="btn brand" id="saveDesign" title="Save this design to your library">Save Design</button>
-        <button class="btn" id="openLibrary" title="Browse saved &amp; example designs">Library</button>
-        <button class="btn" id="toggleFullscreenBtn" title="Toggle Fullscreen">⛶</button>
+        <button class="btn" id="undoBtn" title="Undo last style change (Ctrl/Cmd+Z)" disabled>↶ Undo</button>
+        <button class="btn" id="redoBtn" title="Redo style change (Ctrl/Cmd+Shift+Z)" disabled>↷ Redo</button>
+        <button class="btn" id="openLivePreview" title="Preview how this looks on Portal Home, Forum Avatar &amp; corner orb before saving">Preview Live</button>
+        <button class="btn brand" id="saveDesign" title="Save this design into your Library">Save Design</button>
+        <button class="btn" id="openLibrary" title="Browse your saved designs and built-in starter examples">Library</button>
       </div>
     </div>
   </div>
@@ -274,54 +289,59 @@
           <span class="mini" style="color:#c8dcff;font-weight:600">Portal &amp; Forum Sync</span>
         </div>
         <div class="sync-grid">
-          <button type="button" class="sync-btn" id="syncUseHome" title="Save this full Errl to Portal Home">Use on Home</button>
-          <button type="button" class="sync-btn" id="syncLoadHome" title="Load your current Portal Home Errl">Load Home</button>
-          <button type="button" class="sync-btn sync-btn--accent" id="syncPushForum" title="Extract face and set as your Forum avatar">Set Forum Avatar</button>
-          <button type="button" class="sync-btn" id="syncPullForum" title="Pull your Forum avatar face onto this Errl body">Pull Forum Face</button>
-          <button type="button" class="sync-btn sync-btn--accent" id="syncPreviewBtn" title="Preview Portal Home &amp; Forum Avatar before saving" style="grid-column:span 2">Preview Before Saving</button>
+          <button type="button" class="sync-btn" id="syncUseHome" title="Save this full-body Errl to Portal Home">Use on Home</button>
+          <button type="button" class="sync-btn" id="syncLoadHome" title="Load your currently saved Portal Home Errl">Load Home</button>
+          <button type="button" class="sync-btn sync-btn--accent" id="syncPushForum" title="Extract the face and upload it as your Forum avatar">Set Forum Avatar</button>
+          <button type="button" class="sync-btn" id="syncPullForum" title="Pull your current Forum avatar face onto this body">Pull Forum Face</button>
           <button type="button" class="sync-btn" id="syncRestorePrev" title="Restore the previous live design from before your last save" style="grid-column:span 2">Restore Previous Live</button>
         </div>
         <div id="syncStatusMsg" class="sync-status" role="status" aria-live="polite"></div>
       </div>
       <div>
-        <div class="mini">Plating & Outlines</div>
-        <div id="platingSwatches" class="swatches-grid"></div>
+        <div class="mini">Plating &amp; Outlines</div>
+        <div id="platingSwatches" class="swatches-grid swatches-grid--plating"></div>
       </div>
       <div>
         <div class="mini">Regions</div>
         <div class="bubble-row" id="bubbleRow">
-          <div class="bubble" data-region="all">All</div>
-          <div class="bubble" data-region="body">Body</div>
-          <div class="bubble" data-region="face">Face</div>
-          <div class="bubble" data-region="eyeL">Eye L</div>
-          <div class="bubble" data-region="eyeR">Eye R</div>
-          <div class="bubble" data-region="mouth">Mouth</div>
+          <div class="bubble" data-region="all" title="Apply color &amp; finish to all regions at once">All</div>
+          <div class="bubble" data-region="body" title="Select full body fill">Body</div>
+          <div class="bubble" data-region="face" title="Select face fill">Face</div>
+          <div class="bubble" data-region="eyeL" title="Select left eye">Eye L</div>
+          <div class="bubble" data-region="eyeR" title="Select right eye">Eye R</div>
+          <div class="bubble" data-region="mouth" title="Select mouth">Mouth</div>
         </div>
-        <label style="display:flex;align-items:center;gap:6px;margin-top:2px">
-          <input type="checkbox" id="linkFeatures"/> <span class="mini">Link both eyes + mouth</span>
+        <label style="display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer" title="When checked, editing either eye or the mouth updates all three together">
+          <input type="checkbox" id="linkFeatures"/> <span style="font-size:11px;color:#c5d8f2">Link both eyes + mouth</span>
         </label>
       </div>
       <div>
         <div class="mini">Finish</div>
         <div class="finish-bubbles" id="finishRow">
-          <div class="finish" data-finish="solid"><span class="ico solid"></span> Solid</div>
-          <div class="finish" data-finish="glitter"><span class="ico glitter"></span> Glitter</div>
-          <div class="finish" data-finish="glow"><span class="ico glow"></span> Glow</div>
-          <div class="finish" data-finish="none"><span class="ico none"></span> Metal / none</div>
+          <div class="finish" data-finish="solid" title="Opaque solid enamel fill"><span class="ico solid"></span> Solid</div>
+          <div class="finish" data-finish="glitter" title="Animated sparkle glitter enamel"><span class="ico glitter"></span> Glitter</div>
+          <div class="finish" data-finish="glow" title="Glow-in-the-dark neon halo"><span class="ico glow"></span> Glow</div>
+          <div class="finish" data-finish="none" title="Unfilled outline / bare metal plating"><span class="ico none"></span> Metal / none</div>
         </div>
       </div>
-      <div>
+      <div id="glitterStyleSection" style="display:none">
         <div class="mini">Glitter Style</div>
-        <div class="finish-bubbles" id="glitterChips" style="display:none">
-          <div class="finish" data-grad="glitterGoldPink">Gold + Pink</div>
-          <div class="finish" data-grad="glitterSilver">Silver</div>
-          <div class="finish" data-grad="glitterRainbow">Rainbow</div>
+        <div class="finish-bubbles" id="glitterChips">
+          <div class="finish" data-grad="glitterGoldPink" title="Gold and pink shimmer gradient">Gold + Pink</div>
+          <div class="finish" data-grad="glitterSilver" title="Metallic silver sparkle gradient">Silver</div>
+          <div class="finish" data-grad="glitterRainbow" title="Full rainbow sparkle gradient">Rainbow</div>
         </div>
       </div>
       <div>
         <div class="mini">Color</div>
-        <div id="colorSwatches" class="swatches-grid"></div>
-        <input type="color" id="wheel" value="#7b5cff" title="Custom color"/>
+        <div id="colorSwatches" class="swatches-grid swatches-grid--colors"></div>
+        <div class="color-bar">
+          <div class="color-bar__left">
+            <input type="color" id="wheel" value="#7b5cff" title="Pick any custom hex color"/>
+            <span>Custom color</span>
+          </div>
+          <span class="color-hex" id="wheelHex">#7B5CFF</span>
+        </div>
       </div>
       <div>
         <div class="mini">Presets</div>
@@ -445,9 +465,15 @@
             if (window.applyGlitter) window.applyGlitter('region-'+r, grad, 'glitterOverlay');
           });
         });
-        // show chips only when Glitter finish selected
+        // show entire Glitter Style section only when Glitter finish selected
         var finishRow = document.getElementById('finishRow');
-        function updateGlitterChips(){ var any = finishRow && finishRow.querySelector('.finish[data-finish="glitter"].active, .finish[data-finish="glitter"].selected'); var box = document.getElementById('glitterChips'); if (box) box.style.display = any ? 'flex' : 'none'; }
+        function updateGlitterChips(){
+          var any = finishRow && finishRow.querySelector('.finish[data-finish="glitter"].active, .finish[data-finish="glitter"].selected');
+          var sec = document.getElementById('glitterStyleSection');
+          var box = document.getElementById('glitterChips');
+          if (sec) sec.style.display = any ? 'block' : 'none';
+          if (box) box.style.display = any ? 'grid' : 'none';
+        }
         if (finishRow){ finishRow.addEventListener('click', function(e){ var btn=e.target.closest('.finish'); if(!btn) return; updateGlitterChips(); }); }
         updateGlitterChips();
       })();
@@ -1038,12 +1064,26 @@ window.addEventListener('DOMContentLoaded',()=>{
     updateBubbleFills();
   }
 
+  function isLightHex(hex){
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return false;
+    const r = parseInt(h.slice(0,2), 16);
+    const g = parseInt(h.slice(2,4), 16);
+    const b = parseInt(h.slice(4,6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 160;
+  }
+
   function setPlating(color){
     state.plating = color;
     outline.setAttribute('stroke', color);
     Object.values(regionGs).forEach(g=>{
       g.querySelectorAll('*').forEach(el=>{ el.setAttribute('stroke', color); });
     });
+    if (platingSwatches) {
+      platingSwatches.querySelectorAll('.swatch--plating').forEach(sw => {
+        sw.classList.toggle('selected', sw.dataset.stroke === color);
+      });
+    }
   }
 
   function updateBubbleFills(){
@@ -1051,9 +1091,11 @@ window.addEventListener('DOMContentLoaded',()=>{
       const r = b.dataset.region;
       const key = (r==='all') ? 'body' : r;
       const st = state.regions[key];
-      const swatch = (st && st.finish!=='none') ? st.color : 'var(--chip)';
+      const hasFill = Boolean(st && st.finish !== 'none' && st.color);
+      const swatch = hasFill ? st.color : 'var(--chip)';
       b.style.background = swatch;
-      b.style.color = '#e9edf3';
+      b.style.color = hasFill && isLightHex(st.color) ? '#0a1020' : '#f4f8ff';
+      b.style.borderColor = hasFill ? 'rgba(255,255,255,0.28)' : 'rgba(180,200,235,0.28)';
     });
   }
 
@@ -1062,7 +1104,15 @@ window.addEventListener('DOMContentLoaded',()=>{
     document.querySelectorAll('.bubble').forEach(b=> b.classList.toggle('active', b.dataset.region===region));
     const key = (region==='all') ? 'body' : region;
     finishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===state.regions[key].finish));
-    wheel.value = state.regions[key].color || '#7b5cff';
+    const sec = document.getElementById('glitterStyleSection');
+    const gbox = document.getElementById('glitterChips');
+    const isGlit = state.regions[key].finish === 'glitter';
+    if (sec) sec.style.display = isGlit ? 'block' : 'none';
+    if (gbox) gbox.style.display = isGlit ? 'grid' : 'none';
+    const nextCol = state.regions[key].color || '#7b5cff';
+    wheel.value = nextCol;
+    const wh = document.getElementById('wheelHex');
+    if (wh) wh.textContent = nextCol.toUpperCase();
     wireW.value = state.wires[key] || wireW.value;
   }
 
@@ -1458,21 +1508,29 @@ window.addEventListener('DOMContentLoaded',()=>{
   ];
   function renderPlating(){ platingSwatches.innerHTML='';
     platingOpts.forEach(opt=>{ const wrap=document.createElement('div'); wrap.className='swatchwrap';
-      const box=document.createElement('div'); box.className='swatch';
+      const box=document.createElement('div'); box.className='swatch swatch--plating';
+      box.style.setProperty('--plate-color', opt.stroke);
+      box.dataset.stroke = opt.stroke;
+      if (state.plating === opt.stroke) box.classList.add('selected');
       const span=document.createElement('span'); span.style.background=opt.stroke; box.appendChild(span);
-      box.title=opt.label; box.addEventListener('click',()=> setPlating(opt.stroke));
+      box.title=`${opt.label} outline (${opt.stroke})`; box.addEventListener('click',()=> setPlating(opt.stroke));
       const lbl=document.createElement('div'); lbl.className='swatch-label'; lbl.textContent=opt.label;
       wrap.appendChild(box); wrap.appendChild(lbl); platingSwatches.appendChild(wrap); });
   }
 
-  const palette=['#000000','#ffffff','#7b5cff','#6a43ff','#8b5cf6','#a78bfa','#e879f9','#22c55e','#10b981','#059669','#3b82f6','#2563eb','#0ea5e9','#06b6d4','#14b8a6','#f59e0b','#eab308','#fde047','#ef4444','#f87171','#fb7185','#f97316','#fb923c','#94a3b8','#64748b'];
+  // Curated 28-color palette (7 cols x 4 full rows, zero orphans)
+  const palette=[
+    '#000000','#1e293b','#64748b','#94a3b8','#cbd5e1','#f1f5f9','#ffffff',
+    '#6a43ff','#7b5cff','#8b5cf6','#a78bfa','#c084fc','#e879f9','#ff34f5',
+    '#2563eb','#3b82f6','#0ea5e9','#34e1ff','#06b6d4','#14b8a6','#00f5a0',
+    '#22c55e','#84cc16','#fde047','#f59e0b','#f97316','#fb7185','#ef4444'
+  ];
   function renderPalette(){ colorSwatches.innerHTML='';
     palette.forEach(col=>{ const wrap=document.createElement('div'); wrap.className='swatchwrap';
       const box=document.createElement('div'); box.className='swatch';
       const span=document.createElement('span'); span.style.background=col; box.appendChild(span);
-      box.title=col; box.addEventListener('click',()=>{ setRegionColor(state.selected, col); wheel.value=col; });
-      const lbl=document.createElement('div'); lbl.className='swatch-label'; lbl.textContent='';
-      wrap.appendChild(box); wrap.appendChild(lbl); colorSwatches.appendChild(wrap); });
+      box.title=`Set color to ${col.toUpperCase()}`; box.addEventListener('click',()=>{ setRegionColor(state.selected, col); wheel.value=col; const wh=document.getElementById('wheelHex'); if(wh) wh.textContent=col.toUpperCase(); });
+      colorSwatches.appendChild(wrap); wrap.appendChild(box); });
   }
   function randomChoice(list){
     if(!list || !list.length) return null;
@@ -1768,7 +1826,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     const b=e.target.closest('.bubble'); if(!b) return; selectRegion(b.dataset.region);
   });
 
-  wheel.addEventListener('input', ()=>{ setRegionColor(state.selected, wheel.value); });
+  wheel.addEventListener('input', ()=>{ setRegionColor(state.selected, wheel.value); const wh=document.getElementById('wheelHex'); if(wh) wh.textContent=wheel.value.toUpperCase(); });
 
   // Full Errl <-> Face / Avatar mode toggle + two-way Portal & Forum sync
   let designerViewMode = 'full';

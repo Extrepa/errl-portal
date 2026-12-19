@@ -44,7 +44,7 @@ const BROWSE_SECTIONS = [
     title: 'Themes & Labs',
     themeClass: 'errl-browse-group--vault',
     items: [
-      { label: 'Theme Studio', desc: 'Live preview for Forum color modes, neon borders & Portal FX', href: '/fx/hue-examples.html', tag: 'theme fx color rainbow mono neon filter' },
+      { label: 'Theme Lab', desc: 'Live preview for Portal/Forum UI themes & Background FX', href: '/fx/hue-examples.html', tag: 'theme lab fx color rainbow mono neon filter' },
       { label: 'Element Vault', desc: 'Protected Errl loaders, UI & Forum elements', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
     ],
   },

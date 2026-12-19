@@ -43,17 +43,17 @@ export const studioPageContent = {
   },
   resources: [
     {
-      slug: "theme-studio",
-      title: "Theme Studio",
+      slug: "theme-lab",
+      title: "Theme Lab",
       description:
-        "Live preview for real Forum & Portal themes: Rainbow, Mono, Custom Neon accents, Invert, and bubble FX.",
+        "Live preview for Portal/Forum design themes (Rainbow, Mono, Custom Neon, Invert) separated from background FX.",
       preview: {
         src: "/shared/assets/studio/hue-sandbox-preview.jpg",
-        alt: "Theme Studio showing interactive Forum & Portal theme previews and color controls",
+        alt: "Theme Lab showing separated Portal/Forum UI theme presets and Background FX controls",
         width: 1200,
         height: 750,
       },
-      links: [{ label: "Open Theme Studio", href: "/fx/hue-examples.html" }],
+      links: [{ label: "Open Theme Lab", href: "/fx/hue-examples.html" }],
     },
     {
       slug: "element-vault",
