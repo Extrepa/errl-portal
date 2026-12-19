@@ -984,6 +984,12 @@ html.errl-browse-open body {
   gap: 0.32rem;
 }
 
+@media (max-width: 400px) {
+  .errl-browse-list--grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .errl-browse-list--grid .errl-browse-link {
   padding: 0.48rem 0.58rem;
   background: rgba(10, 22, 38, 0.52);
