@@ -46,7 +46,7 @@ const BROWSE_SECTIONS = [
     title: 'Vault & Shader Labs',
     themeClass: 'errl-browse-group--vault',
     items: [
-      { label: 'Element & UI Vault', desc: '36 reusable loaders, coins & CSS primitives', href: '/assets/', tag: 'components css ui vault' },
+      { label: 'Element Vault', desc: 'Protected Errl loaders, UI & Forum elements (Admin/Nomad)', href: '/assets/', tag: 'components ui vault admin nomad' },
       { label: 'Hue Filter Sandbox', desc: 'Interactive color & hue filter tests', href: '/fx/hue-examples.html', tag: 'fx color filter' },
     ],
   },

@@ -291,6 +291,39 @@
     white-space: pre-wrap;
     word-break: break-word;
   }
+
+  .vault-gate {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 24px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 52, 245, 0.36);
+    background: linear-gradient(145deg, rgba(24, 14, 38, 0.92), rgba(10, 14, 26, 0.95));
+  }
+  .vault-gate h2 { margin: 0; font-size: 1.2rem; color: #ff8df8; }
+  .vault-gate p { margin: 0; color: var(--vault-mut); max-width: 640px; line-height: 1.55; font-size: 0.92rem; }
+  .vault-gate[hidden], .vault-controls[hidden], .vault-grid[hidden] { display: none !important; }
+  .vault-role-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6fffe0;
+    background: rgba(0, 245, 160, 0.12);
+    border: 1px solid rgba(0, 245, 160, 0.42);
+  }
+  @media (max-width: 640px) {
+    .vault-shell { padding: 16px 12px 64px; gap: 16px; }
+    .vault-hero { padding: 16px; }
+    .vault-controls { flex-direction: column; align-items: stretch; }
+    .vault-search { width: 100%; }
+  }
 </style>
 </head>
 <body class="errl-static-page">
@@ -303,11 +336,14 @@
 
   <main class="vault-shell">
     <section class="vault-hero">
-      <span class="vault-eyebrow">Site Resources &amp; Reusable Elements</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="vault-eyebrow">Protected Errl Brand &amp; UI Vault</span>
+        <span class="vault-role-pill" id="vaultRolePill" hidden>Admin / Nomad Access</span>
+      </div>
       <h1>Errl Element Vault</h1>
       <p>
-        Reusable building blocks saved for future Errl Portal features — animated SVG loaders, mascot coins,
-        Errl-styled buttons/cards/text, and clean HTML/CSS UI primitives. Inspect or download any element to drop it into a page.
+        Curated reusable Errl loaders, mascot coins, Errl-styled components, and Forum UI building blocks.
+        Restricted to Admin and Drip Nomad accounts to protect the Errl mark.
       </p>
       <div class="vault-links">
         <a class="vault-link-pill" href="/studio/">← Back to Studio Hub</a>
@@ -315,13 +351,24 @@
       </div>
     </section>
 
-    <div class="vault-controls">
+    <section class="vault-gate" id="vaultGate" hidden aria-live="polite">
+      <h2 id="vaultGateTitle">Admin or Drip Nomad Access Required</h2>
+      <p id="vaultGateDesc">
+        The Errl Element Vault contains canonical Errl mark vectors, loaders, and internal UI components.
+        Sign in with an authorized Admin or Drip Nomad account to browse, inspect, or download elements.
+      </p>
+      <div class="vault-links">
+        <a class="vault-link-pill" id="vaultSignInLink" href="https://forum.errl.wtf/">Sign in with Errl Forum ↗</a>
+        <a class="vault-link-pill" href="/studio/">Back to Studio Hub</a>
+      </div>
+    </section>
+
+    <div class="vault-controls" id="vaultControls" hidden>
       <div class="vault-tabs" id="vaultTabs" role="tablist" aria-label="Element categories">
         <button class="vault-tab active" data-cat="all" role="tab" aria-selected="true">All</button>
         <button class="vault-tab" data-cat="Loaders & Badges" role="tab" aria-selected="false">Loaders &amp; Badges</button>
         <button class="vault-tab" data-cat="Errl UI Components" role="tab" aria-selected="false">Errl UI Components</button>
         <button class="vault-tab" data-cat="Forum Elements" role="tab" aria-selected="false">Forum Elements</button>
-        <button class="vault-tab" data-cat="CSS UI Primitives" role="tab" aria-selected="false">CSS UI Primitives</button>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
         <span class="vault-count" id="vaultCount"></span>
@@ -329,7 +376,7 @@
       </div>
     </div>
 
-    <section class="vault-grid" id="vaultGrid"></section>
+    <section class="vault-grid" id="vaultGrid" hidden></section>
   </main>
 
   <dialog class="vault-dialog" id="sourceDialog" aria-labelledby="sourceDialogTitle">
@@ -345,13 +392,21 @@
     </div>
   </dialog>
 
-  <script>
+  <script type="module">
+    import { getSession, getForumLoginUrl } from '../../../../shared/scripts/errl-session.mjs';
+
     let allItems = [];
     let activeCategory = 'all';
     let currentSourceText = '';
     let frameObserver = null;
 
     const grid = document.getElementById('vaultGrid');
+    const controls = document.getElementById('vaultControls');
+    const gate = document.getElementById('vaultGate');
+    const gateTitle = document.getElementById('vaultGateTitle');
+    const gateDesc = document.getElementById('vaultGateDesc');
+    const signInLink = document.getElementById('vaultSignInLink');
+    const rolePill = document.getElementById('vaultRolePill');
     const tabs = document.getElementById('vaultTabs');
     const searchInput = document.getElementById('vaultSearch');
     const countEl = document.getElementById('vaultCount');
@@ -362,28 +417,53 @@
     const closeSourceBtn = document.getElementById('closeSourceBtn');
 
     async function loadCatalog() {
-      const [mainRes, uiRes] = await Promise.all([
-        fetch('./manifest.json').then((r) => r.json()).catch(() => ({ loaders: [], errlComponents: [] })),
-        fetch('./ui-elements/manifest.json').then((r) => r.json()).catch(() => ({ files: [] })),
-      ]);
+      const mainRes = await fetch('./manifest.json', { credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
 
-      const uiPrimitives = (uiRes.files || []).map((f) => ({
-        title: f.name,
-        path: './' + f.path,
-        filename: f.path.split('/').pop() || 'element.html',
-        category: 'CSS UI Primitives',
-        description: f.label ? `Reusable CSS pattern: ${f.label}.` : 'Reusable CSS UI primitive.',
-        tags: (f.label || '').split(/[+,/]/).map((s) => s.trim().toLowerCase()).filter(Boolean),
-      }));
+      if (!mainRes) {
+        gate.hidden = false;
+        controls.hidden = true;
+        grid.hidden = true;
+        return;
+      }
 
       allItems = [
         ...(mainRes.loaders || []),
         ...(mainRes.errlComponents || []),
         ...(mainRes.forumElements || []),
-        ...uiPrimitives,
       ];
 
+      controls.hidden = false;
+      grid.hidden = false;
       renderGrid();
+    }
+
+    async function initVaultAccess() {
+      if (signInLink) {
+        signInLink.href = getForumLoginUrl(window.location.href);
+      }
+      const session = await getSession().catch(() => null);
+      const role = session?.user?.role || null;
+      const isAuthorized = role === 'admin' || role === 'drip_nomad';
+
+      if (!isAuthorized) {
+        gate.hidden = false;
+        controls.hidden = true;
+        grid.hidden = true;
+        if (session?.user?.username) {
+          gateTitle.textContent = 'Restricted to Admin & Drip Nomad Accounts';
+          gateDesc.textContent = `Signed in as @${session.user.username}. The Element Vault is currently limited to Admin and Drip Nomad roles to protect the Errl mark.`;
+          if (signInLink) signInLink.hidden = true;
+        }
+        return;
+      }
+
+      if (rolePill) {
+        rolePill.textContent = role === 'admin' ? 'Admin Access' : 'Drip Nomad Access';
+        rolePill.hidden = false;
+      }
+      await loadCatalog();
     }
 
     function observeStages() {
@@ -535,7 +615,7 @@
 
     searchInput.addEventListener('input', renderGrid);
 
-    loadCatalog();
+    initVaultAccess();
   </script>
   <script type="module" src="../../../../shared/scripts/portal-nav-visibility.mjs"></script>
 </body>

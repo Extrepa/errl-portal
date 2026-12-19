@@ -94,9 +94,9 @@ export const studioPageContent = {
     {
       slug: "element-vault",
       title: "Element & UI Vault",
-      kind: "Reusable Site Elements",
+      kind: "Admin & Drip Nomad Vault",
       description:
-        "Animated Errl loaders (Walking Errl, Face Popout, Shatter), Head Coin v4, Errl-styled buttons/cards/text, reusable Forum UI elements, and 24 drop-in CSS UI primitives with source inspect & download.",
+        "Protected vault of 16 curated Errl loaders, Head Coin v4, Errl UI components, and reusable Forum elements (Admin & Drip Nomad access only).",
       links: [{ label: "Browse Element Vault", href: "/assets/" }],
     },
     {
