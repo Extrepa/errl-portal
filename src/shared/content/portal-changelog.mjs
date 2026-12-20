@@ -8,7 +8,8 @@
  * - `scope`: 'Portal' | 'Forum' | 'Both'
  */
 export const PORTAL_CHANGELOG = [
-  { date: 'Dec 19', scope: 'Portal', title: 'Expand Browse descriptions, Studio sub-tray & ongoing changelog' },
+  { date: 'Dec 19', scope: 'Portal', title: 'Modernize Browse drawer hierarchy: borderless fills, cleaner Forum quick-links & Changelog modal' },
+  { date: 'Dec 19', scope: 'Portal', title: 'Forum username colors, mini profile popup & Studio shared-space takeover in Browse' },
   { date: 'Dec 19', scope: 'Portal', title: 'Frosted-glass Browse drawer, mini greeting, slow hover glow & rainbow border' },
   { date: 'Dec 19', scope: 'Forum', title: 'Clamp Notifications popover for zoom/mobile & remove forced scrollbars' },
   { date: 'Dec 19', scope: 'Forum', title: 'Widen Notifications panel & move Feed sort inline with header' },

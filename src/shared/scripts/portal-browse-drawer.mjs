@@ -35,16 +35,16 @@ const BROWSE_SECTIONS = [
     layout: 'grid',
     studioSubTray: true,
     items: [
-      { label: 'Home', desc: 'Interactive cosmic landing & Errl Phone', href: '/', tag: 'home portal landing phone' },
-      { label: 'Gallery', desc: '315 curated artworks across 8 collections', href: '/gallery/', tag: 'art images collections gallery' },
-      { label: 'Studio', desc: 'Interactive tools, customizers & retro toys', href: '/studio/', expandableStudio: true, tag: 'tools create studio hub designer limewire' },
-      { label: 'About', desc: 'Origin story of Errl & Extrepa Continuum', href: '/about/', tag: 'lore info about story' },
+      { label: 'Home', desc: 'Cosmic landing & Phone', href: '/', tag: 'home portal landing phone' },
+      { label: 'Gallery', desc: '315 works · 8 collections', href: '/gallery/', tag: 'art images collections gallery' },
+      { label: 'Studio', desc: 'Tools, Designer & toys', href: '/studio/', expandableStudio: true, tag: 'tools create studio hub designer limewire' },
+      { label: 'About', desc: 'Errl lore & continuum', href: '/about/', tag: 'lore info about story' },
     ],
   },
   {
     title: 'Community & Forum',
     themeClass: 'errl-browse-group--community',
-    layout: 'grid',
+    layout: 'compact-grid',
     forumPulseSlot: true,
     items: [
       { label: 'Forum Feed', desc: 'Latest posts & live activity across rooms', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
@@ -506,21 +506,27 @@ function renderSectionHtml(section, currentPath) {
         `;
       }
 
+      const isCompact = section.layout === 'compact-grid';
       return `
         <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}"${rolesAttr}>
-          <a class="errl-browse-link${isCurrent ? ' is-current' : ''}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>
+          <a class="errl-browse-link${isCurrent ? ' is-current' : ''}${isCompact ? ' errl-browse-link--compact' : ''}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''} title="${escapeHtml(item.desc)}">
             <span class="errl-browse-link__row">
               <span class="errl-browse-link__title">${item.label}</span>
               ${badge}
             </span>
-            <span class="errl-browse-link__desc">${item.desc}</span>
+            ${isCompact ? '' : `<span class="errl-browse-link__desc">${item.desc}</span>`}
           </a>
         </li>
       `;
     })
     .join('');
 
-  const listClass = section.layout === 'grid' ? 'errl-browse-list errl-browse-list--grid' : 'errl-browse-list';
+  const listClass =
+    section.layout === 'grid'
+      ? 'errl-browse-list errl-browse-list--grid'
+      : section.layout === 'compact-grid'
+        ? 'errl-browse-list errl-browse-list--compact-grid'
+        : 'errl-browse-list';
   const groupRolesAttr = Array.isArray(section.roles) && section.roles.length
     ? ` data-roles="${section.roles.join(',')}" hidden`
     : '';
