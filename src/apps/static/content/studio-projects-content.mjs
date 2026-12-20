@@ -1,6 +1,5 @@
 export const studioPageContent = {
   hero: {
-    pill: "Errl Studio",
     title: "Studio",
     subtitle: "Interactive tools and retro toys.",
   },
@@ -44,11 +43,10 @@ export const studioPageContent = {
         "Interactive neon bubble-shooter and gravity foam toy. Originally a hidden Easter egg tucked inside the signed-out Errl Forum header, now preserved in Errl Studio.",
       preview: {
         src: "/shared/assets/studio/bubble-blitz-preview.svg",
-        alt: "Errl's Bubble Blitz showing Errl aiming a slingshot surrounded by iridescent neon bubbles",
+        alt: "Errl's Bubble Blitz showing Errl orb surrounded by iridescent neon bubbles",
         width: 1200,
         height: 750,
       },
-      tags: ["Former Forum Easter Egg", "Physics Toy"],
       links: [{ label: "Play", href: "/studio/bubble-blitz/" }],
     },
   ],

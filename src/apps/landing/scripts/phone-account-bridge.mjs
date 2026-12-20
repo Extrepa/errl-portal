@@ -6,6 +6,7 @@
 import {
   fetchPortalState,
   getCachedSessionSnapshot,
+  getForumGoogleAuthUrl,
   getForumLoginUrl,
   getForumOrigin,
   getSession,
@@ -41,6 +42,22 @@ const CLOUD_DOWN_SVG =
   '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
   '<path d="M4.2 12.2h7.8a2.6 2.6 0 0 0 .4-5.16A3.8 3.8 0 0 0 5.1 5.8a3.1 3.1 0 0 0-.9 6.4Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" fill="none"/>' +
   '<path d="M8 6.7v3.8M6.3 8.9L8 10.6l1.7-1.7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+
+const ERRL_GUEST_ICON_SVG =
+  '<svg class="phone-profile__errl-svg" viewBox="0 0 64 64" width="16" height="16" aria-hidden="true" focusable="false">' +
+  '<circle cx="32" cy="32" r="28" fill="#040812" stroke="currentColor" stroke-width="3.2"/>' +
+  '<ellipse cx="22.5" cy="27.5" rx="4.4" ry="7.2" fill="currentColor"/>' +
+  '<ellipse cx="41.5" cy="27" rx="4.6" ry="7.4" fill="currentColor"/>' +
+  '<ellipse cx="31.5" cy="43.5" rx="6.8" ry="3.2" fill="currentColor"/>' +
+  '</svg>';
+
+const GOOGLE_G_SVG =
+  '<svg class="phone-profile__google-icon" viewBox="0 0 18 18" width="12" height="12" aria-hidden="true" focusable="false">' +
+  '<path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>' +
+  '<path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.83.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z"/>' +
+  '<path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33z"/>' +
+  '<path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z"/>' +
+  '</svg>';
 
 function escapeHtml(str) {
   return String(str || '')
@@ -235,15 +252,21 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
     });
   } else {
     const signupUrl = getForumLoginUrl('signup');
-    const loginUrl = getForumLoginUrl('login');
+    const forgotUrl = getForumLoginUrl('forgot');
+    const googleUrl = getForumGoogleAuthUrl();
 
     container.innerHTML = `
       <button type="button" class="phone-profile__bar" id="phoneProfileToggle" aria-expanded="${trayOpen ? 'true' : 'false'}" aria-controls="phoneProfileTray">
-        <span class="phone-profile__guest-dot" aria-hidden="true"></span>
+        ${ERRL_GUEST_ICON_SVG}
         <span class="phone-profile__guest-label">Errl Account · Sign in</span>
         <span class="phone-profile__chev" aria-hidden="true">${trayOpen ? '▴' : '▾'}</span>
       </button>
       <div class="phone-profile__tray" id="phoneProfileTray"${trayOpen ? '' : ' hidden'}>
+        <a class="phone-profile__google-btn" href="${escapeHtml(googleUrl)}">
+          ${GOOGLE_G_SVG}
+          <span>Continue with Google</span>
+        </a>
+        <div class="phone-profile__divider" aria-hidden="true"><span>or</span></div>
         <form class="phone-profile__form" id="phoneLoginForm">
           <div class="phone-profile__field">
             <label for="phoneLoginId">Username or email</label>
@@ -255,8 +278,8 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
           </div>
           <div class="phone-profile__actions">
             <button type="submit" class="phone-profile__chip phone-profile__chip--primary" id="phoneLoginSubmit">Sign In</button>
-            <a class="phone-profile__chip" href="${escapeHtml(signupUrl)}">Join ↗</a>
-            <a class="phone-profile__chip" href="${escapeHtml(loginUrl)}">Forum ↗</a>
+            <a class="phone-profile__chip" href="${escapeHtml(signupUrl)}">Create account ↗</a>
+            <a class="phone-profile__link phone-profile__forgot" href="${escapeHtml(forgotUrl)}">Forgot?</a>
           </div>
           <p class="phone-profile__status" id="phoneLoginStatus" role="alert" hidden></p>
         </form>

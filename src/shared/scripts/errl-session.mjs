@@ -63,8 +63,14 @@ export function sanitizeForumUrl(raw, fallback = '') {
 export function getForumLoginUrl(mode = 'login') {
   const origin = getForumOrigin();
   const next = typeof window !== 'undefined' ? window.location.href : 'https://errl.wtf/';
-  const safeMode = mode === 'signup' ? 'signup' : 'login';
+  const safeMode = mode === 'signup' ? 'signup' : mode === 'forgot' ? 'forgot' : 'login';
   return `${origin}/?mode=${safeMode}&next=${encodeURIComponent(next)}`;
+}
+
+export function getForumGoogleAuthUrl() {
+  const origin = getForumOrigin();
+  const next = typeof window !== 'undefined' ? window.location.href : 'https://errl.wtf/';
+  return `${origin}/api/auth/google?next=${encodeURIComponent(next)}`;
 }
 
 export function readStoredUiPrefs() {

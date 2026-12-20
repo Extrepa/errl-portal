@@ -1,30 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="1200" height="750">
   <defs>
-    <radialGradient id="bg-glow-1" cx="24%" cy="22%" r="55%">
-      <stop offset="0%" stop-color="#34e1ff" stop-opacity="0.28"/>
+    <radialGradient id="bg-glow-1" cx="28%" cy="24%" r="58%">
+      <stop offset="0%" stop-color="#34e1ff" stop-opacity="0.24"/>
       <stop offset="100%" stop-color="#050816" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="bg-glow-2" cx="80%" cy="78%" r="55%">
-      <stop offset="0%" stop-color="#ff4fd8" stop-opacity="0.28"/>
+    <radialGradient id="bg-glow-2" cx="76%" cy="76%" r="58%">
+      <stop offset="0%" stop-color="#ff4fd8" stop-opacity="0.24"/>
       <stop offset="100%" stop-color="#050816" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="bub-cyan" cx="32%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
-      <stop offset="72%" stop-color="#34e1ff" stop-opacity="0.18"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65"/>
+      <stop offset="68%" stop-color="#34e1ff" stop-opacity="0.16"/>
       <stop offset="100%" stop-color="#7c5cff" stop-opacity="0.72"/>
     </radialGradient>
     <radialGradient id="bub-pink" cx="32%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
-      <stop offset="72%" stop-color="#ff4fd8" stop-opacity="0.18"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65"/>
+      <stop offset="68%" stop-color="#ff4fd8" stop-opacity="0.16"/>
       <stop offset="100%" stop-color="#34e1ff" stop-opacity="0.72"/>
     </radialGradient>
     <radialGradient id="bub-lime" cx="32%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
-      <stop offset="72%" stop-color="#00f5a0" stop-opacity="0.18"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65"/>
+      <stop offset="68%" stop-color="#00f5a0" stop-opacity="0.16"/>
       <stop offset="100%" stop-color="#f5ffb7" stop-opacity="0.7"/>
     </radialGradient>
+    <radialGradient id="bub-gold" cx="32%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="68%" stop-color="#ffb84d" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ff5ea8" stop-opacity="0.7"/>
+    </radialGradient>
+    <linearGradient id="orb-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34e1ff"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#ff4fd8"/>
+    </linearGradient>
     <filter id="neon-face" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="14" flood-color="#34e1ff" flood-opacity="0.55"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#34e1ff" flood-opacity="0.5"/>
     </filter>
   </defs>
 
@@ -32,44 +42,33 @@
   <rect width="1200" height="750" fill="url(#bg-glow-1)"/>
   <rect width="1200" height="750" fill="url(#bg-glow-2)"/>
 
-  <!-- HUD preview bar -->
-  <rect x="44" y="38" width="290" height="46" rx="16" fill="#050a18" fill-opacity="0.78" stroke="#34e1ff" stroke-opacity="0.32" stroke-width="1.5"/>
-  <circle cx="72" cy="61" r="6" fill="#ff4fd8"/>
-  <text x="90" y="66" fill="#eef6ff" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="700" letter-spacing="1.4">SLINGSHOT · 42</text>
-
-  <rect x="920" y="38" width="236" height="46" rx="23" fill="#ff4fd8" fill-opacity="0.15" stroke="#ff4fd8" stroke-opacity="0.48" stroke-width="1.5"/>
-  <text x="1038" y="66" text-anchor="middle" fill="#ffc2f2" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="1.8">FORMER EASTER EGG</text>
-
   <!-- Floating iridescent bubbles -->
   <g>
-    <circle cx="230" cy="230" r="62" fill="url(#bub-cyan)" stroke="#34e1ff" stroke-width="2.5" stroke-opacity="0.8"/>
-    <circle cx="208" cy="206" r="11" fill="#ffffff" fill-opacity="0.82"/>
+    <circle cx="235" cy="215" r="64" fill="url(#bub-cyan)" stroke="#34e1ff" stroke-width="2.5" stroke-opacity="0.82"/>
+    <circle cx="212" cy="190" r="11" fill="#ffffff" fill-opacity="0.85"/>
 
-    <circle cx="950" cy="255" r="74" fill="url(#bub-pink)" stroke="#ff6ee0" stroke-width="2.5" stroke-opacity="0.82"/>
-    <circle cx="924" cy="228" r="14" fill="#ffffff" fill-opacity="0.82"/>
+    <circle cx="945" cy="235" r="76" fill="url(#bub-pink)" stroke="#ff6ee0" stroke-width="2.5" stroke-opacity="0.84"/>
+    <circle cx="918" cy="208" r="14" fill="#ffffff" fill-opacity="0.85"/>
 
-    <circle cx="845" cy="545" r="56" fill="url(#bub-lime)" stroke="#00f5a0" stroke-width="2.5" stroke-opacity="0.8"/>
-    <circle cx="826" cy="526" r="10" fill="#ffffff" fill-opacity="0.82"/>
+    <circle cx="855" cy="545" r="58" fill="url(#bub-lime)" stroke="#00f5a0" stroke-width="2.5" stroke-opacity="0.82"/>
+    <circle cx="835" cy="525" r="10" fill="#ffffff" fill-opacity="0.85"/>
 
-    <circle cx="330" cy="555" r="46" fill="url(#bub-pink)" stroke="#ff6ee0" stroke-width="2" stroke-opacity="0.78"/>
-    <circle cx="315" cy="540" r="8" fill="#ffffff" fill-opacity="0.8"/>
+    <circle cx="325" cy="555" r="50" fill="url(#bub-gold)" stroke="#ffb84d" stroke-width="2.2" stroke-opacity="0.8"/>
+    <circle cx="308" cy="538" r="9" fill="#ffffff" fill-opacity="0.82"/>
 
-    <circle cx="170" cy="465" r="30" fill="url(#bub-lime)" stroke="#00f5a0" stroke-width="2" stroke-opacity="0.75"/>
-    <circle cx="1040" cy="470" r="38" fill="url(#bub-cyan)" stroke="#34e1ff" stroke-width="2" stroke-opacity="0.75"/>
-    <circle cx="745" cy="175" r="28" fill="url(#bub-lime)" stroke="#00f5a0" stroke-width="2" stroke-opacity="0.72"/>
-    <circle cx="435" cy="195" r="22" fill="url(#bub-pink)" stroke="#ff6ee0" stroke-width="2" stroke-opacity="0.72"/>
+    <circle cx="170" cy="445" r="32" fill="url(#bub-lime)" stroke="#00f5a0" stroke-width="2" stroke-opacity="0.76"/>
+    <circle cx="1040" cy="465" r="40" fill="url(#bub-cyan)" stroke="#34e1ff" stroke-width="2" stroke-opacity="0.76"/>
+    <circle cx="745" cy="160" r="30" fill="url(#bub-lime)" stroke="#00f5a0" stroke-width="2" stroke-opacity="0.72"/>
+    <circle cx="440" cy="175" r="24" fill="url(#bub-pink)" stroke="#ff6ee0" stroke-width="2" stroke-opacity="0.72"/>
+    <circle cx="620" cy="615" r="26" fill="url(#bub-cyan)" stroke="#34e1ff" stroke-width="2" stroke-opacity="0.72"/>
   </g>
 
-  <!-- Slingshot trajectory vector -->
-  <line x1="600" y1="395" x2="470" y2="485" stroke="#ffffff" stroke-opacity="0.38" stroke-width="3" stroke-dasharray="10 10"/>
-  <line x1="600" y1="395" x2="775" y2="275" stroke="#34e1ff" stroke-opacity="0.82" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="470" cy="485" r="11" fill="#ff4fd8" fill-opacity="0.85"/>
-
-  <!-- Central Errl Face -->
-  <g filter="url(#neon-face)" transform="translate(600 395)">
-    <circle cx="0" cy="0" r="112" fill="#070d1c" stroke="#34e1ff" stroke-width="6"/>
-    <ellipse cx="-32" cy="-24" rx="13" ry="20" fill="#34e1ff"/>
-    <ellipse cx="32" cy="-24" rx="13" ry="20" fill="#34e1ff"/>
-    <path d="M -52 14 A 58 58 0 0 0 52 14" fill="none" stroke="#34e1ff" stroke-width="10" stroke-linecap="round"/>
+  <!-- Central Arrowless Errl Orb -->
+  <g filter="url(#neon-face)" transform="translate(600 375)">
+    <circle cx="0" cy="0" r="122" fill="#060b19" stroke="url(#orb-ring)" stroke-width="6"/>
+    <circle cx="0" cy="0" r="108" fill="#040710" stroke="#34e1ff" stroke-opacity="0.35" stroke-width="2"/>
+    <ellipse cx="-35" cy="-16" rx="19" ry="30" fill="#f3f8ff"/>
+    <ellipse cx="33" cy="-18" rx="20" ry="31" fill="#f3f8ff"/>
+    <ellipse cx="-2" cy="46" rx="28" ry="13" fill="#f3f8ff"/>
   </g>
 </svg>
