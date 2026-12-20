@@ -10,11 +10,15 @@
  */
 
 import {
+  clearNotifications,
+  deleteNotification,
+  fetchNotifications,
   getCachedSessionSnapshot,
   getForumLoginUrl,
   getForumOrigin,
   loginWithPassword,
   logout,
+  markNotificationRead,
   readStoredUiPrefs,
   sanitizeForumUrl,
   updateUiPrefs,
@@ -47,12 +51,21 @@ const BROWSE_SECTIONS = [
     layout: 'compact-grid',
     forumPulseSlot: true,
     items: [
-      { label: 'Forum Feed', desc: 'Latest posts & live activity across rooms', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
-      { label: 'Sections', desc: 'Browse all 10 forum categories & topics', href: 'https://forum.errl.wtf/?home=1', external: true, tag: 'forum directory rooms explore' },
-      { label: 'Events', desc: 'Upcoming meetups, dates & RSVPs', href: 'https://forum.errl.wtf/events', external: true, tag: 'events calendar rsvp' },
-      { label: 'Music', desc: 'Shared tracks, embeds & vibe ratings', href: 'https://forum.errl.wtf/music', external: true, tag: 'music boombox soundcloud' },
-      { label: 'Art & Retro', desc: 'Art drops, throwbacks & nostalgia finds', href: 'https://forum.errl.wtf/art-nostalgia', external: true, tag: 'art nostalgia showcase' },
-      { label: 'Projects', desc: 'Community builds, prototypes & devlogs', href: 'https://forum.errl.wtf/projects', external: true, tag: 'projects devlog builds' },
+      { label: 'Forum Home', desc: 'All forum categories & topics', href: 'https://forum.errl.wtf/?home=1', external: true, tag: 'forum home directory rooms explore' },
+      { label: 'Forum Feed', desc: 'Latest posts & live activity', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
+    ],
+    foldTitle: 'Forum Rooms',
+    foldItems: [
+      { label: 'Announcements', href: 'https://forum.errl.wtf/announcements', external: true, tag: 'announcements updates news' },
+      { label: 'Art & Nostalgia', href: 'https://forum.errl.wtf/art-nostalgia', external: true, tag: 'art nostalgia showcase retro' },
+      { label: 'Bugs & Rants', href: 'https://forum.errl.wtf/bugs-rant', external: true, tag: 'bugs rants glitches' },
+      { label: 'Development', href: 'https://forum.errl.wtf/devlog', external: true, tag: 'development devlog builds' },
+      { label: 'Events', href: 'https://forum.errl.wtf/events', external: true, tag: 'events calendar rsvp meetups' },
+      { label: 'General', href: 'https://forum.errl.wtf/lobby', external: true, tag: 'general lobby chat' },
+      { label: 'Lore & Memories', href: 'https://forum.errl.wtf/lore-memories', external: true, tag: 'lore memories story' },
+      { label: 'Music', href: 'https://forum.errl.wtf/music', external: true, tag: 'music boombox soundcloud' },
+      { label: 'Projects', href: 'https://forum.errl.wtf/projects', external: true, tag: 'projects builds prototypes' },
+      { label: 'Shitposts', href: 'https://forum.errl.wtf/shitposts', external: true, tag: 'shitposts memes' },
     ],
   },
 ];
@@ -277,6 +290,93 @@ export function renderBrowseTrigger(user) {
   renderAccountTrigger(user);
 }
 
+function formatNotifTimeAgo(timestamp) {
+  const diff = Math.max(0, Date.now() - Number(timestamp || 0));
+  const mins = Math.floor(diff / 60000);
+  const hrs = Math.floor(mins / 60);
+  const days = Math.floor(hrs / 24);
+  if (days > 0) return `${days}d ago`;
+  if (hrs > 0) return `${hrs}h ago`;
+  if (mins > 0) return `${mins}m ago`;
+  return 'just now';
+}
+
+function formatPortalNotification(n, forumOrigin) {
+  const actor = n.actor_username || 'Someone';
+  const cat = n.target_post_category || 'post';
+  const postPath = (c) => {
+    if (c === 'art' || c === 'nostalgia') return '/art-nostalgia';
+    if (c === 'bugs' || c === 'rant') return '/bugs-rant';
+    if (c === 'lore' || c === 'memories') return '/lore-memories';
+    return `/${c}`;
+  };
+  let path = '';
+  let label = 'Forum notification';
+
+  if (n.type === 'welcome' && n.target_type === 'account') {
+    path = '/account';
+    label = 'Account setup';
+  } else if (n.type === 'broadcast' && n.target_type === 'system') {
+    label = String(n.target_id || 'Forum update');
+  } else if (n.type === 'admin_signup' && n.target_type === 'user') {
+    path = `/profile/${n.target_id}`;
+    label = `New user signed up: ${actor}`;
+  } else if (n.type === 'new_visitor') {
+    path = '/admin?tab=system%20log';
+    label = n.actor_username ? `${actor} started exploring` : 'New visitor exploring';
+  } else if (n.type === 'admin_post') {
+    path = n.target_type === 'post' ? `${postPath(cat)}/${n.target_id}` : '/feed';
+    label = `New ${cat} post by ${actor}`;
+  } else if (n.type === 'new_forum_thread') {
+    path = `/lobby/${n.target_id}`;
+    label = `${actor} started a new thread`;
+  } else if (n.type === 'new_content' && n.target_type === 'post') {
+    path = `${postPath(cat)}/${n.target_id}`;
+    label = `${actor} posted in ${cat}`;
+  } else if (n.type === 'reply') {
+    path = n.target_type === 'project' ? `/projects/${n.target_id}` : `/lobby/${n.target_id}`;
+    label = `${actor} replied`;
+  } else if (n.type === 'comment') {
+    if (n.target_type === 'event') path = `/events/${n.target_id}`;
+    else if (n.target_type === 'project') path = `/projects/${n.target_id}`;
+    else if (n.target_type === 'music_post') path = `/music/${n.target_id}`;
+    else if (n.target_type === 'dev_log') path = `/devlog/${n.target_id}`;
+    else if (n.target_type === 'timeline_update') path = `/announcements/${n.target_id}`;
+    else path = `/${n.target_type}/${n.target_id}`;
+    label = `${actor} commented on a post`;
+  } else if (n.type === 'rsvp') {
+    path = `/events/${n.target_id}`;
+    label = `${actor} is attending your event`;
+  } else if (n.type === 'event_invite') {
+    path = `/events/${n.target_id}`;
+    label = `${actor} invited you to an event`;
+  } else if (n.type === 'like') {
+    path = n.target_type === 'post' ? `${postPath(cat)}/${n.target_id}` : '/feed';
+    label = `${actor} liked your post`;
+  } else if (n.type === 'mention') {
+    path = n.target_type === 'post' ? `${postPath(cat)}/${n.target_id}` : '/feed';
+    label = `${actor} mentioned you`;
+  } else if (n.type === 'private_message' && n.target_type === 'dm_conversation') {
+    path = `/messages?conversation=${encodeURIComponent(n.target_id)}`;
+    label = `${actor} sent you a message`;
+  } else if (n.type === 'conversation_participant_left') {
+    path = `/messages?conversation=${encodeURIComponent(n.target_id)}`;
+    label = `${actor} left a conversation`;
+  } else if (n.type === 'conversation_deleted') {
+    path = '/messages';
+    label = `Conversation deleted by ${actor}`;
+  }
+
+  return {
+    label,
+    href: path ? `${forumOrigin}${path}` : '',
+    timeAgo: formatNotifTimeAgo(n.created_at),
+  };
+}
+
+let portalAlertsOpen = false;
+let portalNotifState = { loading: false, loaded: false, items: [], unreadCount: 0 };
+
 function renderAccountPopover(container, sessionSnapshot) {
   if (!container) return;
   const user = sessionSnapshot?.user || null;
@@ -291,7 +391,9 @@ function renderAccountPopover(container, sessionSnapshot) {
     const moodTheme = getMoodTheme(user.profileMoodText || '');
     const avatarSrc = sanitizeForumUrl(user.avatarUrl, '');
     const initial = String(user.username).charAt(0).toUpperCase() || 'E';
-    const unread = Number(user.unreadNotifications || 0);
+    const unread = portalNotifState.loaded
+      ? portalNotifState.unreadCount
+      : Number(user.unreadNotifications || 0);
     const moodLine =
       user.profileMoodText || user.profileMoodEmoji
         ? `<span class="errl-browse-account__mood" style="--account-mood-accent:${escapeHtml(moodTheme.accent)}">${escapeHtml(user.profileMoodEmoji || '✨')} ${escapeHtml(user.profileMoodText || '')}</span>`
@@ -301,7 +403,47 @@ function renderAccountPopover(container, sessionSnapshot) {
 
     const profileHref = `${forumOrigin}/profile/${encodeURIComponent(user.username)}`;
     const editAvatarHref = `${forumOrigin}/account?tab=profile&subtab=avatar`;
-    const alertsHref = `${forumOrigin}/feed`;
+    const messagesHref = `${forumOrigin}/messages`;
+
+    const buildAlertsPanelHtml = () => {
+      if (!portalAlertsOpen) return '';
+      let bodyHtml = '';
+      if (portalNotifState.loading && !portalNotifState.loaded) {
+        bodyHtml = '<div class="errl-alerts-empty">Loading alerts…</div>';
+      } else if (!portalNotifState.items.length) {
+        bodyHtml = '<div class="errl-alerts-empty">No notifications yet.</div>';
+      } else {
+        bodyHtml = `<ul class="errl-alerts-list">${portalNotifState.items
+          .map((n) => {
+            const { label, href, timeAgo } = formatPortalNotification(n, forumOrigin);
+            const unreadClass = !n.read_at ? ' is-unread' : '';
+            return `
+              <li class="errl-alerts-item${unreadClass}">
+                ${
+                  href
+                    ? `<a class="errl-alerts-item__link" href="${escapeHtml(href)}" data-notif-id="${escapeHtml(n.id)}"><span class="errl-alerts-item__text">${escapeHtml(label)}</span><span class="errl-alerts-item__time">${escapeHtml(timeAgo)}</span></a>`
+                    : `<div class="errl-alerts-item__link"><span class="errl-alerts-item__text">${escapeHtml(label)}</span><span class="errl-alerts-item__time">${escapeHtml(timeAgo)}</span></div>`
+                }
+                <button type="button" class="errl-alerts-item__del" data-notif-del="${escapeHtml(n.id)}" title="Delete notification" aria-label="Delete notification">✕</button>
+              </li>
+            `;
+          })
+          .join('')}</ul>`;
+      }
+      return `
+        <div class="errl-alerts-panel" id="errl-portal-alerts-panel" role="region" aria-label="Forum notifications">
+          <div class="errl-alerts-panel__head">
+            <span class="errl-alerts-panel__title">Alerts${unread > 0 ? ` (${unread})` : ''}</span>
+            <div class="errl-alerts-panel__head-btns">
+              <button type="button" class="errl-alerts-mini-btn" id="errl-alerts-refresh" title="Refresh alerts">↻</button>
+              <button type="button" class="errl-alerts-mini-btn" id="errl-alerts-mark-all"${unread > 0 ? '' : ' disabled'}>Mark read</button>
+              <button type="button" class="errl-alerts-mini-btn" id="errl-alerts-clear"${portalNotifState.items.length ? '' : ' disabled'}>Clear</button>
+            </div>
+          </div>
+          ${bodyHtml}
+        </div>
+      `;
+    };
 
     container.style.setProperty('--account-accent', usernameColor);
     container.innerHTML = `
@@ -323,21 +465,92 @@ function renderAccountPopover(container, sessionSnapshot) {
         </div>
         <div class="errl-browse-account__actions">
           <a class="errl-account-chip errl-account-chip--primary" href="${escapeHtml(profileHref)}">Profile ↗</a>
-          <a class="errl-account-chip" href="${escapeHtml(alertsHref)}">Alerts${unread > 0 ? ` <span class="errl-account-chip__badge">${unread > 99 ? '99+' : unread}</span>` : ''}</a>
+          <button type="button" class="errl-account-chip${portalAlertsOpen ? ' is-active' : ''}" id="errl-browse-alerts-btn" aria-expanded="${portalAlertsOpen ? 'true' : 'false'}" aria-controls="errl-portal-alerts-panel">
+            Alerts${unread > 0 ? ` <span class="errl-account-chip__badge">${unread > 99 ? '99+' : unread}</span>` : ''}
+          </button>
+          <a class="errl-account-chip" href="${escapeHtml(messagesHref)}" title="Open Forum Direct Messages">Messages ↗</a>
           <button type="button" class="errl-account-chip" id="errl-browse-signout">Sign out</button>
         </div>
         <div class="errl-browse-account__actions errl-browse-account__actions--edit" role="group" aria-label="Edit your looks">
           <a class="errl-account-chip" href="/errl-designer/" title="Open Errl Designer to customize your full-body Errl or face avatar">Edit Errl</a>
           <a class="errl-account-chip" href="${escapeHtml(editAvatarHref)}" title="Change the face avatar shown next to your Forum posts">Edit Forum Avatar ↗</a>
         </div>
+        ${buildAlertsPanelHtml()}
       </section>
     `;
+
+    const refreshAlerts = async () => {
+      portalNotifState.loading = true;
+      renderAccountPopover(container, getCachedSessionSnapshot());
+      const res = await fetchNotifications();
+      portalNotifState = {
+        loading: false,
+        loaded: true,
+        items: res.items || [],
+        unreadCount: res.unreadCount || 0,
+      };
+      renderAccountPopover(container, getCachedSessionSnapshot());
+    };
+
+    const alertsBtn = container.querySelector('#errl-browse-alerts-btn');
+    if (alertsBtn) {
+      alertsBtn.addEventListener('click', () => {
+        portalAlertsOpen = !portalAlertsOpen;
+        if (portalAlertsOpen) {
+          refreshAlerts();
+        } else {
+          renderAccountPopover(container, getCachedSessionSnapshot());
+        }
+      });
+    }
+
+    container.querySelector('#errl-alerts-refresh')?.addEventListener('click', refreshAlerts);
+    container.querySelector('#errl-alerts-mark-all')?.addEventListener('click', async () => {
+      const res = await markNotificationRead({ all: true });
+      if (res.ok) {
+        portalNotifState.unreadCount = 0;
+        portalNotifState.items = portalNotifState.items.map((n) => ({ ...n, read_at: Date.now() }));
+        renderAccountPopover(container, getCachedSessionSnapshot());
+      }
+    });
+    container.querySelector('#errl-alerts-clear')?.addEventListener('click', async () => {
+      if (!window.confirm('Clear all notifications?')) return;
+      const res = await clearNotifications();
+      if (res.ok) {
+        portalNotifState.unreadCount = 0;
+        portalNotifState.items = [];
+        renderAccountPopover(container, getCachedSessionSnapshot());
+      }
+    });
+    container.querySelectorAll('[data-notif-id]').forEach((link) => {
+      link.addEventListener('click', () => {
+        const id = link.getAttribute('data-notif-id');
+        if (id) markNotificationRead({ id });
+      });
+    });
+    container.querySelectorAll('[data-notif-del]').forEach((btn) => {
+      btn.addEventListener('click', async (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const id = btn.getAttribute('data-notif-del');
+        if (!id) return;
+        btn.disabled = true;
+        const res = await deleteNotification(id);
+        if (res.ok) {
+          portalNotifState.items = portalNotifState.items.filter((n) => String(n.id) !== String(id));
+          portalNotifState.unreadCount = res.unreadCount;
+          renderAccountPopover(container, getCachedSessionSnapshot());
+        }
+      });
+    });
 
     const signoutBtn = container.querySelector('#errl-browse-signout');
     if (signoutBtn) {
       signoutBtn.addEventListener('click', async () => {
         signoutBtn.disabled = true;
         signoutBtn.textContent = 'Signing out…';
+        portalAlertsOpen = false;
+        portalNotifState = { loading: false, loaded: false, items: [], unreadCount: 0 };
         await logout();
       });
     }
@@ -532,28 +745,50 @@ function renderSectionHtml(section, currentPath) {
     : '';
   const studioTrayHtml = section.studioSubTray
     ? `
-      <div class="errl-browse-subtray" id="errl-browse-studio-tray" aria-hidden="true">
-        <div class="errl-browse-subtray__head">
-          <span class="errl-browse-subtray__title">Studio · Tools &amp; Toys</span>
-          <button type="button" class="errl-browse-subtray__back" id="errl-browse-studio-back" aria-label="Back to Portal links">← Back</button>
-        </div>
-        <ul class="errl-browse-list errl-browse-list--subtray">
+      <div class="errl-browse-studio-inline" id="errl-browse-studio-tray" hidden>
+        <ul class="errl-browse-list errl-browse-list--studio-inline">
           ${STUDIO_SUBITEMS.map((sub) => {
             const subCurrent = normalizePath(sub.href) === currentPath;
             const subSearch = `${sub.label} ${sub.desc} ${sub.tag || ''} studio tools`.toLowerCase();
             return `
               <li class="errl-browse-item" data-search="${subSearch.replace(/"/g, '&quot;')}" data-studio-subitem="1">
-                <a class="errl-browse-link${subCurrent ? ' is-current' : ''}" href="${sub.href}"${subCurrent ? ' aria-current="page"' : ''}>
+                <a class="errl-browse-link errl-browse-link--compact${subCurrent ? ' is-current' : ''}" href="${sub.href}"${subCurrent ? ' aria-current="page"' : ''} title="${escapeHtml(sub.desc)}">
                   <span class="errl-browse-link__row">
                     <span class="errl-browse-link__title">${sub.label}</span>
                   </span>
-                  <span class="errl-browse-link__desc">${sub.desc}</span>
                 </a>
               </li>
             `;
           }).join('')}
         </ul>
       </div>
+    `
+    : '';
+  const foldHtml = Array.isArray(section.foldItems) && section.foldItems.length
+    ? `
+      <details class="errl-browse-fold" data-browse-fold="1">
+        <summary class="errl-browse-fold__summary">
+          <span class="errl-browse-fold__label">${escapeHtml(section.foldTitle || 'Rooms')}</span>
+          <span class="errl-browse-fold__count">${section.foldItems.length}</span>
+        </summary>
+        <ul class="errl-browse-list errl-browse-list--compact-grid errl-browse-fold__list">
+          ${section.foldItems
+            .map((sub) => {
+              const subSearch = `${sub.label} ${sub.tag || ''} forum room`.toLowerCase();
+              return `
+                <li class="errl-browse-item" data-search="${subSearch.replace(/"/g, '&quot;')}">
+                  <a class="errl-browse-link errl-browse-link--compact" href="${sub.href}">
+                    <span class="errl-browse-link__row">
+                      <span class="errl-browse-link__title">${sub.label}</span>
+                      <span class="errl-browse-link__ext" aria-hidden="true">↗</span>
+                    </span>
+                  </a>
+                </li>
+              `;
+            })
+            .join('')}
+        </ul>
+      </details>
     `
     : '';
   const pulseSlot = section.forumPulseSlot
@@ -577,6 +812,7 @@ function renderSectionHtml(section, currentPath) {
     <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1"${groupRolesAttr}>
       <h3 class="errl-browse-group__title">${section.title}</h3>
       <ul class="${listClass}">${itemsHtml}</ul>
+      ${foldHtml}
       ${pulseSlot}
     </section>
   `;
@@ -947,32 +1183,19 @@ export function mountBrowseDrawer() {
   const studioToggle = drawer.querySelector('#errl-browse-studio-toggle');
   const studioStage = drawer.querySelector('#errl-browse-portal-stage');
   const studioTray = drawer.querySelector('#errl-browse-studio-tray');
-  const studioBack = drawer.querySelector('#errl-browse-studio-back');
   let studioManuallyOpen = false;
 
   function setStudioOpen(nextOpen) {
     if (!studioStage || !studioTray || !studioToggle) return;
     studioStage.classList.toggle('is-studio-open', nextOpen);
-    studioTray.setAttribute('aria-hidden', nextOpen ? 'false' : 'true');
-    studioTray.inert = !nextOpen;
+    studioTray.hidden = !nextOpen;
     studioToggle.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
   }
-  if (studioTray) studioTray.inert = true;
 
   if (studioToggle && studioTray) {
     studioToggle.addEventListener('click', () => {
-      studioManuallyOpen = !studioStage.classList.contains('is-studio-open');
+      studioManuallyOpen = studioTray.hidden;
       setStudioOpen(studioManuallyOpen);
-      if (studioManuallyOpen && studioBack) {
-        studioBack.focus({ preventScroll: true });
-      }
-    });
-  }
-  if (studioBack && studioToggle) {
-    studioBack.addEventListener('click', () => {
-      studioManuallyOpen = false;
-      setStudioOpen(false);
-      studioToggle.focus({ preventScroll: true });
     });
   }
 
@@ -1005,9 +1228,15 @@ export function mountBrowseDrawer() {
           setStudioOpen(studioManuallyOpen);
         }
       }
+      drawer.querySelectorAll('[data-browse-fold="1"]').forEach((fold) => {
+        const anyFoldVisible = Array.from(fold.querySelectorAll('.errl-browse-item')).some((li) => !li.hidden);
+        fold.hidden = !anyFoldVisible;
+        if (q && anyFoldVisible) fold.open = true;
+      });
       drawer.querySelectorAll('.errl-browse-pulse').forEach((pulseBlock) => {
         const anyPulseVisible = Array.from(pulseBlock.querySelectorAll('.errl-browse-item')).some((li) => !li.hidden);
         pulseBlock.hidden = !anyPulseVisible;
+        if (q && anyPulseVisible && pulseBlock.tagName === 'DETAILS') pulseBlock.open = true;
       });
       const updatesBox = drawer.querySelector('.errl-browse-updates');
       if (updatesBox) updatesBox.hidden = Boolean(q);
