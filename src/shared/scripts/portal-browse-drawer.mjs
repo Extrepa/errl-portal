@@ -20,26 +20,25 @@ import {
   updateUiPrefs,
 } from './errl-session.mjs';
 import { getMoodTheme, getRoleMeta, getUsernameColorHex } from './errl-mood-themes.mjs';
+import { PORTAL_CHANGELOG } from '../content/portal-changelog.mjs';
+
+const STUDIO_SUBITEMS = [
+  { label: 'Studio Hub', desc: 'Browse all interactive tools, customizers & retro toys', href: '/studio/', tag: 'studio hub tools create' },
+  { label: 'Errl Designer', desc: 'Full-body & face avatar studio with live preview & Forum sync', href: '/errl-designer/', tag: 'errl designer pin face color svg paint customizer avatar merch' },
+  { label: 'LimeWire Simulator', desc: 'Retro 2000s Windows XP & LimeWire PRO desktop toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia limewire simulator xp' },
+];
 
 const BROWSE_SECTIONS = [
   {
     title: 'Portal',
     themeClass: 'errl-browse-group--core',
     layout: 'grid',
+    studioSubTray: true,
     items: [
-      { label: 'Home', desc: 'Landing & Phone', href: '/', tag: 'home portal landing phone' },
-      { label: 'Gallery', desc: '315 works · 8 sets', href: '/gallery/', tag: 'art images collections gallery' },
-      { label: 'Studio', desc: 'Toys & tools', href: '/studio/', tag: 'tools create studio hub' },
-      { label: 'About', desc: 'Errl lore & story', href: '/about/', tag: 'lore info about' },
-    ],
-  },
-  {
-    title: 'Tools',
-    themeClass: 'errl-browse-group--studio',
-    layout: 'grid',
-    items: [
-      { label: 'Errl Designer', desc: 'Avatar & pin studio', href: '/errl-designer/', tag: 'errl designer pin face color svg paint customizer avatar merch' },
-      { label: 'LimeWire', desc: 'Retro XP desktop toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia limewire simulator' },
+      { label: 'Home', desc: 'Interactive cosmic landing & Errl Phone', href: '/', tag: 'home portal landing phone' },
+      { label: 'Gallery', desc: '315 curated artworks across 8 collections', href: '/gallery/', tag: 'art images collections gallery' },
+      { label: 'Studio', desc: 'Interactive tools, customizers & retro toys', href: '/studio/', expandableStudio: true, tag: 'tools create studio hub designer limewire' },
+      { label: 'About', desc: 'Origin story of Errl & Extrepa Continuum', href: '/about/', tag: 'lore info about story' },
     ],
   },
   {
@@ -48,12 +47,12 @@ const BROWSE_SECTIONS = [
     layout: 'grid',
     forumPulseSlot: true,
     items: [
-      { label: 'Forum Feed', desc: 'Latest activity', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
-      { label: 'Sections', desc: 'All 10 rooms', href: 'https://forum.errl.wtf/?home=1', external: true, tag: 'forum directory rooms explore' },
-      { label: 'Events', desc: 'Meetups & RSVPs', href: 'https://forum.errl.wtf/events', external: true, tag: 'events calendar rsvp' },
-      { label: 'Music', desc: 'Tracks & vibes', href: 'https://forum.errl.wtf/music', external: true, tag: 'music boombox soundcloud' },
-      { label: 'Art & Retro', desc: 'Drops & finds', href: 'https://forum.errl.wtf/art-nostalgia', external: true, tag: 'art nostalgia showcase' },
-      { label: 'Projects', desc: 'Builds & devlog', href: 'https://forum.errl.wtf/projects', external: true, tag: 'projects devlog builds' },
+      { label: 'Forum Feed', desc: 'Latest posts & live activity across rooms', href: 'https://forum.errl.wtf/feed', external: true, tag: 'community forum feed' },
+      { label: 'Sections', desc: 'Browse all 10 forum categories & topics', href: 'https://forum.errl.wtf/?home=1', external: true, tag: 'forum directory rooms explore' },
+      { label: 'Events', desc: 'Upcoming meetups, dates & RSVPs', href: 'https://forum.errl.wtf/events', external: true, tag: 'events calendar rsvp' },
+      { label: 'Music', desc: 'Shared tracks, embeds & vibe ratings', href: 'https://forum.errl.wtf/music', external: true, tag: 'music boombox soundcloud' },
+      { label: 'Art & Retro', desc: 'Art drops, throwbacks & nostalgia finds', href: 'https://forum.errl.wtf/art-nostalgia', external: true, tag: 'art nostalgia showcase' },
+      { label: 'Projects', desc: 'Community builds, prototypes & devlogs', href: 'https://forum.errl.wtf/projects', external: true, tag: 'projects devlog builds' },
     ],
   },
 ];
@@ -63,16 +62,9 @@ const ADMIN_SECTION = {
   themeClass: 'errl-browse-group--vault',
   roles: ['admin', 'drip_nomad'],
   items: [
-    { label: 'Element Vault', desc: 'Errl loaders, badges & Forum UI blocks', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
+    { label: 'Element Vault', desc: 'Curated Errl loaders, badges & Forum UI building blocks', href: '/assets/', tag: 'components ui vault admin nomad', roles: ['admin', 'drip_nomad'] },
   ],
 };
-
-const RECENT_UPDATES = [
-  { date: 'Dec 19', text: 'Frosted glass Browse drawer, left-edge RGB peek tab & scroll lock.' },
-  { date: 'Dec 19', text: 'Theme Lab reworked with UI & Background FX tabs (in Account & Phone).' },
-  { date: 'Dec 19', text: 'Errl Designer polish: contrast pills, outline plating rings & live preview.' },
-  { date: 'Dec 19', text: 'Forum notifications widened, inline feed sort & mobile nav drawer.' },
-];
 
 const MENU_ICON_SVG =
   '<svg class="errl-browse-trigger__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">' +
@@ -388,14 +380,38 @@ function buildMiniGreetingHtml(user) {
 }
 
 function renderSectionHtml(section, currentPath) {
+  const isStudioRoute = STUDIO_SUBITEMS.some((sub) => normalizePath(sub.href) === currentPath);
   const itemsHtml = section.items
     .map((item) => {
-      const isCurrent = !item.external && normalizePath(item.href) === currentPath;
+      const isCurrent = item.expandableStudio
+        ? isStudioRoute
+        : !item.external && normalizePath(item.href) === currentPath;
       const searchText = `${item.label} ${item.desc} ${item.tag || ''} ${section.title}`.toLowerCase();
       const badge = item.external ? '<span class="errl-browse-link__ext" aria-hidden="true">↗</span>' : '';
       const rolesAttr = Array.isArray(item.roles) && item.roles.length
         ? ` data-roles="${item.roles.join(',')}" hidden`
         : '';
+
+      if (item.expandableStudio) {
+        return `
+          <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}">
+            <button
+              type="button"
+              class="errl-browse-link errl-browse-link--expand${isCurrent ? ' is-current' : ''}"
+              id="errl-browse-studio-toggle"
+              aria-expanded="false"
+              aria-controls="errl-browse-studio-tray"
+            >
+              <span class="errl-browse-link__row">
+                <span class="errl-browse-link__title">${item.label}</span>
+                <span class="errl-browse-link__caret" aria-hidden="true">▾</span>
+              </span>
+              <span class="errl-browse-link__desc">${item.desc}</span>
+            </button>
+          </li>
+        `;
+      }
+
       return `
         <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}"${rolesAttr}>
           <a class="errl-browse-link${isCurrent ? ' is-current' : ''}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>
@@ -414,6 +430,29 @@ function renderSectionHtml(section, currentPath) {
   const groupRolesAttr = Array.isArray(section.roles) && section.roles.length
     ? ` data-roles="${section.roles.join(',')}" hidden`
     : '';
+  const studioTrayHtml = section.studioSubTray
+    ? `
+      <div class="errl-browse-subtray" id="errl-browse-studio-tray" hidden>
+        <div class="errl-browse-subtray__head">Studio Tools &amp; Toys</div>
+        <ul class="errl-browse-list errl-browse-list--subtray">
+          ${STUDIO_SUBITEMS.map((sub) => {
+            const subCurrent = normalizePath(sub.href) === currentPath;
+            const subSearch = `${sub.label} ${sub.desc} ${sub.tag || ''} studio tools`.toLowerCase();
+            return `
+              <li class="errl-browse-item" data-search="${subSearch.replace(/"/g, '&quot;')}" data-studio-subitem="1">
+                <a class="errl-browse-link${subCurrent ? ' is-current' : ''}" href="${sub.href}"${subCurrent ? ' aria-current="page"' : ''}>
+                  <span class="errl-browse-link__row">
+                    <span class="errl-browse-link__title">${sub.label}</span>
+                  </span>
+                  <span class="errl-browse-link__desc">${sub.desc}</span>
+                </a>
+              </li>
+            `;
+          }).join('')}
+        </ul>
+      </div>
+    `
+    : '';
   const pulseSlot = section.forumPulseSlot
     ? '<div class="errl-browse-pulse-slot" id="errl-browse-forum-pulse"></div>'
     : '';
@@ -422,6 +461,7 @@ function renderSectionHtml(section, currentPath) {
     <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1"${groupRolesAttr}>
       <h3 class="errl-browse-group__title">${section.title}</h3>
       <ul class="${listClass}">${itemsHtml}</ul>
+      ${studioTrayHtml}
       ${pulseSlot}
     </section>
   `;
@@ -430,9 +470,18 @@ function renderSectionHtml(section, currentPath) {
 function buildDrawerMarkup(currentPath) {
   const sectionsHtml = BROWSE_SECTIONS.map((s) => renderSectionHtml(s, currentPath)).join('');
   const adminHtml = renderSectionHtml(ADMIN_SECTION, currentPath);
-  const updatesHtml = RECENT_UPDATES.map(
-    (u) => `<li class="errl-browse-updates__item"><span class="errl-browse-updates__date">${escapeHtml(u.date)}</span><span class="errl-browse-updates__text">${escapeHtml(u.text)}</span></li>`,
+  const initialUpdateCount = 6;
+  const updatesHtml = PORTAL_CHANGELOG.map(
+    (u, idx) =>
+      `<li class="errl-browse-updates__item"${idx >= initialUpdateCount ? ' data-update-extra="1" hidden' : ''}>` +
+      `<span class="errl-browse-updates__meta"><span class="errl-browse-updates__date">${escapeHtml(u.date)}</span><span class="errl-browse-updates__scope errl-browse-updates__scope--${escapeHtml(String(u.scope || 'portal').toLowerCase())}">${escapeHtml(u.scope || 'Portal')}</span></span>` +
+      `<span class="errl-browse-updates__text">${escapeHtml(u.title)}</span>` +
+      `</li>`,
   ).join('');
+  const moreUpdatesBtn =
+    PORTAL_CHANGELOG.length > initialUpdateCount
+      ? `<button type="button" class="errl-browse-updates__more" id="errl-browse-updates-more" aria-expanded="false">Show all ${PORTAL_CHANGELOG.length} updates ▾</button>`
+      : '';
 
   return `
     <div class="errl-browse-drawer__scroller">
@@ -458,8 +507,9 @@ function buildDrawerMarkup(currentPath) {
         <div class="errl-browse-drawer__body" id="errl-browse-groups">
           ${sectionsHtml}
           <details class="errl-browse-updates">
-            <summary class="errl-browse-updates__summary">Recent Updates &amp; Changes</summary>
+            <summary class="errl-browse-updates__summary">Recent Updates &amp; Changes (${PORTAL_CHANGELOG.length})</summary>
             <ul class="errl-browse-updates__list">${updatesHtml}</ul>
+            ${moreUpdatesBtn}
           </details>
           <p class="errl-browse-drawer__empty" id="errl-browse-empty" hidden>No matching Errl routes found.</p>
         </div>
@@ -767,6 +817,30 @@ export function mountBrowseDrawer() {
     }
   });
 
+  const studioToggle = drawer.querySelector('#errl-browse-studio-toggle');
+  const studioTray = drawer.querySelector('#errl-browse-studio-tray');
+  let studioManuallyOpen = false;
+  if (studioToggle && studioTray) {
+    studioToggle.addEventListener('click', () => {
+      studioManuallyOpen = studioTray.hidden;
+      studioTray.hidden = !studioManuallyOpen;
+      studioToggle.setAttribute('aria-expanded', studioManuallyOpen ? 'true' : 'false');
+    });
+  }
+
+  const updatesMoreBtn = drawer.querySelector('#errl-browse-updates-more');
+  if (updatesMoreBtn) {
+    updatesMoreBtn.addEventListener('click', () => {
+      const expanded = updatesMoreBtn.getAttribute('aria-expanded') === 'true';
+      const next = !expanded;
+      drawer.querySelectorAll('[data-update-extra="1"]').forEach((el) => {
+        el.hidden = !next;
+      });
+      updatesMoreBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      updatesMoreBtn.textContent = next ? 'Show fewer ▴' : `Show all ${PORTAL_CHANGELOG.length} updates ▾`;
+    });
+  }
+
   if (filterInput) {
     filterInput.addEventListener('input', () => {
       const q = filterInput.value.trim().toLowerCase();
@@ -788,6 +862,22 @@ export function mountBrowseDrawer() {
         });
         group.hidden = groupVisible === 0;
       });
+      if (studioTray && studioToggle) {
+        if (q) {
+          const anySubVisible = Array.from(studioTray.querySelectorAll('[data-studio-subitem="1"]')).some((li) => !li.hidden);
+          studioTray.hidden = !anySubVisible;
+          studioToggle.setAttribute('aria-expanded', anySubVisible ? 'true' : 'false');
+        } else {
+          studioTray.hidden = !studioManuallyOpen;
+          studioToggle.setAttribute('aria-expanded', studioManuallyOpen ? 'true' : 'false');
+        }
+      }
+      drawer.querySelectorAll('.errl-browse-pulse').forEach((pulseBlock) => {
+        const anyPulseVisible = Array.from(pulseBlock.querySelectorAll('.errl-browse-item')).some((li) => !li.hidden);
+        pulseBlock.hidden = !anyPulseVisible;
+      });
+      const updatesBox = drawer.querySelector('.errl-browse-updates');
+      if (updatesBox) updatesBox.hidden = Boolean(q);
       if (emptyEl) emptyEl.hidden = visibleTotal > 0;
     });
   }

@@ -796,8 +796,7 @@ html.errl-browse-open body {
   backdrop-filter: blur(26px) saturate(135%);
   -webkit-backdrop-filter: blur(26px) saturate(135%);
   border: 0;
-  border-right: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 18px 0 48px rgba(0, 0, 0, 0.45), inset -1px 0 0 rgba(255, 255, 255, 0.05);
+  box-shadow: 18px 0 48px rgba(0, 0, 0, 0.45);
   color: #edf4fc;
   overflow: hidden;
   scroll-snap-align: start;
@@ -1076,6 +1075,59 @@ html.errl-browse-open body {
   }
 }
 
+.errl-browse-link--expand {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.errl-browse-link__caret {
+  font-size: 0.72rem;
+  color: rgba(126, 224, 255, 0.85);
+  transition: transform 0.2s ease;
+}
+
+.errl-browse-link--expand[aria-expanded='true'] {
+  border-color: rgba(0, 245, 160, 0.45);
+  background: rgba(0, 245, 160, 0.08);
+}
+
+.errl-browse-link--expand[aria-expanded='true'] .errl-browse-link__caret {
+  transform: rotate(180deg);
+}
+
+.errl-browse-subtray {
+  margin-top: 0.4rem;
+  padding: 0.45rem;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 245, 160, 0.24);
+  background: rgba(0, 245, 160, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.errl-browse-subtray[hidden] {
+  display: none;
+}
+
+.errl-browse-subtray__head {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(143, 255, 210, 0.82);
+  padding: 0 0.2rem;
+}
+
+.errl-browse-list--subtray {
+  gap: 0.28rem;
+}
+
+.errl-browse-list--subtray .errl-browse-link {
+  padding: 0.44rem 0.56rem;
+}
+
 .errl-browse-list--grid .errl-browse-link {
   padding: 0.5rem 0.6rem;
 }
@@ -1085,8 +1137,8 @@ html.errl-browse-open body {
 }
 
 .errl-browse-list--grid .errl-browse-link__desc {
-  font-size: 0.66rem;
-  line-height: 1.25;
+  font-size: 0.67rem;
+  line-height: 1.28;
 }
 
 /* Mini signed-in greeting strip inside Browse drawer */
@@ -1275,30 +1327,89 @@ html.errl-browse-open body {
 .errl-browse-updates__list {
   list-style: none;
   margin: 0;
-  padding: 0.1rem 0.65rem 0.55rem;
+  padding: 0.1rem 0.65rem 0.5rem;
   display: flex;
   flex-direction: column;
-  gap: 0.34rem;
+  gap: 0.36rem;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .errl-browse-updates__item {
   display: flex;
-  gap: 0.48rem;
+  flex-direction: column;
+  gap: 0.14rem;
   font-size: 0.66rem;
   line-height: 1.32;
-  color: rgba(196, 214, 232, 0.78);
-  padding-top: 0.32rem;
+  color: rgba(206, 222, 238, 0.84);
+  padding-top: 0.34rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.errl-browse-updates__item:first-child {
+  border-top: 0;
+}
+
+.errl-browse-updates__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .errl-browse-updates__date {
   flex-shrink: 0;
+  font-size: 0.6rem;
   font-weight: 700;
-  color: rgba(126, 224, 255, 0.85);
+  color: rgba(126, 224, 255, 0.86);
 }
 
-/* Docked Admin & Nomads footer strip */
-#errl-browse-admin-dock:not(:empty) {
+.errl-browse-updates__scope {
+  font-size: 0.54rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.06rem 0.34rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(220, 236, 250, 0.8);
+}
+
+.errl-browse-updates__scope--portal {
+  border-color: rgba(52, 225, 255, 0.32);
+  color: #8eeeff;
+}
+
+.errl-browse-updates__scope--forum {
+  border-color: rgba(255, 52, 245, 0.32);
+  color: #ff9ef8;
+}
+
+.errl-browse-updates__more {
+  width: 100%;
+  padding: 0.42rem 0.65rem;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(154, 224, 255, 0.85);
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.errl-browse-updates__more:hover,
+.errl-browse-updates__more:focus-visible {
+  outline: none;
+  background: rgba(52, 225, 255, 0.1);
+  color: #ffffff;
+}
+
+/* Docked Admin & Nomads footer strip (only adds spacing when visible to admin/nomad) */
+#errl-browse-admin-dock:has(> :not([hidden])) {
   margin-bottom: 0.45rem;
 }
 
