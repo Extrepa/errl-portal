@@ -265,6 +265,17 @@
         color: #ffffff;
       }
 
+      .bb-btn.is-active-cannon {
+        border-color: rgba(168, 255, 96, 0.82);
+        background: rgba(120, 220, 60, 0.22);
+        color: #ffffff;
+      }
+
+      .bb-hud-dot--cannon {
+        background: #9eff66;
+        box-shadow: 0 0 8px #9eff66;
+      }
+
       .bb-btn--clear:hover {
         border-color: rgba(255, 110, 140, 0.72);
         background: rgba(255, 70, 110, 0.18);
@@ -386,11 +397,17 @@
               <button type="button" class="bb-btn" id="bb-btn-face-toggle" hidden aria-pressed="true" title="Switch between your Forum avatar and the classic Errl Face SVG">
                 Using: Avatar
               </button>
-              <button type="button" class="bb-btn is-active-shoot" id="bb-btn-shoot" aria-pressed="true">
+              <button type="button" class="bb-btn is-active-shoot" id="bb-btn-slingshot" aria-pressed="true">
                 Slingshot
+              </button>
+              <button type="button" class="bb-btn" id="bb-btn-cannon" aria-pressed="false">
+                Bubble Cannon
               </button>
               <button type="button" class="bb-btn" id="bb-btn-move" aria-pressed="false">
                 Gravity Foam
+              </button>
+              <button type="button" class="bb-btn" id="bb-btn-spawn" title="Add more iridescent bubbles">
+                + Bubbles
               </button>
               <button type="button" class="bb-btn bb-btn--clear" id="bb-btn-clear">
                 Clear
@@ -434,8 +451,10 @@
       const countEl = document.getElementById("bb-count");
       const hintEl = document.getElementById("bb-hint");
       const btnFaceToggle = document.getElementById("bb-btn-face-toggle");
-      const btnShoot = document.getElementById("bb-btn-shoot");
+      const btnSlingshot = document.getElementById("bb-btn-slingshot");
+      const btnCannon = document.getElementById("bb-btn-cannon");
       const btnMove = document.getElementById("bb-btn-move");
+      const btnSpawn = document.getElementById("bb-btn-spawn");
       const btnClear = document.getElementById("bb-btn-clear");
 
       const MAX_BUBBLES = 260;
@@ -447,7 +466,7 @@
       let height = 500;
       let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      let mode = "shoot"; // "shoot" | "move"
+      let mode = "slingshot"; // "slingshot" | "cannon" | "move"
       let floatState = "falling"; // "falling" | "rising"
       let dragging = false;
       let activePointerId = null;
@@ -534,15 +553,29 @@
       const bubbles = [];
 
       function updateModeUI() {
-        const isShoot = mode === "shoot";
-        modeLabel.textContent = isShoot ? "SLINGSHOT" : "GRAVITY FOAM";
-        modeDot.className = isShoot ? "bb-hud-dot bb-hud-dot--shoot" : "bb-hud-dot";
-        btnShoot.className = isShoot ? "bb-btn is-active-shoot" : "bb-btn";
-        btnMove.className = !isShoot ? "bb-btn is-active-move" : "bb-btn";
-        btnShoot.setAttribute("aria-pressed", String(isShoot));
-        btnMove.setAttribute("aria-pressed", String(!isShoot));
-        hintEl.textContent = isShoot
-          ? "Grab Errl and pull back to slingshot neon bubbles."
+        const isSlingshot = mode === "slingshot";
+        const isCannon = mode === "cannon";
+        const isMove = mode === "move";
+
+        modeLabel.textContent = isSlingshot ? "SLINGSHOT" : isCannon ? "BUBBLE CANNON" : "GRAVITY FOAM";
+        modeDot.className = isSlingshot
+          ? "bb-hud-dot bb-hud-dot--shoot"
+          : isCannon
+          ? "bb-hud-dot bb-hud-dot--cannon"
+          : "bb-hud-dot";
+
+        btnSlingshot.className = isSlingshot ? "bb-btn is-active-shoot" : "bb-btn";
+        btnCannon.className = isCannon ? "bb-btn is-active-cannon" : "bb-btn";
+        btnMove.className = isMove ? "bb-btn is-active-move" : "bb-btn";
+
+        btnSlingshot.setAttribute("aria-pressed", String(isSlingshot));
+        btnCannon.setAttribute("aria-pressed", String(isCannon));
+        btnMove.setAttribute("aria-pressed", String(isMove));
+
+        hintEl.textContent = isSlingshot
+          ? "Grab Errl and pull back to slingshot Errl into the bubbles."
+          : isCannon
+          ? "Grab Errl and pull back to shoot giant neon bubbles from Errl."
           : "Drag Errl around to spill rainbow foam — sinks to the floor, floats back up.";
       }
 
@@ -628,18 +661,26 @@
 
       function endDrag(ev) {
         if (!dragging || (activePointerId !== null && ev.pointerId !== activePointerId)) return;
-        if (mode === "shoot" && dragStart && dragCurrent) {
+        if ((mode === "slingshot" || mode === "cannon") && dragStart && dragCurrent) {
           const dx = dragStart.x - dragCurrent.x;
           const dy = dragStart.y - dragCurrent.y;
           const mag = Math.hypot(dx, dy);
           if (mag > 16) {
-            const r = 14 + Math.min(mag / 9, 34);
-            const speed = Math.min(mag * 0.14, 18);
             const nx = dx / mag;
             const ny = dy / mag;
-            spawnBubble(face.x, face.y, nx * speed, ny * speed, r, Math.random() * 360);
-            face.vx = -nx * speed * 0.35;
-            face.vy = -ny * speed * 0.35;
+            if (mode === "slingshot") {
+              // Launch Errl himself at the bubbles!
+              const speed = Math.min(mag * 0.19, 24);
+              face.vx = nx * speed;
+              face.vy = ny * speed;
+            } else {
+              // Bubble Cannon: shoot a giant iridescent bubble out of Errl
+              const r = 14 + Math.min(mag / 9, 34);
+              const speed = Math.min(mag * 0.14, 18);
+              spawnBubble(face.x, face.y, nx * speed, ny * speed, r, Math.random() * 360);
+              face.vx = -nx * speed * 0.35;
+              face.vy = -ny * speed * 0.35;
+            }
           }
         }
         dragging = false;
@@ -652,14 +693,32 @@
       stage.addEventListener("pointerup", endDrag);
       stage.addEventListener("pointercancel", endDrag);
 
-      btnShoot.addEventListener("click", () => {
-        mode = "shoot";
+      btnSlingshot.addEventListener("click", () => {
+        mode = "slingshot";
+        updateModeUI();
+      });
+
+      btnCannon.addEventListener("click", () => {
+        mode = "cannon";
         updateModeUI();
       });
 
       btnMove.addEventListener("click", () => {
         mode = "move";
         updateModeUI();
+      });
+
+      btnSpawn.addEventListener("click", () => {
+        for (let i = 0; i < 8; i++) {
+          spawnBubble(
+            width * (0.15 + Math.random() * 0.7),
+            height * (0.2 + Math.random() * 0.5),
+            (Math.random() - 0.5) * 4,
+            (Math.random() - 0.5) * 3,
+            14 + Math.random() * 20,
+            Math.random() * 360
+          );
+        }
       });
 
       btnClear.addEventListener("click", () => {
@@ -779,8 +838,10 @@
         ctx.translate(face.x, face.y);
 
         const glowColor = dragging
-          ? mode === "shoot"
+          ? mode === "slingshot"
             ? "#ff4fd8"
+            : mode === "cannon"
+            ? "#9eff66"
             : "#34e1ff"
           : "rgba(52, 225, 255, 0.45)";
 
@@ -810,7 +871,9 @@
 
           ctx.beginPath();
           ctx.arc(0, 0, face.r - 1.5, 0, Math.PI * 2);
-          ctx.strokeStyle = dragging ? (mode === "shoot" ? "#ff6ee0" : "#34e1ff") : "rgba(52, 225, 255, 0.72)";
+          ctx.strokeStyle = dragging
+            ? (mode === "slingshot" ? "#ff6ee0" : mode === "cannon" ? "#9eff66" : "#34e1ff")
+            : "rgba(52, 225, 255, 0.72)";
           ctx.lineWidth = dragging ? 3.5 : 2.5;
           ctx.stroke();
         } else if (errlFaceReady) {
@@ -866,8 +929,8 @@
           ctx.fill();
         }
 
-        // Draw slingshot aim vector
-        if (dragging && mode === "shoot" && dragStart && dragCurrent) {
+        // Draw slingshot / cannon aim vector
+        if (dragging && (mode === "slingshot" || mode === "cannon") && dragStart && dragCurrent) {
           const dx = dragStart.x - dragCurrent.x;
           const dy = dragStart.y - dragCurrent.y;
           ctx.save();
@@ -880,7 +943,7 @@
           ctx.stroke();
 
           ctx.setLineDash([]);
-          ctx.strokeStyle = "rgba(52, 225, 255, 0.75)";
+          ctx.strokeStyle = mode === "slingshot" ? "rgba(255, 79, 216, 0.82)" : "rgba(158, 255, 102, 0.82)";
           ctx.lineWidth = 4;
           ctx.lineCap = "round";
           ctx.beginPath();
@@ -888,7 +951,7 @@
           ctx.lineTo(face.x + dx, face.y + dy);
           ctx.stroke();
 
-          ctx.fillStyle = "rgba(255, 79, 216, 0.75)";
+          ctx.fillStyle = mode === "slingshot" ? "rgba(52, 225, 255, 0.85)" : "rgba(158, 255, 102, 0.85)";
           ctx.beginPath();
           ctx.arc(dragCurrent.x, dragCurrent.y, 7, 0, Math.PI * 2);
           ctx.fill();
