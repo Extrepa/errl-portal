@@ -316,6 +316,8 @@ function formatPortalNotification(n, forumOrigin) {
   if (n.type === 'welcome' && n.target_type === 'account') {
     path = '/account';
     label = 'Account setup';
+  } else if (n.type === 'navigation_tip' && n.target_type === 'system') {
+    label = 'Notifications are in the Messages icon on Forum & Alerts here on Portal.';
   } else if (n.type === 'broadcast' && n.target_type === 'system') {
     label = String(n.target_id || 'Forum update');
   } else if (n.type === 'admin_signup' && n.target_type === 'user') {
