@@ -348,19 +348,19 @@ function buildMiniGreetingHtml(user) {
     const profileHref = `${forumOrigin}/profile/${encodeURIComponent(user.username)}`;
     const accountHref = `${forumOrigin}/account?tab=account`;
     const avatarHtml = avatarSrc
-      ? `<img class="errl-browse-mini__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="24" height="24" />`
+      ? `<img class="errl-browse-mini__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="38" height="38" />`
       : `<span class="errl-browse-mini__avatar errl-browse-mini__avatar--fallback" aria-hidden="true">${escapeHtml(initial)}</span>`;
 
     return `
       <div class="errl-browse-mini" style="--mini-accent:${escapeHtml(color)};">
-        <div class="errl-browse-mini__top">
-          ${avatarHtml}
+        ${avatarHtml}
+        <div class="errl-browse-mini__body">
           <span class="errl-browse-mini__hi">Hi, <strong class="errl-browse-mini__name">@${escapeHtml(user.username)}</strong></span>
-        </div>
-        <div class="errl-browse-mini__links">
-          <a class="errl-browse-mini__chip" href="${escapeHtml(profileHref)}">Profile ↗</a>
-          <a class="errl-browse-mini__chip" href="${escapeHtml(accountHref)}">Account ↗</a>
-          <a class="errl-browse-mini__chip" href="/errl-designer/">Edit Errl</a>
+          <div class="errl-browse-mini__links">
+            <a class="errl-browse-mini__chip" href="${escapeHtml(profileHref)}">Profile ↗</a>
+            <a class="errl-browse-mini__chip" href="${escapeHtml(accountHref)}">Account ↗</a>
+            <a class="errl-browse-mini__chip" href="/errl-designer/">Edit Errl</a>
+          </div>
         </div>
       </div>
     `;
@@ -513,8 +513,8 @@ function buildDrawerMarkup(currentPath) {
             type="search"
             class="errl-browse-drawer__search"
             id="errl-browse-filter"
-            placeholder="Filter tools, rooms, pages…"
-            aria-label="Filter Errl routes and tools"
+            placeholder="Search tools, rooms, pages…"
+            aria-label="Search Errl tools, rooms, and pages"
             autocomplete="off"
           />
           <div id="errl-browse-mini-account"></div>

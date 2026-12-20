@@ -36,7 +36,7 @@ function renderDrawerPulse(pulse) {
   const forumOrigin = getForumOrigin();
 
   // Latest forum activity section (flows directly beneath Community grid)
-  const latest = Array.isArray(pulse.latest) ? pulse.latest.slice(0, 3) : [];
+  const latest = Array.isArray(pulse.latest) ? pulse.latest.slice(0, 5) : [];
   if (latest.length > 0 && !document.getElementById('errl-browse-live-pulse')) {
     const section = document.createElement('div');
     section.id = 'errl-browse-live-pulse';
