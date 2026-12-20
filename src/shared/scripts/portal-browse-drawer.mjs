@@ -374,6 +374,15 @@ function formatPortalNotification(n, forumOrigin) {
   };
 }
 
+function renderAlertLabelHtml(label, actorUsername) {
+  const safeLabel = escapeHtml(label);
+  if (!actorUsername) return safeLabel;
+  const safeActor = escapeHtml(actorUsername);
+  if (!safeLabel.includes(safeActor)) return safeLabel;
+  const color = getUsernameColorHex(actorUsername, null);
+  return safeLabel.split(safeActor).join(`<span style="color:${escapeHtml(color)};font-weight:700;">${safeActor}</span>`);
+}
+
 let portalAlertsOpen = false;
 let portalNotifState = { loading: false, loaded: false, items: [], unreadCount: 0 };
 
@@ -416,13 +425,14 @@ function renderAccountPopover(container, sessionSnapshot) {
         bodyHtml = `<ul class="errl-alerts-list">${portalNotifState.items
           .map((n) => {
             const { label, href, timeAgo } = formatPortalNotification(n, forumOrigin);
+            const labelHtml = renderAlertLabelHtml(label, n.actor_username);
             const unreadClass = !n.read_at ? ' is-unread' : '';
             return `
               <li class="errl-alerts-item${unreadClass}">
                 ${
                   href
-                    ? `<a class="errl-alerts-item__link" href="${escapeHtml(href)}" data-notif-id="${escapeHtml(n.id)}"><span class="errl-alerts-item__text">${escapeHtml(label)}</span><span class="errl-alerts-item__time">${escapeHtml(timeAgo)}</span></a>`
-                    : `<div class="errl-alerts-item__link"><span class="errl-alerts-item__text">${escapeHtml(label)}</span><span class="errl-alerts-item__time">${escapeHtml(timeAgo)}</span></div>`
+                    ? `<a class="errl-alerts-item__link" href="${escapeHtml(href)}" data-notif-id="${escapeHtml(n.id)}"><span class="errl-alerts-item__text">${labelHtml}</span><span class="errl-alerts-item__time">${escapeHtml(timeAgo)}</span></a>`
+                    : `<div class="errl-alerts-item__link"><span class="errl-alerts-item__text">${labelHtml}</span><span class="errl-alerts-item__time">${escapeHtml(timeAgo)}</span></div>`
                 }
                 <button type="button" class="errl-alerts-item__del" data-notif-del="${escapeHtml(n.id)}" title="Delete notification" aria-label="Delete notification">✕</button>
               </li>
@@ -830,7 +840,15 @@ function buildDrawerMarkup(currentPath) {
             <span class="errl-browse-drawer__kicker">Errl Ecosystem</span>
             <h2 class="errl-browse-drawer__title">Browse Portal</h2>
           </div>
-          <button type="button" class="errl-browse-drawer__close" id="errl-browse-close" aria-label="Close browse menu" autofocus>✕</button>
+          <div class="errl-browse-drawer__head-actions">
+            <button type="button" class="errl-browse-drawer__search-toggle" id="errl-browse-search-toggle" aria-label="Search tools, rooms, pages" aria-expanded="false" title="Search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.35-4.35"></path>
+              </svg>
+            </button>
+            <button type="button" class="errl-browse-drawer__close" id="errl-browse-close" aria-label="Close browse menu" autofocus>✕</button>
+          </div>
         </div>
         <div class="errl-browse-drawer__search-wrap">
           <input
@@ -958,6 +976,7 @@ export function mountBrowseDrawer() {
   const scroller = drawer.querySelector('.errl-browse-drawer__scroller');
   const sheet = drawer.querySelector('.errl-browse-drawer__sheet');
   const closeBtn = drawer.querySelector('#errl-browse-close');
+  const searchToggleBtn = drawer.querySelector('#errl-browse-search-toggle');
   const filterInput = drawer.querySelector('#errl-browse-filter');
   const emptyEl = drawer.querySelector('#errl-browse-empty');
   const styleWrap = drawer.querySelector('#errl-browse-style-wrap');
@@ -1180,6 +1199,37 @@ export function mountBrowseDrawer() {
     }
   });
 
+  if (searchToggleBtn && filterInput) {
+    searchToggleBtn.addEventListener('click', () => {
+      const nextOpen = !sheet.classList.contains('is-search-open');
+      sheet.classList.toggle('is-search-open', nextOpen);
+      searchToggleBtn.classList.toggle('is-active', nextOpen);
+      searchToggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      if (nextOpen) {
+        requestAnimationFrame(() => filterInput.focus());
+      } else if (filterInput.value) {
+        filterInput.value = '';
+        filterInput.dispatchEvent(new Event('input'));
+      }
+    });
+  }
+
+  // Auto-scroll any expanded collapsible section (<details>) into view inside the drawer body
+  drawer.addEventListener(
+    'toggle',
+    (ev) => {
+      const target = ev.target;
+      if (target instanceof HTMLDetailsElement && target.open && target.classList.contains('errl-browse-fold')) {
+        requestAnimationFrame(() => {
+          try {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } catch (_) {}
+        });
+      }
+    },
+    true,
+  );
+
   const studioToggle = drawer.querySelector('#errl-browse-studio-toggle');
   const studioStage = drawer.querySelector('#errl-browse-portal-stage');
   const studioTray = drawer.querySelector('#errl-browse-studio-tray');
@@ -1190,6 +1240,13 @@ export function mountBrowseDrawer() {
     studioStage.classList.toggle('is-studio-open', nextOpen);
     studioTray.hidden = !nextOpen;
     studioToggle.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    if (nextOpen) {
+      requestAnimationFrame(() => {
+        try {
+          studioTray.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (_) {}
+      });
+    }
   }
 
   if (studioToggle && studioTray) {
