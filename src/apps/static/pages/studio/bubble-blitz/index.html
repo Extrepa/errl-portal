@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Errl's Bubble Blitz · Errl Studio</title>
+    <link rel="stylesheet" href="../../../../../shared/styles/errlDesignSystem.css" />
+    <link rel="stylesheet" href="/apps/landing/fx/errl-bg.css" />
+    <link rel="stylesheet" href="../../../../../shared/styles/errlPortalHeader.css" />
+    <style>
+      :root {
+        --bb-bg: #04060f;
+        --bb-panel: rgba(9, 14, 28, 0.84);
+        --bb-border: rgba(114, 147, 255, 0.24);
+        --bb-cyan: #34e1ff;
+        --bb-pink: #ff4fd8;
+        --bb-text: #eef5ff;
+        --bb-muted: #9eb0d4;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bb-bg);
+        color: var(--bb-text);
+      }
+
+      body .errl-header {
+        background: rgba(4, 10, 20, 0.86);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+
+      main {
+        background: transparent;
+      }
+
+      .bb-shell {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 20px 20px 56px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .bb-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .bb-top__copy {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-width: 660px;
+      }
+
+      .bb-badges {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .bb-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        border: 1px solid rgba(52, 225, 255, 0.38);
+        background: rgba(52, 225, 255, 0.12);
+        color: #9af4ff;
+      }
+
+      .bb-pill--egg {
+        border-color: rgba(255, 79, 216, 0.42);
+        background: rgba(255, 79, 216, 0.13);
+        color: #ffb4ee;
+      }
+
+      .bb-title {
+        margin: 0;
+        font-size: clamp(1.7rem, 3.2vw, 2.35rem);
+        letter-spacing: -0.02em;
+      }
+
+      .bb-subtitle {
+        margin: 0;
+        font-size: 0.94rem;
+        line-height: 1.5;
+        color: var(--bb-muted);
+      }
+
+      .bb-back-link {
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 174, 255, 0.3);
+        background: rgba(14, 22, 42, 0.72);
+        color: #d6e4ff;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        transition: border-color 0.16s ease, background-color 0.16s ease;
+      }
+
+      .bb-back-link:hover {
+        border-color: rgba(52, 225, 255, 0.65);
+        background: rgba(52, 225, 255, 0.14);
+        color: #ffffff;
+      }
+
+      .bb-stage-card {
+        position: relative;
+        width: 100%;
+        height: min(68dvh, 620px);
+        min-height: 400px;
+        border-radius: 22px;
+        border: 1px solid var(--bb-border);
+        background:
+          radial-gradient(ellipse at 25% 15%, rgba(52, 225, 255, 0.14), transparent 55%),
+          radial-gradient(ellipse at 78% 82%, rgba(255, 79, 216, 0.14), transparent 55%),
+          rgba(6, 10, 22, 0.88);
+        box-shadow: 0 18px 44px rgba(1, 4, 16, 0.65), inset 0 0 28px rgba(52, 225, 255, 0.05);
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        cursor: crosshair;
+      }
+
+      .bb-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .bb-hud {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        padding: 14px 16px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        pointer-events: none;
+        background: linear-gradient(180deg, rgba(4, 8, 20, 0.72) 0%, rgba(4, 8, 20, 0) 100%);
+      }
+
+      .bb-hud-stats {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 8px 13px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(5, 10, 24, 0.72);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        font-size: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      .bb-hud-mode {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .bb-hud-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--bb-cyan);
+        box-shadow: 0 0 8px var(--bb-cyan);
+      }
+
+      .bb-hud-dot--shoot {
+        background: var(--bb-pink);
+        box-shadow: 0 0 8px var(--bb-pink);
+      }
+
+      .bb-hud-sep {
+        opacity: 0.35;
+      }
+
+      .bb-hud-count {
+        color: #9af4ff;
+        font-weight: 700;
+      }
+
+      .bb-hud-controls {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .bb-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 6px 12px;
+        border-radius: 11px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(6, 12, 26, 0.78);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        color: rgba(230, 242, 255, 0.85);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+      }
+
+      .bb-btn:hover {
+        border-color: rgba(52, 225, 255, 0.55);
+        color: #ffffff;
+      }
+
+      .bb-btn:active {
+        transform: scale(0.97);
+      }
+
+      .bb-btn.is-active-move {
+        border-color: rgba(52, 225, 255, 0.85);
+        background: rgba(52, 225, 255, 0.22);
+        color: #ffffff;
+      }
+
+      .bb-btn.is-active-shoot {
+        border-color: rgba(255, 79, 216, 0.85);
+        background: rgba(255, 79, 216, 0.24);
+        color: #ffffff;
+      }
+
+      .bb-btn--clear:hover {
+        border-color: rgba(255, 110, 140, 0.72);
+        background: rgba(255, 70, 110, 0.18);
+        color: #ffd5de;
+      }
+
+      .bb-hint-bar {
+        position: absolute;
+        left: 16px;
+        bottom: 14px;
+        z-index: 10;
+        pointer-events: none;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(4, 9, 22, 0.68);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        font-size: 12px;
+        color: rgba(214, 232, 255, 0.84);
+      }
+
+      .bb-lore-card {
+        padding: 16px 20px;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 79, 216, 0.22);
+        background: linear-gradient(135deg, rgba(16, 20, 38, 0.88), rgba(10, 14, 28, 0.88));
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .bb-lore-card__text {
+        margin: 0;
+        font-size: 0.88rem;
+        line-height: 1.55;
+        color: #c6d4f4;
+        max-width: 760px;
+      }
+
+      .bb-lore-card__text strong {
+        color: #ffd0f5;
+      }
+
+      @media (max-width: 640px) {
+        .bb-shell {
+          padding: 14px 12px 44px;
+          gap: 14px;
+        }
+        .bb-stage-card {
+          height: min(64dvh, 520px);
+          min-height: 360px;
+          border-radius: 18px;
+        }
+        .bb-hud {
+          padding: 10px 10px;
+          gap: 8px;
+        }
+        .bb-btn {
+          min-height: 32px;
+          padding: 5px 10px;
+          font-size: 11.5px;
+        }
+        .bb-hint-bar {
+          left: 10px;
+          right: 10px;
+          bottom: 10px;
+          text-align: center;
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="errl-header">
+      <div class="errl-header-content">
+        <a class="errl-home-btn" href="/"><span class="chevron">◀</span><span>Portal</span></a>
+        <nav class="errl-nav" aria-label="Portal navigation"></nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="bb-shell">
+        <section class="bb-top">
+          <div class="bb-top__copy">
+            <div class="bb-badges">
+              <span class="bb-pill">Errl Studio Toy</span>
+              <span class="bb-pill bb-pill--egg">Former Forum Easter Egg</span>
+            </div>
+            <h1 class="bb-title">Errl's Bubble Blitz</h1>
+            <p class="bb-subtitle">
+              Drag Errl to spill neon rainbow foam or switch to Slingshot mode to launch bouncy iridescent bubbles across the chamber.
+            </p>
+          </div>
+          <a class="bb-back-link" href="/studio/">◀ Back to Studio</a>
+        </section>
+
+        <section class="bb-stage-card" id="bb-stage" aria-label="Interactive Errl Bubble Blitz physics canvas">
+          <div class="bb-hud">
+            <div class="bb-hud-stats" aria-live="polite">
+              <span class="bb-hud-mode">
+                <span class="bb-hud-dot" id="bb-mode-dot" aria-hidden="true"></span>
+                <span id="bb-mode-label">SLINGSHOT</span>
+              </span>
+              <span class="bb-hud-sep" aria-hidden="true">|</span>
+              <span>BUBBLES <span class="bb-hud-count" id="bb-count">0</span></span>
+            </div>
+            <div class="bb-hud-controls">
+              <button type="button" class="bb-btn" id="bb-btn-face-toggle" hidden aria-pressed="true" title="Switch between your Forum avatar and the classic Errl Face SVG">
+                Using: Avatar
+              </button>
+              <button type="button" class="bb-btn is-active-shoot" id="bb-btn-shoot" aria-pressed="true">
+                Slingshot
+              </button>
+              <button type="button" class="bb-btn" id="bb-btn-move" aria-pressed="false">
+                Gravity Foam
+              </button>
+              <button type="button" class="bb-btn bb-btn--clear" id="bb-btn-clear">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <canvas class="bb-canvas" id="bb-canvas"></canvas>
+
+          <div class="bb-hint-bar" id="bb-hint">
+            Grab Errl and pull back to slingshot neon bubbles.
+          </div>
+        </section>
+
+        <aside class="bb-lore-card" aria-label="Easter egg history">
+          <p class="bb-lore-card__text">
+            <strong>Origin story:</strong> Errl's Bubble Blitz used to be a hidden Easter egg tucked inside the signed-out Errl Forum header — unlocked by double-clicking the locked <em>Feed</em> pill and dragging it onto Errl's face. It now lives here permanently in Errl Studio so anyone can play anytime.
+          </p>
+        </aside>
+      </div>
+    </main>
+
+    <script type="module" src="/apps/landing/fx/errl-bg.ts"></script>
+    <script type="module">
+      import errlFaceSvgUrl from "../../../../../shared/assets/portal/L4_Central/errl-face-2.svg";
+      import {
+        getCachedSessionSnapshot,
+        getSession,
+        sanitizeForumUrl,
+      } from "../../../../../shared/scripts/errl-session.mjs";
+
+      if (window.ErrlBG && typeof ErrlBG.mount === "function") {
+        ErrlBG.mount({ headerVariant: 1, basePath: "/", hud: false });
+      }
+
+      const stage = document.getElementById("bb-stage");
+      const canvas = document.getElementById("bb-canvas");
+      const ctx = canvas.getContext("2d");
+      const modeDot = document.getElementById("bb-mode-dot");
+      const modeLabel = document.getElementById("bb-mode-label");
+      const countEl = document.getElementById("bb-count");
+      const hintEl = document.getElementById("bb-hint");
+      const btnFaceToggle = document.getElementById("bb-btn-face-toggle");
+      const btnShoot = document.getElementById("bb-btn-shoot");
+      const btnMove = document.getElementById("bb-btn-move");
+      const btnClear = document.getElementById("bb-btn-clear");
+
+      const MAX_BUBBLES = 260;
+      const FACE_RADIUS = 54;
+      const GRAVITY = 0.26;
+      const BUOYANCY = -0.34;
+
+      let width = 800;
+      let height = 500;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let mode = "shoot"; // "shoot" | "move"
+      let floatState = "falling"; // "falling" | "rising"
+      let dragging = false;
+      let activePointerId = null;
+      let dragStart = null;
+      let dragCurrent = null;
+      let lastMovePos = null;
+
+      // Load official Errl Face SVG
+      const errlFaceImg = new Image();
+      let errlFaceReady = false;
+      errlFaceImg.onload = () => {
+        errlFaceReady = true;
+      };
+      errlFaceImg.src = errlFaceSvgUrl;
+
+      // Optional signed-in Forum avatar
+      let avatarImg = null;
+      let avatarReady = false;
+      let avatarUrlLoaded = "";
+      let useUserAvatar = true;
+
+      function updateFaceToggleUI() {
+        if (!avatarReady) {
+          btnFaceToggle.hidden = true;
+          return;
+        }
+        btnFaceToggle.hidden = false;
+        btnFaceToggle.textContent = useUserAvatar ? "Ball: My Avatar" : "Ball: Errl Face";
+        btnFaceToggle.setAttribute("aria-pressed", String(useUserAvatar));
+        btnFaceToggle.className = useUserAvatar ? "bb-btn is-active-move" : "bb-btn";
+      }
+
+      function applySessionUser(user) {
+        const rawUrl = user?.avatarUrl ? sanitizeForumUrl(user.avatarUrl, "") : "";
+        if (!rawUrl) {
+          avatarImg = null;
+          avatarReady = false;
+          avatarUrlLoaded = "";
+          updateFaceToggleUI();
+          return;
+        }
+        if (rawUrl === avatarUrlLoaded && avatarReady) {
+          updateFaceToggleUI();
+          return;
+        }
+        avatarUrlLoaded = rawUrl;
+        const img = new Image();
+        img.onload = () => {
+          if (avatarUrlLoaded !== rawUrl) return;
+          avatarImg = img;
+          avatarReady = true;
+          updateFaceToggleUI();
+        };
+        img.onerror = () => {
+          if (avatarUrlLoaded !== rawUrl) return;
+          avatarImg = null;
+          avatarReady = false;
+          updateFaceToggleUI();
+        };
+        img.src = rawUrl;
+      }
+
+      btnFaceToggle.addEventListener("click", () => {
+        if (!avatarReady) return;
+        useUserAvatar = !useUserAvatar;
+        updateFaceToggleUI();
+      });
+
+      const cachedSnap = getCachedSessionSnapshot();
+      if (cachedSnap?.user) applySessionUser(cachedSnap.user);
+      getSession().then((snap) => applySessionUser(snap?.user || null)).catch(() => {});
+      window.addEventListener("errl:session-changed", (ev) => {
+        applySessionUser(ev?.detail?.user || null);
+      });
+
+      const face = {
+        x: 400,
+        y: 220,
+        vx: 0,
+        vy: 0,
+        r: FACE_RADIUS,
+      };
+
+      const bubbles = [];
+
+      function updateModeUI() {
+        const isShoot = mode === "shoot";
+        modeLabel.textContent = isShoot ? "SLINGSHOT" : "GRAVITY FOAM";
+        modeDot.className = isShoot ? "bb-hud-dot bb-hud-dot--shoot" : "bb-hud-dot";
+        btnShoot.className = isShoot ? "bb-btn is-active-shoot" : "bb-btn";
+        btnMove.className = !isShoot ? "bb-btn is-active-move" : "bb-btn";
+        btnShoot.setAttribute("aria-pressed", String(isShoot));
+        btnMove.setAttribute("aria-pressed", String(!isShoot));
+        hintEl.textContent = isShoot
+          ? "Grab Errl and pull back to slingshot neon bubbles."
+          : "Drag Errl around to spill rainbow foam — sinks to the floor, floats back up.";
+      }
+
+      function resize() {
+        const rect = stage.getBoundingClientRect();
+        width = Math.max(280, Math.round(rect.width));
+        height = Math.max(300, Math.round(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        face.x = Math.min(Math.max(face.x, face.r + 8), width - face.r - 8);
+        face.y = Math.min(Math.max(face.y, face.r + 8), height - face.r - 8);
+      }
+
+      function spawnBubble(x, y, vx, vy, r, hue) {
+        if (bubbles.length >= MAX_BUBBLES) {
+          bubbles.shift();
+        }
+        bubbles.push({ x, y, vx, vy, r, hue });
+        countEl.textContent = String(bubbles.length);
+      }
+
+      function getStageCoords(ev) {
+        const rect = stage.getBoundingClientRect();
+        return {
+          x: ev.clientX - rect.left,
+          y: ev.clientY - rect.top,
+        };
+      }
+
+      stage.addEventListener("pointerdown", (ev) => {
+        if (ev.target.closest("button, a")) return;
+        const pt = getStageCoords(ev);
+        const dx = pt.x - face.x;
+        const dy = pt.y - face.y;
+        const hitRadius = face.r + 22;
+        if (dx * dx + dy * dy > hitRadius * hitRadius) return;
+
+        ev.preventDefault();
+        activePointerId = ev.pointerId;
+        try {
+          stage.setPointerCapture(ev.pointerId);
+        } catch (_) {}
+        dragging = true;
+        floatState = "falling";
+        face.vx = 0;
+        face.vy = 0;
+        dragStart = { x: face.x, y: face.y };
+        dragCurrent = pt;
+        lastMovePos = pt;
+      });
+
+      stage.addEventListener("pointermove", (ev) => {
+        if (!dragging || ev.pointerId !== activePointerId) return;
+        const pt = getStageCoords(ev);
+        dragCurrent = pt;
+
+        if (mode === "move") {
+          const nextX = Math.min(Math.max(pt.x, face.r), width - face.r);
+          const nextY = Math.min(Math.max(pt.y, face.r), height - face.r);
+          face.vx = (nextX - face.x) * 0.45;
+          face.vy = (nextY - face.y) * 0.45;
+          face.x = nextX;
+          face.y = nextY;
+          lastMovePos = pt;
+
+          if (Math.random() > 0.25) {
+            const emitX = face.x + (Math.random() - 0.5) * 56;
+            const emitY = face.y + face.r * 0.72;
+            const hue = (Date.now() / 6) % 360;
+            spawnBubble(
+              emitX,
+              emitY,
+              (Math.random() - 0.5) * 2.2,
+              Math.random() * 1.4,
+              4 + Math.random() * 6,
+              hue
+            );
+          }
+        }
+      });
+
+      function endDrag(ev) {
+        if (!dragging || (activePointerId !== null && ev.pointerId !== activePointerId)) return;
+        if (mode === "shoot" && dragStart && dragCurrent) {
+          const dx = dragStart.x - dragCurrent.x;
+          const dy = dragStart.y - dragCurrent.y;
+          const mag = Math.hypot(dx, dy);
+          if (mag > 16) {
+            const r = 14 + Math.min(mag / 9, 34);
+            const speed = Math.min(mag * 0.14, 18);
+            const nx = dx / mag;
+            const ny = dy / mag;
+            spawnBubble(face.x, face.y, nx * speed, ny * speed, r, Math.random() * 360);
+            face.vx = -nx * speed * 0.35;
+            face.vy = -ny * speed * 0.35;
+          }
+        }
+        dragging = false;
+        activePointerId = null;
+        dragStart = null;
+        dragCurrent = null;
+        lastMovePos = null;
+      }
+
+      stage.addEventListener("pointerup", endDrag);
+      stage.addEventListener("pointercancel", endDrag);
+
+      btnShoot.addEventListener("click", () => {
+        mode = "shoot";
+        updateModeUI();
+      });
+
+      btnMove.addEventListener("click", () => {
+        mode = "move";
+        updateModeUI();
+      });
+
+      btnClear.addEventListener("click", () => {
+        bubbles.length = 0;
+        countEl.textContent = "0";
+      });
+
+      function stepPhysics() {
+        if (!dragging) {
+          face.vy += floatState === "rising" ? BUOYANCY * 0.35 : GRAVITY;
+          face.vx *= 0.99;
+          face.vy *= 0.99;
+          face.x += face.vx;
+          face.y += face.vy;
+
+          if (face.x - face.r < 0) {
+            face.x = face.r;
+            face.vx = Math.abs(face.vx) * 0.85;
+          } else if (face.x + face.r > width) {
+            face.x = width - face.r;
+            face.vx = -Math.abs(face.vx) * 0.85;
+          }
+
+          if (face.y + face.r > height) {
+            face.y = height - face.r;
+            face.vy = -Math.abs(face.vy) * 0.78;
+            floatState = "rising";
+          } else if (face.y - face.r < 0) {
+            face.y = face.r;
+            face.vy = Math.abs(face.vy) * 0.78;
+            floatState = "falling";
+          }
+        }
+
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i];
+          b.vy += GRAVITY * 0.62;
+          b.vx *= 0.995;
+          b.vy *= 0.995;
+          b.x += b.vx;
+          b.y += b.vy;
+
+          if (b.x - b.r < 0) {
+            b.x = b.r;
+            b.vx = Math.abs(b.vx) * 0.9;
+          } else if (b.x + b.r > width) {
+            b.x = width - b.r;
+            b.vx = -Math.abs(b.vx) * 0.9;
+          }
+
+          if (b.y + b.r > height) {
+            b.y = height - b.r;
+            b.vy = -Math.abs(b.vy) * 0.86;
+          } else if (b.y - b.r < 0) {
+            b.y = b.r;
+            b.vy = Math.abs(b.vy) * 0.86;
+          }
+
+          // Collide with Errl face
+          const fdx = b.x - face.x;
+          const fdy = b.y - face.y;
+          const fdist = Math.hypot(fdx, fdy);
+          const fmin = b.r + face.r;
+          if (fdist > 0.01 && fdist < fmin) {
+            const nx = fdx / fdist;
+            const ny = fdy / fdist;
+            const overlap = fmin - fdist;
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+            const relVx = b.vx - face.vx;
+            const relVy = b.vy - face.vy;
+            const sepVel = relVx * nx + relVy * ny;
+            if (sepVel < 0) {
+              const impulse = -1.75 * sepVel;
+              b.vx += nx * impulse;
+              b.vy += ny * impulse;
+            }
+          }
+        }
+
+        // Pairwise bubble collisions
+        for (let i = 0; i < bubbles.length; i++) {
+          const a = bubbles[i];
+          for (let j = i + 1; j < bubbles.length; j++) {
+            const b = bubbles[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDist = a.r + b.r;
+            const distSq = dx * dx + dy * dy;
+            if (distSq > 0.01 && distSq < minDist * minDist) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (minDist - dist) * 0.5;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              const dvx = b.vx - a.vx;
+              const dvy = b.vy - a.vy;
+              const dot = dvx * nx + dvy * ny;
+              if (dot < 0) {
+                const imp = -0.92 * dot;
+                a.vx -= nx * imp;
+                a.vy -= ny * imp;
+                b.vx += nx * imp;
+                b.vy += ny * imp;
+              }
+            }
+          }
+        }
+      }
+
+      function drawErrlFace() {
+        ctx.save();
+        ctx.translate(face.x, face.y);
+
+        const glowColor = dragging
+          ? mode === "shoot"
+            ? "#ff4fd8"
+            : "#34e1ff"
+          : "rgba(52, 225, 255, 0.45)";
+
+        if (avatarReady && avatarImg && useUserAvatar) {
+          // Circular clipped Forum avatar with neon ring
+          ctx.save();
+          ctx.shadowColor = glowColor;
+          ctx.shadowBlur = dragging ? 24 : 12;
+          ctx.beginPath();
+          ctx.arc(0, 0, face.r, 0, Math.PI * 2);
+          ctx.fillStyle = "#060b18";
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, face.r - 3, 0, Math.PI * 2);
+          ctx.clip();
+          const iw = avatarImg.naturalWidth || avatarImg.width || 1;
+          const ih = avatarImg.naturalHeight || avatarImg.height || 1;
+          const drawSize = (face.r - 3) * 2;
+          const scale = Math.max(drawSize / iw, drawSize / ih);
+          const dw = iw * scale;
+          const dh = ih * scale;
+          ctx.drawImage(avatarImg, -dw / 2, -dh / 2, dw, dh);
+          ctx.restore();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, face.r - 1.5, 0, Math.PI * 2);
+          ctx.strokeStyle = dragging ? (mode === "shoot" ? "#ff6ee0" : "#34e1ff") : "rgba(52, 225, 255, 0.72)";
+          ctx.lineWidth = dragging ? 3.5 : 2.5;
+          ctx.stroke();
+        } else if (errlFaceReady) {
+          // Official Errl Face SVG (errl-face-2.svg)
+          ctx.shadowColor = glowColor;
+          ctx.shadowBlur = dragging ? 26 : 12;
+          const size = face.r * 2.15;
+          ctx.drawImage(errlFaceImg, -size / 2, -size / 2, size, size);
+        } else {
+          // Lightweight loading placeholder circle
+          ctx.beginPath();
+          ctx.arc(0, 0, face.r, 0, Math.PI * 2);
+          ctx.fillStyle = "#070d1c";
+          ctx.strokeStyle = "#34e1ff";
+          ctx.lineWidth = 3;
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function render() {
+        stepPhysics();
+        ctx.clearRect(0, 0, width, height);
+
+        // Draw iridescent bubbles
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i];
+          const grad = ctx.createRadialGradient(
+            b.x - b.r * 0.33,
+            b.y - b.r * 0.33,
+            b.r * 0.1,
+            b.x,
+            b.y,
+            b.r
+          );
+          grad.addColorStop(0, "rgba(255, 255, 255, 0.45)");
+          grad.addColorStop(0.75, `hsla(${b.hue}, 100%, 70%, 0.14)`);
+          grad.addColorStop(1, `hsla(${(b.hue + 34) % 360}, 100%, 70%, 0.65)`);
+
+          ctx.beginPath();
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = `hsla(${b.hue}, 100%, 72%, 0.85)`;
+          ctx.lineWidth = 1.5;
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+          ctx.arc(b.x - b.r * 0.36, b.y - b.r * 0.36, Math.max(1.5, b.r * 0.19), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Draw slingshot aim vector
+        if (dragging && mode === "shoot" && dragStart && dragCurrent) {
+          const dx = dragStart.x - dragCurrent.x;
+          const dy = dragStart.y - dragCurrent.y;
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(face.x, face.y);
+          ctx.lineTo(dragCurrent.x, dragCurrent.y);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.strokeStyle = "rgba(52, 225, 255, 0.75)";
+          ctx.lineWidth = 4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(face.x, face.y);
+          ctx.lineTo(face.x + dx, face.y + dy);
+          ctx.stroke();
+
+          ctx.fillStyle = "rgba(255, 79, 216, 0.75)";
+          ctx.beginPath();
+          ctx.arc(dragCurrent.x, dragCurrent.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        drawErrlFace();
+        requestAnimationFrame(render);
+      }
+
+      resize();
+      face.x = width / 2;
+      face.y = height * 0.42;
+      // Seed a few welcoming iridescent bubbles on load
+      for (let i = 0; i < 8; i++) {
+        spawnBubble(
+          width * (0.2 + Math.random() * 0.6),
+          height * (0.25 + Math.random() * 0.45),
+          (Math.random() - 0.5) * 3,
+          (Math.random() - 0.5) * 2,
+          14 + Math.random() * 18,
+          (i * 45) % 360
+        );
+      }
+      updateModeUI();
+      window.addEventListener("resize", resize);
+      requestAnimationFrame(render);
+    </script>
+    <script type="module" src="../../../../../shared/scripts/portal-nav-visibility.mjs"></script>
+  </body>
+</html>

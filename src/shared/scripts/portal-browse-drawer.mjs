@@ -29,6 +29,7 @@ import { PORTAL_CHANGELOG } from '../content/portal-changelog.mjs';
 const STUDIO_SUBITEMS = [
   { label: 'Studio Hub', desc: 'Browse all interactive tools, customizers & retro toys', href: '/studio/', tag: 'studio hub tools create' },
   { label: 'Errl Designer', desc: 'Full-body & face avatar studio with live preview & Forum sync', href: '/errl-designer/', tag: 'errl designer pin face color svg paint customizer avatar merch' },
+  { label: 'Bubble Blitz', desc: 'Neon bubble shooter toy (former hidden Forum Easter egg)', href: '/studio/bubble-blitz/', tag: 'bubble blitz shooter easter egg toy physics neon' },
   { label: 'LimeWire', desc: 'Retro 2000s Windows XP & LimeWire PRO desktop toy', href: '/studio/limewire-simulator/', tag: 'retro music nostalgia limewire simulator xp' },
 ];
 

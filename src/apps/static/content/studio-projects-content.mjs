@@ -37,6 +37,20 @@ export const studioPageContent = {
       },
       links: [{ label: "Launch", href: "/studio/limewire-simulator/" }],
     },
+    {
+      slug: "bubble-blitz",
+      title: "Errl's Bubble Blitz",
+      description:
+        "Interactive neon bubble-shooter and gravity foam toy. Originally a hidden Easter egg tucked inside the signed-out Errl Forum header, now preserved in Errl Studio.",
+      preview: {
+        src: "/shared/assets/studio/bubble-blitz-preview.svg",
+        alt: "Errl's Bubble Blitz showing Errl aiming a slingshot surrounded by iridescent neon bubbles",
+        width: 1200,
+        height: 750,
+      },
+      tags: ["Former Forum Easter Egg", "Physics Toy"],
+      links: [{ label: "Play", href: "/studio/bubble-blitz/" }],
+    },
   ],
   resourcesSection: {
     title: "Site Resources",

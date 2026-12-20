@@ -8,6 +8,7 @@
  * - `scope`: 'Portal' | 'Forum' | 'Both'
  */
 export const PORTAL_CHANGELOG = [
+  { date: 'Dec 20', scope: 'Both', title: 'Overhaul signed-out Forum header, drawer & auth flow, add self-serve password reset + Google OAuth username picker, and move Errl\'s Bubble Blitz to Studio with live Forum avatar support' },
   { date: 'Dec 19', scope: 'Portal', title: 'Compact mobile Browse drawer, inline Studio & Forum folds, unified inline Alerts/Messages, theme-aware buttons & mobile Errl Designer layout' },
   { date: 'Dec 19', scope: 'Forum', title: 'Fix mobile header logo/alignment, hero avatar framing, viewport-clamped notifications, CORS alerts API & Portal-matched Browse drawer' },
   { date: 'Dec 19', scope: 'Portal', title: 'Modernize Browse drawer hierarchy: borderless fills, cleaner Forum quick-links & Changelog modal' },

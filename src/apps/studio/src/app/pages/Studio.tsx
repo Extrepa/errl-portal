@@ -58,6 +58,14 @@ const tools: ToolLink[] = [
     to: '/studio/limewire-simulator/',
     external: true,
   },
+  {
+    id: 'bubble-blitz',
+    title: "Errl's Bubble Blitz",
+    description: 'Interactive neon bubble-shooter and gravity foam toy. Originally a hidden Easter egg tucked inside the signed-out Errl Forum header, now preserved in Errl Studio.',
+    badge: 'available',
+    to: '/studio/bubble-blitz/',
+    external: true,
+  },
 ];
 
 const badgeCopy: Record<NonNullable<ToolLink['badge']>, { label: string }> = {
