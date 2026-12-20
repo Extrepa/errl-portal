@@ -432,8 +432,11 @@ function renderSectionHtml(section, currentPath) {
     : '';
   const studioTrayHtml = section.studioSubTray
     ? `
-      <div class="errl-browse-subtray" id="errl-browse-studio-tray" hidden>
-        <div class="errl-browse-subtray__head">Studio Tools &amp; Toys</div>
+      <div class="errl-browse-subtray" id="errl-browse-studio-tray" aria-hidden="true">
+        <div class="errl-browse-subtray__head">
+          <span class="errl-browse-subtray__title">Studio · Tools &amp; Toys</span>
+          <button type="button" class="errl-browse-subtray__back" id="errl-browse-studio-back" aria-label="Back to Portal links">← Back</button>
+        </div>
         <ul class="errl-browse-list errl-browse-list--subtray">
           ${STUDIO_SUBITEMS.map((sub) => {
             const subCurrent = normalizePath(sub.href) === currentPath;
@@ -457,11 +460,23 @@ function renderSectionHtml(section, currentPath) {
     ? '<div class="errl-browse-pulse-slot" id="errl-browse-forum-pulse"></div>'
     : '';
 
+  if (section.studioSubTray) {
+    return `
+      <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1"${groupRolesAttr}>
+        <h3 class="errl-browse-group__title">${section.title}</h3>
+        <div class="errl-browse-portal-stage" id="errl-browse-portal-stage">
+          <ul class="${listClass}">${itemsHtml}</ul>
+          ${studioTrayHtml}
+        </div>
+        ${pulseSlot}
+      </section>
+    `;
+  }
+
   return `
     <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1"${groupRolesAttr}>
       <h3 class="errl-browse-group__title">${section.title}</h3>
       <ul class="${listClass}">${itemsHtml}</ul>
-      ${studioTrayHtml}
       ${pulseSlot}
     </section>
   `;
@@ -506,14 +521,14 @@ function buildDrawerMarkup(currentPath) {
         </div>
         <div class="errl-browse-drawer__body" id="errl-browse-groups">
           ${sectionsHtml}
+          <p class="errl-browse-drawer__empty" id="errl-browse-empty" hidden>No matching Errl routes found.</p>
+        </div>
+        <div class="errl-browse-drawer__foot">
           <details class="errl-browse-updates">
             <summary class="errl-browse-updates__summary">Recent Updates &amp; Changes (${PORTAL_CHANGELOG.length})</summary>
             <ul class="errl-browse-updates__list">${updatesHtml}</ul>
             ${moreUpdatesBtn}
           </details>
-          <p class="errl-browse-drawer__empty" id="errl-browse-empty" hidden>No matching Errl routes found.</p>
-        </div>
-        <div class="errl-browse-drawer__foot">
           <div id="errl-browse-admin-dock">${adminHtml}</div>
           <div id="errl-browse-style-wrap"></div>
         </div>
@@ -818,13 +833,34 @@ export function mountBrowseDrawer() {
   });
 
   const studioToggle = drawer.querySelector('#errl-browse-studio-toggle');
+  const studioStage = drawer.querySelector('#errl-browse-portal-stage');
   const studioTray = drawer.querySelector('#errl-browse-studio-tray');
+  const studioBack = drawer.querySelector('#errl-browse-studio-back');
   let studioManuallyOpen = false;
+
+  function setStudioOpen(nextOpen) {
+    if (!studioStage || !studioTray || !studioToggle) return;
+    studioStage.classList.toggle('is-studio-open', nextOpen);
+    studioTray.setAttribute('aria-hidden', nextOpen ? 'false' : 'true');
+    studioTray.inert = !nextOpen;
+    studioToggle.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+  }
+  if (studioTray) studioTray.inert = true;
+
   if (studioToggle && studioTray) {
     studioToggle.addEventListener('click', () => {
-      studioManuallyOpen = studioTray.hidden;
-      studioTray.hidden = !studioManuallyOpen;
-      studioToggle.setAttribute('aria-expanded', studioManuallyOpen ? 'true' : 'false');
+      studioManuallyOpen = !studioStage.classList.contains('is-studio-open');
+      setStudioOpen(studioManuallyOpen);
+      if (studioManuallyOpen && studioBack) {
+        studioBack.focus({ preventScroll: true });
+      }
+    });
+  }
+  if (studioBack && studioToggle) {
+    studioBack.addEventListener('click', () => {
+      studioManuallyOpen = false;
+      setStudioOpen(false);
+      studioToggle.focus({ preventScroll: true });
     });
   }
 
@@ -862,14 +898,12 @@ export function mountBrowseDrawer() {
         });
         group.hidden = groupVisible === 0;
       });
-      if (studioTray && studioToggle) {
+      if (studioStage && studioTray && studioToggle) {
         if (q) {
           const anySubVisible = Array.from(studioTray.querySelectorAll('[data-studio-subitem="1"]')).some((li) => !li.hidden);
-          studioTray.hidden = !anySubVisible;
-          studioToggle.setAttribute('aria-expanded', anySubVisible ? 'true' : 'false');
+          setStudioOpen(anySubVisible);
         } else {
-          studioTray.hidden = !studioManuallyOpen;
-          studioToggle.setAttribute('aria-expanded', studioManuallyOpen ? 'true' : 'false');
+          setStudioOpen(studioManuallyOpen);
         }
       }
       drawer.querySelectorAll('.errl-browse-pulse').forEach((pulseBlock) => {
