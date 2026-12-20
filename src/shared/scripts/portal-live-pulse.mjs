@@ -134,14 +134,14 @@ function renderDrawerPulse(pulse) {
 
   const forumOrigin = getForumOrigin();
 
-  // Latest forum activity section (flows directly beneath Community grid)
+  // Latest forum activity section (compact collapsible fold directly beneath Community grid)
   const latest = Array.isArray(pulse.latest) ? pulse.latest.slice(0, 5) : [];
   if (latest.length > 0 && !document.getElementById('errl-browse-live-pulse')) {
-    const section = document.createElement('div');
+    const section = document.createElement('details');
     section.id = 'errl-browse-live-pulse';
-    section.className = 'errl-browse-pulse';
+    section.className = 'errl-browse-fold errl-browse-pulse';
 
-    const membersLabel = pulse.stats?.members ? ` · ${pulse.stats.members} members` : '';
+    const membersBadge = pulse.stats?.members ? `${latest.length} · ${pulse.stats.members}m` : String(latest.length);
     const itemsHtml = latest
       .map((item, idx) => {
         const safeHref = sanitizeForumUrl(item.url, `${forumOrigin}/`);
@@ -174,11 +174,11 @@ function renderDrawerPulse(pulse) {
       .join('');
 
     section.innerHTML = `
-      <div class="errl-browse-pulse__head">
-        <span class="errl-browse-pulse__label">Recent Forum Posts${escapeHtml(membersLabel)}</span>
-        <span class="errl-browse-pulse__hint">Live activity &amp; replies from forum.errl.wtf</span>
-      </div>
-      <ul class="errl-browse-list errl-browse-list--pulse">${itemsHtml}</ul>
+      <summary class="errl-browse-fold__summary">
+        <span class="errl-browse-fold__label">Recent Forum Posts</span>
+        <span class="errl-browse-fold__count">${escapeHtml(membersBadge)}</span>
+      </summary>
+      <ul class="errl-browse-list errl-browse-list--pulse errl-browse-fold__list">${itemsHtml}</ul>
     `;
     section.querySelectorAll('[data-pulse-author-idx]').forEach((btn) => {
       btn.addEventListener('click', (ev) => {
@@ -203,12 +203,12 @@ function renderDrawerPulse(pulse) {
     container.appendChild(section);
   }
 
-  // Upcoming events section (if present)
+  // Upcoming events section (compact collapsible fold)
   const events = Array.isArray(pulse.upcomingEvents) ? pulse.upcomingEvents.slice(0, 3) : [];
   if (events.length > 0 && !document.getElementById('errl-browse-upcoming-events')) {
-    const evSection = document.createElement('div');
+    const evSection = document.createElement('details');
     evSection.id = 'errl-browse-upcoming-events';
-    evSection.className = 'errl-browse-pulse';
+    evSection.className = 'errl-browse-fold errl-browse-pulse';
 
     const evItems = events
       .map((ev) => {
@@ -233,10 +233,11 @@ function renderDrawerPulse(pulse) {
       .join('');
 
     evSection.innerHTML = `
-      <div class="errl-browse-pulse__head">
-        <span class="errl-browse-pulse__label">Upcoming Events</span>
-      </div>
-      <ul class="errl-browse-list errl-browse-list--pulse">${evItems}</ul>
+      <summary class="errl-browse-fold__summary">
+        <span class="errl-browse-fold__label">Upcoming Events</span>
+        <span class="errl-browse-fold__count">${events.length}</span>
+      </summary>
+      <ul class="errl-browse-list errl-browse-list--pulse errl-browse-fold__list">${evItems}</ul>
     `;
     container.appendChild(evSection);
   }

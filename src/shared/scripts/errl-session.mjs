@@ -387,6 +387,99 @@ export async function savePortalState(payload) {
   return ok && data?.ok ? { ok: true, ...data } : { ok: false, error: data?.error || 'Unable to save cloud state.' };
 }
 
+export async function fetchNotifications() {
+  if (!shouldConnectForum()) return { ok: false, unreadCount: 0, items: [] };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/notifications`,
+    { method: 'GET', credentials: 'include', cache: 'no-store' },
+    6000
+  );
+  if (!ok || !data) return { ok: false, unreadCount: 0, items: [] };
+  const unreadCount = Number(data.unreadCount || 0);
+  if (currentSession.user && Number(currentSession.user.unreadNotifications || 0) !== unreadCount) {
+    currentSession = {
+      ...currentSession,
+      user: { ...currentSession.user, unreadNotifications: unreadCount },
+    };
+    writeCachedSession(currentSession.user);
+    emitSessionChanged();
+  }
+  return { ok: true, unreadCount, items: Array.isArray(data.items) ? data.items : [] };
+}
+
+export async function markNotificationRead({ id, all = false } = {}) {
+  if (!shouldConnectForum()) return { ok: false };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/notifications/read`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(all ? { all: true } : { id }),
+    },
+    5000
+  );
+  if (ok && data && currentSession.user) {
+    const unreadCount = Number(data.unreadCount || 0);
+    currentSession = {
+      ...currentSession,
+      user: { ...currentSession.user, unreadNotifications: unreadCount },
+    };
+    writeCachedSession(currentSession.user);
+    emitSessionChanged();
+  }
+  return { ok, unreadCount: Number(data?.unreadCount || 0) };
+}
+
+export async function deleteNotification(id) {
+  if (!shouldConnectForum() || !id) return { ok: false };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/notifications/${encodeURIComponent(id)}/delete`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    },
+    5000
+  );
+  if (ok && data && currentSession.user) {
+    const unreadCount = Number(data.unreadCount || 0);
+    currentSession = {
+      ...currentSession,
+      user: { ...currentSession.user, unreadNotifications: unreadCount },
+    };
+    writeCachedSession(currentSession.user);
+    emitSessionChanged();
+  }
+  return { ok, unreadCount: Number(data?.unreadCount || 0) };
+}
+
+export async function clearNotifications() {
+  if (!shouldConnectForum()) return { ok: false };
+  const origin = getForumOrigin();
+  const { ok } = await fetchJsonWithTimeout(
+    `${origin}/api/notifications/clear`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    },
+    5000
+  );
+  if (ok && currentSession.user) {
+    currentSession = {
+      ...currentSession,
+      user: { ...currentSession.user, unreadNotifications: 0 },
+    };
+    writeCachedSession(currentSession.user);
+    emitSessionChanged();
+  }
+  return { ok, unreadCount: 0 };
+}
+
 export async function uploadForumAvatar({ svg, state = {} }) {
   if (!shouldConnectForum()) return { ok: false, error: 'Forum sync is only active on errl.wtf.' };
   const origin = getForumOrigin();
@@ -574,6 +667,10 @@ if (typeof window !== 'undefined') {
     fetchForumPulse,
     fetchPortalState,
     savePortalState,
+    fetchNotifications,
+    markNotificationRead,
+    deleteNotification,
+    clearNotifications,
     uploadForumAvatar,
     initPortalInteractionTracker,
   };

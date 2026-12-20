@@ -8,6 +8,8 @@
  * - `scope`: 'Portal' | 'Forum' | 'Both'
  */
 export const PORTAL_CHANGELOG = [
+  { date: 'Dec 19', scope: 'Portal', title: 'Compact mobile Browse drawer, inline Studio & Forum folds, unified inline Alerts/Messages, theme-aware buttons & mobile Errl Designer layout' },
+  { date: 'Dec 19', scope: 'Forum', title: 'Fix mobile header logo/alignment, hero avatar framing, viewport-clamped notifications, CORS alerts API & Portal-matched Browse drawer' },
   { date: 'Dec 19', scope: 'Portal', title: 'Modernize Browse drawer hierarchy: borderless fills, cleaner Forum quick-links & Changelog modal' },
   { date: 'Dec 19', scope: 'Portal', title: 'Forum username colors, mini profile popup & Studio shared-space takeover in Browse' },
   { date: 'Dec 19', scope: 'Portal', title: 'Frosted-glass Browse drawer, mini greeting, slow hover glow & rainbow border' },
