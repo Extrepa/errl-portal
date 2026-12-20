@@ -464,6 +464,8 @@ export default defineConfig(({ command }) => ({
         // Portal pages at root level - remove portal/pages/ prefix
         'index': resolve(process.cwd(), 'src/apps/static/pages/index.html'),
         'about/index': resolve(process.cwd(), 'src/apps/static/pages/about/index.html'),
+        'about/between-the-glow/index': resolve(process.cwd(), 'src/apps/static/pages/about/between-the-glow/index.html'),
+        'about/meaningful-object/index': resolve(process.cwd(), 'src/apps/static/pages/about/meaningful-object/index.html'),
         'forum/index': resolve(process.cwd(), 'src/apps/static/pages/forum/index.html'),
         'gallery/index': resolve(process.cwd(), 'src/apps/static/pages/gallery/index.html'),
         'assets/index': resolve(process.cwd(), 'src/apps/static/pages/assets/index.html'),

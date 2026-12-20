@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Between the Glow and the Gathering | Errl Archive</title>
+  <link rel="stylesheet" href="../../../../../shared/styles/errlDesignSystem.css" />
+  <link rel="stylesheet" href="../../../../../shared/styles/errlPortalHeader.css" />
+  <style>
+    body.errl-archive-bg {
+      background: none;
+      position: relative;
+      color: var(--errl-text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Inter", "Roboto", sans-serif;
+      line-height: 1.72;
+      letter-spacing: -0.01em;
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: clip;
+    }
+    body.errl-archive-bg::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-color: var(--errl-bg);
+      background-image: var(--errl-bg-gradient);
+      background-repeat: no-repeat;
+      background-size: cover;
+      background-position: center;
+    }
+    .archive-shell {
+      flex: 1;
+      width: 100%;
+      max-width: 50rem;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 5rem;
+      box-sizing: border-box;
+    }
+    .archive-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-bottom: 1.5rem;
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid rgba(var(--errl-neon-cyan-rgb), 0.32);
+      background: rgba(7, 20, 32, 0.72);
+      color: var(--errl-text);
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      transition: border-color 180ms ease, background 180ms ease;
+    }
+    .archive-back:hover {
+      border-color: rgba(var(--errl-neon-cyan-rgb), 0.72);
+      background: rgba(var(--errl-neon-cyan-rgb), 0.14);
+    }
+    .archive-paper {
+      border-radius: 1.4rem;
+      border: 1px solid rgba(var(--errl-neon-cyan-rgb), 0.22);
+      background: linear-gradient(160deg, rgba(8, 17, 30, 0.9), rgba(5, 10, 20, 0.92));
+      padding: clamp(1.6rem, 4vw, 3rem);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+    }
+    .archive-eyebrow {
+      margin: 0 0 0.6rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: rgba(var(--errl-neon-cyan-rgb), 0.92);
+    }
+    .archive-title {
+      margin: 0 0 1rem;
+      font-size: clamp(1.75rem, 3vw, 2.55rem);
+      line-height: 1.15;
+      text-shadow: 0 0 14px var(--errl-glow-teal), 0 0 32px var(--errl-glow-violet);
+    }
+    .archive-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      margin: 0 0 1.4rem;
+      padding: 0.85rem 1rem;
+      border-radius: 0.85rem;
+      border: 1px solid rgba(var(--errl-neon-purple-rgb), 0.26);
+      background: rgba(12, 20, 38, 0.65);
+      font-size: 0.86rem;
+      color: var(--errl-muted);
+    }
+    .archive-meta strong {
+      color: var(--errl-text);
+      font-weight: 600;
+    }
+    .archive-note {
+      margin: 0 0 2rem;
+      font-size: 0.92rem;
+      color: var(--errl-muted);
+      border-left: 2px solid rgba(var(--errl-neon-cyan-rgb), 0.45);
+      padding-left: 0.95rem;
+    }
+    .archive-body p {
+      margin: 0 0 1.35rem;
+      font-size: 1.03rem;
+      color: rgba(var(--errl-text-rgb), 0.9);
+      max-width: 66ch;
+    }
+    .archive-body p:last-child {
+      margin-bottom: 0;
+    }
+    .archive-footer {
+      margin-top: 2.25rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(var(--errl-neon-cyan-rgb), 0.18);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.85rem;
+    }
+    .archive-footer a {
+      text-decoration: none;
+      padding: 0.5rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid rgba(var(--errl-neon-purple-rgb), 0.4);
+      background: rgba(16, 22, 42, 0.78);
+      color: var(--errl-text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: border-color 180ms ease, background 180ms ease;
+    }
+    .archive-footer a:hover {
+      border-color: rgba(var(--errl-neon-cyan-rgb), 0.72);
+      background: rgba(var(--errl-neon-cyan-rgb), 0.14);
+    }
+  </style>
+</head>
+<body class="errl-archive-bg">
+  <header class="errl-header">
+    <div class="errl-header-content">
+      <a class="errl-home-btn" href="/"><span class="chevron">◀</span><span>Portal</span></a>
+      <nav class="errl-nav" aria-label="Portal navigation"></nav>
+    </div>
+  </header>
+
+  <main class="archive-shell">
+    <a class="archive-back" href="/about/">← Back to About Errl</a>
+
+    <article class="archive-paper errl-neon-card">
+      <p class="archive-eyebrow">Original Archive Document</p>
+      <h1 class="archive-title">Between the Glow and the Gathering</h1>
+
+      <div class="archive-meta">
+        <span><strong>Author:</strong> Chriss Thompson (Extrepa)</span>
+        <span><strong>Date:</strong> October 6, 2025</span>
+        <span><strong>Course:</strong> WR131</span>
+      </div>
+
+      <p class="archive-note">
+        Preserved as originally written for college creative nonfiction. This is the full primary-source story of Mayday Heyday, the Nomads, and how Errl first showed up in the woods outside Bend.
+      </p>
+
+      <div class="archive-body">
+        <p>Sometimes you don't plan to make something that lasts. You just stumble into it at the right moment. We called ourselves the Nomads, a group of friends who could turn any patch of woods into a dance floor. On May 1, 2015, we were outside Bend setting up for a renegade called Mayday Heyday. The geodesic dome was our pride, a beast of poles and bolts that took half a day under the sun with ten or more people helping. It was our fourth or fifth build and probably the fastest we had ever done it. Pat hauled in five massive speakers for under the dome, and we rented a trailer-sized generator to feed them. By the time the sun dropped behind the pines, the whole thing looked ready to launch.</p>
+
+        <p>We were just about to test the sound when the SUVs rolled in, red and blue lights cutting through the dust. For a second nobody moved. Then the music stopped, and the air turned heavy. The sheriffs said we didn't have to leave, but no more cars could come in, no fires, and they warned we could be fined for having that many people at a campsite. Some people had driven from all the states that touch Oregon, hours on the road just to be there, and nobody wanted to go home. The cops asked who was in charge, and everyone said Pat. It wasn't about blame; it was because it really was his event. None of us knew about the old warrant until they put him in the SUV. When he left, the lights washed across the dome like a pulse. The crowd went quiet for a while, then somebody started the music again. We had put too much work into it to let it go to waste, Pat there or not.</p>
+
+        <p>When darkness took over, the other stages lit up. The GoonSquad from Portland fired up their decks, and our Down 'n' Dirty crew started bumping. I had a projector laying around and aimed it at the side of a van, letting color spill across the metal while bass shook the ground. My friend Geoff set up an old overhead projector he had pulled from a school closet, the kind with a glass plate and a humming fan. He poured oil and water into a Petri dish, added dye, and set it on the light. The colors twisted and rolled across the clearing, reflections bouncing off the trees and faces. Campfire light flickered nearby, and people wandered through the dark laughing. In the swirl of color, a small white shape started to form, round with wide eyes and a little open mouth. That was Errl's first moment in the world, seen only by a few of us, pulled together by chance and light.</p>
+
+        <p>After that night, Errl never really left. Geoff turned him into a vinyl sticker through his sign shop, York Signs. We slapped him on cars, laptops, and gear cases until he became a small badge that meant more than just I was there. It meant you helped make it happen. Back then, between shows and after them, we met up at James's house or in Geoff's warehouse to keep the spark alive. Those two years we threw and attended show after show, always chasing the same high. We would stay up until sunrise mapping visuals onto walls, figuring out how to split projections across different shapes. About a year later, Geoff gave me an Errl doll for Emery's baby shower. It was small, handmade, and it meant everything. Later, Errl grew again, this time into a glowing totem I carried to another event with the Nomads. We always seem to circle back together, but never in quite the same place.</p>
+
+        <p>Ten years later, the Nomads still circle back every summer. The event changes names, this year it was The Happening, but the soul stays the same. It's always crowd funded, built for the love of it. We build a stage, bring our own lights, and fill the woods with sound. This year I cooked up something new, an Errl Hunt, printing little pamphlets about his origin and hiding art around the site. It felt like a milestone, a full-circle moment. This was also the first year we called our camp Errl Camp, part of a new creative vision that feels like the next chapter. Geoff rented a U-Haul just to bring out gear, including a Fireball pinball machine because that's the kind of random magic we love. Most of the original crew was there again, the ones who still light up the same parts of my brain. They're the first people I want to show anything I create.</p>
+
+        <p>Maybe the name Nomads always fit better than we thought. We each wander on our own most of the year, but together we built something that feels like home. Errl was born out of light and chaos, and somehow he still holds us in orbit. Every year we come back together, a little older, a little slower, still drippy with ideas. When we're not in the woods, there's still the Clubhouse, Geoff's art space, where I can walk in and find someone creating at any hour. Even when our ideas pull in different directions, the same glow that first brought Errl to life still finds its way back to us. It's that feeling, that peace, that spirit he carries. The beats and light may fade when the set is over, but Errl's wide-eyed, amazed face always stays.</p>
+      </div>
+
+      <footer class="archive-footer">
+        <a href="/about/">← Back to About</a>
+        <a href="/about/meaningful-object/">Read companion paper: Meaningful Object Revision →</a>
+      </footer>
+    </article>
+  </main>
+
+  <script type="module" src="../../../../../shared/scripts/portal-nav-visibility.mjs"></script>
+</body>
+</html>

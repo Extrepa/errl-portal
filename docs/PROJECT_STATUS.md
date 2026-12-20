@@ -1,6 +1,6 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-12-10  
+**Last updated:** 2026-12-19  
 **Purpose:** Single entry point for what is live, what is in progress, and what is legacy.
 
 ---
@@ -15,7 +15,8 @@
 | `/?intro=1` | Optional cinematic Arrival / ENTER overlay (also via Phone → Scene → Preview intro) | `App.tsx`, `scenePrewarm.ts` |
 | `/forum/` | Live launchpad linking to `https://forum.errl.wtf/` (feed, events, music, art) | `src/apps/static/pages/forum/` |
 | `/gallery/` | Gallery grid + collections | `src/apps/gallery/`, `src/apps/static/pages/gallery/` |
-| `/about/` | About page + Lenis scroll | `src/apps/static/pages/about/` |
+| `/about/` | 7-band About page (Errl lore, origin, acronym, journey/people, archive, Extrepa) + Lenis scroll | `src/apps/static/pages/about/`, `src/apps/static/content/about-content.mjs` |
+| `/about/between-the-glow/`, `/about/meaningful-object/` | Readable primary-source archive pages for the two original Errl college papers | `src/apps/static/pages/about/*/` |
 | `/studio/` | Studio hub split into **Interactive Tools & Toys** (SVG Color Customizer, LimeWire Simulator, Pin/Face Designers) and **Site Elements & Lab Vault** | `src/apps/static/pages/studio/` |
 | `/assets/` | **Element Vault** — reusable site elements (loaders, Head Coin v4, Errl UI components, 24 CSS UI primitives) | `src/apps/static/pages/assets/` |
 | `/design/` (and `/designer` → `/studio/`) | Studio tool handoff page (legacy designer app frozen in `src/apps/designer/`) | `src/apps/static/pages/design/` |
