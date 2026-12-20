@@ -117,7 +117,12 @@ function buildDisplayStyleFooterHtml(prefs, open) {
 function renderDisplayStyleFooter(container) {
   if (!container) return;
   const wasOpen = Boolean(container.querySelector('details.errl-browse-style')?.open);
-  container.innerHTML = buildDisplayStyleFooterHtml(readStoredUiPrefs(), wasOpen);
+  container.innerHTML = `
+    <div class="errl-browse-foot-bar">
+      ${buildDisplayStyleFooterHtml(readStoredUiPrefs(), wasOpen)}
+      <button type="button" class="errl-browse-changelog-btn" id="errl-browse-changelog-btn" title="View ecosystem changelog &amp; copy as a dev update">Changelog</button>
+    </div>
+  `;
 
   container.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -132,6 +137,95 @@ function renderDisplayStyleFooter(container) {
     colorInput.addEventListener('input', () => {
       updateUiPrefs({ colorMode: 2, borderColor: colorInput.value });
     });
+  }
+
+  const changelogBtn = container.querySelector('#errl-browse-changelog-btn');
+  if (changelogBtn) {
+    changelogBtn.addEventListener('click', () => {
+      openChangelogDialog();
+    });
+  }
+}
+
+let changelogDialogEl = null;
+
+function openChangelogDialog() {
+  if (typeof document === 'undefined') return;
+  if (!changelogDialogEl) {
+    const dlg = document.createElement('dialog');
+    dlg.id = 'errl-changelog-dialog';
+    dlg.className = 'errl-changelog-dialog';
+    dlg.setAttribute('aria-label', 'Errl Ecosystem Changelog');
+
+    const rowsHtml = PORTAL_CHANGELOG.map((u) => {
+      const scope = String(u.scope || 'Portal');
+      return `
+        <li class="errl-changelog__item" data-scope="${escapeHtml(scope.toLowerCase())}">
+          <span class="errl-changelog__meta">
+            <span class="errl-changelog__date">${escapeHtml(u.date)}</span>
+            <span class="errl-browse-updates__scope errl-browse-updates__scope--${escapeHtml(scope.toLowerCase())}">${escapeHtml(scope)}</span>
+          </span>
+          <span class="errl-changelog__text">${escapeHtml(u.title)}</span>
+        </li>
+      `;
+    }).join('');
+
+    dlg.innerHTML = `
+      <div class="errl-changelog__sheet">
+        <div class="errl-changelog__head">
+          <div>
+            <span class="errl-browse-drawer__kicker">Errl Ecosystem</span>
+            <h2 class="errl-changelog__title">Changelog (${PORTAL_CHANGELOG.length})</h2>
+          </div>
+          <div class="errl-changelog__head-actions">
+            <button type="button" class="errl-changelog__copy" id="errl-changelog-copy" title="Copy entries as Markdown bullets for a dev update post">Copy Markdown</button>
+            <button type="button" class="errl-browse-drawer__close" id="errl-changelog-close" aria-label="Close changelog">✕</button>
+          </div>
+        </div>
+        <div class="errl-changelog__filters" role="group" aria-label="Filter changelog by site">
+          <button type="button" class="errl-changelog__filter is-active" data-cl-filter="all">All</button>
+          <button type="button" class="errl-changelog__filter" data-cl-filter="portal">Portal</button>
+          <button type="button" class="errl-changelog__filter" data-cl-filter="forum">Forum</button>
+        </div>
+        <ul class="errl-changelog__list">${rowsHtml}</ul>
+      </div>
+    `;
+    document.body.appendChild(dlg);
+    changelogDialogEl = dlg;
+
+    dlg.querySelector('#errl-changelog-close')?.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (ev) => {
+      if (ev.target === dlg) dlg.close();
+    });
+    dlg.querySelectorAll('[data-cl-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-cl-filter');
+        dlg.querySelectorAll('[data-cl-filter]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        dlg.querySelectorAll('.errl-changelog__item').forEach((li) => {
+          li.hidden = filter !== 'all' && li.getAttribute('data-scope') !== filter;
+        });
+      });
+    });
+    dlg.querySelector('#errl-changelog-copy')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const visible = PORTAL_CHANGELOG.filter((_, i) => {
+        const li = dlg.querySelectorAll('.errl-changelog__item')[i];
+        return li && !li.hidden;
+      });
+      const md = visible.map((u) => `- **${u.date}** [${u.scope || 'Portal'}] ${u.title}`).join('\n');
+      try {
+        await navigator.clipboard.writeText(md);
+        btn.textContent = 'Copied!';
+        window.setTimeout(() => { btn.textContent = 'Copy Markdown'; }, 1600);
+      } catch (_) {
+        btn.textContent = 'Copy failed';
+        window.setTimeout(() => { btn.textContent = 'Copy Markdown'; }, 1600);
+      }
+    });
+  }
+
+  if (!changelogDialogEl.open) {
+    changelogDialogEl.showModal();
   }
 }
 
@@ -485,18 +579,6 @@ function renderSectionHtml(section, currentPath) {
 function buildDrawerMarkup(currentPath) {
   const sectionsHtml = BROWSE_SECTIONS.map((s) => renderSectionHtml(s, currentPath)).join('');
   const adminHtml = renderSectionHtml(ADMIN_SECTION, currentPath);
-  const initialUpdateCount = 6;
-  const updatesHtml = PORTAL_CHANGELOG.map(
-    (u, idx) =>
-      `<li class="errl-browse-updates__item"${idx >= initialUpdateCount ? ' data-update-extra="1" hidden' : ''}>` +
-      `<span class="errl-browse-updates__meta"><span class="errl-browse-updates__date">${escapeHtml(u.date)}</span><span class="errl-browse-updates__scope errl-browse-updates__scope--${escapeHtml(String(u.scope || 'portal').toLowerCase())}">${escapeHtml(u.scope || 'Portal')}</span></span>` +
-      `<span class="errl-browse-updates__text">${escapeHtml(u.title)}</span>` +
-      `</li>`,
-  ).join('');
-  const moreUpdatesBtn =
-    PORTAL_CHANGELOG.length > initialUpdateCount
-      ? `<button type="button" class="errl-browse-updates__more" id="errl-browse-updates-more" aria-expanded="false">Show all ${PORTAL_CHANGELOG.length} updates ▾</button>`
-      : '';
 
   return `
     <div class="errl-browse-drawer__scroller">
@@ -524,11 +606,6 @@ function buildDrawerMarkup(currentPath) {
           <p class="errl-browse-drawer__empty" id="errl-browse-empty" hidden>No matching Errl routes found.</p>
         </div>
         <div class="errl-browse-drawer__foot">
-          <details class="errl-browse-updates">
-            <summary class="errl-browse-updates__summary">Recent Updates &amp; Changes (${PORTAL_CHANGELOG.length})</summary>
-            <ul class="errl-browse-updates__list">${updatesHtml}</ul>
-            ${moreUpdatesBtn}
-          </details>
           <div id="errl-browse-admin-dock">${adminHtml}</div>
           <div id="errl-browse-style-wrap"></div>
         </div>
@@ -890,19 +967,6 @@ export function mountBrowseDrawer() {
       studioManuallyOpen = false;
       setStudioOpen(false);
       studioToggle.focus({ preventScroll: true });
-    });
-  }
-
-  const updatesMoreBtn = drawer.querySelector('#errl-browse-updates-more');
-  if (updatesMoreBtn) {
-    updatesMoreBtn.addEventListener('click', () => {
-      const expanded = updatesMoreBtn.getAttribute('aria-expanded') === 'true';
-      const next = !expanded;
-      drawer.querySelectorAll('[data-update-extra="1"]').forEach((el) => {
-        el.hidden = !next;
-      });
-      updatesMoreBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
-      updatesMoreBtn.textContent = next ? 'Show fewer ▴' : `Show all ${PORTAL_CHANGELOG.length} updates ▾`;
     });
   }
 
