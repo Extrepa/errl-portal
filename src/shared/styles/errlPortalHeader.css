@@ -734,7 +734,7 @@ html.errl-browse-open body {
 }
 
 .errl-browse-drawer {
-  --drawer-width: min(22.5rem, 86dvw, 100dvw - 24px);
+  --drawer-width: min(24rem, 88dvw, 100dvw - 20px);
   --drawer-backdrop: 0;
   inset: 0;
   width: auto;
@@ -865,7 +865,7 @@ html.errl-browse-open body {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9rem 0.95rem 0.55rem;
+  padding: 0.78rem 0.7rem 0.48rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -912,7 +912,7 @@ html.errl-browse-open body {
 }
 
 .errl-browse-drawer__search-wrap {
-  padding: 0.65rem 0.95rem 0.45rem;
+  padding: 0.55rem 0.7rem 0.4rem;
 }
 
 .errl-browse-drawer__search {
@@ -937,11 +937,38 @@ html.errl-browse-open body {
 }
 
 .errl-browse-drawer__body {
-  padding: 0.4rem 0.95rem 1rem;
+  padding: 0.35rem 0.7rem 0.75rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.68rem;
+}
+
+/* Hard rainbow gradient separator matching the drawer outline above Community & Forum */
+.errl-browse-group--community {
+  position: relative;
+  padding-top: 0.78rem;
+  margin-top: 0.08rem;
+}
+
+.errl-browse-group--community::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--errl-neon-chase, linear-gradient(90deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff));
+  background-size: 300% 300%;
+  animation: neonChase 22s linear infinite;
+  opacity: 0.88;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .errl-browse-group--community::before {
+    animation: none;
+  }
 }
 
 .errl-browse-group__title {
@@ -1358,7 +1385,22 @@ html.errl-browse-open body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 0;
   background: transparent;
-  padding: 0.56rem 0.68rem;
+  padding: 0.38rem 0.58rem;
+  gap: 0.06rem;
+}
+
+.errl-browse-list--pulse .errl-browse-link__title,
+.errl-browse-group--pulse .errl-browse-link__title,
+.errl-browse-group--events .errl-browse-link__title {
+  font-size: 0.77rem;
+  line-height: 1.24;
+}
+
+.errl-browse-list--pulse .errl-browse-link__desc,
+.errl-browse-group--pulse .errl-browse-link__desc,
+.errl-browse-group--events .errl-browse-link__desc {
+  font-size: 0.64rem;
+  line-height: 1.22;
 }
 
 .errl-browse-list--pulse .errl-browse-item:last-child .errl-browse-link,
@@ -1933,7 +1975,7 @@ html.errl-browse-open body {
 
 /* Low-key Display style footer at the very bottom of the Browse drawer */
 .errl-browse-drawer__foot {
-  padding: 0.4rem 1rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
+  padding: 0.4rem 0.7rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 .errl-browse-style {
