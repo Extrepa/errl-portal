@@ -355,7 +355,7 @@ function buildMiniGreetingHtml(user) {
       <div class="errl-browse-mini" style="--mini-accent:${escapeHtml(color)};">
         ${avatarHtml}
         <div class="errl-browse-mini__body">
-          <span class="errl-browse-mini__hi">Hi, <strong class="errl-browse-mini__name">@${escapeHtml(user.username)}</strong></span>
+          <span class="errl-browse-mini__hi">Hi, <button type="button" class="errl-browse-mini__name errl-browse-author-btn" id="errl-browse-mini-user-btn" style="--author-color:${escapeHtml(color)};" title="Preview your forum profile card">@${escapeHtml(user.username)}</button></span>
           <div class="errl-browse-mini__links">
             <a class="errl-browse-mini__chip" href="${escapeHtml(profileHref)}">Profile ↗</a>
             <a class="errl-browse-mini__chip" href="${escapeHtml(accountHref)}">Account ↗</a>
@@ -645,18 +645,47 @@ export function mountBrowseDrawer() {
   const miniAccountWrap = drawer.querySelector('#errl-browse-mini-account');
   if (!scroller || !sheet || !closeBtn) return;
 
+  const bindMiniUserBtn = (user) => {
+    const btn = miniAccountWrap?.querySelector('#errl-browse-mini-user-btn');
+    if (!btn || !user?.username) return;
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (typeof window.errlShowUserCard === 'function') {
+        window.errlShowUserCard(
+          {
+            username: user.username,
+            colorIndex: user.usernameColorIndex ?? user.preferredUsernameColorIndex ?? null,
+            role: user.role || 'user',
+            avatarUrl: user.avatarUrl || null,
+            moodText: user.profileMoodText || null,
+            moodEmoji: user.profileMoodEmoji || null,
+            showRole: true,
+          },
+          btn,
+        );
+      }
+    });
+  };
+
   // Render Account trigger + mini popout + drawer greeting + Display style footer initially & on live changes
   const initialSnap = getCachedSessionSnapshot();
   renderAccountTrigger(initialSnap?.user || null);
   renderAccountPopover(accountPopover, initialSnap);
-  if (miniAccountWrap) miniAccountWrap.innerHTML = buildMiniGreetingHtml(initialSnap?.user || null);
+  if (miniAccountWrap) {
+    miniAccountWrap.innerHTML = buildMiniGreetingHtml(initialSnap?.user || null);
+    bindMiniUserBtn(initialSnap?.user || null);
+  }
   renderDisplayStyleFooter(styleWrap);
 
   window.addEventListener('errl:session-changed', (ev) => {
     const snap = ev.detail || getCachedSessionSnapshot();
     renderAccountTrigger(snap?.user || null);
     renderAccountPopover(accountPopover, snap);
-    if (miniAccountWrap) miniAccountWrap.innerHTML = buildMiniGreetingHtml(snap?.user || null);
+    if (miniAccountWrap) {
+      miniAccountWrap.innerHTML = buildMiniGreetingHtml(snap?.user || null);
+      bindMiniUserBtn(snap?.user || null);
+    }
   });
   window.addEventListener('errl:ui-prefs-changed', () => {
     renderDisplayStyleFooter(styleWrap);
