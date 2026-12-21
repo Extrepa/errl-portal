@@ -4198,18 +4198,31 @@
     const sections = Array.from(panel.querySelectorAll('.panel-section'));
     const toTop = document.getElementById('panelScrollTop');
     const contentWrapper = panel.querySelector('.panel-content-wrapper');
+    const TAB_DISPLAY_LABELS = {
+      home: 'Home',
+      hud: 'HUD',
+      errl: 'Errl',
+      pin: 'Pin',
+      nav: 'Navigation',
+      scene: 'Scene',
+      rb: 'Bubbles',
+      glb: 'GL Particles',
+      bg: 'Background',
+      dev: 'Developer',
+      hue: 'Color',
+    };
     const TAB_HELP_SUMMARIES = {
       home: 'Welcome guide and quick portal controls.',
-      hud: 'Quick controls and comfort settings.',
-      errl: 'Character size and goo behavior.',
-      pin: 'Pin widget editing and inject tools.',
-      nav: 'Orbit menu bubbles and skins.',
-      scene: 'Presets, intro preview, and scroll orbit.',
-      rb: 'Rising bubble field controls.',
-      glb: 'Background WebGL particle layer.',
-      bg: 'Backdrop, shimmer, and overlay.',
-      dev: 'Advanced tools and debug controls.',
-      hue: 'Layer color and animation tuning.',
+      hud: 'Zen mode, panel size, audio, accessibility, and site style.',
+      errl: 'Character scale, goo wobble, and WebGL body effects.',
+      pin: 'Pin widget editor and home SVG tools.',
+      nav: 'Orbiting menu bubbles, spacing, and bubble skins.',
+      scene: 'One-click presets, intro preview, and scroll orbit.',
+      rb: 'Floating bubbles, interaction modes, and motion.',
+      glb: 'Background WebGL particle layer behind the scene.',
+      bg: 'Starfield, shimmer, vignette, and custom backdrop.',
+      dev: 'Admin tools, saved defaults, and session logs.',
+      hue: 'Per-layer hue, saturation, and color animation.',
     };
     const PHONE_SIZE_KEY = 'errl_phone_size_v1';
     const PHONE_SCALE_MIN = 0.85;
@@ -4532,6 +4545,7 @@
 
         host.insertBefore(wrapper, host.firstChild);
         const tabTail = lastSectionByTab.get(key) || host;
+        const tabLabel = TAB_DISPLAY_LABELS[key] || key.toUpperCase();
         if (tabTail && !tabTail.querySelector('[data-tab-reset]')) {
           const resetWrap = document.createElement('div');
           resetWrap.className = 'sliderRow';
@@ -4540,9 +4554,9 @@
               type="button"
               class="tab-reset-inline"
               data-tab-reset="${key}"
-              title="Reset ${key.toUpperCase()} tab to shipped defaults"
-              aria-label="Reset ${key.toUpperCase()} tab"
-            >Reset ${key.toUpperCase()} tab</button>
+              title="Reset ${tabLabel} controls to default"
+              aria-label="Reset ${tabLabel} tab"
+            >Reset ${tabLabel} tab</button>
           `;
           tabTail.appendChild(resetWrap);
         }
@@ -4682,6 +4696,7 @@
       panel.setAttribute('aria-expanded', 'false');
       panel.setAttribute('role', 'button');
       panel.setAttribute('tabindex', '0');
+      panel.setAttribute('title', 'Open Errl Phone');
       try { panel.style.removeProperty('--phone-user-scale'); } catch (_) {}
       clearMinimizedInlineStyles();
       lockPanelToBottomRight();
@@ -4696,6 +4711,7 @@
       panel.setAttribute('aria-expanded', 'true');
       panel.removeAttribute('role');
       panel.removeAttribute('tabindex');
+      panel.removeAttribute('title');
       clearMinimizedInlineStyles();
       applyDefaultPhoneScaleIfNeeded();
       if (!expanded) lockPanelToBottomRight();
@@ -5195,7 +5211,8 @@
     async function applyRepoTabReset(tab) {
       const repo = await loadRepoDefaults();
       if (!repo) { try { alert('Defaults not available.'); } catch (_) {} return; }
-      if (!window.confirm('Reset ' + String(tab).toUpperCase() + ' tab to Atmospheric default in this browser?')) return;
+      const confirmLabel = TAB_DISPLAY_LABELS[tab] || String(tab).toUpperCase();
+      if (!window.confirm('Reset ' + confirmLabel + ' controls to Atmospheric default in this browser?')) return;
       const t = String(tab).toLowerCase();
       const withDormantSkip = (fn) => {
         const prevSkip = window.__errlHistorySkip;

@@ -141,7 +141,7 @@
     </span>
 
     <!-- Close button -->
-    <button type="button" id="phone-close-button" title="Close" aria-label="Minimize Errl Phone">×</button>
+    <button type="button" id="phone-close-button" title="Minimize Errl Phone" aria-label="Minimize Errl Phone">×</button>
 
     <!-- Expand button (desktop) -->
     <button type="button" id="phone-expand-button" title="Undock &amp; move phone freely" aria-label="Undock Errl Phone to move freely">
@@ -182,7 +182,7 @@
 
       <div class="phone-home__quick-row" role="group" aria-label="Quick portal actions">
         <button type="button" class="phone-home__quick-btn" data-home-action="zen" title="Toggle Zen Mode (hide nav bubbles)">Zen Mode</button>
-        <button type="button" class="phone-home__quick-btn" data-home-action="burst" title="Pop a celebratory bubble burst">Bubble Burst</button>
+        <button type="button" class="phone-home__quick-btn" data-home-action="burst" title="Launch a burst of glowing background bubbles">Bubble Burst</button>
         <button type="button" class="phone-home__quick-btn" data-home-action="reset" title="Reset portal visuals to default Atmospheric vibe">Reset Vibe</button>
       </div>
 
@@ -313,8 +313,8 @@
 
     <!-- Rising Bubbles (Canvas) -->
     <div class="panel-section" data-tab="rb">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Rising Bubbles</strong> &mdash; 3D field on the <code class="panel-tab-intro__code">#riseBubbles</code> canvas. Not the same as GL Particles. Start here, then Advanced below.</p>
-      <div class="sectionLabel" title="3D iridescent bubbles rendered on the #riseBubbles canvas behind the scene">Rising Bubbles (Basic)</div>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Bubbles</strong> &mdash; iridescent 3D bubbles floating across the foreground. Separate from GL Particles. Start here, then Advanced below.</p>
+      <div class="sectionLabel" title="Iridescent 3D bubbles floating across the portal">Rising Bubbles (Basic)</div>
       <div class="sliderRow">
         <label for="rbInteractionMode" title="Choose how pointer clicks and drags interact with rising bubbles">Interaction</label>
         <select id="rbInteractionMode" style="flex:1" title="Rising Bubbles pointer interaction mode">
@@ -375,13 +375,13 @@
       <p class="panel-tab-intro" role="note">About this tab: <strong>GL Particles</strong> &mdash; WebGL dots <em>behind</em> the scene. Hue &rarr; Target &quot;Particles&quot; tints this layer.</p>
       <div class="sectionLabel" title="GPU background particles behind Errl (WebGL)">GL Particles (background)</div>
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35;">
-        <span title="Drives the multi-layer WebGL background bubbles behind the scene. Requires the WebGL layer. Hue tab Target: Particles tints this layer. Randomize re-rolls the three sliders.">Deep background particle layers (WebGL) behind the scene&mdash;separate from the Rising Bubbles (RB) canvas. <strong>Speed</strong> = travel; <strong>Density</strong> = more/fewer dots; <strong>Alpha</strong> = how visible. Use the Hue tab with Target &quot;Particles&quot; to recolor. <strong>Randomize</strong> re-rolls all three; WebGL can take a second to spin up the first time.</span>
+        <span title="Drives the multi-layer WebGL background particles behind the scene. Use the Hue tab with Target 'Particles' to recolor.">Deep background particle layers (WebGL) behind the scene&mdash;separate from the Bubbles tab. <strong>Speed</strong> = travel; <strong>Density</strong> = more/fewer dots; <strong>Alpha</strong> = how visible. Use the Hue tab with Target &quot;Particles&quot; to recolor. <strong>Randomize</strong> re-rolls all three.</span>
       </div>
       <div class="sectionLabel" title="Quick particle interactions">Burst</div>
       <div class="sliderRow" style="font-size:9px; line-height:1.35; min-width:0; flex-wrap:wrap;">
         <span class="errl-noclip" title="Burst nudges the small GL background field where available; otherwise a short WebGL ring.">Short impulse on the <strong>GL background</strong> bubbles. Uses WebGL.</span>
       </div>
-      <button id="burstBtn" type="button" class="errl-burst-btn" title="GL background bubble kick (ErrlFX). Needs WebGL.">Burst</button>
+      <button id="burstBtn" type="button" class="errl-burst-btn" title="Launch a burst of glowing background bubbles">Burst</button>
       <div id="errlGlHint" class="errl-gl-hint" role="status" aria-live="polite" hidden></div>
       <div class="sectionDivider"></div>
       <div class="sliderRow">
