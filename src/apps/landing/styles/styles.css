@@ -2902,29 +2902,74 @@ body.reduced-motion .phone-tabs-pill__indicator {
   align-items: center;
   justify-content: space-between;
 }
-.sliderRow input[type="range"],
-.phone-home__slider-row input[type="range"] {
+/* Unified colorful sliders with crisp white glowing balls, subtly color-coded by section */
+#errlPanel .sliderRow input[type="range"],
+#errlPanel .phone-home__slider-row input[type="range"] {
   flex: 1;
   appearance: none;
-  height: 5px;
+  height: 4.5px;
   border-radius: 999px;
-  background: rgba(22, 58, 74, 0.92);
+  background: var(--phone-slider-track, linear-gradient(90deg, #ff34f5, #34e1ff, #f5ffb7));
   outline: none;
   margin: 0 4px;
 }
-.sliderRow input[type="range"].phone-hue-slider {
-  background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00e5ff, #5856d6, #ff2d55, #ff3b30);
+#errlPanel .panel-section[data-tab="rb"] {
+  --phone-slider-track: linear-gradient(90deg, #34e1ff, #c084fc, #ff4fd8);
+  --phone-thumb-glow: rgba(255, 79, 216, 0.7);
 }
-.sliderRow input[type="range"]::-webkit-slider-thumb,
-.phone-home__slider-row input[type="range"]::-webkit-slider-thumb {
+#errlPanel .panel-section[data-tab="scene"] {
+  --phone-slider-track: linear-gradient(90deg, #34e1ff, #f5ffb7);
+  --phone-thumb-glow: rgba(245, 255, 183, 0.65);
+}
+#errlPanel .panel-section[data-tab="bg"],
+#errlPanel .panel-section[data-tab="glb"] {
+  --phone-slider-track: linear-gradient(90deg, #38bdf8, #00f5a0);
+  --phone-thumb-glow: rgba(0, 245, 160, 0.65);
+}
+#errlPanel .panel-section[data-tab="nav"] {
+  --phone-slider-track: linear-gradient(90deg, #fb7185, #c084fc, #34e1ff);
+  --phone-thumb-glow: rgba(251, 113, 133, 0.65);
+}
+#errlPanel .panel-section[data-tab="hue"] {
+  --phone-slider-track: linear-gradient(90deg, #b066ff, #34e1ff);
+  --phone-thumb-glow: rgba(176, 102, 255, 0.7);
+}
+#errlPanel .panel-section[data-tab="hud"] {
+  --phone-slider-track: linear-gradient(90deg, #c084fc, #34e1ff);
+  --phone-thumb-glow: rgba(192, 132, 252, 0.65);
+}
+#errlPanel .sliderRow input[type="range"].phone-hue-slider {
+  background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00e5ff, #5856d6, #ff2d55, #ff3b30) !important;
+}
+#errlPanel .sliderRow input[type="range"]::-webkit-slider-thumb,
+#errlPanel .phone-home__slider-row input[type="range"]::-webkit-slider-thumb {
   appearance: none;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #ecf9ff;
-  border: 2px solid #34e1ff;
-  box-shadow: 0 0 8px rgba(52, 225, 255, 0.55);
+  background: #ffffff;
+  border: 0;
+  box-shadow: 0 0 10px var(--phone-thumb-glow, rgba(52, 225, 255, 0.85)), 0 1px 3px rgba(0, 0, 0, 0.6);
   cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+#errlPanel .sliderRow input[type="range"]::-webkit-slider-thumb:hover,
+#errlPanel .phone-home__slider-row input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+#errlPanel .sliderRow input[type="range"]::-moz-range-thumb,
+#errlPanel .phone-home__slider-row input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 0;
+  box-shadow: 0 0 10px var(--phone-thumb-glow, rgba(52, 225, 255, 0.85)), 0 1px 3px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+[data-ui-color-mode="1"] #errlPanel .sliderRow input[type="range"],
+[data-ui-color-mode="1"] #errlPanel .phone-home__slider-row input[type="range"] {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.8)) !important;
 }
 .sliderRow input[type="range"]:focus,
 .phone-home__slider-row input[type="range"]:focus {
@@ -3727,14 +3772,20 @@ body.errl-zen-auto .errl-comfort-trigger {
 }
 #errlPanel .phone-tabs-pill__indicator {
   border-radius: 999px;
+  border: 1.5px solid var(--indicator-color, #34e1ff);
+  background: color-mix(in srgb, var(--indicator-color, #34e1ff) 14%, rgba(6, 20, 32, 0.55));
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--indicator-color, #34e1ff) 52%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--indicator-color, #34e1ff) 22%, transparent);
   z-index: 0;
   transition:
-    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    left 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    top 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
+    width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.22s ease,
     opacity 0.18s ease;
 }
 #errlPanel .panel-tabs__primary.phone-tabs-pill__inner {

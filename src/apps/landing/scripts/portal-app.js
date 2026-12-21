@@ -4529,32 +4529,71 @@
       });
     }
 
-    function syncPhoneDockIndicator() {
+    let hoveredDockTab = null;
+
+    function moveDockIndicatorTo(targetEl, accentKey) {
       const pillHost = phoneTabsPill || phoneDockTrack;
       if (!pillHost || !phoneDockIndicator) return;
       if (panel.classList.contains('minimized')) return;
-      const curKey = panel.getAttribute('data-active-tab') || 'home';
-      let target = pillHost.querySelector(`.tab[data-tab="${curKey}"]`);
-      if (target && target.offsetParent === null && moreTabsToggle) {
-        target = moreTabsToggle;
-      }
-      if (!target || target.offsetWidth <= 0) {
+      if (!targetEl || targetEl.offsetWidth <= 0) {
         phoneDockIndicator.style.opacity = '0';
         return;
       }
       const hostRect = pillHost.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
       if (!hostRect.width || !targetRect.width) {
         phoneDockIndicator.style.opacity = '0';
         return;
       }
-      const color = TAB_ACCENT_COLORS[curKey] || '#34e1ff';
+      const color = TAB_ACCENT_COLORS[accentKey] || '#34e1ff';
       phoneDockIndicator.style.setProperty('--indicator-color', color);
       phoneDockIndicator.style.left = `${Math.round(targetRect.left - hostRect.left)}px`;
       phoneDockIndicator.style.top = `${Math.round(targetRect.top - hostRect.top)}px`;
       phoneDockIndicator.style.width = `${Math.round(targetRect.width)}px`;
       phoneDockIndicator.style.height = `${Math.round(targetRect.height)}px`;
       phoneDockIndicator.style.opacity = '1';
+    }
+
+    function syncPhoneDockIndicator() {
+      const pillHost = phoneTabsPill || phoneDockTrack;
+      if (!pillHost || !phoneDockIndicator) return;
+      if (panel.classList.contains('minimized')) return;
+      if (hoveredDockTab && hoveredDockTab.offsetParent !== null) {
+        const hoverKey = hoveredDockTab.getAttribute('data-tab') || (panel.getAttribute('data-active-tab') || 'home');
+        moveDockIndicatorTo(hoveredDockTab, hoverKey);
+        return;
+      }
+      const curKey = panel.getAttribute('data-active-tab') || 'home';
+      let target = pillHost.querySelector(`.tab[data-tab="${curKey}"]`);
+      if (target && target.offsetParent === null && moreTabsToggle) {
+        target = moreTabsToggle;
+      }
+      moveDockIndicatorTo(target, curKey);
+    }
+
+    // Smooth hover-glide animation across the neon switcher (returns to active tab on leave)
+    if (phoneTabsPill) {
+      const clearHoverDockTab = () => {
+        if (!hoveredDockTab) return;
+        hoveredDockTab = null;
+        syncPhoneDockIndicator();
+      };
+      phoneTabsPill.addEventListener('pointermove', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        const btn = e.target && e.target.closest ? e.target.closest('.tab, .tab-more-toggle') : null;
+        if (!btn || !phoneTabsPill.contains(btn)) return;
+        if (hoveredDockTab === btn) return;
+        hoveredDockTab = btn;
+        const key = btn.getAttribute('data-tab') || (panel.getAttribute('data-active-tab') || 'home');
+        moveDockIndicatorTo(btn, key);
+      });
+      phoneTabsPill.addEventListener('pointerleave', clearHoverDockTab);
+      phoneTabsPill.addEventListener('mouseleave', clearHoverDockTab);
+      phoneTabsPill.addEventListener('pointerout', (e) => {
+        if (!e.relatedTarget || !phoneTabsPill.contains(e.relatedTarget)) {
+          clearHoverDockTab();
+        }
+      });
     }
 
     window.addEventListener('resize', () => requestAnimationFrame(syncPhoneDockIndicator));
@@ -4598,6 +4637,7 @@
       if (moreTabsToggle) {
         moreTabsToggle.classList.toggle('has-active-child', ADVANCED_TABS.has(key));
       }
+      hoveredDockTab = null;
       requestAnimationFrame(syncPhoneDockIndicator);
       // toggle buttons
       if (tabsWrap){
