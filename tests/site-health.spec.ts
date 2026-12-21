@@ -340,10 +340,16 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(page.locator('#saveDefaultsBtn')).toBeVisible();
     await expect(page.locator('#resetDefaultsBtn')).toBeVisible();
 
-    // Expand and Close/Minimize buttons work
-    await page.locator('#phone-expand-button').click();
+    // Dragging the rainbow vibe bar moves/undocks the phone; double-clicking docks it back
+    const vibeBar = page.locator('#phone-vibe-bar');
+    const vbBox = await vibeBar.boundingBox();
+    expect(vbBox).toBeTruthy();
+    await page.mouse.move(vbBox!.x + vbBox!.width / 2, vbBox!.y + vbBox!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(vbBox!.x + vbBox!.width / 2 - 80, vbBox!.y + vbBox!.height / 2 - 50, { steps: 6 });
+    await page.mouse.up();
     await expect(panel).toHaveClass(/expanded/);
-    await page.locator('#phone-expand-button').click();
+    await vibeBar.dblclick();
     await expect(panel).not.toHaveClass(/expanded/);
 
     await page.locator('#phone-close-button').click();

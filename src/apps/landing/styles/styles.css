@@ -3463,30 +3463,43 @@ body.errl-zen-auto .errl-comfort-trigger {
   font-size: 11px !important;
   overflow: hidden !important;
 }
-/* Keep rainbow vibe bar cleanly inside the phone's rounded top edge (no corner overhang in Safari) */
+/* Top Chrome Strip above User Bar: Corner-rounded Stretch (left) + Draggable Rainbow Bar (center) + Corner-rounded Close (right) */
 #errlPanel:not(.minimized) #phone-vibe-bar {
-  width: calc(100% - 4px);
-  height: 3px;
-  margin: 0 auto 5px;
+  position: relative;
+  width: calc(100% - 54px);
+  height: 5px;
+  margin: 6px auto 10px;
   border-radius: 999px;
-  box-shadow: 0 0 6px rgba(52, 225, 255, 0.35);
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.42);
+  cursor: grab;
+  touch-action: none;
+  z-index: 102;
+}
+#errlPanel:not(.minimized) #phone-vibe-bar::before {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+  cursor: grab;
+}
+#errlPanel.dragging #phone-vibe-bar,
+#errlPanel.dragging #phone-vibe-bar::before {
+  cursor: grabbing;
 }
 #errlPanel.minimized #phoneResizeHandle {
   display: none !important;
 }
-/* Clean, clearly separated top-bar window controls: Stretch (left) + Move/Undock (next) + Close (right) */
 #errlPanel:not(.minimized) #phoneResizeHandle {
   appearance: none;
   position: absolute;
-  top: 13px;
-  left: 10px;
-  width: 20px;
+  top: 5px;
+  left: 5px;
+  width: 22px;
   height: 20px;
   padding: 0;
   border: 1px solid rgba(52, 225, 255, 0.28);
-  border-radius: 6px;
-  background: rgba(4, 16, 23, 0.85);
-  color: rgba(175, 230, 255, 0.88);
+  border-radius: 11px 6px 6px 6px;
+  background: rgba(4, 16, 23, 0.9);
+  color: rgba(175, 230, 255, 0.9);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3498,33 +3511,33 @@ body.errl-zen-auto .errl-comfort-trigger {
 #errlPanel:not(.minimized) #phoneResizeHandle:hover,
 #errlPanel.is-resizing #phoneResizeHandle {
   border-color: #34e1ff;
-  background: rgba(13, 51, 68, 0.95);
+  background: rgba(13, 51, 68, 0.96);
   color: #ffffff;
 }
+/* Move button retired — dragging the rainbow bar moves the phone at any size */
 #errlPanel:not(.minimized) #phone-expand-button {
-  top: 13px !important;
-  left: 33px !important;
-  width: 20px !important;
-  height: 20px !important;
-  border: 1px solid rgba(52, 225, 255, 0.24);
-  border-radius: 6px !important;
-  background: rgba(4, 16, 23, 0.85);
+  display: none !important;
 }
 #errlPanel:not(.minimized) #phone-close-button {
-  top: 13px !important;
-  right: 10px !important;
-  width: 20px !important;
+  top: 5px !important;
+  right: 5px !important;
+  width: 22px !important;
   height: 20px !important;
-  font-size: 16px !important;
-  border: 1px solid rgba(52, 225, 255, 0.24);
-  border-radius: 6px !important;
-  background: rgba(4, 16, 23, 0.85);
+  font-size: 15px !important;
+  line-height: 1 !important;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  border-radius: 6px 11px 6px 6px !important;
+  background: rgba(4, 16, 23, 0.9);
 }
 #errlPanel.is-resizing {
   user-select: none;
 }
+/* Undocking / dragging via the rainbow bar preserves the phone's exact current size (no sudden scale jump) */
+#errlPanel.expanded:not(.minimized) {
+  --panel-scale: 1;
+}
 
-/* Full-width Account Strip & Expanded Dropdown (clean 10px radius, zero oval clipping!) */
+/* Full-width Account Strip & Expanded Dropdown (cleanly below top chrome bar, 10px radius, zero overlap!) */
 #errlPanel:not(.minimized) #phone-profile-strip {
   width: 100% !important;
   margin: 0 0 6px !important;
@@ -3536,7 +3549,7 @@ body.errl-zen-auto .errl-comfort-trigger {
 }
 #errlPanel:not(.minimized) .phone-profile__bar {
   min-height: 26px;
-  padding: 4px 28px 4px 50px;
+  padding: 4px 10px;
   font-size: 10.5px;
   width: 100%;
   border: none !important;
@@ -3657,8 +3670,50 @@ body.errl-zen-auto .errl-comfort-trigger {
 #errlPanel .phone-home__slider-row span {
   flex: 0 0 54px;
 }
-#errlPanel .phone-home__hint {
-  padding: 0 2px;
+#errlPanel .phone-home__help-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 7px;
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(4, 16, 23, 0.62);
+  border: 1px solid rgba(22, 58, 74, 0.65);
+}
+#errlPanel .phone-home__help-row .phone-home__hint {
+  margin: 0;
+  padding: 0;
+  font-size: 9.8px;
+  line-height: 1.38;
+  color: #a9d5e4;
+}
+#errlPanel .phone-home__help-btn {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+#errlPanel .phone-home__guide {
+  margin: -2px 0 7px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(6, 22, 32, 0.9);
+  border: 1px solid rgba(52, 225, 255, 0.32);
+}
+#errlPanel .phone-home__guide[hidden] {
+  display: none !important;
+}
+#errlPanel .phone-home__guide-list {
+  margin: 0;
+  padding-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 9.5px;
+  line-height: 1.38;
+  color: #cdeeff;
+}
+#errlPanel .phone-home__guide-list strong {
+  color: #ffffff;
 }
 #errlPanel .phone-home__ext-link {
   padding: 5.5px 8px;

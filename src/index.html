@@ -132,8 +132,8 @@
 
   <!-- Control panel -->
   <aside class="errl-panel minimized" id="errlPanel" aria-label="Customize Errl portal controls" title="Customize" data-minimized-label="Customize">
-    <!-- Vibe bar at top -->
-    <div id="phone-vibe-bar"></div>
+    <!-- Vibe bar at top (drag to move phone anywhere; double-click to dock) -->
+    <div id="phone-vibe-bar" title="Drag to move Errl Phone · Double-click to dock" aria-label="Drag rainbow bar to move Errl Phone"></div>
     <div id="phone-profile-strip" class="phone-profile-strip" aria-label="Errl Account"></div>
     
     <span class="panel-minimized-face" aria-hidden="true">
@@ -195,7 +195,17 @@
         </div>
       </div>
 
-      <p class="phone-helper-copy phone-home__hint">Use the <strong>Play</strong> or <strong>Adv</strong> tabs below to customize every layer, or drag the top-left corner to stretch this phone.</p>
+      <div class="phone-home__help-row">
+        <p class="phone-helper-copy phone-home__hint">Try any tab or slider below &mdash; you can&rsquo;t break anything. <strong>Undo</strong> and tab <strong>Resets</strong> always bring you back.</p>
+        <button type="button" id="phoneHomeHelpBtn" class="pin-tour-show-btn phone-home__help-btn" aria-expanded="false" aria-controls="phoneHomeGuide" title="How the Errl Phone works" aria-label="How the Errl Phone works">?</button>
+      </div>
+      <div id="phoneHomeGuide" class="phone-home__guide" role="region" aria-label="Errl Phone quick guide" hidden>
+        <ul class="phone-home__guide-list">
+          <li><strong>Move &amp; Stretch:</strong> Drag the top rainbow bar to move anywhere (double-click to dock). Drag the top-left <strong>↖↘</strong> corner to stretch.</li>
+          <li><strong>Play &amp; Adv:</strong> Switch layers along the bottom bar, or tap <strong>Adv</strong> for deeper HUD, BG, Hue, Nav &amp; GL controls.</li>
+          <li><strong>No-stress resets:</strong> Use <strong>Undo / Redo</strong> or each tab&rsquo;s <strong>Reset</strong> button anytime.</li>
+        </ul>
+      </div>
 
       <div class="phone-home__footer-links">
         <a href="/errl-designer/" class="phone-home__ext-link" title="Customize your Errl in Full Errl Designer">Errl Designer ↗</a>

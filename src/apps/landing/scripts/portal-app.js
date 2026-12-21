@@ -358,14 +358,55 @@
     };
   }
 
+  const BUILTIN_REPO_DEFAULTS = {
+    version: 3,
+    ui: {
+      rbSpeed: '1.03', rbDensity: '1.2', rbScale: '1', rbAlpha: '0.52',
+      rbWobble: '0.28', rbFreq: '0.42', rbMin: '14', rbMax: '36',
+      rbSizeHz: '0.42', rbJumboPct: '0.33', rbJumboScale: '1.95',
+      rbAttract: false, rbAttractIntensity: '0.4', rbRipples: false,
+      rbRippleIntensity: '0.8', rbInteractionMode: 'ambient', rbAdvAnimSpeed: '0.10',
+      classicGooEnabled: true, classicGooStrength: '0.187', classicGooWobble: '0.432',
+      classicGooSpeed: '0.201', classicGooStrengthAuto: true, classicGooWobbleAuto: true,
+      classicGooSpeedAuto: true, classicGooAutoSpeed: '0.16', classicGooMouseReact: true,
+      navOrbitSpeed: '0.55', navRadius: '1.05', navOrbSize: '1.22',
+      navWiggle: '0.57', navFlow: '1.07', navGrip: '0.35', navDrip: '-0.02', navVisc: '0.26',
+      glOrbsToggle: false,
+      bgSpeed: '0.72', bgDensity: '0.95', glAlpha: '0.85',
+      shimmerToggle: false, vignetteToggle: true, glOverlayAlpha: '0.18', glOverlayDX: '24', glOverlayDY: '18',
+      errlSize: '1', errlOutlineThickness: '2.5',
+      hueTarget: 'nav', hueEnabled: false, hueShift: '0', hueSat: '1', hueInt: '1', hueTimeline: '0',
+      audioEnabled: true, audioMaster: '0.4', audioBass: '0.2',
+      prefReduce: false, prefContrast: false, prefInvert: false,
+      zenModeToggle: false, glMood: 'off', errlPhoneMobileLarge: false, portalShowDesignNav: false
+    },
+    hue: {
+      layers: {
+        background: { hue: 0, saturation: 1, intensity: 1, enabled: false },
+        riseBubbles: { hue: 0, saturation: 1, intensity: 1, enabled: false },
+        nav: { hue: 0, saturation: 1, intensity: 1, enabled: false },
+        glOverlay: { hue: 0, saturation: 1, intensity: 1, enabled: false },
+        bgBubbles: { hue: 0, saturation: 1, intensity: 1, enabled: false }
+      }
+    },
+    rb: {
+      speed: 1.03, density: 1.2, scale: 1, alpha: 0.52, wobble: 0.28, freq: 0.42,
+      min: 14, max: 36, sizeHz: 0.42, jumboPct: 0.33, jumboScale: 1.95,
+      attract: false, attractIntensity: 0.4, ripples: false, rippleIntensity: 0.8,
+      interactionMode: 'ambient'
+    },
+    gl: { bubbles: { speed: 0.72, density: 0.95, alpha: 0.85 } },
+    goo: { auto: { rate: 0.16, strength: true, wobble: true, speed: true }, mouseReactive: true },
+    nav: { goo: {}, skin: { kind: 'proc' }, skinMode: 'all', bubbleSkins: {} },
+    scene: { navRenderMode: 'dom', preset: 'atmospheric', sculpture: { scrollInfluence: 0.85 } }
+  };
+
   async function loadRepoDefaults(){
     try{
       const res = await fetch(DEFAULTS_URL, { cache: 'no-cache' });
-      if (!res.ok) return null;
-      return await res.json();
-    }catch(_){
-      return null;
-    }
+      if (res.ok) return await res.json();
+    }catch(_){}
+    return JSON.parse(JSON.stringify(BUILTIN_REPO_DEFAULTS));
   }
 
   function bundleFromRepoDefaults(repo){
@@ -4478,13 +4519,16 @@
       requestAnimationFrame(syncPhoneDockIndicator);
     }
 
-    // Drag top-left corner handle to stretch Errl Phone to any size cleanly
+    // Drag top-left corner handle to stretch Errl Phone in the exact direction the pointer pulls (docked OR floating)
     if (phoneResizeHandle) {
       let resizing = false;
       let startX = 0;
       let startY = 0;
       let startW = 0;
       let startH = 0;
+      let anchorRight = 0;
+      let anchorBottom = 0;
+      let resizeUndocked = false;
       phoneResizeHandle.addEventListener('pointerdown', (e) => {
         if (panel.classList.contains('minimized')) return;
         e.preventDefault();
@@ -4495,6 +4539,9 @@
         startY = e.clientY;
         startW = r.width;
         startH = r.height;
+        anchorRight = r.right;
+        anchorBottom = r.bottom;
+        resizeUndocked = expanded || (Boolean(panel.style.left) && panel.style.left !== 'auto');
         panel.classList.add('is-resizing', 'is-custom-sized');
         try { phoneResizeHandle.setPointerCapture(e.pointerId); } catch (_) {}
       });
@@ -4502,9 +4549,19 @@
         if (!resizing) return;
         const maxW = Math.max(240, Math.min(window.innerWidth - 20, 720));
         const maxH = Math.max(320, Math.min(window.innerHeight - 20, 880));
-        // Dragging top-left outward (negative dx/dy) grows the bottom-right docked phone
-        const nextW = Math.round(clamp(startW + (startX - e.clientX), 220, maxW));
-        const nextH = Math.round(clamp(startH + (startY - e.clientY), 300, maxH));
+        // Pulling top-left outward (up/left) grows width/height in that exact direction
+        let nextW = Math.round(clamp(startW + (startX - e.clientX), 220, maxW));
+        let nextH = Math.round(clamp(startH + (startY - e.clientY), 300, maxH));
+        if (resizeUndocked) {
+          const maxLeftW = Math.max(220, Math.round(anchorRight - 8));
+          const maxTopH = Math.max(300, Math.round(anchorBottom - 8));
+          nextW = Math.min(nextW, maxLeftW);
+          nextH = Math.min(nextH, maxTopH);
+          panel.style.left = `${Math.round(anchorRight - nextW)}px`;
+          panel.style.top = `${Math.round(anchorBottom - nextH)}px`;
+          panel.style.right = 'auto';
+          panel.style.bottom = 'auto';
+        }
         panel.style.width = `${nextW}px`;
         panel.style.height = `${nextH}px`;
         syncPhoneDockIndicator();
@@ -4526,6 +4583,17 @@
         e.preventDefault();
         e.stopPropagation();
         clearCustomRect();
+      });
+    }
+
+    // Home tab "?" quick guide toggle
+    const phoneHomeHelpBtn = document.getElementById('phoneHomeHelpBtn');
+    const phoneHomeGuide = document.getElementById('phoneHomeGuide');
+    if (phoneHomeHelpBtn && phoneHomeGuide) {
+      phoneHomeHelpBtn.addEventListener('click', () => {
+        const nextOpen = phoneHomeGuide.hidden;
+        phoneHomeGuide.hidden = !nextOpen;
+        phoneHomeHelpBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
       });
     }
 
@@ -5137,15 +5205,13 @@
     });
     setTimeout(selfHealPhoneIfTiny, 500);
 
-    // Drag handles (desktop): top rainbow vibe bar AND the 4-way move button when expanded
+    // Drag handle: touching or clicking the top rainbow vibe bar moves the phone anywhere at any size (double-click to dock)
     let dragHandleEl = null;
-    function isDesktopPointer(e){
-      return e && (e.pointerType === 'mouse');
-    }
     function onDown(e){
-      if (!expanded) return;
       if (panel.classList.contains('minimized')) return;
-      if (!isDesktopPointer(e)) return;
+      if (e && e.button && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
       dragging = true;
       dragHandleEl = e.currentTarget || vibeBar;
       dragPid = e.pointerId;
@@ -5155,6 +5221,10 @@
       dragSY = e.clientY;
       startLeft = r.left;
       startTop = r.top;
+      if (!expanded) {
+        expanded = true;
+        panel.classList.add('expanded');
+      }
       undockFromCorner();
       try { dragHandleEl && dragHandleEl.setPointerCapture && dragHandleEl.setPointerCapture(e.pointerId); } catch(_) {}
       panel.classList.add('dragging');
@@ -5180,9 +5250,19 @@
       panel.classList.remove('dragging');
       try { dragHandleEl && dragHandleEl.releasePointerCapture && dragHandleEl.releasePointerCapture(e.pointerId); } catch(_) {}
       dragHandleEl = null;
+      requestAnimationFrame(syncPhoneDockIndicator);
     }
     if (vibeBar){
       vibeBar.addEventListener('pointerdown', onDown);
+      vibeBar.addEventListener('dblclick', (e) => {
+        if (panel.classList.contains('minimized')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        expanded = false;
+        panel.classList.remove('expanded');
+        lockPanelToBottomRight();
+        requestAnimationFrame(syncPhoneDockIndicator);
+      });
       if (expandBtn) expandBtn.addEventListener('pointerdown', onDown);
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
@@ -5489,10 +5569,14 @@
       if (b2) b2.style.display = on2 ? 'block' : 'none';
       if (h2) h2.style.display = on2 ? 'block' : 'none';
     }
+    const RESET_TAB_LABELS = {
+      home: 'Home', errl: 'Errl', rb: 'Bubbles', scene: 'Scene', pin: 'Pin',
+      hud: 'HUD', bg: 'Background', hue: 'Hue & Color', nav: 'Nav Bubbles', glb: 'GL Particles', dev: 'Dev',
+    };
     async function applyRepoTabReset(tab) {
       const repo = await loadRepoDefaults();
       if (!repo) { try { alert('Defaults not available.'); } catch (_) {} return; }
-      const confirmLabel = TAB_DISPLAY_LABELS[tab] || String(tab).toUpperCase();
+      const confirmLabel = RESET_TAB_LABELS[tab] || String(tab).toUpperCase();
       if (!window.confirm('Reset ' + confirmLabel + ' controls to Atmospheric default in this browser?')) return;
       const t = String(tab).toLowerCase();
       const withDormantSkip = (fn) => {
@@ -5683,6 +5767,7 @@
           btn.disabled = true;
           try {
             await applyRepoTabReset(tab);
+            if (typeof window.__errlSyncHomeControls === 'function') window.__errlSyncHomeControls();
           } finally {
             btn.disabled = false;
             repoTabResetInFlight = false;
