@@ -4483,16 +4483,17 @@
     const CUSTOM_RECT_KEY = 'errl_phone_custom_rect_v1';
     const TAB_ACCENT_COLORS = {
       home: '#34e1ff',
-      errl: '#34e1ff',
+      errl: '#a855ff',
       rb: '#ff4fd8',
-      scene: '#f5ffb7',
+      scene: '#ffe95c',
       pin: '#00f5a0',
+      adv: '#ff9f43',
       hud: '#c084fc',
       bg: '#38bdf8',
-      hue: '#b066ff',
+      hue: '#ff6b9d',
       nav: '#fb7185',
-      glb: '#22d3ee',
-      dev: '#4ade80',
+      glb: '#2dd4bf',
+      dev: '#a3e635',
     };
 
     function applySavedCustomRect() {
@@ -4627,7 +4628,7 @@
       if (!pillHost || !phoneDockIndicator) return;
       if (panel.classList.contains('minimized')) return;
       if (hoveredDockTab && hoveredDockTab.offsetParent !== null) {
-        const hoverKey = hoveredDockTab.getAttribute('data-tab') || (panel.getAttribute('data-active-tab') || 'home');
+        const hoverKey = hoveredDockTab.getAttribute('data-tab') || (hoveredDockTab.classList.contains('tab-more-toggle') ? 'adv' : (panel.getAttribute('data-active-tab') || 'home'));
         moveDockIndicatorTo(hoveredDockTab, hoverKey);
         return;
       }
@@ -4652,7 +4653,7 @@
         if (!btn || !phoneTabsPill.contains(btn)) return;
         if (hoveredDockTab === btn) return;
         hoveredDockTab = btn;
-        const key = btn.getAttribute('data-tab') || (panel.getAttribute('data-active-tab') || 'home');
+        const key = btn.getAttribute('data-tab') || (btn.classList.contains('tab-more-toggle') ? 'adv' : (panel.getAttribute('data-active-tab') || 'home'));
         moveDockIndicatorTo(btn, key);
       });
       phoneTabsPill.addEventListener('pointerleave', clearHoverDockTab);

@@ -3870,6 +3870,36 @@ body.errl-zen-auto .errl-comfort-trigger {
   line-height: 1.1 !important;
   overflow: visible;
   text-overflow: clip;
+  color: var(--tab-color, #34e1ff);
+  opacity: 0.88;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--tab-color, #34e1ff) 32%, transparent);
+  transition: opacity 0.16s ease, text-shadow 0.16s ease, color 0.16s ease;
+}
+#errlPanel .panel-tabs .tab.active .label,
+#errlPanel .panel-tabs .tab:hover .label,
+#errlPanel .panel-tabs .tab-more-toggle:hover .label,
+#errlPanel .panel-tabs .tab-more-toggle.is-open .label,
+#errlPanel .panel-tabs .tab-more-toggle.has-active-child .label {
+  opacity: 1;
+  color: var(--tab-color, #34e1ff) !important;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--tab-color, #34e1ff) 72%, transparent);
+}
+/* Distinct Neon / Errl palette colors for every Play & Advanced tab (always shown on text) */
+#errlPanel .panel-tabs .tab[data-tab="home"]  { --tab-color: #34e1ff; }
+#errlPanel .panel-tabs .tab[data-tab="errl"]  { --tab-color: #a855ff; }
+#errlPanel .panel-tabs .tab[data-tab="rb"]    { --tab-color: #ff4fd8; }
+#errlPanel .panel-tabs .tab[data-tab="scene"] { --tab-color: #ffe95c; }
+#errlPanel .panel-tabs .tab[data-tab="pin"]   { --tab-color: #00f5a0; }
+#errlPanel .panel-tabs .tab-more-toggle       { --tab-color: #ff9f43; }
+#errlPanel .panel-tabs .tab[data-tab="hud"]   { --tab-color: #c084fc; }
+#errlPanel .panel-tabs .tab[data-tab="bg"]    { --tab-color: #38bdf8; }
+#errlPanel .panel-tabs .tab[data-tab="hue"]   { --tab-color: #ff6b9d; }
+#errlPanel .panel-tabs .tab[data-tab="nav"]   { --tab-color: #fb7185; }
+#errlPanel .panel-tabs .tab[data-tab="glb"]   { --tab-color: #2dd4bf; }
+#errlPanel .panel-tabs .tab[data-tab="dev"]   { --tab-color: #a3e635; }
+[data-ui-color-mode="1"] #errlPanel .panel-tabs .tab,
+[data-ui-color-mode="1"] #errlPanel .panel-tabs .tab-more-toggle {
+  --tab-color: #e2e8f0 !important;
 }
 #errlPanel .panel-tabs__more {
   position: relative;
