@@ -355,11 +355,6 @@
       <p class="panel-tab-intro" role="note">About this tab: <strong>Bubbles</strong> &mdash; iridescent 3D bubbles floating across the foreground. Separate from GL Particles. Start here, then Advanced below.</p>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Interaction Mode</span></div>
-        <div class="phone-home__seg-row" role="group" aria-label="Quick bubble interaction mode">
-          <button type="button" class="phone-home__seg-btn is-active" data-rb-mode-pill="ambient" aria-pressed="true">Ambient</button>
-          <button type="button" class="phone-home__seg-btn" data-rb-mode-pill="classic" aria-pressed="false">Fling</button>
-          <button type="button" class="phone-home__seg-btn" data-rb-mode-pill="pop" aria-pressed="false">Pop</button>
-        </div>
         <div class="sliderRow">
           <label for="rbInteractionMode" title="Choose how pointer clicks and drags interact with rising bubbles">Mode</label>
           <select id="rbInteractionMode" style="flex:1" title="Rising Bubbles pointer interaction mode">
@@ -368,9 +363,7 @@
             <option value="pop">Pop (Click / Tap)</option>
           </select>
         </div>
-        <div class="sliderRow" style="opacity:.82; font-size:9px; line-height:1.35;">
-          <span id="rbModeLegend" class="rb-mode-legend">Ambient drift &mdash; bubbles rise gently and respond to pointer attraction or tap ripples below.</span>
-        </div>
+        <p id="rbModeLegend" class="rb-mode-legend phone-helper-copy">Ambient drift &mdash; bubbles rise gently and respond to pointer attraction or tap ripples below.</p>
       </div>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Bubble Field</span></div>
@@ -627,72 +620,82 @@
     </div>
 
     <div class="panel-section" data-tab="hud">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Heads-up</strong> &mdash; Zen Mode, panel size, presets, then audio, accessibility, scene tint, and site style in sections below. Read top to bottom.</p>
-      <div class="sectionLabel" title="Hide navigation bubbles to watch Errl and rising bubbles">Zen Mode</div>
-      <div class="sliderRow" style="flex-wrap:wrap; align-items:center; gap:8px;">
-        <label class="hud-preset-gate__label errl-noclip" title="Hide navigation bubbles so you can watch Errl and the rising bubbles"><input type="checkbox" id="zenModeToggle" style="width:auto" /> <span>Hide nav bubbles (watch Errl &amp; bubbles)</span></label>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Comfort</strong> &mdash; Zen Mode, panel size, audio, accessibility, scene tint, site style, and presets.</p>
+      <div class="phone-card">
+        <div class="phone-card__head"><span class="phone-card__title">Zen &amp; Focus</span></div>
+        <label class="phone-check-row" title="Hide navigation bubbles so you can watch Errl and the rising bubbles">
+          <span>Hide nav bubbles (Zen Mode)</span>
+          <input type="checkbox" id="zenModeToggle" />
+        </label>
+        <label class="phone-check-row" title="After about a minute with no input, nav and controls fade away.">
+          <span>Auto Zen when idle (~60s)</span>
+          <input type="checkbox" id="autoZenToggle" checked />
+        </label>
+        <div class="phone-btn-row">
+          <button type="button" id="zenCopyLinkBtn" class="mini-reset" title="Copy a direct link that opens in Zen Mode (?zen=1)">Copy Zen Link</button>
+          <button type="button" id="hudResetAllDefaultsBtn" class="mini-reset" title="Restore every Errl Phone control to the shipped Atmospheric default">Reset All</button>
+        </div>
+        <span id="zenModeStatus" class="phone-helper-copy" aria-live="polite"></span>
       </div>
-      <div class="sliderRow" style="flex-wrap:wrap; align-items:center; gap:8px;">
-        <label class="hud-preset-gate__label errl-noclip" title="After about a minute with no mouse, touch, or keyboard input, the nav and controls fade away. Any movement brings them right back."><input type="checkbox" id="autoZenToggle" style="width:auto" checked /> <span>Auto Zen when idle (~60s)</span></label>
+
+      <div class="phone-card">
+        <div class="phone-card__head">
+          <span class="phone-card__title">Phone Size</span>
+          <span id="errlPhonePanelSizeLabel" class="errl-phone-size-label" aria-hidden="true">100%</span>
+        </div>
+        <div class="sliderRow">
+          <label for="errlPhonePanelSize" class="errl-noclip">Scale</label>
+          <input type="range" id="errlPhonePanelSize" min="0.85" max="2" step="0.01" value="1" aria-valuemin="0.85" aria-valuemax="2" aria-valuenow="1" aria-label="Control phone panel scale" title="Drag to resize the Errl phone panel">
+        </div>
+        <label class="phone-check-row errl-phone-mobile-large-row" title="On narrow screens, use more width and height">
+          <span>Large panel on small screens</span>
+          <input type="checkbox" id="errlPhoneMobileLarge" />
+        </label>
       </div>
-      <div class="sliderRow" style="gap:6px; flex-wrap:wrap; align-items:center;">
-        <button type="button" id="zenCopyLinkBtn" class="mini-reset" title="Copy a direct link that opens in Zen Mode (?zen=1)">Copy Zen link</button>
-        <button type="button" id="hudResetAllDefaultsBtn" class="mini-reset" title="Restore every Errl Phone control to the shipped Atmospheric default">Reset All to Atmospheric</button>
-        <span id="zenModeStatus" style="opacity:.82; font-size:8px;" aria-live="polite"></span>
-      </div>
-      <div class="sectionDivider"></div>
-      <div class="sectionLabel" title="Control phone panel size on this device">Panel size</div>
-      <div class="sliderRow" style="flex-wrap:wrap; align-items:center; gap:8px;">
-        <label for="errlPhonePanelSize" class="errl-noclip" title="Continuous scale for the control phone when open (clamped for safety)">Size</label>
-        <input type="range" id="errlPhonePanelSize" min="0.85" max="2" step="0.01" value="1" aria-valuemin="0.85" aria-valuemax="2" aria-valuenow="1" aria-label="Control phone panel scale" title="Drag to resize the Errl phone panel">
-        <span id="errlPhonePanelSizeLabel" class="errl-phone-size-label" aria-hidden="true">100%</span>
-      </div>
-      <div class="sliderRow errl-phone-mobile-large-row" style="flex-wrap:wrap; align-items:center; gap:8px;">
-        <label class="errl-noclip" title="On narrow screens, use more width and height so the phone is easier to use"><input type="checkbox" id="errlPhoneMobileLarge" style="width:auto" /> Large panel on small screens</label>
-      </div>
-      <div class="sectionDivider"></div>
-      <div class="sliderRow" style="font-size:9px; min-width:0; flex-wrap:wrap;">
-        <label class="hud-preset-gate__label errl-noclip"><input type="checkbox" id="hudUnlockPresetScenes" style="width:auto" /> <span>Enable Preset Scenes (changes multiple systems&mdash;confirm on apply. Undo/Redo below.)</span></label>
-      </div>
-      <div class="sectionLabel" id="hudPresetScenesHead" title="Quick multi-control style snapshots" style="display:none">Preset Scenes</div>
-      <div class="hud-preset-scene-body" id="hudPresetScenesBody" style="display:none">
-      <div class="sliderRow" style="justify-content:flex-end; gap:6px; flex-wrap:wrap;">
-        <button type="button" id="presetClean" title="Lower intensity, cleaner look">Clean</button>
-        <button type="button" id="presetEpic" title="Boost dramatic effects">Epic</button>
-        <button type="button" id="presetTrippy" title="High color motion and wobble">Trippy</button>
-      </div>
-      <div class="sliderRow" style="opacity:.8; font-size:9px;">
-        <span id="presetStatus">No preset applied yet.</span>
-      </div>
-      </div>
-      <div class="sectionDivider"></div>
-      <div class="sliderRow" style="font-size:9px; min-width:0; flex-wrap:wrap;">
-        <label class="hud-preset-gate__label errl-noclip"><input type="checkbox" id="hudUnlockMyPresets" style="width:auto" /> <span>Show My Presets (save/apply 3 custom bundles)</span></label>
-      </div>
-      <div class="sectionLabel" id="hudMyPresetsHead" title="Save your own combinations" style="display:none">My presets (3 slots)</div>
-      <div class="hud-mypresets-body" id="hudMyPresetsBody" style="display:none">
-      <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
-        <span class="errl-noclip" title="Saves Rising Bubbles, Hue layers, Nav skins, and panel controls in this slot.">Saves RB + Hue + Nav skins + panel controls. Confirm on Apply; use presets gate above first.</span>
-      </div>
-      <div class="sliderRow" style="flex-wrap:wrap; gap:6px; align-items:center;">
-        <input id="customPresetSlot1Name" type="text" maxlength="24" placeholder="Slot 1 name" style="flex:1; min-width:90px; font-size:9px;" aria-label="Custom preset slot 1 name" />
-        <button type="button" id="customPresetSlot1Save" title="Overwrite slot 1">Save 1</button>
-        <button type="button" id="customPresetSlot1Apply">Apply 1</button>
-        <button type="button" id="customPresetSlot1Clear">Clear 1</button>
-      </div>
-      <div class="sliderRow" style="flex-wrap:wrap; gap:6px; align-items:center;">
-        <input id="customPresetSlot2Name" type="text" maxlength="24" placeholder="Slot 2 name" style="flex:1; min-width:90px; font-size:9px;" aria-label="Custom preset slot 2 name" />
-        <button type="button" id="customPresetSlot2Save" title="Overwrite slot 2">Save 2</button>
-        <button type="button" id="customPresetSlot2Apply">Apply 2</button>
-        <button type="button" id="customPresetSlot2Clear">Clear 2</button>
-      </div>
-      <div class="sliderRow" style="flex-wrap:wrap; gap:6px; align-items:center;">
-        <input id="customPresetSlot3Name" type="text" maxlength="24" placeholder="Slot 3 name" style="flex:1; min-width:90px; font-size:9px;" aria-label="Custom preset slot 3 name" />
-        <button type="button" id="customPresetSlot3Save" title="Overwrite slot 3">Save 3</button>
-        <button type="button" id="customPresetSlot3Apply">Apply 3</button>
-        <button type="button" id="customPresetSlot3Clear">Clear 3</button>
-      </div>
-      </div>
+
+      <details class="phone-accordion">
+        <summary>Preset Scenes &amp; My Presets</summary>
+        <div class="phone-accordion__body">
+          <label class="phone-check-row">
+            <span>Enable Preset Scenes (Clean / Epic / Trippy)</span>
+            <input type="checkbox" id="hudUnlockPresetScenes" />
+          </label>
+          <div class="sectionLabel" id="hudPresetScenesHead" style="display:none">Preset Scenes</div>
+          <div class="hud-preset-scene-body" id="hudPresetScenesBody" style="display:none">
+            <div class="phone-btn-row">
+              <button type="button" id="presetClean" class="mini-reset" title="Lower intensity, cleaner look">Clean</button>
+              <button type="button" id="presetEpic" class="mini-reset" title="Boost dramatic effects">Epic</button>
+              <button type="button" id="presetTrippy" class="mini-reset" title="High color motion and wobble">Trippy</button>
+            </div>
+            <span id="presetStatus" class="phone-helper-copy">No preset applied yet.</span>
+          </div>
+          <label class="phone-check-row">
+            <span>Show My Presets (3 custom slots)</span>
+            <input type="checkbox" id="hudUnlockMyPresets" />
+          </label>
+          <div class="sectionLabel" id="hudMyPresetsHead" style="display:none">My Presets</div>
+          <div class="hud-mypresets-body" id="hudMyPresetsBody" style="display:none">
+            <div class="sliderRow" style="flex-wrap:wrap; gap:5px; align-items:center;">
+              <input id="customPresetSlot1Name" type="text" maxlength="24" placeholder="Slot 1 name" style="flex:1; min-width:90px;" aria-label="Custom preset slot 1 name" />
+              <button type="button" id="customPresetSlot1Save" class="mini-reset">Save</button>
+              <button type="button" id="customPresetSlot1Apply" class="mini-reset">Apply</button>
+              <button type="button" id="customPresetSlot1Clear" class="mini-reset">Clear</button>
+            </div>
+            <div class="sliderRow" style="flex-wrap:wrap; gap:5px; align-items:center;">
+              <input id="customPresetSlot2Name" type="text" maxlength="24" placeholder="Slot 2 name" style="flex:1; min-width:90px;" aria-label="Custom preset slot 2 name" />
+              <button type="button" id="customPresetSlot2Save" class="mini-reset">Save</button>
+              <button type="button" id="customPresetSlot2Apply" class="mini-reset">Apply</button>
+              <button type="button" id="customPresetSlot2Clear" class="mini-reset">Clear</button>
+            </div>
+            <div class="sliderRow" style="flex-wrap:wrap; gap:5px; align-items:center;">
+              <input id="customPresetSlot3Name" type="text" maxlength="24" placeholder="Slot 3 name" style="flex:1; min-width:90px;" aria-label="Custom preset slot 3 name" />
+              <button type="button" id="customPresetSlot3Save" class="mini-reset">Save</button>
+              <button type="button" id="customPresetSlot3Apply" class="mini-reset">Apply</button>
+              <button type="button" id="customPresetSlot3Clear" class="mini-reset">Clear</button>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="panel-section" data-tab="hue">
@@ -709,16 +712,13 @@
           <button type="button" class="phone-chip" data-hue-target-pill="background">Backdrop</button>
           <button type="button" class="phone-chip" data-hue-target-pill="glOverlay">Overlay</button>
         </div>
-        <div class="sliderRow">
-          <label for="hueTarget" title="Which layer to affect">Layer</label>
-          <select id="hueTarget" style="flex:1" title="Select target layer">
-            <option value="nav">Navigation</option>
-            <option value="riseBubbles">Rising Bubbles</option>
-            <option value="bgBubbles">Particles</option>
-            <option value="background">Background</option>
-            <option value="glOverlay">Overlay</option>
-          </select>
-        </div>
+        <select id="hueTarget" class="phone-sr-only" aria-label="Target layer">
+          <option value="nav">Navigation</option>
+          <option value="riseBubbles">Rising Bubbles</option>
+          <option value="bgBubbles">Particles</option>
+          <option value="background">Background</option>
+          <option value="glOverlay">Overlay</option>
+        </select>
       </div>
       <div class="phone-card">
         <div class="sliderRow">

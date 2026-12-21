@@ -1084,21 +1084,21 @@ body.perf-safe *::after {
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   right: calc(10px + env(safe-area-inset-right, 0px));
   top: auto;
-  width: calc(200px * var(--panel-scale) * var(--phone-user-scale, 1));
-  height: calc(320px * var(--panel-scale) * var(--phone-user-scale, 1));
+  width: calc(300px * var(--panel-scale) * var(--phone-user-scale, 1));
+  height: calc(500px * var(--panel-scale) * var(--phone-user-scale, 1));
   overflow: hidden; /* let content wrapper handle scrolling */
   background: var(--errl-panel-gradient);
   scrollbar-width: thin; /* Firefox */
   scrollbar-color: rgba(var(--errl-neon-cyan-rgb), 0.3) transparent;
-  border-radius: calc(12px * var(--panel-scale));
+  border-radius: calc(16px * var(--panel-scale));
   padding: calc(10px * var(--panel-scale));
   box-shadow: 
-    0 0 10px rgba(var(--errl-neon-cyan-rgb), 0.5),
-    0 5px 20px rgba(0, 0, 0, 0.8),
-    inset 0 0 10px rgba(var(--errl-neon-cyan-rgb), 0.1);
-  border: 1px solid var(--errl-neon-cyan);
+    0 0 14px rgba(var(--errl-neon-cyan-rgb), 0.32),
+    0 12px 32px rgba(0, 0, 0, 0.82),
+    inset 0 0 12px rgba(var(--errl-neon-cyan-rgb), 0.08);
+  border: 1px solid rgba(52, 225, 255, 0.55);
   color: var(--errl-text);
-  font-size: calc(9px * var(--panel-scale));
+  font-size: 12px;
   line-height: 1.4;
   font-family: 'Inter', system-ui, sans-serif;
   z-index: 10;
@@ -1112,12 +1112,12 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
 }
 /* Caps scale with --phone-user-scale so the HUD size slider has room to grow (still bounded by viewport). */
 .errl-panel:not(.minimized) {
-  max-width: min(96vw, calc(360px * var(--phone-user-scale, 1)));
+  max-width: min(94vw, calc(420px * var(--phone-user-scale, 1)));
   /* Prefer dynamic viewport height on mobile so expanded panel does not overflow under browser chrome. */
   max-height: min(
-    92vh,
-    92dvh,
-    calc(520px * var(--phone-user-scale, 1)),
+    88vh,
+    88dvh,
+    calc(660px * var(--phone-user-scale, 1)),
     calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px)
   );
   box-sizing: border-box;
@@ -2749,15 +2749,15 @@ body.reduced-motion .phone-tabs-pill__indicator {
 .errl-panel .panel-content-wrapper{ scrollbar-width: thin; scrollbar-color: rgba(var(--errl-neon-cyan-rgb), 0.3) transparent; }
 /* per-tab textures removed (PNG assets pruned; tab text labels render cleanly) */
 .panel-tabs .tab-icon{ 
-  /* Tab icon class - icons are now handled via ::after pseudo-element */
-  min-height: calc(26px * var(--panel-scale)) !important;
+  /* Stack screenshot-style app icon cleanly above its label */
+  min-height: 44px !important;
   height: auto !important;
   max-height: none !important;
   width: auto !important;
   min-width: auto !important;
   max-width: none !important;
   display: flex !important;
-  flex-direction: row !important;
+  flex-direction: column !important;
   align-items: center;
   justify-content: center;
 }
@@ -2795,12 +2795,13 @@ body.reduced-motion .phone-tabs-pill__indicator {
   padding-top: calc(8px * var(--panel-scale));
 }
 .sectionLabel {
-  font-size: calc(7px * var(--panel-scale));
+  font-size: 10.5px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--errl-neon-cyan);
-  opacity: 0.9;
-  margin-bottom: calc(5px * var(--panel-scale));
+  color: #8eb7c7;
+  opacity: 0.95;
+  margin-bottom: 6px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2809,72 +2810,74 @@ body.reduced-motion .phone-tabs-pill__indicator {
   align-items: center;
   justify-content: space-between;
 }
-/* Thin divider used to separate control groups - scaled for compact phone */
+/* Thin divider used to separate control groups */
 .sectionDivider {
   width: 100%;
-  height: calc(1px * var(--panel-scale));
-  background: linear-gradient(90deg, rgba(var(--errl-text-rgb), 0.08), var(--errl-neon-cyan), rgba(var(--errl-text-rgb), 0.08));
+  height: 1px;
+  background: rgba(22, 58, 74, 0.7);
   border: 0;
-  margin: calc(6px * var(--panel-scale)) 0;
+  margin: 8px 0;
 }
 .sliderRow {
   display: flex;
   align-items: center;
-  gap: calc(5px * var(--panel-scale));
-  margin: calc(4px * var(--panel-scale)) 0 calc(5px * var(--panel-scale));
-  font-size: calc(7px * var(--panel-scale));
-  flex-wrap: wrap; /* allow wrapping in narrow phone */
-  /* Let slider thumbs render without being clipped by row bounds */
+  gap: 8px;
+  margin: 5px 0;
+  font-size: 12px;
+  flex-wrap: wrap;
   overflow: visible;
 }
 /* helpers for compact layout */
 .sliderRow > * { min-width: 0; }
 .sliderRow strong { flex: 0 0 100%; margin-bottom: 2px; }
 .sliderRow select { 
-  flex: 1 1 100px; 
+  flex: 1 1 110px; 
   max-width: 100%;
-  background: var(--errl-surface);
-  color: var(--errl-text);
-  border: 1px solid var(--errl-border);
-  border-radius: calc(4px * var(--panel-scale));
-  padding: calc(3px * var(--panel-scale)) calc(5px * var(--panel-scale));
-  font-size: calc(7px * var(--panel-scale));
+  background: rgba(4, 16, 23, 0.92);
+  color: #ecf9ff;
+  border: 1px solid rgba(22, 58, 74, 0.85);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11.5px;
 }
-.sliderRow input[type="range"] { flex: 1 1 140px; }
-.mini-select{ width:calc(140px * var(--panel-scale)); max-width:calc(140px * var(--panel-scale)); }
+.sliderRow input[type="range"] { flex: 1 1 120px; }
+.mini-select{ width:140px; max-width:140px; }
 .sliderRow input[type="number"] { 
-  width: calc(38px * var(--panel-scale)); 
-  flex: 0 0 calc(38px * var(--panel-scale));
-  background: var(--errl-surface);
-  color: var(--errl-text);
-  border: 1px solid var(--errl-border);
-  border-radius: calc(4px * var(--panel-scale));
-  padding: calc(2px * var(--panel-scale)) calc(3px * var(--panel-scale));
-  font-size: calc(7px * var(--panel-scale));
+  width: 48px; 
+  flex: 0 0 48px;
+  background: rgba(4, 16, 23, 0.92);
+  color: #ecf9ff;
+  border: 1px solid rgba(22, 58, 74, 0.85);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 11.5px;
 }
 .sliderRow input[type="checkbox"] {
-  accent-color: var(--errl-accent);
+  accent-color: #34e1ff;
+  width: 15px;
+  height: 15px;
   cursor: pointer;
 }
 .sliderRow button { flex: 0 0 auto; }
 .sliderRow button.active {
-  border-color: rgba(var(--errl-neon-cyan-rgb), 0.75);
-  color: rgba(var(--errl-neon-cyan-rgb), 0.95);
-  box-shadow: 0 0 10px rgba(var(--errl-neon-cyan-rgb), 0.35);
+  border-color: rgba(52, 225, 255, 0.75);
+  color: #ecf9ff;
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.25);
 }
 .sliderRow input[type="file"] {
   flex: 1 1 auto;
-  min-width: calc(95px * var(--panel-scale));
+  min-width: 95px;
   max-width: 100%;
-  font-size: calc(8px * var(--panel-scale));
+  font-size: 11px;
 }
 .sliderRow > label:first-child[for] {
-  width: calc(40px * var(--panel-scale));
+  width: 68px;
   flex-shrink: 0;
-  opacity: 0.75;
-  text-align: right;
-  font-size: calc(6px * var(--panel-scale));
-  color: var(--errl-text);
+  opacity: 0.9;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #cfeaf6;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2882,51 +2885,57 @@ body.reduced-motion .phone-tabs-pill__indicator {
 /* Full phrase labels (e.g. Accessibility) — do not clip */
 .sliderRow.sliderRow--a11y > label:first-child[for] {
   width: auto;
-  min-width: min(100%, calc(86px * var(--panel-scale)));
+  min-width: min(100%, 120px);
   max-width: 100%;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   text-align: left;
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
-  line-height: 1.25;
+  line-height: 1.3;
   align-self: center;
 }
 .sliderRow.sliderRow--a11y {
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
 }
-.sliderRow input[type="range"] {
+.sliderRow input[type="range"],
+.phone-home__slider-row input[type="range"] {
   flex: 1;
   appearance: none;
-  height: calc(4px * var(--panel-scale));
+  height: 5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--errl-neon-pink), var(--errl-neon-blue), var(--errl-neon-yellow));
+  background: rgba(22, 58, 74, 0.92);
   outline: none;
-  /* Prevent thumb from clipping at min/max when parents use overflow hidden */
-  margin: 0 calc(7px * var(--panel-scale));
+  margin: 0 4px;
 }
-.sliderRow input[type="range"]::-webkit-slider-thumb {
+.sliderRow input[type="range"].phone-hue-slider {
+  background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00e5ff, #5856d6, #ff2d55, #ff3b30);
+}
+.sliderRow input[type="range"]::-webkit-slider-thumb,
+.phone-home__slider-row input[type="range"]::-webkit-slider-thumb {
   appearance: none;
-  width: calc(14px * var(--panel-scale));
-  height: calc(14px * var(--panel-scale));
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  background: var(--errl-text);
-  box-shadow: 0 0 10px rgba(var(--errl-accent-rgb), 0.8);
-  border: 0;
+  background: #ecf9ff;
+  border: 2px solid #34e1ff;
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.55);
   cursor: pointer;
 }
-.sliderRow input[type="range"]:focus {
-  box-shadow: 0 0 0 2px var(--errl-accent);
+.sliderRow input[type="range"]:focus,
+.phone-home__slider-row input[type="range"]:focus {
+  box-shadow: 0 0 0 2px rgba(52, 225, 255, 0.45);
 }
 .panel-section button {
-  background: var(--errl-surface);
-  border: 1px solid var(--errl-border);
-  border-radius: calc(4px * var(--panel-scale));
-  font-size: calc(7px * var(--panel-scale));
-  padding: calc(3px * var(--panel-scale)) calc(5px * var(--panel-scale));
-  color: var(--errl-text);
+  background: rgba(7, 27, 37, 0.78);
+  border: 1px solid rgba(22, 58, 74, 0.8);
+  border-radius: 999px;
+  font-size: 11.5px;
+  padding: 5px 10px;
+  color: #d9f1fb;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3394,5 +3403,253 @@ body.errl-zen-auto .errl-comfort-trigger {
   body.errl-zen-auto .errl-panel.minimized,
   body.errl-zen-auto .errl-comfort-trigger {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   Errl Phone Concept A — Readability, Spacing & Layout Polish (Authoritative)
+   ========================================================================== */
+#errlPanel:not(.minimized) {
+  padding: 8px 10px 8px !important;
+  font-size: 12px !important;
+}
+#errlPanel:not(.minimized) #phone-profile-strip {
+  width: auto !important;
+  margin: 4px 30px 6px !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+  border: 1px solid rgba(22, 58, 74, 0.75);
+  background: rgba(4, 16, 23, 0.8);
+}
+#errlPanel:not(.minimized) .phone-profile__bar {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  width: 100%;
+  border: none !important;
+  background: transparent !important;
+}
+#errlPanel:not(.minimized) .panel-tab-help {
+  display: none !important;
+}
+#errlPanel:not(.minimized) .panel-section {
+  border-top: none;
+  padding-top: 2px;
+  margin-bottom: 6px;
+}
+#errlPanel:not(.minimized) .panel-content-wrapper {
+  padding: 6px 4px 8px !important;
+}
+
+/* App Header */
+#errlPanel .phone-app-bar {
+  padding: 6px 4px;
+  margin-bottom: 2px;
+  gap: 8px;
+}
+#errlPanel .phone-app-bar__back {
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+#errlPanel .phone-app-bar__icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+#errlPanel .phone-app-bar__title {
+  font-size: 13px;
+}
+#errlPanel .phone-app-bar__reset {
+  width: 28px;
+  height: 26px;
+  font-size: 13px;
+}
+
+/* Cards, Accordions & Helper Rows */
+#errlPanel .phone-card {
+  padding: 10px 11px;
+  gap: 8px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+}
+#errlPanel .phone-card__title,
+#errlPanel .phone-home__mini-label,
+#errlPanel .phone-home__group-label {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+#errlPanel .phone-home__vibe-badge,
+#errlPanel .phone-guest-unlock__tag {
+  font-size: 10px;
+  padding: 2px 8px;
+}
+#errlPanel .phone-home__seg-btn,
+#errlPanel .phone-home__quick-btn {
+  padding: 6px 8px;
+  font-size: 11.5px;
+}
+#errlPanel .phone-home__slider-row {
+  font-size: 11.5px;
+  gap: 8px;
+}
+#errlPanel .phone-home__slider-row span {
+  flex: 0 0 64px;
+}
+#errlPanel .phone-home__ext-link {
+  padding: 7px 10px;
+  font-size: 11.5px;
+}
+#errlPanel .phone-bridge-btn,
+#errlPanel .phone-chip {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+#errlPanel .phone-accordion {
+  margin: 7px 0;
+  border-radius: 12px;
+}
+#errlPanel .phone-accordion > summary {
+  padding: 9px 11px;
+  font-size: 12px;
+}
+#errlPanel .phone-accordion__body {
+  padding: 8px 11px 10px;
+  gap: 6px;
+}
+#errlPanel .phone-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #d7eef8;
+  cursor: pointer;
+  line-height: 1.3;
+  padding: 2px 0;
+}
+#errlPanel .phone-check-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #34e1ff;
+  flex-shrink: 0;
+  margin: 0;
+}
+#errlPanel .phone-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#errlPanel .phone-helper-copy,
+#errlPanel .phone-guest-unlock__copy {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #9ec0cf;
+}
+#errlPanel .phone-inline-toggle {
+  font-size: 11.5px;
+  gap: 6px;
+}
+#errlPanel .phone-inline-toggle input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #34e1ff;
+}
+#errlPanel .phone-sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Home Screen App Icon Grid — Spacious 3-column phone layout */
+#errlPanel .phone-app-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+#errlPanel .phone-app-tile {
+  padding: 6px 4px;
+  gap: 5px;
+  border-radius: 12px;
+}
+#errlPanel .phone-app-tile__icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+#errlPanel .phone-app-tile__label {
+  font-size: 11px;
+}
+
+/* Persistent Undo/Redo History Strip */
+#errlPanel .settings-history-row {
+  padding: 5px 2px 4px;
+  gap: 6px;
+}
+#errlPanel .settings-history-row button {
+  padding: 5px 8px;
+  font-size: 11px;
+  border-radius: 999px;
+}
+
+/* Bottom Dock & Pop-up Apps Drawer — Strictly Vertical Icon + Full Label */
+#errlPanel .panel-tabs {
+  padding: 5px 2px 2px;
+  gap: 6px;
+}
+#errlPanel .phone-tabs-pill {
+  padding: 3px;
+  border-radius: 15px;
+}
+#errlPanel .panel-tabs .tab,
+#errlPanel .panel-tabs .tab-icon,
+#errlPanel .panel-tabs .tab-more-toggle {
+  flex-direction: column !important;
+  gap: 3px !important;
+  padding: 5px 2px 4px !important;
+  min-height: 46px !important;
+}
+#errlPanel .panel-tabs .tab-app-icon,
+#errlPanel .panel-tabs .tab-more-glyph {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 7px !important;
+}
+#errlPanel .panel-tabs .tab-more-glyph {
+  font-size: 13px !important;
+}
+#errlPanel .panel-tabs .tab .label,
+#errlPanel .panel-tabs .tab-more-toggle .label {
+  font-size: 9.5px !important;
+  line-height: 1.1 !important;
+}
+#errlPanel .panel-tabs__more {
+  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)) !important;
+  gap: 5px !important;
+  padding: 7px !important;
+}
+#errlPanel .panel-tabs__more .tab {
+  min-height: 52px !important;
+  padding: 6px 4px !important;
+}
+#errlPanel .panel-tabs__more .tab-app-icon {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+}
+#errlPanel .panel-tabs__more .tab .label {
+  font-size: 10px !important;
+}
+
+/* Mobile safety so the phone never overflows narrow viewports */
+@media (max-width: 640px) {
+  #errlPanel:not(.minimized) {
+    width: min(94vw, 340px) !important;
+    height: min(76dvh, 520px) !important;
   }
 }
