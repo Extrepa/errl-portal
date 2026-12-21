@@ -15,8 +15,8 @@
   // Repo defaults (served from public/)
   const DEFAULTS_URL = './apps/landing/config/errl-defaults.json';
 
-  const PHONE_PANEL_SIZE_MIN = 0.85;
-  const PHONE_PANEL_SIZE_MAX = 2;
+  const PHONE_PANEL_SIZE_MIN = 1.1;
+  const PHONE_PANEL_SIZE_MAX = 1.65;
   /** Keep in sync with scene/portalVersion.ts and boot-shell.js */
   const PORTAL_LAYOUT_VERSION = 3;
 
@@ -4263,18 +4263,25 @@
       hue: 'Per-layer hue, saturation, and color animation.',
     };
     const PHONE_SIZE_KEY = 'errl_phone_size_v1';
-    const PHONE_SCALE_MIN = 0.85;
-    const PHONE_SCALE_MAX = 2;
+    const PHONE_SCALE_MIN = 1.1;
+    const PHONE_SCALE_MAX = 1.65;
     const MOBILE_LARGE_KEY = 'errl_phone_mobile_large_v1';
     const sizeInput = $('errlPhonePanelSize');
     const mobileLargeCb = $('errlPhoneMobileLarge');
 
+    function formatPhoneSizeLabel(scaleNum, isCustom = false) {
+      if (isCustom) return 'Custom';
+      if (scaleNum < 1.24) return 'Compact';
+      if (scaleNum <= 1.44) return 'Default';
+      return 'Large';
+    }
+
     function normalizeStoredPhoneSize(raw) {
       const t = String(raw ?? '').trim();
-      if (t === '0') return '0.88';
-      if (t === '2') return '1.12';
+      if (t === '0') return '1.15';
+      if (t === '2') return '1.5';
       const n = parseFloat(t);
-      if (!Number.isFinite(n)) return '1';
+      if (!Number.isFinite(n)) return '1.35';
       return String(clamp(n, PHONE_SCALE_MIN, PHONE_SCALE_MAX));
     }
 
@@ -4318,7 +4325,7 @@
         panel.style.setProperty('--phone-user-scale', normalized);
       }
       const lab = $('errlPhonePanelSizeLabel');
-      if (lab) lab.textContent = `${Math.round(s * 100)}%`;
+      if (lab) lab.textContent = formatPhoneSizeLabel(s, panel.classList.contains('is-custom-sized'));
       sizeInput.setAttribute('aria-valuenow', normalized);
       if (persist) {
         sizeInput.dataset.userSet = '1';
@@ -4548,14 +4555,14 @@
       });
       phoneResizeHandle.addEventListener('pointermove', (e) => {
         if (!resizing) return;
-        const maxW = Math.max(240, Math.min(window.innerWidth - 20, 720));
-        const maxH = Math.max(320, Math.min(window.innerHeight - 20, 880));
+        const maxW = Math.max(240, Math.min(window.innerWidth - 20, 540));
+        const maxH = Math.max(330, Math.min(window.innerHeight - 20, 720));
         // Pulling top-left outward (up/left) grows width/height in that exact direction
-        let nextW = Math.round(clamp(startW + (startX - e.clientX), 220, maxW));
-        let nextH = Math.round(clamp(startH + (startY - e.clientY), 300, maxH));
+        let nextW = Math.round(clamp(startW + (startX - e.clientX), 230, maxW));
+        let nextH = Math.round(clamp(startH + (startY - e.clientY), 330, maxH));
         if (resizeUndocked) {
-          const maxLeftW = Math.max(220, Math.round(anchorRight - 8));
-          const maxTopH = Math.max(300, Math.round(anchorBottom - 8));
+          const maxLeftW = Math.max(230, Math.round(anchorRight - 8));
+          const maxTopH = Math.max(330, Math.round(anchorBottom - 8));
           nextW = Math.min(nextW, maxLeftW);
           nextH = Math.min(nextH, maxTopH);
           panel.style.left = `${Math.round(anchorRight - nextW)}px`;
@@ -4565,6 +4572,8 @@
         }
         panel.style.width = `${nextW}px`;
         panel.style.height = `${nextH}px`;
+        const lab = $('errlPhonePanelSizeLabel');
+        if (lab) lab.textContent = 'Custom';
         syncPhoneDockIndicator();
       });
       const finishResize = (e) => {
