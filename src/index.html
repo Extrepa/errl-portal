@@ -258,19 +258,9 @@
     </div>
 
     <div class="panel-section" data-tab="bg">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Background</strong> &mdash; backdrop, shimmer, vignette, and optional custom image under the star field. Scroll down for controls.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Background</strong> &mdash; backdrop, shimmer, vignette, and optional custom image under the star field.</p>
       <div class="sectionLabel" title="Background decorations">Background</div>
-      <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35; flex-wrap:wrap; min-width:0;">
-        <span title="Shimmer, vignette, and GL in front. Optional custom image is the underlay; stars/GL still draw on top.">Shimmer, vignette, and GL in front. <strong>Custom base</strong> (optional) sits <em>under</em> the stars. Clear to remove. Other settings persist in local storage.</span>
-      </div>
-      <div class="sliderRow" style="flex-wrap:wrap; gap:8px; min-width:0; align-items:center">
-        <label for="errlCustomBaseUpload" class="errl-noclip" title="Image behind the star/GL stack">Custom base</label>
-        <input type="file" id="errlCustomBaseUpload" accept="image/*" title="Image under star field" />
-        <button type="button" id="errlCustomBaseClear" style="min-height:32px; font-size:8px;">Clear</button>
-      </div>
-      <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35;">
-        <span title="Shimmer=animated highlight sheet on the ErrlBG layer. Vignette=darken edges. GL overlay=warp+opacity. Turn on Shimmer to mount ErrlBG.">Shimmer: optional animated highlight. Vignette: edge darkening. These mount the static background when enabled. GL overlay: wobble the screen-space gradient in WebGL (set Enabled + Alpha if you do not see it).</span>
-      </div>
+      <div class="phone-walkthrough">Toggle Shimmer or Vignette for instant atmosphere, or expand advanced backdrop options below.</div>
       <div class="sliderRow">
         <label for="shimmerToggle" title="Enable shimmer animation layer (mounts Errl background)">Shimmer</label>
         <input type="checkbox" id="shimmerToggle" title="Toggle shimmer effect">
@@ -279,60 +269,82 @@
         <label for="vignetteToggle" title="Enable vignette frame effect (mounts Errl background)">Vignette</label>
         <input type="checkbox" id="vignetteToggle" checked title="Toggle vignette frame">
       </div>
-      <div class="sectionDivider"></div>
-      <div class="sectionLabel" title="WebGL overlay layer controls">GL overlay</div>
-      <div class="sliderRow" style="opacity:.8; font-size:9px; line-height:1.3;">
-        <span title="Affects the gradient screen overlay. Move the pointer: ripples use DX/DY strength.">Screen-space WebGL gradient: Alpha = strength. DX / DY = wobble direction. Move the pointer to see the ripple; raise Alpha first.</span>
-      </div>
-      <div class="sliderRow">
-        <label for="glOverlayAlpha" title="Overlay opacity">Alpha</label>
-        <input type="range" min="0" max="1" step="0.01" value="0.18" id="glOverlayAlpha" title="Overlay opacity">
-      </div>
-      <div class="sliderRow">
-        <label for="glOverlayDX" title="Horizontal wave strength">DX</label>
-        <input type="range" min="0" max="100" step="1" value="24" id="glOverlayDX" title="Horizontal displacement">
-      </div>
-      <div class="sliderRow">
-        <label for="glOverlayDY" title="Vertical wave strength">DY</label>
-        <input type="range" min="0" max="100" step="1" value="18" id="glOverlayDY" title="Vertical displacement">
+      <details class="phone-accordion">
+        <summary>Custom Backdrop Image</summary>
+        <div class="phone-accordion__body">
+          <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.35; flex-wrap:wrap; min-width:0;">
+            <span>Optional image placed <em>under</em> the starfield and bubbles.</span>
+          </div>
+          <div class="sliderRow" style="flex-wrap:wrap; gap:6px; min-width:0; align-items:center">
+            <label for="errlCustomBaseUpload" class="errl-noclip" title="Image behind the star/GL stack">Upload</label>
+            <input type="file" id="errlCustomBaseUpload" accept="image/*" title="Image under star field" />
+            <button type="button" id="errlCustomBaseClear" class="mini-reset" style="min-height:26px; font-size:8px;">Clear</button>
+          </div>
+        </div>
+      </details>
+      <details class="phone-accordion">
+        <summary>WebGL Wave Overlay (Advanced)</summary>
+        <div class="phone-accordion__body">
+          <div class="sliderRow" style="opacity:.82; font-size:9px; line-height:1.3;">
+            <span>Screen-space WebGL gradient: raise Alpha first, then move pointer to see DX / DY ripples.</span>
+          </div>
+          <div class="sliderRow">
+            <label for="glOverlayAlpha" title="Overlay opacity">Alpha</label>
+            <input type="range" min="0" max="1" step="0.01" value="0.18" id="glOverlayAlpha" title="Overlay opacity">
+          </div>
+          <div class="sliderRow">
+            <label for="glOverlayDX" title="Horizontal wave strength">DX</label>
+            <input type="range" min="0" max="100" step="1" value="24" id="glOverlayDX" title="Horizontal displacement">
+          </div>
+          <div class="sliderRow">
+            <label for="glOverlayDY" title="Vertical wave strength">DY</label>
+            <input type="range" min="0" max="100" step="1" value="18" id="glOverlayDY" title="Vertical displacement">
+          </div>
+        </div>
+      </details>
+      <div class="phone-tab-bridge" aria-label="Related tabs">
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint the background with Hue &amp; Saturation">Recolor (Hue) →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="scene" title="Switch overall scene presets">Scene Presets →</button>
       </div>
     </div>
 
     <div class="panel-section" data-tab="pin">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Pin</strong> &mdash; edit the home SVG in the widget, then inject or save. Read the tour below.</p>
-      <div class="sectionLabel" title="Pin widget controls" style="gap:6px; flex-wrap:wrap;">
-        <span>Pin Widget</span>
-        <button type="button" id="pinTourShow" class="pin-tour-show-btn" title="Show Pin quick start again" aria-label="Show Pin quick start">?</button>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Mini Errl Designer (Pin)</strong> &mdash; quickly recolor the home Errl SVG, preview live, or open the full Designer.</p>
+      <div class="sectionLabel" title="Mini Errl Designer controls" style="gap:6px; flex-wrap:wrap;">
+        <span>Mini Errl Designer (Pin)</span>
+        <button type="button" id="pinTourShow" class="pin-tour-show-btn" title="Show quick start steps" aria-label="Show Mini Designer quick start">?</button>
       </div>
-      <div id="pinTourBanner" class="pin-tour-banner" role="region" aria-label="Pin widget quick start" hidden>
+      <div class="phone-walkthrough"><strong>1.</strong> Pick colors below &nbsp;·&nbsp; <strong>2.</strong> Inject to preview live &nbsp;·&nbsp; <strong>3.</strong> Save to keep.</div>
+      <div class="phone-tab-bridge" aria-label="Designer navigation">
+        <button type="button" class="phone-bridge-btn" data-jump-tab="errl" title="Back to Errl size and goo controls">← Back to Errl</button>
+        <a class="phone-bridge-btn phone-bridge-btn--accent" href="/errl-designer/" title="Open the full-screen Errl Designer studio">Full Designer ↗</a>
+      </div>
+      <div id="pinTourBanner" class="pin-tour-banner" role="region" aria-label="Mini Designer quick start" hidden>
         <div class="pin-tour-banner__steps">
           <strong>What you can do</strong>
           <ul class="pin-tour-banner__list">
-            <li><strong>Inject to Home</strong> swaps the main Errl SVG to match what the widget is showing (fast preview of your edit).</li>
-            <li><strong>Save SVG</strong> keeps a copy in this browser; it loads the next time you return.</li>
+            <li><strong>Inject to Home</strong> swaps the main Errl SVG to match what the mini editor is showing.</li>
+            <li><strong>Save SVG</strong> keeps your look in this browser so it loads next time you return.</li>
             <li><strong>Reset Default</strong> restores the built-in Errl art.</li>
-            <li><strong>Open Larger View</strong> opens a bigger editor if the small panel is hard to use.</li>
+            <li><strong>Open Larger View</strong> expands the mini editor in a modal.</li>
           </ul>
         </div>
         <button type="button" id="pinTourDismiss" class="pin-tour-banner__dismiss" title="Dismiss">Got it</button>
       </div>
-      <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.3;">
-        <span title="Inject updates the home page SVG immediately. Save stores your latest SVG in localStorage. Reset returns to the built-in default Errl.">Inject = live update now. Save = keep this style for later. Reset = restore stock Errl.</span>
+      <div class="sliderRow pin-controls" style="justify-content:flex-start; gap:5px; flex-wrap:wrap;">
+        <button type="button" class="mini-reset" data-colorizer-action="inject" title="Update home page SVG live">Inject to Home</button>
+        <button type="button" class="mini-reset" data-colorizer-action="save" title="Save SVG to this browser">Save SVG</button>
+        <button type="button" class="mini-reset" data-colorizer-action="reset" title="Reset to default Errl">Reset Default</button>
+        <button type="button" class="mini-reset" data-pin-modal-open title="Open larger view">Larger View</button>
       </div>
-      <div class="sliderRow pin-controls" style="justify-content:flex-end; gap:6px; flex-wrap:wrap;">
-        <button type="button" data-colorizer-action="inject" title="Update home page SVG">Inject to Home</button>
-        <button type="button" data-colorizer-action="save" title="Save SVG to localStorage">Save SVG</button>
-        <button type="button" data-colorizer-action="reset" title="Reset to default Errl">Reset Default</button>
-        <button type="button" data-pin-modal-open title="Open larger view">Open Larger View</button>
-      </div>
-      <div class="sliderRow" style="opacity:.75; font-size:9px; line-height:1.2;">
+      <div class="sliderRow" style="opacity:.78; font-size:9px; line-height:1.25;">
         <span id="pinActionHint">Tip: Inject to preview quickly, then Save when you like it.</span>
       </div>
       <iframe
         class="pin-widget-frame"
         id="pinWidgetFrame"
         src="/studio/pin-widget/ErrlPin.Widget/designer.html"
-        title="Errl Pin Widget"
+        title="Mini Errl Designer (Pin Widget)"
         loading="lazy"
       ></iframe>
     </div>
@@ -374,25 +386,33 @@
     </div>
     <div class="panel-section" data-tab="rb">
       <p class="panel-tab-intro" role="note">About this section: <strong>Advanced</strong> &mdash; motion, spawn size, and jumbo options. Small changes can have a big effect.</p>
-      <div class="sectionLabel" title="Shape how bubbles move, spawn, and pulse">Rising Bubbles (Advanced)</div>
-      <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.3;">
-        <span title="Advanced controls change motion style and spawn sizing.">Motion + spawn shaping. Use small changes—some controls amplify each other.</span>
-      </div>
-      <div class="sliderRow"><label for="rbWobble" title="Side-to-side motion amplitude (adds lateral drift/oscillation)">Wobble</label><input id="rbWobble" type="range" min="0" max="2" step="0.01" value="0.28"/></div>
-      <div class="sliderRow"><label for="rbFreq" title="Oscillation rate for wobble (higher = faster wobble)">Frequency</label><input id="rbFreq" type="range" min="0" max="2" step="0.01" value="0.42"/></div>
-      <div class="sliderRow"><label for="rbMin" title="Smallest bubble size">Min size</label><input id="rbMin" type="number" min="6" max="256" step="1" value="14" title="Smallest bubble size in pixels"/> <label for="rbMax" title="Largest bubble size">Max</label><input id="rbMax" type="number" min="6" max="256" step="1" value="36" title="Largest bubble size in pixels"/></div>
-      <div class="sliderRow"><label for="rbJumboPct" title="Probability (0-60%) that a bubble spawns as a larger 'jumbo' bubble. Higher = more big bubbles.">Jumbo Percent</label><input id="rbJumboPct" type="range" min="0" max="0.6" step="0.01" value="0.33" title="Probability (0-60%) that a bubble spawns as a larger 'jumbo' bubble. Higher = more big bubbles."/></div>
-      <div class="sliderRow"><label for="rbJumboScale" title="Size multiplier for jumbo bubbles. 1.0 = same as max, 2.5 = 2.5x larger than max size.">Jumbo Scale</label><input id="rbJumboScale" type="range" min="1.0" max="2.5" step="0.05" value="1.95" title="Size multiplier for jumbo bubbles. 1.0 = same as max, 2.5 = 2.5x larger than max size."/></div>
-      <div class="sliderRow"><label for="rbSizeHz" title="Speed of bubble size pulsing animation (0 = disabled). Higher values = faster pulsing.">Size Hertz</label><input id="rbSizeHz" type="range" min="0" max="1" step="0.01" value="0.42" title="Speed of bubble size pulsing animation (0 = disabled). Higher values = faster pulsing."/></div>
-      <div class="sectionDivider"></div>
-      <div class="sliderRow" style="justify-content:flex-end; gap:8px; flex-wrap:wrap">
-        <div style="display:flex; gap:4px">
-          <button id="rbAdvModeLoop" class="mini-bump" title="Loop">⟲</button>
-          <button id="rbAdvModePing" class="mini-bump" title="Ping-Pong">↔︎</button>
+      <details class="phone-accordion">
+        <summary>Advanced Motion &amp; Jumbo Bubbles</summary>
+        <div class="phone-accordion__body">
+          <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
+            <span>Motion + spawn shaping. Small tweaks go a long way.</span>
+          </div>
+          <div class="sliderRow"><label for="rbWobble" title="Side-to-side motion amplitude (adds lateral drift/oscillation)">Wobble</label><input id="rbWobble" type="range" min="0" max="2" step="0.01" value="0.28"/></div>
+          <div class="sliderRow"><label for="rbFreq" title="Oscillation rate for wobble (higher = faster wobble)">Frequency</label><input id="rbFreq" type="range" min="0" max="2" step="0.01" value="0.42"/></div>
+          <div class="sliderRow"><label for="rbMin" title="Smallest bubble size">Min size</label><input id="rbMin" type="number" min="6" max="256" step="1" value="14" title="Smallest bubble size in pixels"/> <label for="rbMax" title="Largest bubble size">Max</label><input id="rbMax" type="number" min="6" max="256" step="1" value="36" title="Largest bubble size in pixels"/></div>
+          <div class="sliderRow"><label for="rbJumboPct" title="Probability (0-60%) that a bubble spawns as a larger 'jumbo' bubble. Higher = more big bubbles.">Jumbo Percent</label><input id="rbJumboPct" type="range" min="0" max="0.6" step="0.01" value="0.33" title="Probability (0-60%) that a bubble spawns as a larger 'jumbo' bubble. Higher = more big bubbles."/></div>
+          <div class="sliderRow"><label for="rbJumboScale" title="Size multiplier for jumbo bubbles. 1.0 = same as max, 2.5 = 2.5x larger than max size.">Jumbo Scale</label><input id="rbJumboScale" type="range" min="1.0" max="2.5" step="0.05" value="1.95" title="Size multiplier for jumbo bubbles. 1.0 = same as max, 2.5 = 2.5x larger than max size."/></div>
+          <div class="sliderRow"><label for="rbSizeHz" title="Speed of bubble size pulsing animation (0 = disabled). Higher values = faster pulsing.">Size Hertz</label><input id="rbSizeHz" type="range" min="0" max="1" step="0.01" value="0.42" title="Speed of bubble size pulsing animation (0 = disabled). Higher values = faster pulsing."/></div>
+          <div class="sectionDivider"></div>
+          <div class="sliderRow" style="justify-content:flex-end; gap:6px; flex-wrap:wrap">
+            <div style="display:flex; gap:4px">
+              <button id="rbAdvModeLoop" class="mini-bump" title="Loop">⟲</button>
+              <button id="rbAdvModePing" class="mini-bump" title="Ping-Pong">↔︎</button>
+            </div>
+            <label for="rbAdvAnimSpeed" style="width:auto; opacity:.8">Speed</label>
+            <input id="rbAdvAnimSpeed" class="speed-number" type="number" min="0.02" max="1.0" step="0.10" value="0.10" aria-label="Animation Speed"/>
+            <button id="rbAdvPlayPause" class="btn-animate" title="Play/Pause animation" aria-pressed="false">Play</button>
+          </div>
         </div>
-        <label for="rbAdvAnimSpeed" style="width:auto; opacity:.8">Speed</label>
-        <input id="rbAdvAnimSpeed" class="speed-number" type="number" min="0.02" max="1.0" step="0.10" value="0.10" aria-label="Animation Speed"/>
-        <button id="rbAdvPlayPause" class="btn-animate" title="Play/Pause animation" aria-pressed="false">Play</button>
+      </details>
+      <div class="phone-tab-bridge" aria-label="Related tabs">
+        <button type="button" class="phone-bridge-btn" data-jump-tab="glb" title="Adjust WebGL background particles">GL Particles →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Shift bubble colors with Hue">Tint (Hue) →</button>
       </div>
     </div>
 
@@ -400,14 +420,11 @@
   <div class="panel-section" data-tab="glb">
       <p class="panel-tab-intro" role="note">About this tab: <strong>GL Particles</strong> &mdash; WebGL dots <em>behind</em> the scene. Hue &rarr; Target &quot;Particles&quot; tints this layer.</p>
       <div class="sectionLabel" title="GPU background particles behind Errl (WebGL)">GL Particles (background)</div>
-      <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35;">
-        <span title="Drives the multi-layer WebGL background particles behind the scene. Use the Hue tab with Target 'Particles' to recolor.">Deep background particle layers (WebGL) behind the scene&mdash;separate from the Bubbles tab. <strong>Speed</strong> = travel; <strong>Density</strong> = more/fewer dots; <strong>Alpha</strong> = how visible. Use the Hue tab with Target &quot;Particles&quot; to recolor. <strong>Randomize</strong> re-rolls all three.</span>
+      <div class="phone-walkthrough">Deep WebGL particles behind Errl—separate from the foreground Bubbles tab. Hit Burst for a quick pop!</div>
+      <div class="sliderRow" style="gap:6px; align-items:center;">
+        <button id="burstBtn" type="button" class="errl-burst-btn" title="Launch a burst of glowing background bubbles">Burst</button>
+        <button id="glbRandom" type="button" class="mini-reset" title="Randomize particle speed, density, and alpha">Randomize</button>
       </div>
-      <div class="sectionLabel" title="Quick particle interactions">Burst</div>
-      <div class="sliderRow" style="font-size:9px; line-height:1.35; min-width:0; flex-wrap:wrap;">
-        <span class="errl-noclip" title="Burst nudges the small GL background field where available; otherwise a short WebGL ring.">Short impulse on the <strong>GL background</strong> bubbles. Uses WebGL.</span>
-      </div>
-      <button id="burstBtn" type="button" class="errl-burst-btn" title="Launch a burst of glowing background bubbles">Burst</button>
       <div id="errlGlHint" class="errl-gl-hint" role="status" aria-live="polite" hidden></div>
       <div class="sectionDivider"></div>
       <div class="sliderRow">
@@ -422,71 +439,86 @@
         <label for="glAlpha" title="Opacity of the GPU bubble layer">Alpha</label>
         <input type="range" min="0" max="1" step="0.01" value="0.85" id="glAlpha" title="Particle alpha">
       </div>
-      <div class="sliderRow" style="justify-content:flex-end"><button id="glbRandom">Randomize</button></div>
+      <div class="phone-tab-bridge" aria-label="Related tabs">
+        <button type="button" class="phone-bridge-btn" data-jump-tab="rb" title="Back to foreground Bubbles">← Bubbles</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint particles in Hue tab">Tint Particles (Hue) →</button>
+      </div>
     </div>
 
     <div class="panel-section" data-tab="errl">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Errl</strong> &mdash; character scale, classic SVG goo, then WebGL goo on the body (not the nav ring).</p>
-      <div class="sectionLabel" title="Overall scale of the Errl image">Errl Size</div>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Errl</strong> &mdash; character scale, outlines, classic SVG goo, and WebGL goo on the body.</p>
+      <div class="sectionLabel" title="Overall scale of the Errl image">Errl Size &amp; Outlines</div>
+      <div class="phone-walkthrough">Resize Errl or thicken his outlines here. Open a Goo section below to make him wobble or melt.</div>
       <div class="sliderRow"><label for="errlSize" title="Overall scale of Errl">Size</label><input id="errlSize" type="range" min="0.8" max="1.6" step="0.01" value="1" title="Drag to scale Errl"></div>
       <div class="sliderRow"><label for="errlOutlineThickness" title="Thickness of face, eyes, and mouth outlines">Outlines</label><input id="errlOutlineThickness" type="range" min="0.5" max="8" step="0.5" value="2.5" title="Drag to adjust outlines"></div>
-      <div class="sectionDivider"></div>
-      <div class="sectionLabel" title="Classic Goo is the SVG-based wobble on the Errl shape; WebGL Goo is a separate block below">Errl Goo (Classic)</div>
-      <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
-        <span title="Classic Goo controls the Errl SVG wobble. Auto toggles animate each slider over time. Play/Pause controls that timeline.">Classic Goo controls Errl SVG wobble. Auto animates sliders; Play/Pause controls timeline.</span>
+      <div class="phone-tab-bridge" aria-label="Customize Errl appearance">
+        <button type="button" class="phone-bridge-btn phone-bridge-btn--accent" data-jump-tab="pin" title="Open the Mini Errl Designer right inside this phone">Mini Designer (Pin) →</button>
+        <a class="phone-bridge-btn" href="/errl-designer/" title="Open the full-screen Errl Designer studio">Full Designer ↗</a>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Shift Errl's colors in the Hue tab">Recolor →</button>
       </div>
-      <div class="sliderRow"><label for="classicGooEnabled" title="Enable/disable the classic SVG goo wobble on Errl">Goo Enabled</label><input type="checkbox" id="classicGooEnabled" checked title="Toggle classic SVG goo"></div>
-      <div class="sliderRow sliderRow--auto">
-        <label for="classicGooStrength" title="Amount of displacement wobble applied to the Errl shape">Displacement</label>
-        <input id="classicGooStrength" type="range" min="0" max="1" step="0.001" value="0.187" style="flex:1">
-        <label for="classicGooStrengthAuto" class="autoToggle" style="font-size:7px; letter-spacing:0.08em; text-transform:uppercase;" title="Enable auto fade for displacement">
-          <input type="checkbox" id="classicGooStrengthAuto" checked> Auto
-        </label>
-      </div>
-      <div class="sliderRow sliderRow--auto">
-        <label for="classicGooWobble" title="Oscillation amplitude of the wobble">Wobble</label>
-        <input id="classicGooWobble" type="range" min="0" max="1" step="0.001" value="0.432" style="flex:1">
-        <label for="classicGooWobbleAuto" class="autoToggle" style="font-size:7px; letter-spacing:0.08em; text-transform:uppercase;" title="Enable auto fade for wobble">
-          <input type="checkbox" id="classicGooWobbleAuto" checked> Auto
-        </label>
-      </div>
-      <div class="sliderRow sliderRow--auto">
-        <label for="classicGooSpeed" title="Rate of the internal classic SVG noise animation">Speed</label>
-        <input id="classicGooSpeed" type="range" min="0" max="1" step="0.001" value="0.201" style="flex:1">
-        <label for="classicGooSpeedAuto" class="autoToggle" style="font-size:7px; letter-spacing:0.08em; text-transform:uppercase;" title="Enable auto fade for speed">
-          <input type="checkbox" id="classicGooSpeedAuto" checked> Auto
-        </label>
-      </div>
-      <div class="sliderRow">
-        <label for="classicGooAutoSpeed" title="Speed of the auto fade sweep">Auto Speed</label>
-        <input id="classicGooAutoSpeed" type="range" min="0" max="0.25" step="0.002" value="0.16">
-      </div>
-      <div class="sliderRow" style="justify-content:space-between; align-items:center; gap:8px">
-        <label style="font-size:11px; opacity:0.9;">Animation</label>
-        <button id="classicGooAutoPlayPause" class="btn-animate" title="Play/Pause auto-fade animation" aria-pressed="false" style="min-width:60px; padding:4px 12px; font-size:11px; font-weight:600;">Play</button>
-      </div>
-      <div class="sliderRow">
-        <label for="classicGooMouseReact" class="errl-noclip" title="Let Errl goo respond to cursor proximity">Mouse reactive</label>
-        <input type="checkbox" id="classicGooMouseReact" checked>
-      </div>
-      <div class="sliderRow" style="justify-content:flex-end">
-        <button id="classicGooRandom">Random</button>
-      </div>
-      <div class="sectionDivider"></div>
-      <div class="sectionLabel" title="Pixi/WebGL melty shader on the Errl texture (not the menu orbits)">WebGL Goo (Errl)</div>
-      <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
-        <span title="Drives errlGLSetGoo: displacement on the central character in the WebGL layer. Does not move menu bubbles.">WebGL Goo affects the <strong>Errl body</strong> only. Menu bubble layout stays in the Nav tab.</span>
-      </div>
-      <div class="sliderRow"><label for="navWiggle" title="Sine wave wobble on Errl WebGL">Wiggle</label><input type="range" id="navWiggle" min="0" max="1" step="0.01" value="0.57" title="Errl WebGL wiggle"></div>
-      <div class="sliderRow"><label for="navFlow" title="WebGL shader flow speed (0 = still)">Flow speed</label><input type="range" id="navFlow" min="0" max="2" step="0.01" value="1.07" title="WebGL flow speed"></div>
-      <div class="sliderRow"><label for="navGrip" title="WebGL goo displacement strength">Strength</label><input type="range" id="navGrip" min="0" max="1" step="0.01" value="0.35" title="WebGL displacement strength"></div>
-      <div class="sliderRow"><label for="navDrip" title="Downward bias in shader">Drip</label><input type="range" id="navDrip" min="-1" max="1" step="0.01" value="-0.02" title="WebGL drip"></div>
-      <div class="sliderRow"><label for="navVisc" title="Goo viscosity / dampening in shader">Viscosity</label><input type="range" id="navVisc" min="0" max="1" step="0.01" value="0.26" title="WebGL viscosity"></div>
-      <div class="sliderRow" style="justify-content:flex-end; gap:8px">
-        <button id="navSlowGradient" class="btn-animate" type="button" title="Set a gentle melty baseline and animate WebGL goo.">Slow Gradient</button>
-        <button id="navGradientPlayPause" class="btn-animate" type="button" title="Play/Pause WebGL goo animation" aria-pressed="false">Play</button>
-      </div>
-      <div class="sliderRow" style="justify-content:flex-end"><button id="navRandom" type="button">Randomize WebGL goo</button></div>
+      <details class="phone-accordion">
+        <summary>Classic Goo (SVG Wobble)</summary>
+        <div class="phone-accordion__body">
+          <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
+            <span>SVG wobble on Errl. Auto sweeps each slider smoothly; Play/Pause controls the sweep.</span>
+          </div>
+          <div class="sliderRow"><label for="classicGooEnabled" title="Enable/disable the classic SVG goo wobble on Errl">Goo Enabled</label><input type="checkbox" id="classicGooEnabled" checked title="Toggle classic SVG goo"></div>
+          <div class="sliderRow sliderRow--auto">
+            <label for="classicGooStrength" title="Amount of displacement wobble applied to the Errl shape">Displacement</label>
+            <input id="classicGooStrength" type="range" min="0" max="1" step="0.001" value="0.187" style="flex:1">
+            <label for="classicGooStrengthAuto" class="autoToggle" style="font-size:7px; letter-spacing:0.08em; text-transform:uppercase;" title="Enable auto fade for displacement">
+              <input type="checkbox" id="classicGooStrengthAuto" checked> Auto
+            </label>
+          </div>
+          <div class="sliderRow sliderRow--auto">
+            <label for="classicGooWobble" title="Oscillation amplitude of the wobble">Wobble</label>
+            <input id="classicGooWobble" type="range" min="0" max="1" step="0.001" value="0.432" style="flex:1">
+            <label for="classicGooWobbleAuto" class="autoToggle" style="font-size:7px; letter-spacing:0.08em; text-transform:uppercase;" title="Enable auto fade for wobble">
+              <input type="checkbox" id="classicGooWobbleAuto" checked> Auto
+            </label>
+          </div>
+          <div class="sliderRow sliderRow--auto">
+            <label for="classicGooSpeed" title="Rate of the internal classic SVG noise animation">Speed</label>
+            <input id="classicGooSpeed" type="range" min="0" max="1" step="0.001" value="0.201" style="flex:1">
+            <label for="classicGooSpeedAuto" class="autoToggle" style="font-size:7px; letter-spacing:0.08em; text-transform:uppercase;" title="Enable auto fade for speed">
+              <input type="checkbox" id="classicGooSpeedAuto" checked> Auto
+            </label>
+          </div>
+          <div class="sliderRow">
+            <label for="classicGooAutoSpeed" title="Speed of the auto fade sweep">Auto Speed</label>
+            <input id="classicGooAutoSpeed" type="range" min="0" max="0.25" step="0.002" value="0.16">
+          </div>
+          <div class="sliderRow" style="justify-content:space-between; align-items:center; gap:8px">
+            <label style="font-size:10px; opacity:0.9;">Animation</label>
+            <button id="classicGooAutoPlayPause" class="btn-animate" title="Play/Pause auto-fade animation" aria-pressed="false" style="min-width:56px; padding:4px 10px; font-size:10px; font-weight:600;">Play</button>
+          </div>
+          <div class="sliderRow">
+            <label for="classicGooMouseReact" class="errl-noclip" title="Let Errl goo respond to cursor proximity">Mouse reactive</label>
+            <input type="checkbox" id="classicGooMouseReact" checked>
+          </div>
+          <div class="sliderRow" style="justify-content:flex-end">
+            <button id="classicGooRandom" type="button" class="mini-reset">Randomize Goo</button>
+          </div>
+        </div>
+      </details>
+      <details class="phone-accordion">
+        <summary>WebGL Goo (Melty Shader)</summary>
+        <div class="phone-accordion__body">
+          <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
+            <span>WebGL melty shader on the <strong>Errl body</strong> only. Menu bubble layout stays in Nav.</span>
+          </div>
+          <div class="sliderRow"><label for="navWiggle" title="Sine wave wobble on Errl WebGL">Wiggle</label><input type="range" id="navWiggle" min="0" max="1" step="0.01" value="0.57" title="Errl WebGL wiggle"></div>
+          <div class="sliderRow"><label for="navFlow" title="WebGL shader flow speed (0 = still)">Flow speed</label><input type="range" id="navFlow" min="0" max="2" step="0.01" value="1.07" title="WebGL flow speed"></div>
+          <div class="sliderRow"><label for="navGrip" title="WebGL goo displacement strength">Strength</label><input type="range" id="navGrip" min="0" max="1" step="0.01" value="0.35" title="WebGL displacement strength"></div>
+          <div class="sliderRow"><label for="navDrip" title="Downward bias in shader">Drip</label><input type="range" id="navDrip" min="-1" max="1" step="0.01" value="-0.02" title="WebGL drip"></div>
+          <div class="sliderRow"><label for="navVisc" title="Goo viscosity / dampening in shader">Viscosity</label><input type="range" id="navVisc" min="0" max="1" step="0.01" value="0.26" title="WebGL viscosity"></div>
+          <div class="sliderRow" style="justify-content:flex-end; gap:6px; flex-wrap:wrap">
+            <button id="navSlowGradient" class="btn-animate" type="button" title="Set a gentle melty baseline and animate WebGL goo.">Slow Gradient</button>
+            <button id="navGradientPlayPause" class="btn-animate" type="button" title="Play/Pause WebGL goo animation" aria-pressed="false">Play</button>
+            <button id="navRandom" type="button" class="mini-reset">Randomize</button>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="panel-section" data-tab="nav">
@@ -513,34 +545,43 @@
         <input type="checkbox" id="glOrbsToggle" title="Toggle WebGL orb render layer (3D rendered orbs that sync with nav bubbles)">
         <button id="rotateSkins" style="margin-left:auto" title="Cycle through fun orb textures (faces, patterns, etc.)">Rotate Skins</button>
       </div>
-      <div class="sliderRow">
-        <label for="navSkinTarget" title="Apply skin to every bubble or one label">Apply to</label>
-        <select id="navSkinTarget" title="All nav bubbles or a single bubble" aria-label="Nav skin target">
-          <option value="__all__">All bubbles</option>
-          <option value="forum">Forum</option>
-          <option value="about">About</option>
-          <option value="gallery">Gallery</option>
-          <option value="studio">Studio</option>
-        </select>
-      </div>
-      <div class="sliderRow" id="navSkinPackStripRow">
-        <span style="font-size:9px; opacity:.85; min-width:42px;">Packs</span>
-        <div id="navSkinPackStrip" class="nav-skin-pack-strip" title="Curated skins (applies to current target)"></div>
-      </div>
-      <div class="sliderRow">
-        <label for="navSkinPreset" title="Choose a look for nav bubbles">Skin</label>
-        <select id="navSkinPreset" title="Select navigation bubble skin">
-          <option value="random">Random built-in</option>
-          <option value="orb">NeedsFriends Orb</option>
-          <option value="sheetRainbow">Rainbow Sheet</option>
-          <option value="sheetPink">Pink Sheet</option>
-          <option value="proc">Procedural</option>
-        </select>
-        <button id="navSkinApply" title="Apply selected skin">Apply</button>
-      </div>
-      <div class="sliderRow" style="justify-content:flex-end; gap:6px; flex-wrap:wrap;">
-        <input id="navSkinUpload" type="file" accept="image/*,.gif" />
-        <button id="navSkinReset" title="Reset to procedural bubbles">Reset Skin</button>
+      <details class="phone-accordion">
+        <summary>Bubble Skins &amp; Custom Upload</summary>
+        <div class="phone-accordion__body">
+          <div class="sliderRow">
+            <label for="navSkinTarget" title="Apply skin to every bubble or one label">Apply to</label>
+            <select id="navSkinTarget" title="All nav bubbles or a single bubble" aria-label="Nav skin target">
+              <option value="__all__">All bubbles</option>
+              <option value="forum">Forum</option>
+              <option value="about">About</option>
+              <option value="gallery">Gallery</option>
+              <option value="studio">Studio</option>
+            </select>
+          </div>
+          <div class="sliderRow" id="navSkinPackStripRow">
+            <span style="font-size:9px; opacity:.85; min-width:42px;">Packs</span>
+            <div id="navSkinPackStrip" class="nav-skin-pack-strip" title="Curated skins (applies to current target)"></div>
+          </div>
+          <div class="sliderRow">
+            <label for="navSkinPreset" title="Choose a look for nav bubbles">Skin</label>
+            <select id="navSkinPreset" title="Select navigation bubble skin">
+              <option value="random">Random built-in</option>
+              <option value="orb">NeedsFriends Orb</option>
+              <option value="sheetRainbow">Rainbow Sheet</option>
+              <option value="sheetPink">Pink Sheet</option>
+              <option value="proc">Procedural</option>
+            </select>
+            <button id="navSkinApply" type="button" class="mini-reset" title="Apply selected skin">Apply</button>
+          </div>
+          <div class="sliderRow" style="justify-content:flex-end; gap:6px; flex-wrap:wrap;">
+            <input id="navSkinUpload" type="file" accept="image/*,.gif" />
+            <button id="navSkinReset" type="button" class="mini-reset" title="Reset to procedural bubbles">Reset Skin</button>
+          </div>
+        </div>
+      </details>
+      <div class="phone-tab-bridge" aria-label="Related tabs">
+        <button type="button" class="phone-bridge-btn" data-jump-tab="scene" title="Back to Scene presets and scroll orbit">← Scene</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint navigation bubbles in Hue tab">Tint (Hue) →</button>
       </div>
       </div>
     </div>
@@ -548,6 +589,7 @@
     <div class="panel-section" data-tab="scene">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; presets, intro preview, and scroll-driven orbit physics. Atmospheric is the shipped default.</p>
       <div class="sectionLabel" title="One-click scene bundles">Scene presets</div>
+      <div class="phone-walkthrough">Pick a base vibe below, replay the arrival intro, or tweak how scrolling spins the menu bubbles.</div>
       <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
         <button type="button" id="scenePresetAtmospheric" class="mini-reset active" data-scene-preset="atmospheric" title="Default: slow drift, deep vignette, calm orbit">Atmospheric (Default)</button>
         <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="Brighter bubbles and livelier orbit">Portal Classic</button>
@@ -562,8 +604,12 @@
       <div class="sectionDivider"></div>
       <div class="sectionLabel" title="Scroll-driven navigation orbit">Scroll orbit</div>
       <div class="sliderRow"><label for="sceneSculptureScroll" title="Wheel / touch scroll shifts nav orbit">Scroll pull</label><input type="range" id="sceneSculptureScroll" min="0" max="2" step="0.01" value="0.85"></div>
-      <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.35;">
-        <span>Scroll or swipe on the landing page to carousel the nav bubbles around Errl. Disable with <code>?scrollNav=0</code>.</span>
+      <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.35;">
+        <span>Scroll or swipe on the landing page to spin the nav bubbles around Errl.</span>
+      </div>
+      <div class="phone-tab-bridge" aria-label="Related tabs">
+        <button type="button" class="phone-bridge-btn" data-jump-tab="nav" title="Customize menu bubble orbit, size, and skins">Nav Bubbles →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hud" title="Adjust Zen Mode, comfort, and site style">Comfort &amp; Zen →</button>
       </div>
     </div>
 

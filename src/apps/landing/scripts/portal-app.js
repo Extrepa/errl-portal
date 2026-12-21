@@ -2166,22 +2166,26 @@
     }
   })();
 
-  // Rotate Skins - load randomly from assets folder (with globbed user overrides)
-  const userSkinGlob = import.meta.glob('../../shared/assets/shared/orb-skins/**/*.{png,jpg,jpeg,webp,avif,gif,svg}', {
+  // Rotate Skins - procedural iridescent SVG orb skins (plus globbed user overrides)
+  const userSkinGlob = import.meta.glob('../../../shared/assets/shared/orb-skins/**/*.{png,jpg,jpeg,webp,avif,gif,svg}', {
     eager: true,
     import: 'default',
     query: '?url'
   });
   const userSkins = Object.values(userSkinGlob);
-  const defaultSkins = [
-    '../../shared/assets/shared/fx/Orb_NeedsFriends.png',
-    '../../shared/assets/shared/Bubbles_ErrlSiteDecor/Bubble-Purp-1.png',
-    '../../shared/assets/shared/Bubbles_ErrlSiteDecor/Bubble-Purp-2.png',
-    '../../shared/assets/shared/Bubbles_ErrlSiteDecor/Bubbles-1.png',
-    '../../shared/assets/shared/Bubbles_ErrlSiteDecor/Bubbles-2.png',
-    '../../shared/assets/shared/BubbleSheets/Bubble_Sheet-Rainbow.png',
-    '../../shared/assets/shared/BubbleSheets/Bubble_Sheet-PinkRed.png'
-  ];
+  function makeOrbSkinSvgDataUrl(c1, c2, c3, ringColor){
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><radialGradient id="g" cx="35%" cy="30%" r="72%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/><stop offset="22%" stop-color="${c1}" stop-opacity="0.88"/><stop offset="62%" stop-color="${c2}" stop-opacity="0.72"/><stop offset="100%" stop-color="${c3}" stop-opacity="0.94"/></radialGradient></defs><circle cx="128" cy="128" r="122" fill="url(#g)" stroke="${ringColor}" stroke-width="8"/><ellipse cx="86" cy="76" rx="34" ry="20" transform="rotate(-24 86 76)" fill="#ffffff" fill-opacity="0.48"/><circle cx="176" cy="176" r="18" fill="${c1}" fill-opacity="0.38"/></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+  const BUILTIN_SKIN_URLS = {
+    orb: makeOrbSkinSvgDataUrl('#34e1ff', '#7c4dff', '#0b1024', '#ff34f5'),
+    sheetRainbow: makeOrbSkinSvgDataUrl('#00f5ff', '#ff2ef5', '#fbbf24', '#00ff9d'),
+    sheetPink: makeOrbSkinSvgDataUrl('#ff7ae5', '#ff2ef5', '#3b0764', '#ffd166'),
+    prismMint: makeOrbSkinSvgDataUrl('#00ff9d', '#00f5ff', '#072a38', '#a855f7'),
+    solarDrip: makeOrbSkinSvgDataUrl('#fbbf24', '#ff4d94', '#1f0b2e', '#00f5ff'),
+    violetGoo: makeOrbSkinSvgDataUrl('#a855f7', '#6366f1', '#090d24', '#34e1ff'),
+  };
+  const defaultSkins = Object.values(BUILTIN_SKIN_URLS);
   const skinFiles = [...new Set([...userSkins, ...defaultSkins])];
   skinFiles.push(null); // null = procedural fallback
   const NAV_SKIN_KEY = 'errl_nav_skin_pref_v1';
@@ -2193,9 +2197,9 @@
   const navSkinUpload = $("navSkinUpload");
   const navSkinReset = $("navSkinReset");
   const navPresetMap = {
-    orb: '../../shared/assets/shared/fx/Orb_NeedsFriends.png',
-    sheetRainbow: '../../shared/assets/shared/BubbleSheets/Bubble_Sheet-Rainbow.png',
-    sheetPink: '../../shared/assets/shared/BubbleSheets/Bubble_Sheet-PinkRed.png',
+    orb: BUILTIN_SKIN_URLS.orb,
+    sheetRainbow: BUILTIN_SKIN_URLS.sheetRainbow,
+    sheetPink: BUILTIN_SKIN_URLS.sheetPink,
     proc: null
   };
 
@@ -2229,7 +2233,6 @@
 
   function glOrbArgsForRecord(rec){
     if (!rec || rec.kind === 'proc' || !rec.url) return { kind: 'proc', url: null };
-    if (rec.preset === 'orb') return { kind: 'orb', url: null };
     return { kind: 'custom', url: displayUrlForRecord(rec) };
   }
 

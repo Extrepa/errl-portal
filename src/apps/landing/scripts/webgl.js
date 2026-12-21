@@ -845,15 +845,14 @@
   W.errlGLSetBubblesTexture = function(kind, url){
     if (!started || !bubblesFXLayers) return;
     const layers = bubblesFXLayers.filter(Boolean);
-    const apply = (l,k,u)=>{ if(!l||!l.set) return; if (k==='orb') l.set({ textureUrl: `${BASE_URL}assets/shared/fx/Orb_NeedsFriends.png` }); else if (k==='proc') l.set({ textureUrl: null }); else if (k==='custom' && u) l.set({ textureUrl: u }); };
+    const apply = (l,k,u)=>{ if(!l||!l.set) return; if (k==='proc' || !u) l.set({ textureUrl: null }); else l.set({ textureUrl: u }); };
     layers.forEach(l=> apply(l, kind, url));
   };
   W.errlGLSetBubblesLayerTexture = function(index, kind, url){
     if (!started || !bubblesFXLayers || bubblesFXLayers.length<=index) return;
     const l = bubblesFXLayers[index]; if (!l) return;
-    if (kind==='orb') l.set({ textureUrl: `${BASE_URL}assets/shared/fx/Orb_NeedsFriends.png` });
-    else if (kind==='proc') l.set({ textureUrl: null });
-    else if (kind==='custom' && url) l.set({ textureUrl: url });
+    if (kind==='proc' || !url) l.set({ textureUrl: null });
+    else l.set({ textureUrl: url });
   };
   /** Per-nav-orb texture (sync with DOM `.nav-orbit .bubble` order). kind: proc | custom | orb */
   W.errlGLSetOrbTexture = function(index, kind, url){
@@ -865,20 +864,26 @@
       applyBase();
       return;
     }
-    const resolved = (kind === 'orb')
-      ? `${BASE_URL}assets/shared/fx/Orb_NeedsFriends.png`
-      : String(url);
+    const resolved = String(url);
     try {
       const PIXI = W.PIXI;
       if (!PIXI || !PIXI.Texture) {
         applyBase();
         return;
       }
-      const tex = PIXI.Texture.from(resolved);
-      if (tex && tex.baseTexture) {
-        tex.baseTexture.once('error', ()=>{ applyBase(); });
-      }
-      sprite.texture = tex;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = ()=>{
+        try {
+          if (sprite && !sprite.destroyed) {
+            sprite.texture = PIXI.Texture.from(img);
+          }
+        } catch(_) {
+          applyBase();
+        }
+      };
+      img.onerror = ()=>{ applyBase(); };
+      img.src = resolved;
     } catch(_) {
       applyBase();
     }

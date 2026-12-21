@@ -2059,7 +2059,6 @@ body.reduced-motion .errl-panel.minimized::after {
     linear-gradient(135deg, rgba(16, 46, 68, 0.95), rgba(38, 16, 58, 0.95)) padding-box,
     var(--phone-rainbow) border-box;
   color: #ffffff;
-  transform: translateY(-0.5px);
 }
 .phone-home__group-label {
   font-size: calc(7.4px * var(--panel-scale));
@@ -2101,7 +2100,6 @@ body.reduced-motion .errl-panel.minimized::after {
 .phone-home__jump-card:hover {
   background: rgba(12, 32, 50, 0.92);
   border-color: var(--jump-accent, #34e1ff);
-  transform: translateX(1px);
 }
 .phone-home__jump-copy {
   display: flex;
@@ -2224,6 +2222,106 @@ body.reduced-motion .errl-panel.minimized::after {
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
+}
+
+/* Guided walkthrough callouts, collapsible accordions & cross-tab bridge pills */
+.errl-panel .panel-content-wrapper {
+  padding-inline: calc(7px * var(--panel-scale));
+  box-sizing: border-box;
+}
+.phone-walkthrough {
+  margin: calc(3px * var(--panel-scale)) 0 calc(6px * var(--panel-scale));
+  padding: calc(5px * var(--panel-scale)) calc(7px * var(--panel-scale));
+  border-radius: calc(7px * var(--panel-scale));
+  background: rgba(6, 18, 30, 0.72);
+  border: 1px solid rgba(52, 225, 255, 0.18);
+  font-size: calc(7.8px * var(--panel-scale));
+  line-height: 1.38;
+  color: rgba(215, 238, 255, 0.88);
+}
+.phone-accordion {
+  margin: calc(6px * var(--panel-scale)) 0;
+  border-radius: calc(8px * var(--panel-scale));
+  border: 1px solid rgba(126, 200, 255, 0.22);
+  background: rgba(4, 14, 24, 0.74);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.phone-accordion[open] {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(160deg, rgba(6, 18, 30, 0.94), rgba(14, 10, 28, 0.94)) padding-box,
+    var(--phone-rainbow) border-box;
+}
+.phone-accordion > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(6px * var(--panel-scale));
+  padding: calc(6px * var(--panel-scale)) calc(8px * var(--panel-scale));
+  font-size: calc(8.2px * var(--panel-scale));
+  font-weight: 700;
+  color: #e6f6ff;
+  user-select: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.phone-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+.phone-accordion > summary::after {
+  content: "▸";
+  font-size: calc(9px * var(--panel-scale));
+  color: #7eeeff;
+  transition: transform 0.16s ease;
+}
+.phone-accordion[open] > summary::after {
+  transform: rotate(90deg);
+}
+.phone-accordion > summary:hover {
+  background: rgba(52, 225, 255, 0.1);
+  color: #ffffff;
+}
+.phone-accordion__body {
+  padding: calc(6px * var(--panel-scale)) calc(8px * var(--panel-scale)) calc(8px * var(--panel-scale));
+  border-top: 1px solid rgba(126, 200, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--panel-scale));
+}
+.phone-tab-bridge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(5px * var(--panel-scale));
+  margin: calc(7px * var(--panel-scale)) 0 calc(4px * var(--panel-scale));
+}
+.phone-bridge-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4px * var(--panel-scale));
+  padding: calc(4.5px * var(--panel-scale)) calc(8px * var(--panel-scale));
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.32);
+  background: rgba(6, 20, 34, 0.84);
+  color: #d8f2ff;
+  font: inherit;
+  font-size: calc(7.6px * var(--panel-scale));
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.phone-bridge-btn--accent,
+.phone-bridge-btn:hover {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(135deg, rgba(16, 44, 66, 0.95), rgba(34, 16, 54, 0.95)) padding-box,
+    var(--phone-rainbow) border-box;
+  color: #ffffff;
 }
 .panel-tabs .tab{ 
   background: rgba(var(--errl-surface-rgb), 0.3); 
