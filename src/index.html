@@ -150,15 +150,8 @@
       </svg>
     </button>
 
-    <!-- App Header (shown when inside any app; hidden on Home screen) -->
-    <div class="phone-app-bar" id="phoneAppBar" hidden>
-      <button type="button" class="phone-app-bar__back" id="phoneAppBackBtn" data-jump-tab="home" title="Back to Home Screen" aria-label="Back to Home Screen">← Home</button>
-      <div class="phone-app-bar__id">
-        <span class="phone-app-bar__icon" id="phoneAppBarIcon" aria-hidden="true"></span>
-        <span class="phone-app-bar__title" id="phoneAppBarTitle">Errl</span>
-      </div>
-      <button type="button" class="phone-app-bar__reset" id="phoneAppBarReset" title="Reset this tab to default" aria-label="Reset current tab">↺</button>
-    </div>
+    <!-- Stretch resize grip (top-left corner when docked bottom-right) -->
+    <div id="phoneResizeHandle" class="phone-resize-handle" title="Drag to stretch Errl Phone to any size" aria-hidden="true"></div>
 
     <!-- Content wrapper for scrollable content -->
     <div class="panel-content-wrapper">
@@ -198,58 +191,7 @@
         </div>
       </div>
 
-      <div class="phone-home__group-label">Portal Apps</div>
-      <div class="phone-app-grid" role="group" aria-label="Portal customization apps">
-        <button type="button" class="phone-app-tile" data-jump-tab="errl" data-tab-access="guest" title="Errl: body scale, outlines, classic goo, and WebGL goo">
-          <span class="phone-app-tile__icon" data-app-icon="errl" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Errl</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="rb" data-tab-access="guest" title="Bubbles: foreground 3D bubbles, pop/fling modes, and jumbo bubbles">
-          <span class="phone-app-tile__icon" data-app-icon="rb" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Bubbles</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="scene" data-tab-access="guest" title="Scene: presets, arrival intro preview, and scroll orbit">
-          <span class="phone-app-tile__icon" data-app-icon="scene" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Scene</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="hud" data-tab-access="guest" title="Comfort: Zen mode, panel size, motion comfort, audio, site style, and presets">
-          <span class="phone-app-tile__icon" data-app-icon="hud" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Comfort</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="pin" data-tab-access="member" title="Paint Errl: Mini Errl Designer, live inject, and save SVG">
-          <span class="phone-app-tile__icon" data-app-icon="pin" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Paint</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="hue" data-tab-access="member" title="Colors: per-layer hue, saturation, and timeline animation">
-          <span class="phone-app-tile__icon" data-app-icon="hue" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Colors</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="bg" data-tab-access="member" title="Backdrop: stars, shimmer, vignette, custom image, and wave overlay">
-          <span class="phone-app-tile__icon" data-app-icon="bg" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Backdrop</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="nav" data-tab-access="member" title="Orbit: orbiting menu bubbles, 3D GL orbs, and custom skins">
-          <span class="phone-app-tile__icon" data-app-icon="nav" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Orbit</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="glb" data-tab-access="member" title="Particles: deep-space GPU background particles and burst">
-          <span class="phone-app-tile__icon" data-app-icon="glb" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Particles</span>
-        </button>
-        <button type="button" class="phone-app-tile" data-jump-tab="dev" data-tab-access="admin" title="Lab: PNG capture, snapshots, export/import settings, defaults, and logs">
-          <span class="phone-app-tile__icon" data-app-icon="dev" aria-hidden="true"></span>
-          <span class="phone-app-tile__label">Lab</span>
-        </button>
-      </div>
-
-      <div class="phone-card phone-guest-unlock" id="phoneGuestUnlockCard" hidden>
-        <div class="phone-card__head">
-          <span class="phone-card__title">Member Studio Apps</span>
-          <span class="phone-guest-unlock__tag">Free Account</span>
-        </div>
-        <p class="phone-guest-unlock__copy">Sign in to unlock <strong>Paint</strong>, <strong>Colors</strong>, <strong>Backdrop</strong>, <strong>Orbit</strong>, <strong>Particles</strong> &amp; cloud sync.</p>
-        <button type="button" class="phone-bridge-btn phone-bridge-btn--accent" id="phoneGuestUnlockBtn">Sign in to Unlock</button>
-      </div>
+      <p class="phone-helper-copy phone-home__hint">Use the <strong>Play</strong> or <strong>Adv</strong> tabs below to customize every layer, or drag the top-left corner to stretch this phone.</p>
 
       <div class="phone-home__footer-links">
         <a href="/errl-designer/" class="phone-home__ext-link" title="Customize your Errl in Full Errl Designer">Errl Designer ↗</a>
@@ -258,7 +200,14 @@
     </div>
 
     <div class="panel-section" data-tab="bg">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Backdrop</strong> &mdash; shimmer, vignette, custom underlay image, and WebGL wave overlay.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Background</strong> &mdash; shimmer, vignette, custom underlay image, and WebGL wave overlay.</p>
+      <div class="phone-preview-strip">
+        <img class="phone-preview-strip__img" src="/phone-previews/bg.jpg" alt="" loading="lazy" />
+        <div class="phone-preview-strip__copy">
+          <strong>Background</strong>
+          <span>Stars, shimmer, vignette &amp; custom underlay.</span>
+        </div>
+      </div>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Atmosphere</span></div>
         <div class="sliderRow">
@@ -309,16 +258,14 @@
       </div>
     </div>
 
-    <div class="panel-section" data-tab="pin">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Mini Errl Designer (Pin)</strong> &mdash; quickly recolor the home Errl SVG, preview live, or open the full Designer.</p>
-      <div class="sectionLabel" title="Mini Errl Designer controls" style="gap:6px; flex-wrap:wrap;">
-        <span>Mini Errl Designer (Pin)</span>
-        <button type="button" id="pinTourShow" class="pin-tour-show-btn" title="Show quick start steps" aria-label="Show Mini Designer quick start">?</button>
-      </div>
-      <div class="phone-walkthrough"><strong>1.</strong> Pick colors below &nbsp;·&nbsp; <strong>2.</strong> Inject to preview live &nbsp;·&nbsp; <strong>3.</strong> Save to keep.</div>
-      <div class="phone-tab-bridge" aria-label="Designer navigation">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="errl" title="Back to Errl size and goo controls">← Back to Errl</button>
-        <a class="phone-bridge-btn phone-bridge-btn--accent" href="/errl-designer/" title="Open the full-screen Errl Designer studio">Full Designer ↗</a>
+    <div class="panel-section phone-pin-section" data-tab="pin">
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Mini Errl Designer (Pin)</strong> &mdash; recolor the home Errl SVG, inject live, save, or open the full Designer.</p>
+      <div class="phone-pin__head">
+        <span class="phone-card__title">Mini Errl Designer</span>
+        <div class="phone-pin__head-actions">
+          <button type="button" id="pinTourShow" class="pin-tour-show-btn" title="Show quick start steps" aria-label="Show Mini Designer quick start">?</button>
+          <a class="phone-bridge-btn phone-bridge-btn--accent" href="/errl-designer/" title="Open the full-screen Errl Designer studio">Full ↗</a>
+        </div>
       </div>
       <div id="pinTourBanner" class="pin-tour-banner" role="region" aria-label="Mini Designer quick start" hidden>
         <div class="pin-tour-banner__steps">
@@ -327,19 +274,16 @@
             <li><strong>Inject to Home</strong> swaps the main Errl SVG to match what the mini editor is showing.</li>
             <li><strong>Save SVG</strong> keeps your look in this browser so it loads next time you return.</li>
             <li><strong>Reset Default</strong> restores the built-in Errl art.</li>
-            <li><strong>Open Larger View</strong> expands the mini editor in a modal.</li>
+            <li><strong>Larger View</strong> expands the mini editor in a modal.</li>
           </ul>
         </div>
         <button type="button" id="pinTourDismiss" class="pin-tour-banner__dismiss" title="Dismiss">Got it</button>
       </div>
-      <div class="sliderRow pin-controls" style="justify-content:flex-start; gap:5px; flex-wrap:wrap;">
-        <button type="button" class="mini-reset" data-colorizer-action="inject" title="Update home page SVG live">Inject to Home</button>
-        <button type="button" class="mini-reset" data-colorizer-action="save" title="Save SVG to this browser">Save SVG</button>
-        <button type="button" class="mini-reset" data-colorizer-action="reset" title="Reset to default Errl">Reset Default</button>
-        <button type="button" class="mini-reset" data-pin-modal-open title="Open larger view">Larger View</button>
-      </div>
-      <div class="sliderRow" style="opacity:.78; font-size:9px; line-height:1.25;">
-        <span id="pinActionHint">Tip: Inject to preview quickly, then Save when you like it.</span>
+      <div class="sliderRow pin-controls" style="justify-content:flex-start; gap:4px; flex-wrap:wrap; margin:0;">
+        <button type="button" class="mini-reset" data-colorizer-action="inject" title="Update home page SVG live">Inject</button>
+        <button type="button" class="mini-reset" data-colorizer-action="save" title="Save SVG to this browser">Save</button>
+        <button type="button" class="mini-reset" data-colorizer-action="reset" title="Reset to default Errl">Reset</button>
+        <button type="button" class="mini-reset" data-pin-modal-open title="Open larger view">Larger ⤢</button>
       </div>
       <iframe
         class="pin-widget-frame"
@@ -353,6 +297,13 @@
     <!-- Rising Bubbles (Canvas) -->
     <div class="panel-section" data-tab="rb">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Bubbles</strong> &mdash; iridescent 3D bubbles floating across the foreground. Separate from GL Particles. Start here, then Advanced below.</p>
+      <div class="phone-preview-strip">
+        <img class="phone-preview-strip__img" src="/phone-previews/rb.jpg" alt="" loading="lazy" />
+        <div class="phone-preview-strip__copy">
+          <strong>Rising Bubbles</strong>
+          <span>Foreground 3D bubbles, fling/pop &amp; ripples.</span>
+        </div>
+      </div>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Interaction Mode</span></div>
         <div class="sliderRow">
@@ -424,7 +375,14 @@
 
     <!-- GL Background Bubbles (Particles) -->
   <div class="panel-section" data-tab="glb">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>GL Particles</strong> &mdash; WebGL dots <em>behind</em> the scene. Colors &rarr; Target &quot;Particles&quot; tints this layer.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>GL Particles</strong> &mdash; WebGL dots <em>behind</em> the scene. Hue &rarr; Target &quot;Particles&quot; tints this layer.</p>
+      <div class="phone-preview-strip">
+        <img class="phone-preview-strip__img" src="/phone-previews/glb.jpg" alt="" loading="lazy" />
+        <div class="phone-preview-strip__copy">
+          <strong>GL Particles</strong>
+          <span>GPU background particles behind Errl.</span>
+        </div>
+      </div>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Background Particles</span></div>
         <div class="sliderRow" style="gap:6px; align-items:center;">
@@ -453,6 +411,13 @@
 
     <div class="panel-section" data-tab="errl">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Errl</strong> &mdash; character scale, outlines, classic SVG goo, and WebGL goo on the body.</p>
+      <div class="phone-preview-strip">
+        <img class="phone-preview-strip__img" src="/phone-previews/errl.jpg" alt="" loading="lazy" />
+        <div class="phone-preview-strip__copy">
+          <strong>Errl &amp; Goo</strong>
+          <span>Center mascot size, outlines &amp; goo FX.</span>
+        </div>
+      </div>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Size &amp; Outlines</span></div>
         <div class="sliderRow"><label for="errlSize" title="Overall scale of Errl">Size</label><input id="errlSize" type="range" min="0.8" max="1.6" step="0.01" value="1" title="Drag to scale Errl"></div>
@@ -530,6 +495,13 @@
 
     <div class="panel-section" data-tab="nav">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Nav</strong> &mdash; classic DOM orbit, radius, size, GL orbs, and bubble skins.</p>
+      <div class="phone-preview-strip">
+        <img class="phone-preview-strip__img" src="/phone-previews/nav.jpg" alt="" loading="lazy" />
+        <div class="phone-preview-strip__copy">
+          <strong>Nav Orbs</strong>
+          <span>Orbiting pastel menu orbs, radius &amp; skins.</span>
+        </div>
+      </div>
       <div id="navDomControls">
       <div class="sectionLabel" title="Floating menu bubbles around Errl">Nav Bubbles (DOM)</div>
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.3;">
@@ -595,6 +567,13 @@
 
     <div class="panel-section" data-tab="scene">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; presets, intro preview, and scroll-driven orbit physics. Atmospheric is the shipped default.</p>
+      <div class="phone-preview-strip">
+        <img class="phone-preview-strip__img" src="/phone-previews/scene.jpg" alt="" loading="lazy" />
+        <div class="phone-preview-strip__copy">
+          <strong>Scene &amp; Presets</strong>
+          <span>Overall portal vibe, intro &amp; scroll orbit.</span>
+        </div>
+      </div>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Portal Presets</span></div>
         <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
@@ -699,26 +678,29 @@
     </div>
 
     <div class="panel-section" data-tab="hue">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Colors</strong> &mdash; pick a layer, enable, then adjust hue, saturation, and intensity. Timeline animates the target.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Hue</strong> &mdash; pick a layer, enable, then adjust hue, saturation, and intensity. Timeline animates the target.</p>
+      <div class="phone-preview-strip">
+        <img class="phone-preview-strip__img" src="/phone-previews/hue.jpg" alt="" loading="lazy" />
+        <div class="phone-preview-strip__copy">
+          <strong>Hue &amp; Color</strong>
+          <span>Per-layer tint, saturation &amp; timeline.</span>
+        </div>
+      </div>
       <div class="phone-card">
         <div class="phone-card__head">
           <span class="phone-card__title">Target Layer</span>
           <label for="hueEnabled" class="phone-inline-toggle" title="Toggle Hue for target"><input type="checkbox" id="hueEnabled" title="Toggle Hue for target"> <span>Enabled</span></label>
         </div>
-        <div class="phone-chip-row" role="group" aria-label="Quick layer selector">
-          <button type="button" class="phone-chip is-active" data-hue-target-pill="nav">Orbit</button>
-          <button type="button" class="phone-chip" data-hue-target-pill="riseBubbles">Bubbles</button>
-          <button type="button" class="phone-chip" data-hue-target-pill="bgBubbles">Particles</button>
-          <button type="button" class="phone-chip" data-hue-target-pill="background">Backdrop</button>
-          <button type="button" class="phone-chip" data-hue-target-pill="glOverlay">Overlay</button>
+        <div class="sliderRow">
+          <label for="hueTarget" title="Which layer to affect">Target</label>
+          <select id="hueTarget" style="flex:1" title="Select target layer">
+            <option value="nav">Navigation</option>
+            <option value="riseBubbles">Rising Bubbles</option>
+            <option value="bgBubbles">Particles</option>
+            <option value="background">Background</option>
+            <option value="glOverlay">Overlay</option>
+          </select>
         </div>
-        <select id="hueTarget" class="phone-sr-only" aria-label="Target layer">
-          <option value="nav">Navigation</option>
-          <option value="riseBubbles">Rising Bubbles</option>
-          <option value="bgBubbles">Particles</option>
-          <option value="background">Background</option>
-          <option value="glOverlay">Overlay</option>
-        </select>
       </div>
       <div class="phone-card">
         <div class="sliderRow">
@@ -840,25 +822,25 @@
       <button type="button" id="settingsUndoBtn" title="Nothing to undo" aria-label="Undo last settings change" disabled>↶ Undo</button>
       <button type="button" id="settingsRedoBtn" title="Nothing to redo" aria-label="Redo settings change" disabled>Redo ↷</button>
     </div>
-    <!-- Bottom Phone Dock (Forum-adapted tabs-pill with gliding indicator) + Pop-up All Apps Drawer -->
-    <div class="panel-tabs phone-dock" id="panelTabs" role="tablist" aria-label="Errl phone app dock">
+    <!-- Bottom Settings Switcher: Play vs Advanced (Forum-adapted tabs-pill with gliding indicator) -->
+    <div class="panel-tabs phone-dock" id="panelTabs" role="tablist" aria-label="Errl phone settings tabs">
       <div class="panel-tabs__more" id="panelTabsMore" hidden>
-        <button data-tab="scene" data-tab-access="guest" class="tab tab-icon" style="--tab-color:#f5ffb7" title="Scene: presets, intro preview, and scroll orbit" aria-label="Scene tab: presets, intro preview, and scroll orbit" role="tab" type="button"><span class="tab-app-icon" data-app-icon="scene" aria-hidden="true"></span><span class="label">Scene</span></button>
-        <button data-tab="hue" data-tab-access="member" class="tab tab-icon" style="--tab-color:#b066ff" title="Colors: per-layer hue, saturation, and animation" aria-label="Color tab: tint layers with hue and saturation" role="tab" type="button"><span class="tab-app-icon" data-app-icon="hue" aria-hidden="true"></span><span class="label">Colors</span></button>
-        <button data-tab="bg" data-tab-access="member" class="tab tab-icon" style="--tab-color:#38bdf8" title="Backdrop: stars, shimmer, vignette, and custom base underlay" aria-label="Background tab: scene backdrop and overlay" role="tab" type="button"><span class="tab-app-icon" data-app-icon="bg" aria-hidden="true"></span><span class="label">Backdrop</span></button>
-        <button data-tab="nav" data-tab-access="member" class="tab tab-icon" style="--tab-color:#fb7185" title="Orbit: orbiting menu bubbles, skins, and WebGL orbs" aria-label="Navigation tab: menu ring and skins" role="tab" type="button"><span class="tab-app-icon" data-app-icon="nav" aria-hidden="true"></span><span class="label">Orbit</span></button>
-        <button data-tab="glb" data-tab-access="member" class="tab tab-icon" style="--tab-color:#22d3ee" title="Particles: GPU background particles behind the scene" aria-label="GL Particles tab: background WebGL layer" role="tab" type="button"><span class="tab-app-icon" data-app-icon="glb" aria-hidden="true"></span><span class="label">Particles</span></button>
-        <button data-tab="hud" data-tab-access="guest" class="tab tab-icon" style="--tab-color:#c084fc" title="Comfort & HUD: panel size, zen mode, audio, accessibility, and site theme" aria-label="HUD tab: quick actions, audio, accessibility, and scene tint" role="tab" type="button"><span class="tab-app-icon" data-app-icon="hud" aria-hidden="true"></span><span class="label">Comfort</span></button>
-        <button data-tab="dev" data-tab-access="admin" class="tab tab-icon" style="--tab-color:#4ade80" title="Lab (Developer): tools, save defaults, logs, and admin options" aria-label="Developer tab: tools and settings export" role="tab" type="button"><span class="tab-app-icon" data-app-icon="dev" aria-hidden="true"></span><span class="label">Lab</span></button>
+        <button data-tab="hud" class="tab tab-icon" style="--tab-color:#c084fc" title="HUD: Zen mode, panel size, audio, accessibility, site style, and presets" aria-label="HUD tab" role="tab" type="button"><span class="label">HUD</span></button>
+        <button data-tab="bg" class="tab tab-icon" style="--tab-color:#38bdf8" title="Background: stars, shimmer, vignette, and custom underlay" aria-label="Background tab" role="tab" type="button"><span class="label">BG</span></button>
+        <button data-tab="hue" class="tab tab-icon" style="--tab-color:#b066ff" title="Hue: per-layer color, saturation, and timeline" aria-label="Hue tab" role="tab" type="button"><span class="label">Hue</span></button>
+        <button data-tab="nav" class="tab tab-icon" style="--tab-color:#fb7185" title="Nav: orbiting menu orbs, GL orbs, and skins" aria-label="Nav tab" role="tab" type="button"><span class="label">Nav</span></button>
+        <button data-tab="glb" class="tab tab-icon" style="--tab-color:#22d3ee" title="GL: background WebGL particles and burst" aria-label="GL Particles tab" role="tab" type="button"><span class="label">GL</span></button>
+        <button data-tab="dev" class="tab tab-icon" style="--tab-color:#4ade80" title="Dev: PNG capture, snapshots, defaults, export, and logs" aria-label="Developer tab" role="tab" type="button"><span class="label">Dev</span></button>
       </div>
       <div class="phone-tabs-pill">
         <div class="panel-tabs__primary phone-tabs-pill__inner" id="phoneDockTrack">
           <span class="phone-tabs-pill__indicator" id="phoneDockIndicator" aria-hidden="true"></span>
-          <button data-tab="home" data-tab-access="guest" class="tab tab-icon active" style="--tab-color:#34e1ff" title="Home: quick play and all portal apps" aria-label="Home tab: welcome and quick controls" role="tab" type="button"><span class="tab-app-icon" data-app-icon="home" aria-hidden="true"></span><span class="label">Home</span></button>
-          <button data-tab="errl" data-tab-access="guest" class="tab tab-icon" style="--tab-color:#34e1ff" title="Errl: body scale, outlines, classic goo, and WebGL goo" aria-label="Errl tab: character size and goo effects" role="tab" type="button"><span class="tab-app-icon" data-app-icon="errl" aria-hidden="true"></span><span class="label">Errl</span></button>
-          <button data-tab="rb" data-tab-access="guest" class="tab tab-icon" style="--tab-color:#ff4fd8" title="Bubbles: foreground 3D bubble field and interaction modes" aria-label="Bubbles tab: 3D bubble layer" role="tab" type="button"><span class="tab-app-icon" data-app-icon="rb" aria-hidden="true"></span><span class="label">Bubbles</span></button>
-          <button data-tab="pin" data-tab-access="member" class="tab tab-icon" style="--tab-color:#00f5a0" title="Paint: Mini Errl Designer and inject tools" aria-label="Pin tab: widget and inject to home" role="tab" type="button"><span class="tab-app-icon" data-app-icon="pin" aria-hidden="true"></span><span class="label">Paint</span></button>
-          <button id="panelTabsMoreToggle" class="tab-more-toggle" style="--tab-color:#34e1ff" type="button" aria-expanded="false" aria-controls="panelTabsMore" title="Open all portal apps"><span class="tab-more-glyph" aria-hidden="true">⊞</span><span class="label">Apps</span></button>
+          <button data-tab="home" class="tab tab-icon active" style="--tab-color:#34e1ff" title="Home: quick play controls" aria-label="Home tab" role="tab" type="button"><span class="label">Home</span></button>
+          <button data-tab="errl" class="tab tab-icon" style="--tab-color:#34e1ff" title="Errl: size, outlines, and goo effects" aria-label="Errl tab" role="tab" type="button"><span class="label">Errl</span></button>
+          <button data-tab="rb" class="tab tab-icon" style="--tab-color:#ff4fd8" title="Bubbles: foreground 3D bubbles and interaction modes" aria-label="Bubbles tab" role="tab" type="button"><span class="label">Bubbles</span></button>
+          <button data-tab="scene" class="tab tab-icon" style="--tab-color:#f5ffb7" title="Scene: presets, intro preview, and scroll orbit" aria-label="Scene tab" role="tab" type="button"><span class="label">Scene</span></button>
+          <button data-tab="pin" class="tab tab-icon" style="--tab-color:#00f5a0" title="Pin: Mini Errl Designer and inject tools" aria-label="Pin tab" role="tab" type="button"><span class="label">Pin</span></button>
+          <button id="panelTabsMoreToggle" class="tab-more-toggle" style="--tab-color:#34e1ff" type="button" aria-expanded="false" aria-controls="panelTabsMore" title="Show or hide Advanced settings tabs"><span class="label">Adv ▴</span></button>
         </div>
       </div>
     </div>

@@ -1,6 +1,4 @@
 // Minimal app glue for portal panel → effects wiring
-import { getPhoneAppIconSvg, getPhoneAppMeta } from './phone-app-icons.mjs';
-
 (function(){
   function $(id){ return document.getElementById(id); }
 
@@ -3003,19 +3001,13 @@ import { getPhoneAppIconSvg, getPhoneAppMeta } from './phone-app-icons.mjs';
   })();
 
   (function pinTourBanner(){
-    const KEY = 'errl_pin_tour_dismissed_v2';
     const banner = document.getElementById('pinTourBanner');
     const dismiss = document.getElementById('pinTourDismiss');
     const showBtn = document.getElementById('pinTourShow');
     if (!banner) return;
-    let dismissed = false;
-    try { dismissed = localStorage.getItem(KEY) === '1'; } catch(_) {}
-    if (!dismissed) banner.hidden = false;
-    on(dismiss, 'click', ()=>{
-      banner.hidden = true;
-      try { localStorage.setItem(KEY, '1'); } catch(_) {}
-    });
-    on(showBtn, 'click', ()=>{ banner.hidden = false; });
+    banner.hidden = true;
+    on(dismiss, 'click', ()=>{ banner.hidden = true; });
+    on(showBtn, 'click', ()=>{ banner.hidden = !banner.hidden; });
   })();
 
   (function glMoodButtons(){
@@ -4444,66 +4436,111 @@ import { getPhoneAppIconSvg, getPhoneAppMeta } from './phone-app-icons.mjs';
     const moreTabsDrawer = document.getElementById('panelTabsMore');
     const phoneDockTrack = document.getElementById('phoneDockTrack');
     const phoneDockIndicator = document.getElementById('phoneDockIndicator');
-    const phoneAppBar = document.getElementById('phoneAppBar');
-    const phoneAppBarIcon = document.getElementById('phoneAppBarIcon');
-    const phoneAppBarTitle = document.getElementById('phoneAppBarTitle');
-    const phoneAppBarReset = document.getElementById('phoneAppBarReset');
-    const guestUnlockCard = document.getElementById('phoneGuestUnlockCard');
-    const guestUnlockBtn = document.getElementById('phoneGuestUnlockBtn');
-    const ADVANCED_TABS = new Set(['scene', 'hud', 'bg', 'hue', 'nav', 'glb', 'dev']);
-    const TAB_ACCESS_LEVEL = {
-      home: 'guest',
-      errl: 'guest',
-      rb: 'guest',
-      scene: 'guest',
-      hud: 'guest',
-      pin: 'member',
-      hue: 'member',
-      bg: 'member',
-      nav: 'member',
-      glb: 'member',
-      dev: 'admin',
+    const phoneResizeHandle = document.getElementById('phoneResizeHandle');
+    const ADVANCED_TABS = new Set(['hud', 'bg', 'hue', 'nav', 'glb', 'dev']);
+    const CUSTOM_RECT_KEY = 'errl_phone_custom_rect_v1';
+    const TAB_ACCENT_COLORS = {
+      home: '#34e1ff',
+      errl: '#34e1ff',
+      rb: '#ff4fd8',
+      scene: '#f5ffb7',
+      pin: '#00f5a0',
+      hud: '#c084fc',
+      bg: '#38bdf8',
+      hue: '#b066ff',
+      nav: '#fb7185',
+      glb: '#22d3ee',
+      dev: '#4ade80',
     };
 
-    function getCurrentAccessTier(sessionDetail) {
+    function applySavedCustomRect() {
+      if (panel.classList.contains('minimized')) return;
       try {
-        const params = new URLSearchParams(window.location.search || '');
-        if (params.get('dev') === '1') return 'admin';
+        const raw = localStorage.getItem(CUSTOM_RECT_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const maxW = Math.max(240, Math.min(window.innerWidth - 20, 720));
+        const maxH = Math.max(320, Math.min(window.innerHeight - 20, 880));
+        if (parsed && Number.isFinite(parsed.w) && Number.isFinite(parsed.h)) {
+          panel.style.width = `${Math.round(clamp(parsed.w, 220, maxW))}px`;
+          panel.style.height = `${Math.round(clamp(parsed.h, 300, maxH))}px`;
+          panel.classList.add('is-custom-sized');
+        }
       } catch (_) {}
-      let user = sessionDetail && sessionDetail.user ? sessionDetail.user : null;
-      if (!user) {
-        try {
-          const cached = sessionStorage.getItem('errl_forum_session_cache_v1');
-          const parsed = cached ? JSON.parse(cached) : null;
-          if (parsed && parsed.user && parsed.user.username) user = parsed.user;
-        } catch (_) {}
-      }
-      if (!user || !user.username) return 'guest';
-      const role = String(user.role || '').toLowerCase();
-      return role === 'admin' ? 'admin' : 'member';
     }
 
-    function isAccessAllowed(required, currentTier) {
-      if (!required || required === 'guest') return true;
-      if (required === 'member') return currentTier === 'member' || currentTier === 'admin';
-      if (required === 'admin') return currentTier === 'admin';
-      return true;
+    function clearCustomRect() {
+      try { localStorage.removeItem(CUSTOM_RECT_KEY); } catch (_) {}
+      panel.classList.remove('is-custom-sized');
+      panel.style.removeProperty('width');
+      panel.style.removeProperty('height');
+      requestAnimationFrame(syncPhoneDockIndicator);
+    }
+
+    // Drag top-left corner handle to stretch Errl Phone to any size cleanly
+    if (phoneResizeHandle) {
+      let resizing = false;
+      let startX = 0;
+      let startY = 0;
+      let startW = 0;
+      let startH = 0;
+      phoneResizeHandle.addEventListener('pointerdown', (e) => {
+        if (panel.classList.contains('minimized')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        resizing = true;
+        const r = panel.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        startW = r.width;
+        startH = r.height;
+        panel.classList.add('is-resizing', 'is-custom-sized');
+        try { phoneResizeHandle.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      phoneResizeHandle.addEventListener('pointermove', (e) => {
+        if (!resizing) return;
+        const maxW = Math.max(240, Math.min(window.innerWidth - 20, 720));
+        const maxH = Math.max(320, Math.min(window.innerHeight - 20, 880));
+        // Dragging top-left outward (negative dx/dy) grows the bottom-right docked phone
+        const nextW = Math.round(clamp(startW + (startX - e.clientX), 220, maxW));
+        const nextH = Math.round(clamp(startH + (startY - e.clientY), 300, maxH));
+        panel.style.width = `${nextW}px`;
+        panel.style.height = `${nextH}px`;
+        syncPhoneDockIndicator();
+      });
+      const finishResize = (e) => {
+        if (!resizing) return;
+        resizing = false;
+        panel.classList.remove('is-resizing');
+        try { phoneResizeHandle.releasePointerCapture(e.pointerId); } catch (_) {}
+        const r = panel.getBoundingClientRect();
+        try {
+          localStorage.setItem(CUSTOM_RECT_KEY, JSON.stringify({ w: Math.round(r.width), h: Math.round(r.height) }));
+        } catch (_) {}
+        requestAnimationFrame(syncPhoneDockIndicator);
+      };
+      phoneResizeHandle.addEventListener('pointerup', finishResize);
+      phoneResizeHandle.addEventListener('pointercancel', finishResize);
+      phoneResizeHandle.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        clearCustomRect();
+      });
     }
 
     function syncPhoneDockIndicator() {
       if (!phoneDockTrack || !phoneDockIndicator) return;
       if (panel.classList.contains('minimized')) return;
       const curKey = panel.getAttribute('data-active-tab') || 'home';
-      let target = phoneDockTrack.querySelector(`.tab[data-tab="${curKey}"]:not([hidden])`);
-      if (!target && moreTabsToggle && !moreTabsToggle.hidden && (ADVANCED_TABS.has(curKey) || moreTabsToggle.classList.contains('is-open'))) {
+      let target = phoneDockTrack.querySelector(`.tab[data-tab="${curKey}"]`);
+      if (!target && moreTabsToggle && (ADVANCED_TABS.has(curKey) || moreTabsToggle.classList.contains('is-open'))) {
         target = moreTabsToggle;
       }
       if (!target || target.offsetWidth <= 0) {
         phoneDockIndicator.style.opacity = '0';
         return;
       }
-      const meta = getPhoneAppMeta(curKey);
-      const color = meta && meta.accent ? meta.accent : '#34e1ff';
+      const color = TAB_ACCENT_COLORS[curKey] || '#34e1ff';
       phoneDockIndicator.style.setProperty('--indicator-color', color);
       phoneDockIndicator.style.left = `${target.offsetLeft}px`;
       phoneDockIndicator.style.top = `${target.offsetTop}px`;
@@ -4512,63 +4549,25 @@ import { getPhoneAppIconSvg, getPhoneAppMeta } from './phone-app-icons.mjs';
       phoneDockIndicator.style.opacity = '1';
     }
 
-    function applyTabAccessVisibility(sessionDetail) {
-      const tier = getCurrentAccessTier(sessionDetail);
-      try { panel.setAttribute('data-access-tier', tier); } catch (_) {}
-
-      panel.querySelectorAll('[data-tab-access]').forEach((el) => {
-        const req = el.getAttribute('data-tab-access');
-        el.hidden = !isAccessAllowed(req, tier);
-      });
-
-      // Hide cross-tab bridge buttons whose target tab is not unlocked for this tier
-      panel.querySelectorAll('.phone-bridge-btn[data-jump-tab]').forEach((btn) => {
-        const targetTab = btn.getAttribute('data-jump-tab');
-        const req = TAB_ACCESS_LEVEL[targetTab] || 'guest';
-        btn.hidden = !isAccessAllowed(req, tier);
-      });
-
-      if (guestUnlockCard) {
-        guestUnlockCard.hidden = tier !== 'guest';
-      }
-
-      const curKey = panel.getAttribute('data-active-tab') || 'home';
-      if (!isAccessAllowed(TAB_ACCESS_LEVEL[curKey] || 'guest', tier)) {
-        activateTab('home');
-      } else {
-        requestAnimationFrame(syncPhoneDockIndicator);
-      }
-    }
-
-    if (guestUnlockBtn) {
-      guestUnlockBtn.addEventListener('click', () => {
-        const toggle = document.getElementById('phoneProfileToggle');
-        if (toggle) {
-          if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
-          toggle.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }
-      });
-    }
-
-    window.addEventListener('errl:session-changed', (ev) => applyTabAccessVisibility(ev.detail));
     window.addEventListener('resize', () => requestAnimationFrame(syncPhoneDockIndicator));
-    if (sizeInput) sizeInput.addEventListener('input', () => requestAnimationFrame(syncPhoneDockIndicator));
+    if (sizeInput) {
+      sizeInput.addEventListener('input', () => {
+        clearCustomRect();
+        requestAnimationFrame(syncPhoneDockIndicator);
+      });
+    }
     if (typeof ResizeObserver === 'function' && phoneDockTrack) {
       const ro = new ResizeObserver(() => requestAnimationFrame(syncPhoneDockIndicator));
       ro.observe(phoneDockTrack);
     }
-
-    // Hydrate all screenshot-style Errl app icons (Home grid, Bottom Dock, Pop-up Apps drawer)
-    panel.querySelectorAll('[data-app-icon]').forEach((slot) => {
-      const iconKey = slot.getAttribute('data-app-icon');
-      if (iconKey) slot.innerHTML = getPhoneAppIconSvg(iconKey);
-    });
 
     function setMoreTabsOpen(open) {
       if (!moreTabsToggle || !moreTabsDrawer) return;
       moreTabsDrawer.hidden = !open;
       moreTabsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       moreTabsToggle.classList.toggle('is-open', open);
+      const lbl = moreTabsToggle.querySelector('.label');
+      if (lbl) lbl.textContent = open ? 'Adv ▾' : 'Adv ▴';
       requestAnimationFrame(syncPhoneDockIndicator);
     }
 
@@ -4578,42 +4577,17 @@ import { getPhoneAppIconSvg, getPhoneAppMeta } from './phone-app-icons.mjs';
       });
     }
 
-    if (phoneAppBarReset) {
-      phoneAppBarReset.addEventListener('click', () => {
-        const curKey = panel.getAttribute('data-active-tab') || 'home';
-        if (curKey === 'home') return;
-        const resetBtn = panel.querySelector(`[data-tab-reset="${curKey}"]`);
-        if (resetBtn) resetBtn.click();
-      });
-    }
-
     function activateTab(key){
-      const tier = getCurrentAccessTier();
-      if (!isAccessAllowed(TAB_ACCESS_LEVEL[key] || 'guest', tier)) {
-        key = 'home';
-      }
       const tabButtons = tabsWrap ? Array.from(tabsWrap.querySelectorAll('.tab')) : [];
       const tabSections = sections.filter((sec) => sec.getAttribute('data-tab') === key);
       const tabSectionId = tabSections[0] ? (tabSections[0].id || `panel-section-${key}`) : '';
       if (tabSections[0] && !tabSections[0].id) tabSections[0].id = tabSectionId;
-      // Close pop-up Apps drawer after navigating to any tab; highlight Apps button when a drawer app is active
-      setMoreTabsOpen(false);
+      // Keep Advanced row open when switching into an Advanced tab; highlight Adv toggle
+      if (ADVANCED_TABS.has(key)) {
+        setMoreTabsOpen(true);
+      }
       if (moreTabsToggle) {
         moreTabsToggle.classList.toggle('has-active-child', ADVANCED_TABS.has(key));
-      }
-      // Update slim App Header (hidden on Home screen, shown on all app screens)
-      if (phoneAppBar) {
-        const isHome = key === 'home';
-        phoneAppBar.hidden = isHome;
-        if (!isHome) {
-          const meta = getPhoneAppMeta(key);
-          if (phoneAppBarIcon) phoneAppBarIcon.innerHTML = getPhoneAppIconSvg(key);
-          if (phoneAppBarTitle) phoneAppBarTitle.textContent = meta.label;
-          if (phoneAppBarReset) {
-            phoneAppBarReset.title = `Reset ${meta.label} controls to default`;
-            phoneAppBarReset.setAttribute('aria-label', `Reset ${meta.label} controls to default`);
-          }
-        }
       }
       requestAnimationFrame(syncPhoneDockIndicator);
       // toggle buttons
@@ -4763,9 +4737,9 @@ import { getPhoneAppIconSvg, getPhoneAppMeta } from './phone-app-icons.mjs';
       return true;
     }
     setupTabHelpNotes();
-    // initial tab: start on the calm, welcoming Home tab and apply guest/member/admin tab visibility
+    // initial tab: start on the calm, welcoming Home tab
     activateTab('home');
-    applyTabAccessVisibility();
+    applySavedCustomRect();
 
     // Wire Home tab guided jump cards & quick action shortcuts
     panel.querySelectorAll('[data-jump-tab]').forEach((btn) => {

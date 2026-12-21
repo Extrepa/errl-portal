@@ -53,12 +53,10 @@ test.describe('Errl phone unlock', () => {
     const panel = page.locator('#errlPanel');
     await expect(panel).toBeVisible();
 
-    // Open phone as a Guest (no ?dev=1, not signed in) and verify guest-gated tabs & unlock card
+    // Open phone and verify compact Play/Advanced switcher + gliding indicator + stretch handle
     await panel.click();
     await expect(panel).not.toHaveClass(/minimized/);
-    await expect(panel).toHaveAttribute('data-access-tier', 'guest');
-    await expect(panel.locator('.phone-app-tile:not([hidden])')).toHaveCount(4);
-    await expect(panel.locator('#phoneGuestUnlockCard')).toBeVisible();
     await expect(panel.locator('#phoneDockIndicator')).toBeVisible();
+    await expect(panel.locator('#phoneResizeHandle')).toBeVisible();
   });
 });

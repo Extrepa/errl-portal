@@ -247,21 +247,17 @@ test.describe('Errl Phone controls end-to-end', () => {
     const hasErrlBG = await page.evaluate(() => typeof (window as unknown as { ErrlBG?: { mount?: unknown } }).ErrlBG?.mount === 'function');
     expect(hasErrlBG).toBe(true);
 
-    // Concept A Home Screen renders all 10 screenshot-style Errl app tiles with SVG previews (?dev=1 unlocks all tiers)
-    const homeAppTiles = page.locator('#errlPanel .phone-app-tile');
-    await expect(homeAppTiles).toHaveCount(10);
-    await expect(homeAppTiles.first().locator('svg.phone-app-icon__svg')).toBeVisible();
+    // Verify Play/Advanced word-tab switcher, gliding indicator, and real-site mini preview
     await expect(page.locator('#phoneDockIndicator')).toBeVisible();
-    await expect(page.locator('#phoneGuestUnlockCard')).toBeHidden();
+    await expect(page.locator('#phoneResizeHandle')).toBeVisible();
 
-    // Open Apps drawer to access deeper controls (BG, HUD, Dev)
+    // Open Advanced row to access deeper controls (BG, HUD, Dev)
     const moreTabsBtn = page.locator('#panelTabsMoreToggle');
     if (await moreTabsBtn.isVisible() && (await moreTabsBtn.getAttribute('aria-expanded')) !== 'true') {
       await moreTabsBtn.click();
     }
     await page.locator('#errlPanel .tab[data-tab="bg"]').click();
-    await expect(page.locator('#phoneAppBar')).toBeVisible();
-    await expect(page.locator('#phoneAppBarTitle')).toHaveText('Backdrop');
+    await expect(page.locator('.panel-section[data-tab="bg"] .phone-preview-strip__img')).toBeVisible();
     const shimmer = page.locator('#shimmerToggle');
     await shimmer.check();
     await page.waitForTimeout(200);

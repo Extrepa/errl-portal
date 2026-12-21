@@ -82,13 +82,12 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     const popMode = await page.evaluate(() => (window as unknown as { errlRisingBubblesThree?: { getControls?: () => { interactionMode?: string } } }).errlRisingBubblesThree?.getControls?.()?.interactionMode);
     expect(popMode).toBe('pop');
 
-    // Verify Nav & BG Atmospheric defaults (open pop-up Apps drawer for non-docked apps)
+    // Verify Nav & BG Atmospheric defaults (open Advanced row once; it stays open across Advanced tabs)
     await page.locator('#panelTabsMoreToggle').click();
     await page.locator('#panelTabs button[data-tab="nav"]').click();
     await expect(page.locator('#navOrbitSpeed')).toHaveValue('0.55');
     await expect(page.locator('#navRadius')).toHaveValue('1.05');
 
-    await page.locator('#panelTabsMoreToggle').click();
     await page.locator('#panelTabs button[data-tab="bg"]').click();
     await expect(page.locator('#vignetteToggle')).toBeChecked();
   });
