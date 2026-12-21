@@ -143,15 +143,19 @@
     <!-- Close button -->
     <button type="button" id="phone-close-button" title="Minimize Errl Phone" aria-label="Minimize Errl Phone">×</button>
 
-    <!-- Expand button (desktop) -->
+    <!-- Expand / Move button (desktop) -->
     <button type="button" id="phone-expand-button" title="Undock &amp; move phone freely" aria-label="Undock Errl Phone to move freely">
       <svg class="phone-expand-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
-        <path d="M9.5 2.5H13.5V6.5M13.5 2.5L8.8 7.2M6.5 13.5H2.5V9.5M2.5 13.5L7.2 8.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <path d="M8 2v12M2 8h12M8 2L6 4M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
       </svg>
     </button>
 
-    <!-- Stretch resize grip (top-left corner when docked bottom-right) -->
-    <div id="phoneResizeHandle" class="phone-resize-handle" title="Drag to stretch Errl Phone to any size" aria-hidden="true"></div>
+    <!-- Stretch resize grip (top-left corner) -->
+    <button type="button" id="phoneResizeHandle" class="phone-resize-handle" title="Drag to stretch Errl Phone (double-click to reset size)" aria-label="Drag to stretch Errl Phone">
+      <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false">
+        <path d="M2.5 6.5V2.5h4M2.5 2.5L7 7M13.5 9.5v4h-4M13.5 13.5L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+    </button>
 
     <!-- Content wrapper for scrollable content -->
     <div class="panel-content-wrapper">
@@ -822,25 +826,25 @@
       <button type="button" id="settingsUndoBtn" title="Nothing to undo" aria-label="Undo last settings change" disabled>↶ Undo</button>
       <button type="button" id="settingsRedoBtn" title="Nothing to redo" aria-label="Redo settings change" disabled>Redo ↷</button>
     </div>
-    <!-- Bottom Settings Switcher: Play vs Advanced (Forum-adapted tabs-pill with gliding indicator) -->
+    <!-- Unified Expanding Neon Switcher: Play + expandable 2x-height Advanced row -->
     <div class="panel-tabs phone-dock" id="panelTabs" role="tablist" aria-label="Errl phone settings tabs">
-      <div class="panel-tabs__more" id="panelTabsMore" hidden>
-        <button data-tab="hud" class="tab tab-icon" style="--tab-color:#c084fc" title="HUD: Zen mode, panel size, audio, accessibility, site style, and presets" aria-label="HUD tab" role="tab" type="button"><span class="label">HUD</span></button>
-        <button data-tab="bg" class="tab tab-icon" style="--tab-color:#38bdf8" title="Background: stars, shimmer, vignette, and custom underlay" aria-label="Background tab" role="tab" type="button"><span class="label">BG</span></button>
-        <button data-tab="hue" class="tab tab-icon" style="--tab-color:#b066ff" title="Hue: per-layer color, saturation, and timeline" aria-label="Hue tab" role="tab" type="button"><span class="label">Hue</span></button>
-        <button data-tab="nav" class="tab tab-icon" style="--tab-color:#fb7185" title="Nav: orbiting menu orbs, GL orbs, and skins" aria-label="Nav tab" role="tab" type="button"><span class="label">Nav</span></button>
-        <button data-tab="glb" class="tab tab-icon" style="--tab-color:#22d3ee" title="GL: background WebGL particles and burst" aria-label="GL Particles tab" role="tab" type="button"><span class="label">GL</span></button>
-        <button data-tab="dev" class="tab tab-icon" style="--tab-color:#4ade80" title="Dev: PNG capture, snapshots, defaults, export, and logs" aria-label="Developer tab" role="tab" type="button"><span class="label">Dev</span></button>
-      </div>
-      <div class="phone-tabs-pill">
+      <div class="phone-tabs-pill" id="phoneTabsPill">
+        <span class="phone-tabs-pill__indicator" id="phoneDockIndicator" aria-hidden="true"></span>
+        <div class="panel-tabs__more" id="panelTabsMore" hidden>
+          <button data-tab="hud" class="tab tab-icon" style="--tab-color:#c084fc" title="HUD: Zen mode, panel size, audio, accessibility, site style, and presets" aria-label="HUD tab" role="tab" type="button"><span class="label">HUD</span></button>
+          <button data-tab="bg" class="tab tab-icon" style="--tab-color:#38bdf8" title="Background: stars, shimmer, vignette, and custom underlay" aria-label="Background tab" role="tab" type="button"><span class="label">BG</span></button>
+          <button data-tab="hue" class="tab tab-icon" style="--tab-color:#b066ff" title="Hue: per-layer color, saturation, and timeline" aria-label="Hue tab" role="tab" type="button"><span class="label">Hue</span></button>
+          <button data-tab="nav" class="tab tab-icon" style="--tab-color:#fb7185" title="Nav: orbiting menu orbs, GL orbs, and skins" aria-label="Nav tab" role="tab" type="button"><span class="label">Nav</span></button>
+          <button data-tab="glb" class="tab tab-icon" style="--tab-color:#22d3ee" title="GL: background WebGL particles and burst" aria-label="GL Particles tab" role="tab" type="button"><span class="label">GL</span></button>
+          <button data-tab="dev" class="tab tab-icon" style="--tab-color:#4ade80" title="Dev: PNG capture, snapshots, defaults, export, and logs" aria-label="Developer tab" role="tab" type="button"><span class="label">Dev</span></button>
+        </div>
         <div class="panel-tabs__primary phone-tabs-pill__inner" id="phoneDockTrack">
-          <span class="phone-tabs-pill__indicator" id="phoneDockIndicator" aria-hidden="true"></span>
           <button data-tab="home" class="tab tab-icon active" style="--tab-color:#34e1ff" title="Home: quick play controls" aria-label="Home tab" role="tab" type="button"><span class="label">Home</span></button>
           <button data-tab="errl" class="tab tab-icon" style="--tab-color:#34e1ff" title="Errl: size, outlines, and goo effects" aria-label="Errl tab" role="tab" type="button"><span class="label">Errl</span></button>
           <button data-tab="rb" class="tab tab-icon" style="--tab-color:#ff4fd8" title="Bubbles: foreground 3D bubbles and interaction modes" aria-label="Bubbles tab" role="tab" type="button"><span class="label">Bubbles</span></button>
           <button data-tab="scene" class="tab tab-icon" style="--tab-color:#f5ffb7" title="Scene: presets, intro preview, and scroll orbit" aria-label="Scene tab" role="tab" type="button"><span class="label">Scene</span></button>
           <button data-tab="pin" class="tab tab-icon" style="--tab-color:#00f5a0" title="Pin: Mini Errl Designer and inject tools" aria-label="Pin tab" role="tab" type="button"><span class="label">Pin</span></button>
-          <button id="panelTabsMoreToggle" class="tab-more-toggle" style="--tab-color:#34e1ff" type="button" aria-expanded="false" aria-controls="panelTabsMore" title="Show or hide Advanced settings tabs"><span class="label">Adv ▴</span></button>
+          <button id="panelTabsMoreToggle" class="tab-more-toggle" style="--tab-color:#34e1ff" type="button" aria-expanded="false" aria-controls="panelTabsMore" title="Expand or collapse Advanced settings row"><span class="label">Adv ▴</span></button>
         </div>
       </div>
     </div>

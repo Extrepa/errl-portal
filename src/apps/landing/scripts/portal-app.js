@@ -4370,7 +4370,7 @@
 
     const PHONE_ICON_UNDOCK =
       '<svg class="phone-expand-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
-      '<path d="M9.5 2.5H13.5V6.5M13.5 2.5L8.8 7.2M6.5 13.5H2.5V9.5M2.5 13.5L7.2 8.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+      '<path d="M8 2v12M2 8h12M6 4L8 2l2 2M6 12l2 2 2-2M4 6L2 8l2 2M12 6l2 2-2 2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
     const PHONE_ICON_MOVE =
       '<svg class="phone-expand-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
       '<path d="M8 1.8v12.4M1.8 8h12.4M6 3.8L8 1.8l2 2M6 12.2L8 14.2l2-2M3.8 6L1.8 8l2 2M12.2 6L14.2 8l-2 2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
@@ -4434,6 +4434,7 @@
 
     const moreTabsToggle = document.getElementById('panelTabsMoreToggle');
     const moreTabsDrawer = document.getElementById('panelTabsMore');
+    const phoneTabsPill = document.getElementById('phoneTabsPill');
     const phoneDockTrack = document.getElementById('phoneDockTrack');
     const phoneDockIndicator = document.getElementById('phoneDockIndicator');
     const phoneResizeHandle = document.getElementById('phoneResizeHandle');
@@ -4529,23 +4530,30 @@
     }
 
     function syncPhoneDockIndicator() {
-      if (!phoneDockTrack || !phoneDockIndicator) return;
+      const pillHost = phoneTabsPill || phoneDockTrack;
+      if (!pillHost || !phoneDockIndicator) return;
       if (panel.classList.contains('minimized')) return;
       const curKey = panel.getAttribute('data-active-tab') || 'home';
-      let target = phoneDockTrack.querySelector(`.tab[data-tab="${curKey}"]`);
-      if (!target && moreTabsToggle && (ADVANCED_TABS.has(curKey) || moreTabsToggle.classList.contains('is-open'))) {
+      let target = pillHost.querySelector(`.tab[data-tab="${curKey}"]`);
+      if (target && target.offsetParent === null && moreTabsToggle) {
         target = moreTabsToggle;
       }
       if (!target || target.offsetWidth <= 0) {
         phoneDockIndicator.style.opacity = '0';
         return;
       }
+      const hostRect = pillHost.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      if (!hostRect.width || !targetRect.width) {
+        phoneDockIndicator.style.opacity = '0';
+        return;
+      }
       const color = TAB_ACCENT_COLORS[curKey] || '#34e1ff';
       phoneDockIndicator.style.setProperty('--indicator-color', color);
-      phoneDockIndicator.style.left = `${target.offsetLeft}px`;
-      phoneDockIndicator.style.top = `${target.offsetTop}px`;
-      phoneDockIndicator.style.width = `${target.offsetWidth}px`;
-      phoneDockIndicator.style.height = `${target.offsetHeight}px`;
+      phoneDockIndicator.style.left = `${Math.round(targetRect.left - hostRect.left)}px`;
+      phoneDockIndicator.style.top = `${Math.round(targetRect.top - hostRect.top)}px`;
+      phoneDockIndicator.style.width = `${Math.round(targetRect.width)}px`;
+      phoneDockIndicator.style.height = `${Math.round(targetRect.height)}px`;
       phoneDockIndicator.style.opacity = '1';
     }
 
@@ -4556,9 +4564,9 @@
         requestAnimationFrame(syncPhoneDockIndicator);
       });
     }
-    if (typeof ResizeObserver === 'function' && phoneDockTrack) {
+    if (typeof ResizeObserver === 'function' && (phoneTabsPill || phoneDockTrack)) {
       const ro = new ResizeObserver(() => requestAnimationFrame(syncPhoneDockIndicator));
-      ro.observe(phoneDockTrack);
+      ro.observe(phoneTabsPill || phoneDockTrack);
     }
 
     function setMoreTabsOpen(open) {
@@ -4566,6 +4574,7 @@
       moreTabsDrawer.hidden = !open;
       moreTabsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       moreTabsToggle.classList.toggle('is-open', open);
+      if (phoneTabsPill) phoneTabsPill.classList.toggle('is-expanded', open);
       const lbl = moreTabsToggle.querySelector('.label');
       if (lbl) lbl.textContent = open ? 'Adv ▾' : 'Adv ▴';
       requestAnimationFrame(syncPhoneDockIndicator);
