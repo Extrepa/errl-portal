@@ -4653,6 +4653,78 @@
         if (reset) reset.click();
       });
     }
+
+    // Wire Home tab Bubble Mode segmented control <-> #rbInteractionMode
+    const rbModeSelect = document.getElementById('rbInteractionMode');
+    const homeRbBtns = Array.from(panel.querySelectorAll('[data-home-rb-mode]'));
+    const syncHomeRbMode = () => {
+      if (!rbModeSelect) return;
+      const val = String(rbModeSelect.value || 'ambient');
+      homeRbBtns.forEach((b) => {
+        const on = b.getAttribute('data-home-rb-mode') === val;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    if (rbModeSelect && homeRbBtns.length) {
+      syncHomeRbMode();
+      rbModeSelect.addEventListener('change', syncHomeRbMode);
+      homeRbBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          const next = b.getAttribute('data-home-rb-mode');
+          if (!next) return;
+          rbModeSelect.value = next;
+          rbModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          syncHomeRbMode();
+        });
+      });
+    }
+
+    // Wire Home tab Portal Vibe buttons <-> #scenePresetAtmospheric / #scenePresetPortal
+    const homePresetBtns = Array.from(panel.querySelectorAll('[data-home-preset]'));
+    const sceneAtmoBtn = document.getElementById('scenePresetAtmospheric');
+    const scenePortalBtn = document.getElementById('scenePresetPortal');
+    const syncHomePresets = (activeKey) => {
+      homePresetBtns.forEach((b) => {
+        const on = b.getAttribute('data-home-preset') === activeKey;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    if (homePresetBtns.length) {
+      sceneAtmoBtn?.addEventListener('click', () => syncHomePresets('atmospheric'));
+      scenePortalBtn?.addEventListener('click', () => syncHomePresets('portal'));
+      homePresetBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          const target = b.getAttribute('data-home-preset');
+          if (target === 'atmospheric') sceneAtmoBtn?.click();
+          if (target === 'portal') scenePortalBtn?.click();
+          if (target) syncHomePresets(target);
+        });
+      });
+    }
+
+    // Wire Home tab proxy sliders <-> real controls (#errlSize, #rbSpeed) without adding duplicate IDs
+    panel.querySelectorAll('[data-home-proxy]').forEach((proxy) => {
+      const targetId = proxy.getAttribute('data-home-proxy');
+      const real = targetId ? document.getElementById(targetId) : null;
+      if (!real) return;
+      proxy.value = real.value;
+      proxy.addEventListener('input', () => {
+        real.value = proxy.value;
+        real.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      proxy.addEventListener('change', () => {
+        real.value = proxy.value;
+        real.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      real.addEventListener('input', () => {
+        if (proxy.value !== real.value) proxy.value = real.value;
+      });
+      real.addEventListener('change', () => {
+        if (proxy.value !== real.value) proxy.value = real.value;
+      });
+    });
     // tab clicks
     if (tabsWrap){
       tabsWrap.addEventListener('click', (e)=>{
