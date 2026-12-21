@@ -360,9 +360,8 @@ export function mountStudioPage(root, content, options = {}) {
     })
     .join("");
 
-  const toolsSection = content.toolsSection || {
-    title: "Interactive Tools & Toys",
-  };
+  const toolsSection = content.toolsSection || {};
+  const hasToolsHeader = Boolean(toolsSection.eyebrow || toolsSection.title || toolsSection.subtitle);
 
   const resourcesSection = content.resourcesSection || {
     title: "Site Elements & Labs",
@@ -388,12 +387,16 @@ export function mountStudioPage(root, content, options = {}) {
         }
       </div>
     </header>
-    <section class="studio-section" aria-labelledby="studio-tools-heading">
-      <div class="studio-section__header">
-        ${toolsSection.eyebrow ? `<span class="studio-section__eyebrow">${escapeHtml(toolsSection.eyebrow)}</span>` : ""}
-        <h2 class="studio-section__title" id="studio-tools-heading">${escapeHtml(toolsSection.title)}</h2>
-        ${toolsSection.subtitle ? `<p class="studio-section__subtitle">${escapeHtml(toolsSection.subtitle)}</p>` : ""}
-      </div>
+    <section class="studio-section"${hasToolsHeader ? ' aria-labelledby="studio-tools-heading"' : ' aria-label="Studio tools"'}>
+      ${
+        hasToolsHeader
+          ? `<div class="studio-section__header">
+              ${toolsSection.eyebrow ? `<span class="studio-section__eyebrow">${escapeHtml(toolsSection.eyebrow)}</span>` : ""}
+              ${toolsSection.title ? `<h2 class="studio-section__title" id="studio-tools-heading">${escapeHtml(toolsSection.title)}</h2>` : ""}
+              ${toolsSection.subtitle ? `<p class="studio-section__subtitle">${escapeHtml(toolsSection.subtitle)}</p>` : ""}
+            </div>`
+          : ""
+      }
       <div class="studio-card-grid">${projects}</div>
     </section>
     ${

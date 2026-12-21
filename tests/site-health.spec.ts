@@ -247,6 +247,11 @@ test.describe('Errl Phone controls end-to-end', () => {
     const hasErrlBG = await page.evaluate(() => typeof (window as unknown as { ErrlBG?: { mount?: unknown } }).ErrlBG?.mount === 'function');
     expect(hasErrlBG).toBe(true);
 
+    // Open More tabs row to access deeper controls (BG, HUD, Dev)
+    const moreTabsBtn = page.locator('#panelTabsMoreToggle');
+    if (await moreTabsBtn.isVisible() && (await moreTabsBtn.getAttribute('aria-expanded')) !== 'true') {
+      await moreTabsBtn.click();
+    }
     await page.locator('#errlPanel .tab[data-tab="bg"]').click();
     const shimmer = page.locator('#shimmerToggle');
     await shimmer.check();

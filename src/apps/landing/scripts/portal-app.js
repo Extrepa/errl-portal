@@ -4199,6 +4199,7 @@
     const toTop = document.getElementById('panelScrollTop');
     const contentWrapper = panel.querySelector('.panel-content-wrapper');
     const TAB_HELP_SUMMARIES = {
+      home: 'Welcome guide and quick portal controls.',
       hud: 'Quick controls and comfort settings.',
       errl: 'Character size and goo behavior.',
       pin: 'Pin widget editing and inject tools.',
@@ -4421,11 +4422,34 @@
     window.addEventListener('errl:ui-prefs-changed', refreshDevEcosystemStatus);
     refreshDevEcosystemStatus();
 
+    const moreTabsToggle = document.getElementById('panelTabsMoreToggle');
+    const moreTabsDrawer = document.getElementById('panelTabsMore');
+    const ADVANCED_TABS = new Set(['hud', 'bg', 'hue', 'nav', 'glb', 'pin', 'dev']);
+
+    function setMoreTabsOpen(open) {
+      if (!moreTabsToggle || !moreTabsDrawer) return;
+      moreTabsDrawer.hidden = !open;
+      moreTabsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      moreTabsToggle.classList.toggle('is-open', open);
+      const lbl = moreTabsToggle.querySelector('.label');
+      if (lbl) lbl.textContent = open ? 'Less ▴' : 'More ▾';
+    }
+
+    if (moreTabsToggle && moreTabsDrawer) {
+      moreTabsToggle.addEventListener('click', () => {
+        setMoreTabsOpen(moreTabsDrawer.hidden);
+      });
+    }
+
     function activateTab(key){
       const tabButtons = tabsWrap ? Array.from(tabsWrap.querySelectorAll('.tab')) : [];
       const tabSections = sections.filter((sec) => sec.getAttribute('data-tab') === key);
       const tabSectionId = tabSections[0] ? (tabSections[0].id || `panel-section-${key}`) : '';
       if (tabSections[0] && !tabSections[0].id) tabSections[0].id = tabSectionId;
+      // Auto-expand More drawer when navigating to a deeper tab
+      if (ADVANCED_TABS.has(key)) {
+        setMoreTabsOpen(true);
+      }
       // toggle buttons
       if (tabsWrap){
         tabButtons.forEach((btn, idx)=>{
@@ -4572,8 +4596,49 @@
       return true;
     }
     setupTabHelpNotes();
-    // initial tab
-    activateTab('hud');
+    // initial tab: start on the calm, welcoming Home tab
+    activateTab('home');
+
+    // Wire Home tab guided jump cards & quick action shortcuts
+    panel.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-jump-tab');
+        if (target) activateTab(target);
+      });
+    });
+
+    const homeZenBtn = panel.querySelector('[data-home-action="zen"]');
+    const zenCheckbox = document.getElementById('zenModeToggle');
+    const syncHomeZenBtn = () => {
+      if (!homeZenBtn || !zenCheckbox) return;
+      const on = Boolean(zenCheckbox.checked);
+      homeZenBtn.classList.toggle('is-active', on);
+      homeZenBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    if (homeZenBtn && zenCheckbox) {
+      syncHomeZenBtn();
+      zenCheckbox.addEventListener('change', syncHomeZenBtn);
+      homeZenBtn.addEventListener('click', () => {
+        zenCheckbox.click();
+        syncHomeZenBtn();
+      });
+    }
+
+    const homeBurstBtn = panel.querySelector('[data-home-action="burst"]');
+    if (homeBurstBtn) {
+      homeBurstBtn.addEventListener('click', () => {
+        const burst = document.getElementById('burstBtn');
+        if (burst) burst.click();
+      });
+    }
+
+    const homeResetBtn = panel.querySelector('[data-home-action="reset"]');
+    if (homeResetBtn) {
+      homeResetBtn.addEventListener('click', () => {
+        const reset = document.getElementById('hudResetAllDefaultsBtn');
+        if (reset) reset.click();
+      });
+    }
     // tab clicks
     if (tabsWrap){
       tabsWrap.addEventListener('click', (e)=>{
@@ -4640,7 +4705,7 @@
       // Activate default tab to show content immediately (this will handle section visibility)
       // Use setTimeout to ensure CSS has updated after removing minimized class
       setTimeout(() => {
-        const curTab = panel.getAttribute('data-active-tab') || 'hud';
+        const curTab = panel.getAttribute('data-active-tab') || 'home';
         activateTab(curTab);
         syncPhoneUserScale(false);
         recoverCorruptedPanelSize(false);

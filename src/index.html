@@ -150,22 +150,87 @@
       </svg>
     </button>
 
-    <!-- Tabs at top -->
+    <!-- Tabs at top: clean primary row + expandable More row for deeper controls -->
     <div class="panel-tabs" id="panelTabs" role="tablist" aria-label="Errl phone control tabs">
-      <button data-tab="hud" class="tab tab-icon active" title="Heads-up: burst, presets, audio, accessibility, and scene tint" aria-label="Heads-up (HUD): quick actions, audio, accessibility, and scene tint" role="tab" type="button"><span class="label">HUD</span></button>
-      <button data-tab="errl" class="tab tab-icon" title="Errl: body scale, classic goo, and WebGL goo on the character" aria-label="Errl tab: character size and goo effects" role="tab" type="button"><span class="label">Errl</span></button>
-      <button data-tab="pin" class="tab tab-icon" title="Pin: home SVG editor and inject tools" aria-label="Pin tab: widget and inject to home" role="tab" type="button"><span class="label">Pin</span></button>
-      <button data-tab="nav" class="tab tab-icon" title="Navigation: orbiting menu bubbles, skins, and WebGL orbs" aria-label="Navigation tab: menu ring and skins" role="tab" type="button"><span class="label">Nav</span></button>
-      <button data-tab="scene" class="tab tab-icon" title="Scene: presets, intro preview, and scroll orbit" aria-label="Scene tab: presets, intro preview, and scroll orbit" role="tab" type="button"><span class="label">Scene</span></button>
-      <button data-tab="rb" class="tab tab-icon" title="Rising Bubbles: 3D bubble field on the foreground canvas" aria-label="Rising Bubbles tab: 3D bubble layer" role="tab" type="button"><span class="label">RB</span></button>
-      <button data-tab="glb" class="tab tab-icon" title="GL Particles: GPU background particles behind the scene" aria-label="GL Bubbles / GL Particles: background WebGL layer behind the scene" role="tab" type="button"><span class="label">GL</span></button>
-      <button data-tab="bg" class="tab tab-icon" title="Background: stars, shimmer, vignette, and custom base underlay" aria-label="Background tab: scene backdrop and overlay" role="tab" type="button"><span class="label">BG</span></button>
-      <button data-tab="dev" class="tab tab-icon" title="Developer: tools, save defaults, logs, and admin options" aria-label="Developer tab: tools and settings export" role="tab" type="button"><span class="label">Dev</span></button>
-      <button data-tab="hue" class="tab tab-icon" title="Color: per-layer hue, saturation, and animation" aria-label="Color tab: tint layers with hue and saturation" role="tab" type="button"><span class="label">Hue</span></button>
+      <div class="panel-tabs__primary">
+        <button data-tab="home" class="tab tab-icon active" title="Home: welcome guide, quick actions, and jumping-off points" aria-label="Home tab: welcome and quick controls" role="tab" type="button"><span class="label">Home</span></button>
+        <button data-tab="errl" class="tab tab-icon" title="Errl: body scale, classic goo, and WebGL goo on the character" aria-label="Errl tab: character size and goo effects" role="tab" type="button"><span class="label">Errl</span></button>
+        <button data-tab="rb" class="tab tab-icon" title="Bubbles: foreground bubble field and interaction modes" aria-label="Bubbles tab: 3D bubble layer" role="tab" type="button"><span class="label">Bubbles</span></button>
+        <button data-tab="scene" class="tab tab-icon" title="Scene: presets, intro preview, and scroll orbit" aria-label="Scene tab: presets, intro preview, and scroll orbit" role="tab" type="button"><span class="label">Scene</span></button>
+        <button id="panelTabsMoreToggle" class="tab-more-toggle" type="button" aria-expanded="false" aria-controls="panelTabsMore" title="Show or hide deeper customization tabs"><span class="label">More ▾</span></button>
+      </div>
+      <div class="panel-tabs__more" id="panelTabsMore" hidden>
+        <button data-tab="hud" class="tab tab-icon" title="Comfort & HUD: panel size, zen mode, audio, accessibility, and site theme" aria-label="HUD tab: quick actions, audio, accessibility, and scene tint" role="tab" type="button"><span class="label">HUD</span></button>
+        <button data-tab="bg" class="tab tab-icon" title="Background: stars, shimmer, vignette, and custom base underlay" aria-label="Background tab: scene backdrop and overlay" role="tab" type="button"><span class="label">BG</span></button>
+        <button data-tab="hue" class="tab tab-icon" title="Color: per-layer hue, saturation, and animation" aria-label="Color tab: tint layers with hue and saturation" role="tab" type="button"><span class="label">Hue</span></button>
+        <button data-tab="nav" class="tab tab-icon" title="Navigation: orbiting menu bubbles, skins, and WebGL orbs" aria-label="Navigation tab: menu ring and skins" role="tab" type="button"><span class="label">Nav</span></button>
+        <button data-tab="glb" class="tab tab-icon" title="GL Particles: GPU background particles behind the scene" aria-label="GL Particles tab: background WebGL layer" role="tab" type="button"><span class="label">GL</span></button>
+        <button data-tab="pin" class="tab tab-icon" title="Pin: home SVG editor and inject tools" aria-label="Pin tab: widget and inject to home" role="tab" type="button"><span class="label">Pin</span></button>
+        <button data-tab="dev" class="tab tab-icon" title="Developer: tools, save defaults, logs, and admin options" aria-label="Developer tab: tools and settings export" role="tab" type="button"><span class="label">Dev</span></button>
+      </div>
     </div>
 
     <!-- Content wrapper for scrollable content -->
     <div class="panel-content-wrapper">
+    <div class="panel-section phone-home-section" data-tab="home">
+      <div class="phone-home__welcome">
+        <h3 class="phone-home__title">Welcome to the Errl Phone</h3>
+        <p class="phone-home__lead">
+          Your pocket remote for the portal. Start with the quick controls below, or jump into any section to go deeper.
+        </p>
+      </div>
+
+      <div class="phone-home__quick-row" role="group" aria-label="Quick portal actions">
+        <button type="button" class="phone-home__quick-btn" data-home-action="zen" title="Toggle Zen Mode (hide nav bubbles)">Zen Mode</button>
+        <button type="button" class="phone-home__quick-btn" data-home-action="burst" title="Pop a celebratory bubble burst">Bubble Burst</button>
+        <button type="button" class="phone-home__quick-btn" data-home-action="reset" title="Reset portal visuals to default Atmospheric vibe">Reset Vibe</button>
+      </div>
+
+      <div class="phone-home__group-label">Explore Controls</div>
+      <div class="phone-home__jump-list">
+        <button type="button" class="phone-home__jump-card" data-jump-tab="errl">
+          <span class="phone-home__jump-copy">
+            <strong>Errl &amp; Goo</strong>
+            <span>Resize Errl, tweak wobble, and adjust character effects.</span>
+          </span>
+          <span class="phone-home__jump-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="phone-home__jump-card" data-jump-tab="rb">
+          <span class="phone-home__jump-copy">
+            <strong>Rising Bubbles</strong>
+            <span>Switch between Ambient, Drag &amp; Fling, and Pop modes.</span>
+          </span>
+          <span class="phone-home__jump-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="phone-home__jump-card" data-jump-tab="scene">
+          <span class="phone-home__jump-copy">
+            <strong>Scene &amp; Presets</strong>
+            <span>Try Atmospheric or Portal presets and replay the intro.</span>
+          </span>
+          <span class="phone-home__jump-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="phone-home__jump-card" data-jump-tab="bg">
+          <span class="phone-home__jump-copy">
+            <strong>Background &amp; Colors</strong>
+            <span>Adjust stars, shimmer, vignette, and custom hue tints.</span>
+          </span>
+          <span class="phone-home__jump-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="phone-home__jump-card" data-jump-tab="hud">
+          <span class="phone-home__jump-copy">
+            <strong>Comfort &amp; Theme</strong>
+            <span>Phone size, motion comfort, audio, and Rainbow/Mono/Neon.</span>
+          </span>
+          <span class="phone-home__jump-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <div class="phone-home__footer-links">
+        <a href="/errl-designer/" class="phone-home__ext-link">Errl Designer ↗</a>
+        <a href="/studio/" class="phone-home__ext-link">Studio Hub ↗</a>
+      </div>
+    </div>
+
     <div class="panel-section" data-tab="bg">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Background</strong> &mdash; backdrop, shimmer, vignette, and optional custom image under the star field. Scroll down for controls.</p>
       <div class="sectionLabel" title="Background decorations">Background</div>

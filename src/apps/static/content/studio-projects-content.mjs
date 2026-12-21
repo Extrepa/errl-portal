@@ -4,7 +4,7 @@ export const studioPageContent = {
     subtitle: "Interactive tools and retro toys.",
   },
   toolsSection: {
-    title: "Interactive Tools & Toys",
+    title: "",
   },
   projects: [
     {
@@ -42,8 +42,8 @@ export const studioPageContent = {
       description:
         "Interactive neon bubble-shooter and gravity foam toy. Originally a hidden Easter egg tucked inside the signed-out Errl Forum header, now preserved in Errl Studio.",
       preview: {
-        src: "/shared/assets/studio/bubble-blitz-preview.svg",
-        alt: "Errl's Bubble Blitz showing Errl orb surrounded by iridescent neon bubbles",
+        src: "/shared/assets/studio/bubble-blitz-preview.jpg",
+        alt: "Live screenshot of Errl's Bubble Blitz showing Errl orb and floating iridescent neon bubbles inside the interactive chamber",
         width: 1200,
         height: 750,
       },
