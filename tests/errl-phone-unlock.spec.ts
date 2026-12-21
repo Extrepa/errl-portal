@@ -50,6 +50,15 @@ test.describe('Errl phone unlock', () => {
     });
 
     await expect(page.locator('body')).toHaveClass(/errl-phone-unlocked/, { timeout: 5000 });
-    await expect(page.locator('#errlPanel')).toBeVisible();
+    const panel = page.locator('#errlPanel');
+    await expect(panel).toBeVisible();
+
+    // Open phone as a Guest (no ?dev=1, not signed in) and verify guest-gated tabs & unlock card
+    await panel.click();
+    await expect(panel).not.toHaveClass(/minimized/);
+    await expect(panel).toHaveAttribute('data-access-tier', 'guest');
+    await expect(panel.locator('.phone-app-tile:not([hidden])')).toHaveCount(4);
+    await expect(panel.locator('#phoneGuestUnlockCard')).toBeVisible();
+    await expect(panel.locator('#phoneDockIndicator')).toBeVisible();
   });
 });

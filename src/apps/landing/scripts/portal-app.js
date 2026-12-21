@@ -1,4 +1,6 @@
 // Minimal app glue for portal panel → effects wiring
+import { getPhoneAppIconSvg, getPhoneAppMeta } from './phone-app-icons.mjs';
+
 (function(){
   function $(id){ return document.getElementById(id); }
 
@@ -4440,15 +4442,134 @@
 
     const moreTabsToggle = document.getElementById('panelTabsMoreToggle');
     const moreTabsDrawer = document.getElementById('panelTabsMore');
-    const ADVANCED_TABS = new Set(['hud', 'bg', 'hue', 'nav', 'glb', 'pin', 'dev']);
+    const phoneDockTrack = document.getElementById('phoneDockTrack');
+    const phoneDockIndicator = document.getElementById('phoneDockIndicator');
+    const phoneAppBar = document.getElementById('phoneAppBar');
+    const phoneAppBarIcon = document.getElementById('phoneAppBarIcon');
+    const phoneAppBarTitle = document.getElementById('phoneAppBarTitle');
+    const phoneAppBarReset = document.getElementById('phoneAppBarReset');
+    const guestUnlockCard = document.getElementById('phoneGuestUnlockCard');
+    const guestUnlockBtn = document.getElementById('phoneGuestUnlockBtn');
+    const ADVANCED_TABS = new Set(['scene', 'hud', 'bg', 'hue', 'nav', 'glb', 'dev']);
+    const TAB_ACCESS_LEVEL = {
+      home: 'guest',
+      errl: 'guest',
+      rb: 'guest',
+      scene: 'guest',
+      hud: 'guest',
+      pin: 'member',
+      hue: 'member',
+      bg: 'member',
+      nav: 'member',
+      glb: 'member',
+      dev: 'admin',
+    };
+
+    function getCurrentAccessTier(sessionDetail) {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        if (params.get('dev') === '1') return 'admin';
+      } catch (_) {}
+      let user = sessionDetail && sessionDetail.user ? sessionDetail.user : null;
+      if (!user) {
+        try {
+          const cached = sessionStorage.getItem('errl_forum_session_cache_v1');
+          const parsed = cached ? JSON.parse(cached) : null;
+          if (parsed && parsed.user && parsed.user.username) user = parsed.user;
+        } catch (_) {}
+      }
+      if (!user || !user.username) return 'guest';
+      const role = String(user.role || '').toLowerCase();
+      return role === 'admin' ? 'admin' : 'member';
+    }
+
+    function isAccessAllowed(required, currentTier) {
+      if (!required || required === 'guest') return true;
+      if (required === 'member') return currentTier === 'member' || currentTier === 'admin';
+      if (required === 'admin') return currentTier === 'admin';
+      return true;
+    }
+
+    function syncPhoneDockIndicator() {
+      if (!phoneDockTrack || !phoneDockIndicator) return;
+      if (panel.classList.contains('minimized')) return;
+      const curKey = panel.getAttribute('data-active-tab') || 'home';
+      let target = phoneDockTrack.querySelector(`.tab[data-tab="${curKey}"]:not([hidden])`);
+      if (!target && moreTabsToggle && !moreTabsToggle.hidden && (ADVANCED_TABS.has(curKey) || moreTabsToggle.classList.contains('is-open'))) {
+        target = moreTabsToggle;
+      }
+      if (!target || target.offsetWidth <= 0) {
+        phoneDockIndicator.style.opacity = '0';
+        return;
+      }
+      const meta = getPhoneAppMeta(curKey);
+      const color = meta && meta.accent ? meta.accent : '#34e1ff';
+      phoneDockIndicator.style.setProperty('--indicator-color', color);
+      phoneDockIndicator.style.left = `${target.offsetLeft}px`;
+      phoneDockIndicator.style.top = `${target.offsetTop}px`;
+      phoneDockIndicator.style.width = `${target.offsetWidth}px`;
+      phoneDockIndicator.style.height = `${target.offsetHeight}px`;
+      phoneDockIndicator.style.opacity = '1';
+    }
+
+    function applyTabAccessVisibility(sessionDetail) {
+      const tier = getCurrentAccessTier(sessionDetail);
+      try { panel.setAttribute('data-access-tier', tier); } catch (_) {}
+
+      panel.querySelectorAll('[data-tab-access]').forEach((el) => {
+        const req = el.getAttribute('data-tab-access');
+        el.hidden = !isAccessAllowed(req, tier);
+      });
+
+      // Hide cross-tab bridge buttons whose target tab is not unlocked for this tier
+      panel.querySelectorAll('.phone-bridge-btn[data-jump-tab]').forEach((btn) => {
+        const targetTab = btn.getAttribute('data-jump-tab');
+        const req = TAB_ACCESS_LEVEL[targetTab] || 'guest';
+        btn.hidden = !isAccessAllowed(req, tier);
+      });
+
+      if (guestUnlockCard) {
+        guestUnlockCard.hidden = tier !== 'guest';
+      }
+
+      const curKey = panel.getAttribute('data-active-tab') || 'home';
+      if (!isAccessAllowed(TAB_ACCESS_LEVEL[curKey] || 'guest', tier)) {
+        activateTab('home');
+      } else {
+        requestAnimationFrame(syncPhoneDockIndicator);
+      }
+    }
+
+    if (guestUnlockBtn) {
+      guestUnlockBtn.addEventListener('click', () => {
+        const toggle = document.getElementById('phoneProfileToggle');
+        if (toggle) {
+          if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+          toggle.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      });
+    }
+
+    window.addEventListener('errl:session-changed', (ev) => applyTabAccessVisibility(ev.detail));
+    window.addEventListener('resize', () => requestAnimationFrame(syncPhoneDockIndicator));
+    if (sizeInput) sizeInput.addEventListener('input', () => requestAnimationFrame(syncPhoneDockIndicator));
+    if (typeof ResizeObserver === 'function' && phoneDockTrack) {
+      const ro = new ResizeObserver(() => requestAnimationFrame(syncPhoneDockIndicator));
+      ro.observe(phoneDockTrack);
+    }
+
+    // Hydrate all screenshot-style Errl app icons (Home grid, Bottom Dock, Pop-up Apps drawer)
+    panel.querySelectorAll('[data-app-icon]').forEach((slot) => {
+      const iconKey = slot.getAttribute('data-app-icon');
+      if (iconKey) slot.innerHTML = getPhoneAppIconSvg(iconKey);
+    });
 
     function setMoreTabsOpen(open) {
       if (!moreTabsToggle || !moreTabsDrawer) return;
       moreTabsDrawer.hidden = !open;
       moreTabsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       moreTabsToggle.classList.toggle('is-open', open);
-      const lbl = moreTabsToggle.querySelector('.label');
-      if (lbl) lbl.textContent = open ? 'Less ▴' : 'More ▾';
+      requestAnimationFrame(syncPhoneDockIndicator);
     }
 
     if (moreTabsToggle && moreTabsDrawer) {
@@ -4457,15 +4578,44 @@
       });
     }
 
+    if (phoneAppBarReset) {
+      phoneAppBarReset.addEventListener('click', () => {
+        const curKey = panel.getAttribute('data-active-tab') || 'home';
+        if (curKey === 'home') return;
+        const resetBtn = panel.querySelector(`[data-tab-reset="${curKey}"]`);
+        if (resetBtn) resetBtn.click();
+      });
+    }
+
     function activateTab(key){
+      const tier = getCurrentAccessTier();
+      if (!isAccessAllowed(TAB_ACCESS_LEVEL[key] || 'guest', tier)) {
+        key = 'home';
+      }
       const tabButtons = tabsWrap ? Array.from(tabsWrap.querySelectorAll('.tab')) : [];
       const tabSections = sections.filter((sec) => sec.getAttribute('data-tab') === key);
       const tabSectionId = tabSections[0] ? (tabSections[0].id || `panel-section-${key}`) : '';
       if (tabSections[0] && !tabSections[0].id) tabSections[0].id = tabSectionId;
-      // Auto-expand More drawer when navigating to a deeper tab
-      if (ADVANCED_TABS.has(key)) {
-        setMoreTabsOpen(true);
+      // Close pop-up Apps drawer after navigating to any tab; highlight Apps button when a drawer app is active
+      setMoreTabsOpen(false);
+      if (moreTabsToggle) {
+        moreTabsToggle.classList.toggle('has-active-child', ADVANCED_TABS.has(key));
       }
+      // Update slim App Header (hidden on Home screen, shown on all app screens)
+      if (phoneAppBar) {
+        const isHome = key === 'home';
+        phoneAppBar.hidden = isHome;
+        if (!isHome) {
+          const meta = getPhoneAppMeta(key);
+          if (phoneAppBarIcon) phoneAppBarIcon.innerHTML = getPhoneAppIconSvg(key);
+          if (phoneAppBarTitle) phoneAppBarTitle.textContent = meta.label;
+          if (phoneAppBarReset) {
+            phoneAppBarReset.title = `Reset ${meta.label} controls to default`;
+            phoneAppBarReset.setAttribute('aria-label', `Reset ${meta.label} controls to default`);
+          }
+        }
+      }
+      requestAnimationFrame(syncPhoneDockIndicator);
       // toggle buttons
       if (tabsWrap){
         tabButtons.forEach((btn, idx)=>{
@@ -4613,8 +4763,9 @@
       return true;
     }
     setupTabHelpNotes();
-    // initial tab: start on the calm, welcoming Home tab
+    // initial tab: start on the calm, welcoming Home tab and apply guest/member/admin tab visibility
     activateTab('home');
+    applyTabAccessVisibility();
 
     // Wire Home tab guided jump cards & quick action shortcuts
     panel.querySelectorAll('[data-jump-tab]').forEach((btn) => {
@@ -4657,14 +4808,15 @@
       });
     }
 
-    // Wire Home tab Bubble Mode segmented control <-> #rbInteractionMode
+    // Wire Home & Bubbles tab segmented mode pills <-> #rbInteractionMode
     const rbModeSelect = document.getElementById('rbInteractionMode');
-    const homeRbBtns = Array.from(panel.querySelectorAll('[data-home-rb-mode]'));
+    const homeRbBtns = Array.from(panel.querySelectorAll('[data-home-rb-mode], [data-rb-mode-pill]'));
     const syncHomeRbMode = () => {
       if (!rbModeSelect) return;
       const val = String(rbModeSelect.value || 'ambient');
       homeRbBtns.forEach((b) => {
-        const on = b.getAttribute('data-home-rb-mode') === val;
+        const key = b.getAttribute('data-home-rb-mode') || b.getAttribute('data-rb-mode-pill');
+        const on = key === val;
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
@@ -4674,7 +4826,7 @@
       rbModeSelect.addEventListener('change', syncHomeRbMode);
       homeRbBtns.forEach((b) => {
         b.addEventListener('click', () => {
-          const next = b.getAttribute('data-home-rb-mode');
+          const next = b.getAttribute('data-home-rb-mode') || b.getAttribute('data-rb-mode-pill');
           if (!next) return;
           rbModeSelect.value = next;
           rbModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
@@ -4683,11 +4835,41 @@
       });
     }
 
+    // Wire Colors (Hue) quick layer chips <-> #hueTarget
+    const hueTargetSelect = document.getElementById('hueTarget');
+    const hueTargetPills = Array.from(panel.querySelectorAll('[data-hue-target-pill]'));
+    const syncHueTargetPills = () => {
+      if (!hueTargetSelect) return;
+      const val = String(hueTargetSelect.value || 'nav');
+      hueTargetPills.forEach((b) => {
+        const on = b.getAttribute('data-hue-target-pill') === val;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    if (hueTargetSelect && hueTargetPills.length) {
+      syncHueTargetPills();
+      hueTargetSelect.addEventListener('change', syncHueTargetPills);
+      hueTargetPills.forEach((b) => {
+        b.addEventListener('click', () => {
+          const next = b.getAttribute('data-hue-target-pill');
+          if (!next) return;
+          hueTargetSelect.value = next;
+          hueTargetSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          syncHueTargetPills();
+        });
+      });
+    }
+
     // Wire Home tab Portal Vibe buttons <-> #scenePresetAtmospheric / #scenePresetPortal
     const homePresetBtns = Array.from(panel.querySelectorAll('[data-home-preset]'));
+    const homeVibeBadge = document.getElementById('phoneHomeVibeBadge');
     const sceneAtmoBtn = document.getElementById('scenePresetAtmospheric');
     const scenePortalBtn = document.getElementById('scenePresetPortal');
     const syncHomePresets = (activeKey) => {
+      if (homeVibeBadge) {
+        homeVibeBadge.textContent = activeKey === 'portal' ? 'Portal Classic' : 'Atmospheric';
+      }
       homePresetBtns.forEach((b) => {
         const on = b.getAttribute('data-home-preset') === activeKey;
         b.classList.toggle('is-active', on);
@@ -4737,7 +4919,8 @@
         if (key) activateTab(key);
       });
       tabsWrap.addEventListener('keydown', (e)=>{
-        const tabs = Array.from(tabsWrap.querySelectorAll('.tab'));
+        // Only cycle through tabs that are currently unlocked and visible for this access tier
+        const tabs = Array.from(tabsWrap.querySelectorAll('.tab:not([hidden])')).filter((btn) => btn.offsetParent !== null);
         if (!tabs.length) return;
         const current = e.target && e.target.closest ? e.target.closest('.tab') : null;
         const currentIdx = current ? tabs.indexOf(current) : -1;

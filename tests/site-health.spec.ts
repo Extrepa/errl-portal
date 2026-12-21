@@ -247,12 +247,21 @@ test.describe('Errl Phone controls end-to-end', () => {
     const hasErrlBG = await page.evaluate(() => typeof (window as unknown as { ErrlBG?: { mount?: unknown } }).ErrlBG?.mount === 'function');
     expect(hasErrlBG).toBe(true);
 
-    // Open More tabs row to access deeper controls (BG, HUD, Dev)
+    // Concept A Home Screen renders all 10 screenshot-style Errl app tiles with SVG previews (?dev=1 unlocks all tiers)
+    const homeAppTiles = page.locator('#errlPanel .phone-app-tile');
+    await expect(homeAppTiles).toHaveCount(10);
+    await expect(homeAppTiles.first().locator('svg.phone-app-icon__svg')).toBeVisible();
+    await expect(page.locator('#phoneDockIndicator')).toBeVisible();
+    await expect(page.locator('#phoneGuestUnlockCard')).toBeHidden();
+
+    // Open Apps drawer to access deeper controls (BG, HUD, Dev)
     const moreTabsBtn = page.locator('#panelTabsMoreToggle');
     if (await moreTabsBtn.isVisible() && (await moreTabsBtn.getAttribute('aria-expanded')) !== 'true') {
       await moreTabsBtn.click();
     }
     await page.locator('#errlPanel .tab[data-tab="bg"]').click();
+    await expect(page.locator('#phoneAppBar')).toBeVisible();
+    await expect(page.locator('#phoneAppBarTitle')).toHaveText('Backdrop');
     const shimmer = page.locator('#shimmerToggle');
     await shimmer.check();
     await page.waitForTimeout(200);
@@ -297,6 +306,9 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(page.locator('#riseBubbles')).toBeVisible();
 
     // Scene tint mood buttons reflect active state (and opt-in WebGL still keeps unrelated layers hidden)
+    if (await moreTabsBtn.isVisible() && (await moreTabsBtn.getAttribute('aria-expanded')) !== 'true') {
+      await moreTabsBtn.click();
+    }
     await page.locator('#errlPanel .tab[data-tab="hud"]').click();
     const neonMood = page.locator('[data-gl-mood="neon"]');
     await neonMood.click();
@@ -325,6 +337,9 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(page.locator('body')).not.toHaveClass(/errl-zen-mode/);
     await expect(zenToggle).not.toBeChecked();
 
+    if (await moreTabsBtn.isVisible() && (await moreTabsBtn.getAttribute('aria-expanded')) !== 'true') {
+      await moreTabsBtn.click();
+    }
     await page.locator('#errlPanel .tab[data-tab="dev"]').click();
     await expect(page.locator('#saveDefaultsBtn')).toBeVisible();
     await expect(page.locator('#resetDefaultsBtn')).toBeVisible();
