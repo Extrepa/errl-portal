@@ -3937,6 +3937,7 @@ body.errl-zen-auto .errl-comfort-trigger {
 /* Experimental Phone Border FX (opt-in via HUD tab) */
 .errl-panel[data-phone-border-fx]:not(.minimized) {
   border-color: transparent;
+  overflow: visible;
 }
 .errl-panel.minimized .phone-border-fx-overlay {
   display: none !important;
@@ -3947,7 +3948,7 @@ body.errl-zen-auto .errl-comfort-trigger {
   border-radius: inherit;
   pointer-events: none;
   z-index: 25;
-  overflow: hidden;
+  overflow: visible;
 }
 .phone-border-fx-overlay .pbfx-ring {
   position: absolute;
@@ -3963,22 +3964,37 @@ body.errl-zen-auto .errl-comfort-trigger {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: #ffffff;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   box-sizing: border-box;
+  opacity: 0.9;
 }
 .phone-border-fx-overlay .pbfx-static-ring.is-animated {
-  background: #00ffff;
-  animation: pbfxStaticNeonCycle 2.4s linear infinite;
+  animation: pbfxStaticShift 1.4s steps(4) infinite;
 }
-@keyframes pbfxStaticNeonCycle {
-  0% { background: #00ffff; }
-  33% { background: #ff00ff; }
-  66% { background: #ffff00; }
-  100% { background: #00ffff; }
+.phone-border-fx-overlay .pbfx-static-crt {
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  opacity: 0.045;
+  background-repeat: repeat;
+  background-size: 48px 48px;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+#phone-vibe-bar.pbfx-vibe-static {
+  background-image: var(--pbfx-noise-url), linear-gradient(90deg, #34e1ff, #ff34f5, #f5ffb7) !important;
+  background-blend-mode: overlay;
+  background-size: 48px 48px, 100% 100%;
+}
+@keyframes pbfxStaticShift {
+  0% { background-position: 0 0; }
+  25% { background-position: 16px -12px; }
+  50% { background-position: -14px 18px; }
+  75% { background-position: 22px 8px; }
+  100% { background-position: 0 0; }
 }
 .phone-border-fx-overlay .pbfx-svg {
   position: absolute;
