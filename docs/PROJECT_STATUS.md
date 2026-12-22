@@ -1,6 +1,6 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-12-20  
+**Last updated:** 2026-12-21  
 **Purpose:** Single entry point for what is live, what is in progress, and what is legacy.
 
 ---
@@ -58,6 +58,7 @@
     - **Per-Tab Gradient Sliders & White Glowing Thumbs:** Restored glowing `14px` white ball slider thumbs with tasteful per-tab gradient tracks (Home/Errl magenta-cyan-lime, Bubbles cyan-violet-pink, Scene cyan-lime, BG/GL sky-mint, Nav coral-violet-cyan, Hue full rainbow + violet-cyan, Mono grayscale fallback) and fixed the Safari white strip in `designer.html` for the Larger View Pin modal.
     - **Tab Resets & Home Quick Guide:** Fixed a scope bug in `applyRepoTabReset` (`RESET_TAB_LABELS`), copied `errl-defaults.json` into `src/apps/landing/config/` plus added an inline `BUILTIN_REPO_DEFAULTS` fallback in `portal-app.js` so every `Reset [Tab] tab` button reliably restores Atmospheric defaults and syncs Home proxies; added Home tab reassurance copy + `?` quick guide drawer (`#phoneHomeHelpBtn` / `#phoneHomeGuide`).
     - **Always-Colored Neon Tab Labels & Slider Bounds Audit (Dec 21, 2026):** Kept all 12 Play/Advanced tab labels glowing in distinct Neon/Errl palette colors even when inactive (separating `Home` cyan `#34e1ff` from `Errl` purple `#a855ff`, with `#phoneDockIndicator` only circling the active or hovered tab), replaced the confusing `135%` Phone Size readout with `Compact` / `Default` / `Large` / `Custom` (`1.1–1.65` safe scale, `230×330`–`540×720` stretch clamp), and tightened min/max bounds across Errl, Nav, Rising Bubbles, GL Particles, BG Wave, Scene, and Hue Saturation sliders so none can clip or overwhelm the portal. Verified via visual audit screenshots, 8/8 Errl Phone Playwright tests, and live deployment to `https://errl.wtf/`.
+    - **Errl Designer Live Preview Stroke Scaling & Controls Audit (Dec 21, 2026):** Removed `vector-effect="non-scaling-stroke"` from Errl Designer's mold/exports and normalized strokes to proportional user-space units (in both `errl-designer.html` and `errl-design-sync.mjs`) so Live Preview (`155px` Portal Home, `46px`/`28px` Forum avatars, corner orb) and published avatars scale cleanly without smashing the face; scoped Plating & Outlines swatches to the selected region (`state.strokes`, respecting `All` and **Link both eyes + mouth**); fixed Glitter Style overlay cleanup, Preset undo checkpoints (`#presetsRow`), context-menu UI sync, and `placeInto()` single-path stroke attributes.
 
 ---
 

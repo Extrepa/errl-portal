@@ -171,7 +171,7 @@ export function extractFaceStylesFromSvg(svgText) {
     const strokeWidthRaw =
       pathEl.getAttribute('stroke-width') || container?.getAttribute('stroke-width');
     const strokeWidth = Number.isFinite(parseFloat(strokeWidthRaw))
-      ? Math.max(1, Math.min(25, Math.round(parseFloat(strokeWidthRaw))))
+      ? Math.max(1, Math.min(60, Math.round(parseFloat(strokeWidthRaw))))
       : def.strokeWidth;
     const finish = detectFinishFromElement(container, pathEl);
     const grad = extractGradientMeta(fillAttr);
@@ -296,6 +296,17 @@ export function extractFaceFromFullSvg(fullSvgString, opts = {}) {
   clone.querySelectorAll('#glitter-layer use').forEach((u) => {
     const href = u.getAttribute('href') || u.getAttribute('xlink:href') || '';
     if (/body/i.test(href)) u.remove();
+  });
+
+  // Strip vector-effect="non-scaling-stroke" and convert to proportional user-space stroke-width
+  // so small avatar previews (28px, 46px, corner orb) don't blow up and smash the face.
+  const NON_SCALING_TO_USER_SCALE = 3.5;
+  clone.querySelectorAll('[vector-effect="non-scaling-stroke"]').forEach((el) => {
+    const rawW = parseFloat(el.getAttribute('stroke-width'));
+    if (Number.isFinite(rawW) && rawW > 0) {
+      el.setAttribute('stroke-width', String(Math.round(rawW * NON_SCALING_TO_USER_SCALE * 10) / 10));
+    }
+    el.removeAttribute('vector-effect');
   });
 
   // Ensure face has a visible fill (Pin Designer defaults face finish to 'none' / white)
@@ -436,12 +447,13 @@ export function mergeFaceIntoFullSvg(fullSvgString, { avatarSvg = null, avatarSt
     }
 
     const strokeW = Number.isFinite(Number(layer.strokeWidth))
-      ? Math.max(1, Math.min(25, Number(layer.strokeWidth)))
+      ? Math.max(1, Math.min(60, Number(layer.strokeWidth)))
       : DEFAULT_FACE_DEFAULTS[layer.id].strokeWidth;
 
     pathEl.setAttribute('fill', fillVal);
     pathEl.setAttribute('stroke', strokeVal);
     pathEl.setAttribute('stroke-width', String(strokeW));
+    pathEl.removeAttribute('vector-effect');
     pathEl.setAttribute('stroke-linejoin', 'round');
     pathEl.setAttribute('stroke-linecap', 'round');
 
