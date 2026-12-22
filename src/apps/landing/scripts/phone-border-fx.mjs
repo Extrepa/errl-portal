@@ -136,52 +136,48 @@ function getLiveAvatarSrc() {
   return null;
 }
 
-/** Build an SVG badge group featuring the real Errl Face SVG cloned from #errlPanel. */
-function createErrlHeadBadge(defsEl, radiusPx = 9.5) {
+/** Build a crisp, unmistakable mini Errl Face SVG badge for the Snake head. */
+function createErrlHeadBadge(defsEl, radiusPx = 10.5) {
   const g = document.createElementNS(SVG_NS, 'g');
   g.setAttribute('class', 'pbfx-snake-head');
 
-  const halo = document.createElementNS(SVG_NS, 'circle');
-  halo.setAttribute('r', String(radiusPx));
-  halo.setAttribute('fill', '#041017');
-  halo.setAttribute('stroke', '#34e1ff');
-  halo.setAttribute('stroke-width', '1.6');
-  halo.setAttribute('filter', 'url(#pbfx-snake-glow)');
-  g.appendChild(halo);
+  const face = document.createElementNS(SVG_NS, 'circle');
+  face.setAttribute('r', String(radiusPx));
+  face.setAttribute('fill', '#041017');
+  face.setAttribute('stroke', '#34e1ff');
+  face.setAttribute('stroke-width', '1.8');
+  face.setAttribute('filter', 'url(#pbfx-snake-glow)');
+  g.appendChild(face);
 
-  const sourceSvg = document.querySelector('#errlPanel .panel-minimized-face-svg');
-  if (sourceSvg && defsEl) {
-    if (!defsEl.querySelector('#pbfx-errl-symbol')) {
-      const sym = document.createElementNS(SVG_NS, 'symbol');
-      sym.setAttribute('id', 'pbfx-errl-symbol');
-      sym.setAttribute('viewBox', sourceSvg.getAttribute('viewBox') || '65 185 995 995');
-      const cloned = sourceSvg.firstElementChild ? sourceSvg.firstElementChild.cloneNode(true) : null;
-      if (cloned) {
-        cloned.querySelectorAll('path').forEach((p) => {
-          const region = p.getAttribute('data-region');
-          if (region === 'face') {
-            p.setAttribute('fill', '#071b25');
-            p.setAttribute('stroke', '#34e1ff');
-            p.setAttribute('stroke-width', '28');
-          } else {
-            p.setAttribute('fill', '#ff34f5');
-            p.setAttribute('stroke', '#34e1ff');
-            p.setAttribute('stroke-width', '12');
-          }
-        });
-        sym.appendChild(cloned);
-      }
-      defsEl.appendChild(sym);
-    }
-    const use = document.createElementNS(SVG_NS, 'use');
-    use.setAttribute('href', '#pbfx-errl-symbol');
-    const size = radiusPx * 1.75;
-    use.setAttribute('x', String(-size / 2));
-    use.setAttribute('y', String(-size / 2));
-    use.setAttribute('width', String(size));
-    use.setAttribute('height', String(size));
-    g.appendChild(use);
-  }
+  // Crisp Errl oval eyes + smiling mouth scaled to radiusPx
+  const s = radiusPx / 10;
+  const eyeL = document.createElementNS(SVG_NS, 'ellipse');
+  eyeL.setAttribute('cx', String((-3.1 * s).toFixed(1)));
+  eyeL.setAttribute('cy', String((-1.6 * s).toFixed(1)));
+  eyeL.setAttribute('rx', String((1.55 * s).toFixed(1)));
+  eyeL.setAttribute('ry', String((2.6 * s).toFixed(1)));
+  eyeL.setAttribute('fill', '#34e1ff');
+  g.appendChild(eyeL);
+
+  const eyeR = document.createElementNS(SVG_NS, 'ellipse');
+  eyeR.setAttribute('cx', String((3.1 * s).toFixed(1)));
+  eyeR.setAttribute('cy', String((-1.6 * s).toFixed(1)));
+  eyeR.setAttribute('rx', String((1.55 * s).toFixed(1)));
+  eyeR.setAttribute('ry', String((2.6 * s).toFixed(1)));
+  eyeR.setAttribute('fill', '#34e1ff');
+  g.appendChild(eyeR);
+
+  const mouth = document.createElementNS(SVG_NS, 'path');
+  mouth.setAttribute(
+    'd',
+    `M ${(-3.6 * s).toFixed(1)} ${(3.1 * s).toFixed(1)} Q 0 ${(6.0 * s).toFixed(1)} ${(3.6 * s).toFixed(1)} ${(3.1 * s).toFixed(1)}`
+  );
+  mouth.setAttribute('fill', 'none');
+  mouth.setAttribute('stroke', '#ff34f5');
+  mouth.setAttribute('stroke-width', String((1.65 * s).toFixed(2)));
+  mouth.setAttribute('stroke-linecap', 'round');
+  g.appendChild(mouth);
+
   return g;
 }
 
@@ -524,8 +520,10 @@ class PhoneBorderFxController {
 
     const ring = document.createElement('div');
     ring.className = `pbfx-static-ring${this.state.staticAnimated ? ' is-animated' : ''}`;
-    ring.style.borderWidth = `${this.state.staticWidth}px`;
-    ring.style.borderColor = this.state.staticAnimated ? '#00ffff' : this.state.staticColor;
+    ring.style.padding = `${this.state.staticWidth}px`;
+    if (!this.state.staticAnimated) {
+      ring.style.background = this.state.staticColor;
+    }
     const dur = Math.max(0.15, 5 - (this.state.staticAnimSpeed / 100) * 4.85);
     ring.style.animationDuration = `${dur.toFixed(2)}s`;
     ring.style.filter = `url(#pbfx-static-filter) brightness(${this.state.staticBrightness})`;
@@ -986,19 +984,19 @@ class PhoneBorderFxController {
         if (this.turbulenceEl) this.turbulenceEl.setAttribute('baseFrequency', String(this.state.staticFreq));
       });
       addRange('Thickness', 'staticWidth', 1, 12, 1, () => {
-        if (this.ringEl) this.ringEl.style.borderWidth = `${this.state.staticWidth}px`;
+        if (this.ringEl) this.ringEl.style.padding = `${this.state.staticWidth}px`;
       }, 'px');
       addRange('Brightness', 'staticBrightness', 0.5, 3.0, 0.1, () => {
         if (this.ringEl) this.ringEl.style.filter = `url(#pbfx-static-filter) brightness(${this.state.staticBrightness})`;
       });
       addColor('Color', 'staticColor', () => {
-        if (this.ringEl && !this.state.staticAnimated) this.ringEl.style.borderColor = this.state.staticColor;
+        if (this.ringEl && !this.state.staticAnimated) this.ringEl.style.background = this.state.staticColor;
       });
       addCheck('Monochrome', 'staticMono', () => this.applyMode());
       addCheck('Neon color cycle', 'staticAnimated', () => {
         if (this.ringEl) {
           this.ringEl.classList.toggle('is-animated', this.state.staticAnimated);
-          if (!this.state.staticAnimated) this.ringEl.style.borderColor = this.state.staticColor;
+          this.ringEl.style.background = this.state.staticAnimated ? '' : this.state.staticColor;
         }
       });
       addRange('Anim Speed', 'staticAnimSpeed', 0, 100, 1, () => {

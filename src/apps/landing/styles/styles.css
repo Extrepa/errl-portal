@@ -3963,19 +3963,22 @@ body.errl-zen-auto .errl-comfort-trigger {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  border-style: solid;
-  border-color: #ffffff;
+  background: #ffffff;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
   box-sizing: border-box;
 }
 .phone-border-fx-overlay .pbfx-static-ring.is-animated {
-  border-color: #00ffff;
+  background: #00ffff;
   animation: pbfxStaticNeonCycle 2.4s linear infinite;
 }
 @keyframes pbfxStaticNeonCycle {
-  0% { border-color: #00ffff; }
-  33% { border-color: #ff00ff; }
-  66% { border-color: #ffff00; }
-  100% { border-color: #00ffff; }
+  0% { background: #00ffff; }
+  33% { background: #ff00ff; }
+  66% { background: #ffff00; }
+  100% { background: #00ffff; }
 }
 .phone-border-fx-overlay .pbfx-svg {
   position: absolute;
