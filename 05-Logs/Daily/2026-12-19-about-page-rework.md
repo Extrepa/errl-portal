@@ -35,3 +35,12 @@ Preserved both original college papers verbatim as dedicated static routes wired
 - `npm run typecheck` passed cleanly.
 - `npx playwright test tests/site-health.spec.ts --grep "about"` passed 6/6 (desktop + mobile across `/about/` and both archive pages).
 - `npm run portal:deploy` built and deployed to Cloudflare Pages (`https://errl.wtf/`).
+
+---
+
+## 4. Follow-Up Visual Polish (2026-12-21)
+
+- **Fixed Safari background SVG glitch:** Replaced the 69KB Pin Designer `errl-body-with-limbs.svg` (whose internal `<animate>` filter + CSS `drop-shadow` leaked leg artifacts outside `.about-hero-visual` in Safari) with the starry 3D render (`Errl_3DRender_FullOfStars.png`), removed the duplicate `body.errl-about-bg::before` backdrop so `portal-subpage-backdrop.mjs` renders cleanly without z-fighting, and added `overflow: clip; contain: paint; isolation: isolate` on visual cards.
+- **Full-viewport desktop Hero & scroll flow:** Sized `.about-hero` to `calc(100svh - 68px)` on desktop with quick-jump section pills and a `Scroll for the origin story ↓` cue (wired through Lenis smooth scroll) so Origin only enters once the user scrolls.
+- **Condensed layout + expanded photo scrapbook:** Combined Origin and the compact 4-column `E · R · R · L` strip into a single cohesive desktop screen, tightened Journey milestones into a 3x2 grid, and added a 4-slot `Snapshots & Artifacts` scrapbook grid (`journey.photos.items` in `about-content.mjs`) ready for real gathering and artifact photos.
+- **Verified desktop (`1440x900`) and mobile (`390x844`) visually + Playwright `site-health.spec.ts` (6/6 passed).**

@@ -31,11 +31,11 @@ export function mountAboutPage(root, content) {
       })
       .join("");
 
-  // Band 1: Hero
+  // Stage 1: Full-viewport Hero
   const hero = content.hero || {};
   const heroVisual = hero.visual || {};
   const heroMarkup = `
-    <section class="about-hero drip-section fade-in" id="meet-errl">
+    <section class="about-hero drip-section fade-in is-visible" id="meet-errl">
       <div class="about-hero-grid">
         <div class="about-hero-copy">
           <p class="about-eyebrow">${escapeHtml(hero.eyebrow || "")}</p>
@@ -43,31 +43,57 @@ export function mountAboutPage(root, content) {
           ${hero.acronym ? `<p class="about-acronym-pill">${escapeHtml(hero.acronym)}</p>` : ""}
           <p class="about-hero-subtitle">${escapeHtml(hero.subtitle || "")}</p>
           ${renderParagraphs(hero.intro)}
+          ${
+            hero.quickLinks?.length
+              ? `<nav class="about-quick-nav" aria-label="About sections">${renderLinks(hero.quickLinks, "about-jump-pill")}</nav>`
+              : ""
+          }
         </div>
-        <figure class="about-hero-visual">
-          <div class="about-hero-aura" aria-hidden="true"></div>
-          <img
-            src="${escapeHtml(heroVisual.src || "/shared/assets/portal/L4_Central/errl-body-with-limbs.svg")}"
-            alt="${escapeHtml(heroVisual.alt || "Errl artwork")}"
-            fetchpriority="high"
-          />
+        <figure class="about-hero-visual errl-neon-card">
+          <div class="about-hero-frame">
+            <img
+              src="${escapeHtml(heroVisual.src || "/assets/legacy/gallery/renders-3d/Errl_3DRender_FullOfStars.png")}"
+              alt="${escapeHtml(heroVisual.alt || "Errl artwork")}"
+              fetchpriority="high"
+            />
+          </div>
           ${heroVisual.caption ? `<figcaption>${escapeHtml(heroVisual.caption)}</figcaption>` : ""}
         </figure>
       </div>
+      ${
+        hero.scrollCue
+          ? `<a class="about-scroll-cue" href="#origin"><span>${escapeHtml(hero.scrollCue)}</span><span class="about-scroll-arrow" aria-hidden="true">↓</span></a>`
+          : ""
+      }
     </section>
   `;
 
-  // Band 2: Origin
+  // Stage 2: Origin + Compact E-R-R-L Acronym Strip
   const origin = content.origin || {};
   const originVisual = origin.visual || {};
   const originQuote = origin.quote || null;
+  const acronym = content.acronym || {};
+  const acronymCards = (acronym.items || [])
+    .map(
+      (item) => `
+        <article class="acronym-card">
+          <div class="acronym-head">
+            <span class="acronym-letter" aria-hidden="true">${escapeHtml(item.letter)}</span>
+            <h3 class="acronym-word">${escapeHtml(item.word)}</h3>
+          </div>
+          <p class="acronym-meaning">${escapeHtml(item.meaning)}</p>
+        </article>
+      `
+    )
+    .join("");
+
   const originMarkup = `
     <section id="${escapeHtml(origin.id || "origin")}" class="drip-section fade-in">
-      <p class="about-eyebrow">${escapeHtml(origin.eyebrow || "The Origin")}</p>
-      <h2 class="subtitle about-section-heading">${escapeHtml(origin.title || "")}</h2>
-      ${origin.stamp ? `<p class="about-origin-stamp">${escapeHtml(origin.stamp)}</p>` : ""}
       <div class="about-origin-grid">
         <div class="about-origin-story">
+          <p class="about-eyebrow">${escapeHtml(origin.eyebrow || "The Origin")}</p>
+          <h2 class="subtitle about-section-heading">${escapeHtml(origin.title || "")}</h2>
+          ${origin.stamp ? `<p class="about-origin-stamp">${escapeHtml(origin.stamp)}</p>` : ""}
           ${renderParagraphs(origin.body)}
           ${
             originQuote?.text
@@ -95,32 +121,15 @@ export function mountAboutPage(root, content) {
           ${originVisual.caption ? `<figcaption>${escapeHtml(originVisual.caption)}</figcaption>` : ""}
         </figure>
       </div>
+      ${
+        acronymCards
+          ? `<div id="${escapeHtml(acronym.id || "the-name")}" class="acronym-grid" aria-label="What ERRL stands for">${acronymCards}</div>`
+          : ""
+      }
     </section>
   `;
 
-  // Band 3: The Name (4-card acronym grid)
-  const acronym = content.acronym || {};
-  const acronymCards = (acronym.items || [])
-    .map(
-      (item) => `
-        <article class="acronym-card errl-neon-card">
-          <span class="acronym-letter" aria-hidden="true">${escapeHtml(item.letter)}</span>
-          <h3 class="acronym-word">${escapeHtml(item.word)}</h3>
-          <p class="acronym-meaning">${escapeHtml(item.meaning)}</p>
-        </article>
-      `
-    )
-    .join("");
-  const acronymMarkup = `
-    <section id="${escapeHtml(acronym.id || "the-name")}" class="drip-section fade-in">
-      <p class="about-eyebrow">${escapeHtml(acronym.eyebrow || "The Name")}</p>
-      <h2 class="subtitle about-section-heading">${escapeHtml(acronym.title || "")}</h2>
-      ${acronym.subtitle ? `<p class="about-section-lead">${escapeHtml(acronym.subtitle)}</p>` : ""}
-      <div class="acronym-grid">${acronymCards}</div>
-    </section>
-  `;
-
-  // Band 4: Journey & People
+  // Stage 3: Journey, Photo Scrapbook & The People
   const journey = content.journey || {};
   const milestoneCards = (journey.milestones || [])
     .map(
@@ -133,13 +142,47 @@ export function mountAboutPage(root, content) {
       `
     )
     .join("");
+
+  const photos = journey.photos || {};
+  const photoCards = (photos.items || [])
+    .map(
+      (item) => `
+        <figure class="scrapbook-card">
+          <div class="scrapbook-frame">
+            <img src="${escapeHtml(item.src || "")}" alt="${escapeHtml(item.alt || "")}" loading="lazy" />
+          </div>
+          <figcaption>
+            ${item.tag ? `<span class="scrapbook-tag">${escapeHtml(item.tag)}</span>` : ""}
+            <span class="scrapbook-caption">${escapeHtml(item.caption || "")}</span>
+          </figcaption>
+        </figure>
+      `
+    )
+    .join("");
+
   const people = content.people || {};
   const journeyPeopleMarkup = `
     <section id="${escapeHtml(journey.id || "journey")}" class="drip-section fade-in">
-      <p class="about-eyebrow">${escapeHtml(journey.eyebrow || "The Journey")}</p>
-      <h2 class="subtitle about-section-heading">${escapeHtml(journey.title || "")}</h2>
-      ${journey.subtitle ? `<p class="about-section-lead">${escapeHtml(journey.subtitle)}</p>` : ""}
+      <div class="section-header-row">
+        <div>
+          <p class="about-eyebrow">${escapeHtml(journey.eyebrow || "The Journey")}</p>
+          <h2 class="subtitle about-section-heading">${escapeHtml(journey.title || "")}</h2>
+        </div>
+        ${journey.subtitle ? `<p class="about-section-lead">${escapeHtml(journey.subtitle)}</p>` : ""}
+      </div>
       <div class="milestone-grid">${milestoneCards}</div>
+
+      ${
+        photoCards
+          ? `<div class="scrapbook-block">
+              <div class="scrapbook-header">
+                <h3>${escapeHtml(photos.heading || "Snapshots & Artifacts")}</h3>
+                ${photos.note ? `<p>${escapeHtml(photos.note)}</p>` : ""}
+              </div>
+              <div class="scrapbook-grid">${photoCards}</div>
+            </div>`
+          : ""
+      }
 
       <div id="${escapeHtml(people.id || "people")}" class="people-callout errl-neon-card">
         <p class="about-eyebrow">${escapeHtml(people.eyebrow || "The People")}</p>
@@ -150,7 +193,7 @@ export function mountAboutPage(root, content) {
     </section>
   `;
 
-  // Band 5: The Archive
+  // Stage 4: The Archive + Behind the Drips (Extrepa)
   const archive = content.archive || {};
   const archiveCards = (archive.cards || [])
     .map((card) => {
@@ -170,12 +213,10 @@ export function mountAboutPage(root, content) {
     <section id="${escapeHtml(archive.id || "archive")}" class="drip-section fade-in">
       <p class="about-eyebrow">${escapeHtml(archive.eyebrow || "The Archive")}</p>
       <h2 class="subtitle about-section-heading">${escapeHtml(archive.title || "")}</h2>
-      ${archive.subtitle ? `<p class="about-section-lead">${escapeHtml(archive.subtitle)}</p>` : ""}
       <div class="archive-grid">${archiveCards}</div>
     </section>
   `;
 
-  // Band 6: Behind the Drips (Extrepa)
   const extrepa = content.extrepa || {};
   const extrepaVisual = extrepa.visual || {};
   const toolsNote = extrepa.toolsNote || null;
@@ -186,7 +227,7 @@ export function mountAboutPage(root, content) {
         <div class="extrepa-panel-left">
           <figure class="extrepa-avatar-placeholder">
             <img
-              src="${escapeHtml(extrepaVisual.src || "/shared/assets/portal/L4_Central/errl-body-with-limbs.svg")}"
+              src="${escapeHtml(extrepaVisual.src || "/assets/legacy/gallery/renders-3d/3D Errl Based on OG.png")}"
               alt="${escapeHtml(extrepaVisual.alt || "Errl artwork")}"
               loading="lazy"
             />
@@ -211,7 +252,7 @@ export function mountAboutPage(root, content) {
     </section>
   `;
 
-  // Band 7: Where to Drift + Closing Line
+  // Stage 5: Where to Drift + Closing Line
   const exploreCards = (content.explore?.cards || [])
     .map((card) => {
       const isExternal = /^https?:\/\//i.test(card.href || "");
@@ -228,7 +269,6 @@ export function mountAboutPage(root, content) {
   const exploreMarkup = `
     <section class="drip-section fade-in" id="explore">
       <h2 class="section-title">${escapeHtml(content.explore?.title || "")}</h2>
-      <h3 class="subtitle">${escapeHtml(content.explore?.subtitle || "")}</h3>
       <div class="explore-grid">${exploreCards}</div>
       ${
         content.closingLine
@@ -241,7 +281,6 @@ export function mountAboutPage(root, content) {
   root.innerHTML = [
     heroMarkup,
     originMarkup,
-    acronymMarkup,
     journeyPeopleMarkup,
     archiveMarkup,
     extrepaMarkup,
