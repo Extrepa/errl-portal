@@ -732,7 +732,8 @@ class PhoneBorderFxController {
     const w = this.panel.clientWidth;
     const h = this.panel.clientHeight;
     if (w < 20 || h < 20) return;
-    this.svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const pad = 16;
+    this.svgEl.setAttribute('viewBox', `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`);
     const cs = window.getComputedStyle(this.panel);
     const radius = parseFloat(cs.borderTopLeftRadius) || 14;
     this.boxW = w;
@@ -740,8 +741,8 @@ class PhoneBorderFxController {
     this.boxR = radius;
 
     if (this.snakePathEl) {
-      // Trace RIGHT ON the exact outer border (0.5px inset) so bubbles & head sit on the frame!
-      this.snakePathEl.setAttribute('d', buildRoundedRectPath(w, h, 0.5, radius));
+      // Trace RIGHT ON the exact outer border (0px inset) — 16px viewBox pad lets head & bubbles extend cleanly outside!
+      this.snakePathEl.setAttribute('d', buildRoundedRectPath(w, h, 0, radius));
       try {
         this.snakePathLength = this.snakePathEl.getTotalLength();
       } catch {
@@ -857,8 +858,8 @@ class PhoneBorderFxController {
 
     const w = this.boxW;
     const h = this.boxH;
-    // Trace RIGHT ON the exact outer border (0.5px inset) so the wave hugs the Phone edge!
-    const inset = 0.5;
+    // Trace RIGHT ON the exact outer border (0px inset) — 16px SVG viewBox pad lets peaks extend outside!
+    const inset = 0;
     const pX = inset;
     const pY = inset;
     const pW = Math.max(12, w - inset * 2);
