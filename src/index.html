@@ -689,6 +689,29 @@
           </div>
         </div>
       </details>
+
+      <details class="phone-accordion" id="phoneBorderFxAccordion">
+        <summary>Border FX (Experiment)</summary>
+        <div class="phone-accordion__body">
+          <p class="phone-helper-copy">Opt-in animated borders for the Errl Phone frame. Off by default.</p>
+          <div class="sliderRow">
+            <label for="phoneBorderFxMode" title="Choose experimental Phone border">Style</label>
+            <select id="phoneBorderFxMode" style="flex:1" title="Experimental Phone border style">
+              <option value="off">Off (Default)</option>
+              <option value="diffraction">Diffraction</option>
+              <option value="jumper">Gradient Jumper</option>
+              <option value="static">Static Noise</option>
+              <option value="snake">Bubble Snake (SVG)</option>
+              <option value="audio">Audio Wave (SVG)</option>
+            </select>
+          </div>
+          <div id="phoneBorderFxControls" class="phone-border-fx-controls"></div>
+          <div class="phone-btn-row">
+            <button type="button" id="phoneBorderFxReset" class="mini-reset" title="Turn off and reset Phone Border FX">Reset Border FX</button>
+          </div>
+          <span id="phoneBorderFxStatus" class="phone-helper-copy" aria-live="polite">Default Phone border active.</span>
+        </div>
+      </details>
     </div>
 
     <div class="panel-section" data-tab="hue">
@@ -2289,5 +2312,6 @@
     })();
   </script>
   <script type="module" src="./apps/landing/scripts/phone-account-bridge.mjs"></script>
+  <script type="module" src="./apps/landing/scripts/phone-border-fx.mjs"></script>
 </body>
 </html>
