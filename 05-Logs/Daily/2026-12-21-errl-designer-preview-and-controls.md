@@ -40,3 +40,15 @@ Fixed the smashed/condensed Live Preview in Errl Designer, scoped Plating & Outl
   - **Plating scoping:** Selecting `Face` and clicking `Gold` (`#e0b84a`) updated only `#region-face path` while keeping `#region-body path` and `#outline-plating` at `#0a0a0c`; switching back to `Body` restored the `Black Nickel` selection.
   - **Glitter cleanup & Preset + Undo:** Switching Body from `Glitter` (`Gold + Pink`) to `Solid` removed `#glitter-region-body`; applying `Neon Grid` and clicking **Undo** restored the exact prior per-region fills and strokes with zero console errors.
 - Committed and deployed to Cloudflare Pages (`https://errl.wtf/`).
+
+---
+
+## 5. Sidebar Reorganization & Mouse/Touch Multi-Region Selection (`errl-designer.html`)
+
+- **Pinned Region Dock (`#regionDock`):** Moved View Mode (`Full Errl` / `Face / Avatar`) and Region Selection into a non-scrolling top dock above `.controls` so the active target is always visible while scrolling.
+- **Real Multi-Region Selection:** Replaced the old `Link both eyes + mouth` checkbox with `state.selectedRegions` supporting arbitrary combinations:
+  - **Mouse:** `Shift`-click or `⌘`/`Ctrl`-click any region pill or part of Errl directly on the SVG canvas to add/remove regions.
+  - **Touch & Mouse:** Added a **`+ Multi`** toggle pill (`#multiSelectToggle`) that switches tapping pills or Errl parts into toggle mode, with a live helper hint (`#regionSelectHint`).
+  - **Quick-Select & Live Badge:** Added **`All`** and **`Eyes+Mouth`** quick buttons plus a live **`#editingRegionBadge`** readout (`Body`, `Eye L + Eye R`, `Eyes + Mouth`, `All (5)`).
+- **Logical Control Flow:** Reordered scrollable `.controls` into four clear groups: **Fill Color & Finish** → **Plating & Outlines** (with Wire/Outline width sliders and Reset together) → **Quick Starters & Presets** (with Randomize) → **Portal & Forum Sync**.
+- **Verified via headless Playwright:** Confirmed section order, pinned dock on scroll, `+ Multi` selecting `Eye L + Eye R` and applying Gold plating exclusively to both eyes while leaving Mouth/Body/Outline untouched, `Eyes+Mouth` and `All (5)` shortcuts, and zero page errors.

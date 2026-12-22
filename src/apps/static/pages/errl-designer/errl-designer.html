@@ -40,8 +40,21 @@
     .panel{max-height:none}
     .stage{min-height:0}
   }
-  .panel h2{margin:0;padding:6px 8px;border-bottom:1px solid var(--line);font-size:11px;color:#cbd2e2;text-transform:uppercase}
-  .controls{padding:6px;display:grid;gap:6px;overflow:auto;min-height:0;flex:1 1 auto;overscroll-behavior:contain;font-size:12px}
+  .panel h2{margin:0;padding:6px 8px;border-bottom:1px solid var(--line);font-size:11px;color:#cbd2e2;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .region-dock{padding:7px 7px 6px;background:linear-gradient(180deg,#12192c,#0d1322);border-bottom:1px solid rgba(126,200,255,.22);display:grid;gap:6px;flex-shrink:0}
+  .region-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .region-head__left{display:flex;align-items:center;gap:6px;min-width:0}
+  .region-editing-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(52,225,255,.15);border:1px solid rgba(52,225,255,.42);color:#9ef2ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:145px}
+  .region-tools{display:flex;align-items:center;gap:4px}
+  .region-tool{padding:2px 6px;border-radius:999px;border:1px solid var(--line);background:#151d31;color:#b8cbe6;font-size:10px;font-weight:600;cursor:pointer;line-height:1.35;transition:background .15s,border-color .15s,color .15s}
+  .region-tool:hover{border-color:#5b73a6;color:#f4faff;background:#1d2842}
+  .region-tool.active{background:color-mix(in srgb,var(--errl-accent,#34e1ff) 22%,#11192b);border-color:color-mix(in srgb,var(--errl-accent,#34e1ff) 72%,transparent);color:#eefaff}
+  .region-tool--multi.active{background:rgba(255,52,245,.22);border-color:rgba(255,112,248,.82);color:#ffe4ff;box-shadow:0 0 8px rgba(255,52,245,.28)}
+  .region-hint{font-size:10px;line-height:1.3;color:#8fa6c9;text-align:center}
+  .region-hint.is-multi{color:#f5b8ff;font-weight:600}
+  .ctrl-group{background:rgba(13,18,34,.58);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:7px;display:grid;gap:7px}
+  .ctrl-group__head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .controls{padding:6px;display:grid;gap:7px;overflow:auto;min-height:0;flex:1 1 auto;overscroll-behavior:contain;font-size:12px;align-content:start}
   .designer-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%}
   .designer-toolbar__left,
   .designer-toolbar__right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -285,76 +298,89 @@
 
 <div class="content">
   <div class="panel" id="leftPanel">
-    <h2>Style</h2>
+    <h2><span>Style</span></h2>
+    <div class="region-dock" id="regionDock">
+      <div class="mode-switch" id="designerModeRow" role="group" aria-label="Designer view mode" style="margin-top:0">
+        <button type="button" class="chip active" id="modeFullErrl" aria-pressed="true" title="Edit full Errl body and face">Full Errl</button>
+        <button type="button" class="chip" id="modeFaceAvatar" aria-pressed="false" title="Zoom to face-only avatar framing (body stays saved)">Face / Avatar</button>
+      </div>
+      <div class="region-head">
+        <div class="region-head__left">
+          <span class="mini" style="margin:0">Regions</span>
+          <span class="region-editing-badge" id="editingRegionBadge" title="Currently targeted region(s)">Body</span>
+        </div>
+        <div class="region-tools">
+          <button type="button" class="region-tool" id="selectAllRegionsBtn" aria-pressed="false" title="Select all visible regions">All</button>
+          <button type="button" class="region-tool" id="selectFeaturesBtn" aria-pressed="false" title="Select left eye, right eye, and mouth together">Eyes+Mouth</button>
+          <button type="button" class="region-tool region-tool--multi" id="multiSelectToggle" aria-pressed="false" title="Toggle multi-select mode so tapping pills or Errl adds/removes regions (great for touch)">+ Multi</button>
+        </div>
+      </div>
+      <div class="bubble-row" id="bubbleRow" role="group" aria-label="Errl regions">
+        <button type="button" class="bubble active" data-region="body" aria-pressed="true" title="Body (Shift/⌘-click or + Multi to multi-select)">Body</button>
+        <button type="button" class="bubble" data-region="face" aria-pressed="false" title="Face (Shift/⌘-click or + Multi to multi-select)">Face</button>
+        <button type="button" class="bubble" data-region="eyeL" aria-pressed="false" title="Left eye (Shift/⌘-click or + Multi to multi-select)">Eye L</button>
+        <button type="button" class="bubble" data-region="eyeR" aria-pressed="false" title="Right eye (Shift/⌘-click or + Multi to multi-select)">Eye R</button>
+        <button type="button" class="bubble" data-region="mouth" aria-pressed="false" title="Mouth (Shift/⌘-click or + Multi to multi-select)">Mouth</button>
+      </div>
+      <div class="region-hint" id="regionSelectHint">Click Errl or a pill to pick 1 · Shift/⌘-click or tap <strong>+ Multi</strong> for several</div>
+    </div>
     <div class="controls">
-      <div>
-        <div class="mini">Designer View</div>
-        <div class="mode-switch" id="designerModeRow" role="group" aria-label="Designer view mode">
-          <button type="button" class="chip active" id="modeFullErrl" aria-pressed="true" title="Edit full Errl body and face">Full Errl</button>
-          <button type="button" class="chip" id="modeFaceAvatar" aria-pressed="false" title="Zoom to face-only avatar framing (body stays saved)">Face / Avatar</button>
-        </div>
-      </div>
-      <div class="sync-card">
-        <div class="sync-card__head">
-          <span class="mini" style="color:#c8dcff;font-weight:600">Portal &amp; Forum Sync</span>
-        </div>
-        <div class="sync-grid">
-          <button type="button" class="sync-btn" id="syncUseHome" title="Save this full-body Errl to Portal Home">Use on Home</button>
-          <button type="button" class="sync-btn" id="syncLoadHome" title="Load your currently saved Portal Home Errl">Load Home</button>
-          <button type="button" class="sync-btn sync-btn--accent" id="syncPushForum" title="Extract the face and upload it as your Forum avatar">Set Forum Avatar</button>
-          <button type="button" class="sync-btn" id="syncPullForum" title="Pull your current Forum avatar face onto this body">Pull Forum Face</button>
-          <button type="button" class="sync-btn" id="syncRestorePrev" title="Restore the previous live design from before your last save" style="grid-column:span 2">Restore Previous Live</button>
-        </div>
-        <div id="syncStatusMsg" class="sync-status" role="status" aria-live="polite"></div>
-      </div>
-      <div>
-        <div class="mini">Plating &amp; Outlines</div>
-        <div id="platingSwatches" class="swatches-grid swatches-grid--plating"></div>
-      </div>
-      <div>
-        <div class="mini">Regions</div>
-        <div class="bubble-row" id="bubbleRow">
-          <div class="bubble" data-region="all" title="Apply color &amp; finish to all regions at once">All</div>
-          <div class="bubble" data-region="body" title="Select full body fill">Body</div>
-          <div class="bubble" data-region="face" title="Select face fill">Face</div>
-          <div class="bubble" data-region="eyeL" title="Select left eye">Eye L</div>
-          <div class="bubble" data-region="eyeR" title="Select right eye">Eye R</div>
-          <div class="bubble" data-region="mouth" title="Select mouth">Mouth</div>
-        </div>
-        <label style="display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer" title="When checked, editing either eye or the mouth updates all three together">
-          <input type="checkbox" id="linkFeatures"/> <span style="font-size:11px;color:#c5d8f2">Link both eyes + mouth</span>
-        </label>
-      </div>
-      <div>
-        <div class="mini">Finish</div>
-        <div class="finish-bubbles" id="finishRow">
-          <div class="finish" data-finish="solid" title="Opaque solid enamel fill"><span class="ico solid"></span> Solid</div>
-          <div class="finish" data-finish="glitter" title="Animated sparkle glitter enamel"><span class="ico glitter"></span> Glitter</div>
-          <div class="finish" data-finish="glow" title="Glow-in-the-dark neon halo"><span class="ico glow"></span> Glow</div>
-          <div class="finish" data-finish="none" title="Unfilled outline / bare metal plating"><span class="ico none"></span> Metal / none</div>
-        </div>
-      </div>
-      <div id="glitterStyleSection" style="display:none">
-        <div class="mini">Glitter Style</div>
-        <div class="finish-bubbles" id="glitterChips">
-          <div class="finish" data-grad="glitterGoldPink" title="Gold and pink shimmer gradient">Gold + Pink</div>
-          <div class="finish" data-grad="glitterSilver" title="Metallic silver sparkle gradient">Silver</div>
-          <div class="finish" data-grad="glitterRainbow" title="Full rainbow sparkle gradient">Rainbow</div>
-        </div>
-      </div>
-      <div>
-        <div class="mini">Color</div>
-        <div id="colorSwatches" class="swatches-grid swatches-grid--colors"></div>
-        <div class="color-bar">
-          <div class="color-bar__left">
-            <input type="color" id="wheel" value="#7b5cff" title="Pick any custom hex color"/>
-            <span>Custom color</span>
+      <div class="ctrl-group">
+        <div>
+          <div class="mini">Fill Color</div>
+          <div id="colorSwatches" class="swatches-grid swatches-grid--colors"></div>
+          <div class="color-bar">
+            <div class="color-bar__left">
+              <input type="color" id="wheel" value="#7b5cff" title="Pick any custom hex color"/>
+              <span>Custom color</span>
+            </div>
+            <span class="color-hex" id="wheelHex">#7B5CFF</span>
           </div>
-          <span class="color-hex" id="wheelHex">#7B5CFF</span>
+        </div>
+        <div>
+          <div class="mini">Finish</div>
+          <div class="finish-bubbles" id="finishRow">
+            <div class="finish" data-finish="solid" title="Opaque solid enamel fill"><span class="ico solid"></span> Solid</div>
+            <div class="finish" data-finish="glitter" title="Animated sparkle glitter enamel"><span class="ico glitter"></span> Glitter</div>
+            <div class="finish" data-finish="glow" title="Glow-in-the-dark neon halo"><span class="ico glow"></span> Glow</div>
+            <div class="finish" data-finish="none" title="Unfilled outline / bare metal plating"><span class="ico none"></span> Metal / none</div>
+          </div>
+        </div>
+        <div id="glitterStyleSection" style="display:none">
+          <div class="mini">Glitter Style</div>
+          <div class="finish-bubbles" id="glitterChips">
+            <div class="finish" data-grad="glitterGoldPink" title="Gold and pink shimmer gradient">Gold + Pink</div>
+            <div class="finish" data-grad="glitterSilver" title="Metallic silver sparkle gradient">Silver</div>
+            <div class="finish" data-grad="glitterRainbow" title="Full rainbow sparkle gradient">Rainbow</div>
+          </div>
         </div>
       </div>
-      <div>
-        <div class="mini">Presets</div>
+
+      <div class="ctrl-group">
+        <div>
+          <div class="mini">Plating &amp; Outlines</div>
+          <div id="platingSwatches" class="swatches-grid swatches-grid--plating"></div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="wireW">Wire width</label>
+            <input id="wireW" type="range" min="2" max="16" step="1" value="6"/>
+          </div>
+          <div>
+            <label for="outlineW">Outline width</label>
+            <input id="outlineW" type="range" min="2" max="20" step="1" value="8"/>
+          </div>
+        </div>
+        <div class="wires-actions">
+          <button type="button" class="btn" id="resetWires" style="width:100%" title="Reset all inner wires and outer outline to minimums">Reset wire &amp; outline widths</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-group__head">
+          <span class="mini" style="margin:0">Quick Starters &amp; Presets</span>
+          <button type="button" class="btn" id="randomizeDesign" title="Generate a fresh random palette">Randomize</button>
+        </div>
         <div class="row" id="presetsRow">
           <button class="chip" id="presetNight">Night Market</button>
           <button class="chip" id="presetGlowGhost">Glow Ghost</button>
@@ -368,19 +394,19 @@
           <button class="chip" id="presetFrostbite">Frostbite</button>
         </div>
       </div>
-      <div class="row">
-        <div>
-          <label>Outline width</label>
-          <input id="outlineW" type="range" min="2" max="20" step="1" value="8"/>
+
+      <div class="sync-card">
+        <div class="sync-card__head">
+          <span class="mini" style="color:#c8dcff;font-weight:600;margin:0">Portal &amp; Forum Sync</span>
         </div>
-        <div>
-          <label>Wire width</label>
-          <input id="wireW" type="range" min="2" max="16" step="1" value="6"/>
+        <div class="sync-grid">
+          <button type="button" class="sync-btn" id="syncUseHome" title="Save this full-body Errl to Portal Home">Use on Home</button>
+          <button type="button" class="sync-btn" id="syncLoadHome" title="Load your currently saved Portal Home Errl">Load Home</button>
+          <button type="button" class="sync-btn sync-btn--accent" id="syncPushForum" title="Extract the face and upload it as your Forum avatar">Set Forum Avatar</button>
+          <button type="button" class="sync-btn" id="syncPullForum" title="Pull your current Forum avatar face onto this body">Pull Forum Face</button>
+          <button type="button" class="sync-btn" id="syncRestorePrev" title="Restore the previous live design from before your last save" style="grid-column:span 2">Restore Previous Live</button>
         </div>
-      </div>
-      <div class="wires-actions">
-        <button class="btn" id="resetWires" title="Reset all inner wires and outline to minimums">Reset wires to min</button>
-        <button class="btn" id="randomizeDesign" title="Generate a fresh random palette">Randomize design</button>
+        <div id="syncStatusMsg" class="sync-status" role="status" aria-live="polite"></div>
       </div>
     </div>
   </div>
@@ -760,7 +786,13 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   const bubbleRow   = document.getElementById('bubbleRow');
   const finishRow   = document.getElementById('finishRow');
-  const linkFeatures= document.getElementById('linkFeatures');
+  const editingRegionBadge = document.getElementById('editingRegionBadge');
+  const selectAllRegionsBtn = document.getElementById('selectAllRegionsBtn');
+  const selectFeaturesBtn = document.getElementById('selectFeaturesBtn');
+  const multiSelectToggle = document.getElementById('multiSelectToggle');
+  const regionSelectHint = document.getElementById('regionSelectHint');
+  const REGION_LABELS = { body: 'Body', face: 'Face', eyeL: 'Eye L', eyeR: 'Eye R', mouth: 'Mouth' };
+  let multiSelectMode = false;
 
   const outlineW = document.getElementById('outlineW');
   const wireW    = document.getElementById('wireW');
@@ -1026,6 +1058,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   const state = {
     selected: 'body',
+    selectedRegions: ['body'],
     plating: '#0a0a0c',
     outlineW: 8,
     strokes: { body:'#0a0a0c', face:'#0a0a0c', eyeL:'#0a0a0c', eyeR:'#0a0a0c', mouth:'#0a0a0c' },
@@ -1039,6 +1072,12 @@ window.addEventListener('DOMContentLoaded',()=>{
       mouth: { finish:'solid',  color:'#000000' }
     }
   };
+
+  function visibleRegionKeys(){
+    return (typeof designerViewMode !== 'undefined' && designerViewMode === 'face')
+      ? ['face','eyeL','eyeR','mouth']
+      : regionKeys;
+  }
 
   function applyOutlineWidth(sliderVal){
     const v = Math.max(2, Math.min(20, Math.round(Number(sliderVal) || 8)));
@@ -1060,11 +1099,11 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
 
   function targetsFor(region){
-    if(region==='all') return regionKeys;
-    if(linkFeatures && linkFeatures.checked && ['eyeL','eyeR','mouth'].includes(region)){
-      return ['eyeL','eyeR','mouth'];
+    if (region === 'all') return visibleRegionKeys();
+    if (Array.isArray(state.selectedRegions) && state.selectedRegions.length) {
+      return [...state.selectedRegions];
     }
-    return [region];
+    return [region || state.selected || 'body'];
   }
 
   function applyFinishTo(el, finish, color, regionKey){
@@ -1172,10 +1211,46 @@ window.addEventListener('DOMContentLoaded',()=>{
     }
   }
 
-  function selectRegion(region){
-    state.selected = region;
-    document.querySelectorAll('.bubble').forEach(b=> b.classList.toggle('active', b.dataset.region===region));
-    const key = (region==='all') ? 'body' : region;
+  function formatSelectionBadge(list){
+    const vis = visibleRegionKeys();
+    if (list.length === vis.length) return `All (${list.length})`;
+    if (list.length === 1) return REGION_LABELS[list[0]] || list[0];
+    if (list.length === 3 && ['eyeL','eyeR','mouth'].every(k => list.includes(k))) return 'Eyes + Mouth';
+    if (list.length <= 2) return list.map(k => REGION_LABELS[k] || k).join(' + ');
+    return `${list.length} regions`;
+  }
+
+  function setSelectedRegions(list, primaryKey){
+    const vis = visibleRegionKeys();
+    const deduped = [];
+    (Array.isArray(list) ? list : [list]).forEach((k) => {
+      if (vis.includes(k) && !deduped.includes(k)) deduped.push(k);
+    });
+    const next = deduped.length ? deduped : [vis[0]];
+    state.selectedRegions = next;
+    const key = (primaryKey && next.includes(primaryKey)) ? primaryKey : next[next.length - 1];
+    state.selected = key;
+
+    document.querySelectorAll('.bubble').forEach(b => {
+      const isAct = next.includes(b.dataset.region);
+      b.classList.toggle('active', isAct);
+      b.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    });
+    const isAll = next.length === vis.length;
+    const isFeatures = next.length === 3 && ['eyeL','eyeR','mouth'].every(k => next.includes(k));
+    if (selectAllRegionsBtn) {
+      selectAllRegionsBtn.classList.toggle('active', isAll);
+      selectAllRegionsBtn.setAttribute('aria-pressed', isAll ? 'true' : 'false');
+    }
+    if (selectFeaturesBtn) {
+      selectFeaturesBtn.classList.toggle('active', isFeatures);
+      selectFeaturesBtn.setAttribute('aria-pressed', isFeatures ? 'true' : 'false');
+    }
+    if (editingRegionBadge) {
+      editingRegionBadge.textContent = formatSelectionBadge(next);
+      editingRegionBadge.title = 'Editing: ' + next.map(k => REGION_LABELS[k] || k).join(', ');
+    }
+
     finishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===state.regions[key].finish));
     ctxFinishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===state.regions[key].finish));
     updateGlitterUiFor(key);
@@ -1187,10 +1262,49 @@ window.addEventListener('DOMContentLoaded',()=>{
     syncPlatingSwatchSelection(state.strokes[key] || state.plating);
   }
 
+  function selectRegion(region){
+    if (region === 'all') {
+      setSelectedRegions(visibleRegionKeys(), visibleRegionKeys()[0]);
+    } else {
+      setSelectedRegions([region], region);
+    }
+  }
+
+  function toggleRegionInSelection(region){
+    const cur = Array.isArray(state.selectedRegions) ? [...state.selectedRegions] : [state.selected];
+    if (cur.includes(region)) {
+      if (cur.length > 1) {
+        setSelectedRegions(cur.filter(k => k !== region));
+      }
+    } else {
+      setSelectedRegions([...cur, region], region);
+    }
+  }
+
+  function setMultiSelectMode(on){
+    multiSelectMode = Boolean(on);
+    if (multiSelectToggle) {
+      multiSelectToggle.classList.toggle('active', multiSelectMode);
+      multiSelectToggle.setAttribute('aria-pressed', multiSelectMode ? 'true' : 'false');
+    }
+    if (regionSelectHint) {
+      regionSelectHint.classList.toggle('is-multi', multiSelectMode);
+      regionSelectHint.innerHTML = multiSelectMode
+        ? 'Multi-select ON — tap pills or Errl parts to add/remove'
+        : 'Click Errl or a pill to pick 1 · Shift/⌘-click or tap <strong>+ Multi</strong> for several';
+    }
+  }
+
   function findPaintable(node){ return node.querySelector('path,ellipse,circle,polygon,rect') || node; }
   function attachRegionInteractions(regionKey, target){
     target.style.cursor = 'pointer';
-    target.addEventListener('click', ()=> selectRegion(regionKey));
+    target.addEventListener('click', (evt)=> {
+      if (evt.shiftKey || evt.metaKey || evt.ctrlKey || multiSelectMode) {
+        toggleRegionInSelection(regionKey);
+      } else {
+        selectRegion(regionKey);
+      }
+    });
     target.addEventListener('contextmenu', (evt)=>{ evt.preventDefault(); showCtx(evt.clientX, evt.clientY, regionKey); });
   }
   function placeInto(regionKey, sourceNode){
@@ -1956,8 +2070,17 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
 
   bubbleRow.addEventListener('click', (e)=>{
-    const b=e.target.closest('.bubble'); if(!b) return; selectRegion(b.dataset.region);
+    const b=e.target.closest('.bubble'); if(!b) return;
+    const r = b.dataset.region;
+    if (e.shiftKey || e.metaKey || e.ctrlKey || multiSelectMode) {
+      toggleRegionInSelection(r);
+    } else {
+      selectRegion(r);
+    }
   });
+  selectAllRegionsBtn?.addEventListener('click', ()=> setSelectedRegions(visibleRegionKeys(), visibleRegionKeys()[0]));
+  selectFeaturesBtn?.addEventListener('click', ()=> setSelectedRegions(['eyeL','eyeR','mouth'], 'eyeL'));
+  multiSelectToggle?.addEventListener('click', ()=> setMultiSelectMode(!multiSelectMode));
 
   wheel.addEventListener('input', ()=>{ setRegionColor(state.selected, wheel.value); const wh=document.getElementById('wheelHex'); if(wh) wh.textContent=wheel.value.toUpperCase(); });
 
@@ -2001,7 +2124,8 @@ window.addEventListener('DOMContentLoaded',()=>{
       if(!savedFullViewBox) savedFullViewBox = { ...vb };
       vb = { x: 70, y: 191, w: 983, h: 983 };
       setViewBox();
-      if(state.selected === 'all' || state.selected === 'body') selectRegion('face');
+      const filtered = (state.selectedRegions || [state.selected]).filter(k => k !== 'body' && k !== 'all');
+      setSelectedRegions(filtered.length ? filtered : ['face']);
       if(state.regions.face && state.regions.face.finish === 'none'){
         state.regions.face.finish = 'solid';
         state.regions.face.color = state.regions.face.color || '#ffffff';
@@ -2009,6 +2133,7 @@ window.addEventListener('DOMContentLoaded',()=>{
         updateBubbleFills();
       }
     } else {
+      setSelectedRegions(state.selectedRegions || [state.selected], state.selected);
       if(savedFullViewBox){
         vb = { ...savedFullViewBox };
         setViewBox();
@@ -2039,6 +2164,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     return {
       plating: state.plating,
       selected: state.selected,
+      selectedRegions: [...(state.selectedRegions || [state.selected || 'body'])],
       outlineW: state.outlineW || 8,
       strokes: { ...state.strokes },
       wires: { ...state.wires },
@@ -2084,7 +2210,7 @@ window.addEventListener('DOMContentLoaded',()=>{
         }
         applyPaint(k);
       });
-      selectRegion(snap.selected || 'body');
+      setSelectedRegions(snap.selectedRegions || [snap.selected || 'body'], snap.selected);
       updateBubbleFills();
     } finally {
       isApplyingHistory = false;
