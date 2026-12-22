@@ -16,11 +16,11 @@ Because `#errlPanel` is a single fixed floating container, all 5 border effects 
 
 ### Modes Supported on the Phone
 1. **Off (Default)** — original Phone border, zero overlay/loops.
-2. **Diffraction** — rotating `conic-gradient` ring with palettes (`Prism`, `Solar`, `Ice`, `Matrix`, `Rainbow`, `Mint`), width, speed, random fracture jump %, mirror stops, and diffract contrast.
-3. **Gradient Jumper** — `conic-gradient` / `repeating-conic-gradient` ring with palettes (`Rainbow`, `Cool`, `Warm`, `Cyber`), spin speed, mirror toggle, and periodic quantum-jump center shifts.
-4. **Static Noise** — inline SVG `<feTurbulence>` filter on the border ring (throttled ~90ms seed ticks), with roughness, thickness, brightness, monochrome, and neon color cycle controls.
-5. **Bubble Snake (SVG)** — true SVG perimeter `<path>` + glowing rail + orbiting rainbow `<circle>` bubbles synced to `#errlPanel` dimensions/radius via `ResizeObserver` (adapts live when stretching `#phoneResizeHandle` or resizing Phone Size).
-6. **Audio Wave (SVG)** — true SVG perimeter waveform (`sine`, `triangle`, `square`, `sawtooth`, `noise`) with band (`bass`, `mid`, `treble`), stroke style (`neon`, `rainbow`, `heat`, `pink`), gain, stroke width, pulse-corners toggle, and an opt-in **Use Mic** button (`AnalyserNode`).
+2. **Diffraction** — all 8 original palettes (`Prism`, `Solar`, `Ice`, `Matrix`, `Rainbow`, `Ocean`, `Forest`, `Rose`), width, speed, jump %, mirror stops, diffract contrast, reverse spin, and breathe pulse.
+3. **Gradient Jumper** — palettes (`Rainbow`, `Cool`, `Warm`, `Cyber`), width, spin speed, quantum jump toggle + jump timer (`1–20s`), mirror, and repeating conic.
+4. **Static Noise** — inline SVG `<feTurbulence>` filter on the border ring (throttled ~90ms seed ticks), with roughness, thickness, brightness, custom color picker, monochrome, neon color cycle, and animation speed (`0–100`).
+5. **Bubble Snake (SVG)** — true SVG perimeter `<path>` + glowing rail + orbiting rainbow `<circle>` bubbles synced to `#errlPanel` via `ResizeObserver`, featuring a **Snake Head** selector (`Errl SVG`, `My Avatar`, `Errl + Avatar`, or `Bubbles only`), length (`1–100`), speed (`0.2–5`), rail thickness (`1–10`), auto-grow, and 60s hyper cycle.
+6. **Audio Wave (SVG)** — true SVG perimeter waveform (`sine`, `triangle`, `square`, `sawtooth`, `noise`) with frequency band (`bass`, `mid`, `treble`), style (`neon`, `rainbow`, `heat`, `custom color` + color picker), amplitude gain (`0.1–3`), frequency density (`0.1–3`), thickness (`1–10`), pulse-corners toggle, and an opt-in **Use Mic** button (`AnalyserNode`).
 
 ### Safety Guardrails
 - Overlay is `pointer-events: none` (never blocks dragging, resizing, or scrolling).

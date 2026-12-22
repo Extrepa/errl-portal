@@ -3990,6 +3990,22 @@ body.errl-zen-auto .errl-comfort-trigger {
   flex-direction: column;
   gap: 5px;
 }
+.phone-border-fx-controls .pbfx-val {
+  min-width: 28px;
+  text-align: right;
+  font-size: 9px;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+.phone-border-fx-controls .pbfx-color-input {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(52, 225, 255, 0.35);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
 body.reduced-motion .phone-border-fx-overlay .pbfx-static-ring.is-animated,
 body.perf-safe .phone-border-fx-overlay .pbfx-static-ring.is-animated {
   animation: none !important;

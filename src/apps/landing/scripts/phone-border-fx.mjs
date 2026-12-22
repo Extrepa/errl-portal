@@ -1,8 +1,8 @@
 /**
  * Errl Phone Border FX (Opt-in Experiment)
  * Brings all 5 border experiments (Diffraction, Gradient Jumper, Static Noise,
- * Bubble/Neon Snake, and Audio-Reactive Wave) onto #errlPanel as an opt-in
- * overlay controlled from the Phone's HUD / Comfort tab.
+ * Bubble/Neon Snake with Errl & Avatar SVG heads, and Audio-Reactive Wave)
+ * onto #errlPanel with all original controls from the Border Examples HTML files.
  *
  * Off by default. Local-only (localStorage). Zero impact when off, minimized,
  * hidden, or when reduced-motion / perf-safe is active.
@@ -17,7 +17,9 @@ const DIFFRACTION_PALETTES = [
   { id: 2, name: 'Ice', stops: ['#00ffff', '#1e90ff', '#ffffff', '#00ffff'] },
   { id: 3, name: 'Matrix', stops: ['#00ff00', '#041204', '#00ff00', '#041204'] },
   { id: 4, name: 'Rainbow', stops: ['#ff00ff', '#ff0044', '#ffff00', '#00ff66', '#00ffff', '#4466ff', '#ff00ff'] },
-  { id: 5, name: 'Mint', stops: ['#10b981', '#3b82f6', '#34e1ff', '#10b981'] },
+  { id: 5, name: 'Ocean', stops: ['#10b981', '#3b82f6', '#10b981'] },
+  { id: 6, name: 'Forest', stops: ['#166534', '#22c55e', '#14532d', '#166534'] },
+  { id: 7, name: 'Rose', stops: ['#db2777', '#f472b6', '#be185d', '#db2777'] },
 ];
 
 const JUMPER_PALETTES = {
@@ -29,37 +31,45 @@ const JUMPER_PALETTES = {
 
 const DEFAULT_STATE = {
   mode: 'off', // 'off' | 'diffraction' | 'jumper' | 'static' | 'snake' | 'audio'
-  // Diffraction
+  // Diffraction (all controls from diffraction-jump.html)
   diffPalette: 0,
   diffWidth: 3,
   diffSpeed: 2,
   diffJump: 0.25,
   diffMirror: false,
   diffDiffract: false,
-  // Gradient Jumper
+  diffReverse: false,
+  diffBreathe: false,
+  // Gradient Jumper (all controls from gradient-jumper.html)
   jumpPalette: 'rainbow',
   jumpWidth: 3,
   jumpSpeed: 1.4,
   jumpMirror: false,
   jumpDiffract: false,
   jumpEnabled: true,
-  jumpIntervalMs: 2500,
-  // Static Noise
+  jumpIntervalSec: 3.0,
+  // Static Noise (all controls from static-border.html)
   staticFreq: 0.65,
   staticWidth: 4,
   staticBrightness: 1.25,
+  staticColor: '#ffffff',
   staticMono: true,
   staticAnimated: true,
-  // Bubble / Neon Snake
+  staticAnimSpeed: 50,
+  // Bubble / Neon Snake (all controls from bubble-snake.html + Errl/Avatar SVG head)
+  snakeHead: 'errl', // 'errl' | 'avatar' | 'both' | 'bubbles'
   snakeCount: 22,
-  snakeSpeed: 1.4,
+  snakeSpeed: 1.5,
   snakeRailWidth: 2,
   snakeAutoGrow: false,
-  // Audio Wave
+  snakeHyperCycle: false,
+  // Audio Wave (all controls from audio-viz.html & audio-viz-tool.html)
   audioShape: 'sine', // 'sine' | 'triangle' | 'square' | 'sawtooth' | 'noise'
   audioBand: 'mid',   // 'bass' | 'mid' | 'treble'
-  audioStyle: 'neon', // 'pink' | 'neon' | 'heat' | 'rainbow'
+  audioStyle: 'neon', // 'color' | 'neon' | 'heat' | 'rainbow'
+  audioColor: '#ec4899',
   audioGain: 1.0,
+  audioFreq: 1.0,
   audioWidth: 2.5,
   audioPulseCorners: true,
 };
@@ -119,6 +129,103 @@ function buildRoundedRectPath(w, h, inset, r) {
   );
 }
 
+/** Grab the live user avatar URL from the Phone account strip if signed in. */
+function getLiveAvatarSrc() {
+  const img = document.querySelector('#phone-profile-strip img.phone-profile__avatar');
+  if (img && img.getAttribute('src')) return img.getAttribute('src');
+  return null;
+}
+
+/** Build an SVG badge group featuring the real Errl Face SVG cloned from #errlPanel. */
+function createErrlHeadBadge(defsEl, radiusPx = 9.5) {
+  const g = document.createElementNS(SVG_NS, 'g');
+  g.setAttribute('class', 'pbfx-snake-head');
+
+  const halo = document.createElementNS(SVG_NS, 'circle');
+  halo.setAttribute('r', String(radiusPx));
+  halo.setAttribute('fill', '#041017');
+  halo.setAttribute('stroke', '#34e1ff');
+  halo.setAttribute('stroke-width', '1.6');
+  halo.setAttribute('filter', 'url(#pbfx-snake-glow)');
+  g.appendChild(halo);
+
+  const sourceSvg = document.querySelector('#errlPanel .panel-minimized-face-svg');
+  if (sourceSvg && defsEl) {
+    if (!defsEl.querySelector('#pbfx-errl-symbol')) {
+      const sym = document.createElementNS(SVG_NS, 'symbol');
+      sym.setAttribute('id', 'pbfx-errl-symbol');
+      sym.setAttribute('viewBox', sourceSvg.getAttribute('viewBox') || '65 185 995 995');
+      const cloned = sourceSvg.firstElementChild ? sourceSvg.firstElementChild.cloneNode(true) : null;
+      if (cloned) {
+        cloned.querySelectorAll('path').forEach((p) => {
+          const region = p.getAttribute('data-region');
+          if (region === 'face') {
+            p.setAttribute('fill', '#071b25');
+            p.setAttribute('stroke', '#34e1ff');
+            p.setAttribute('stroke-width', '28');
+          } else {
+            p.setAttribute('fill', '#ff34f5');
+            p.setAttribute('stroke', '#34e1ff');
+            p.setAttribute('stroke-width', '12');
+          }
+        });
+        sym.appendChild(cloned);
+      }
+      defsEl.appendChild(sym);
+    }
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttribute('href', '#pbfx-errl-symbol');
+    const size = radiusPx * 1.75;
+    use.setAttribute('x', String(-size / 2));
+    use.setAttribute('y', String(-size / 2));
+    use.setAttribute('width', String(size));
+    use.setAttribute('height', String(size));
+    g.appendChild(use);
+  }
+  return g;
+}
+
+/** Build an SVG badge group featuring the user's live Avatar image (or fallback Errl Face). */
+function createAvatarHeadBadge(defsEl, clipId, radiusPx = 9.5) {
+  const avatarSrc = getLiveAvatarSrc();
+  if (!avatarSrc) return createErrlHeadBadge(defsEl, radiusPx);
+
+  const g = document.createElementNS(SVG_NS, 'g');
+  g.setAttribute('class', 'pbfx-snake-head');
+
+  if (defsEl && !defsEl.querySelector(`#${clipId}`)) {
+    const cp = document.createElementNS(SVG_NS, 'clipPath');
+    cp.setAttribute('id', clipId);
+    const c = document.createElementNS(SVG_NS, 'circle');
+    c.setAttribute('cx', '0');
+    c.setAttribute('cy', '0');
+    c.setAttribute('r', String(radiusPx - 1.2));
+    cp.appendChild(c);
+    defsEl.appendChild(cp);
+  }
+
+  const ring = document.createElementNS(SVG_NS, 'circle');
+  ring.setAttribute('r', String(radiusPx));
+  ring.setAttribute('fill', '#041017');
+  ring.setAttribute('stroke', '#ff34f5');
+  ring.setAttribute('stroke-width', '1.8');
+  ring.setAttribute('filter', 'url(#pbfx-snake-glow)');
+  g.appendChild(ring);
+
+  const img = document.createElementNS(SVG_NS, 'image');
+  img.setAttribute('href', avatarSrc);
+  const d = (radiusPx - 1.2) * 2;
+  img.setAttribute('x', String(-(radiusPx - 1.2)));
+  img.setAttribute('y', String(-(radiusPx - 1.2)));
+  img.setAttribute('width', String(d));
+  img.setAttribute('height', String(d));
+  img.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  img.setAttribute('clip-path', `url(#${clipId})`);
+  g.appendChild(img);
+
+  return g;
+}
+
 class PhoneBorderFxController {
   constructor(panelEl, modeSelectEl, controlsHostEl, resetBtnEl, statusEl) {
     this.panel = panelEl;
@@ -139,9 +246,12 @@ class PhoneBorderFxController {
     this.cx = 50;
     this.cy = 50;
     this.time = 0;
+    this.breatheTime = 0;
     this.snakePhase = 0;
+    this.hyperStart = null;
     this.snakePathEl = null;
     this.snakeCircles = [];
+    this.snakeHeads = [];
     this.snakePathLength = 0;
     this.audioPathEl = null;
     this.turbulenceEl = null;
@@ -208,6 +318,17 @@ class PhoneBorderFxController {
       });
       this.mutationObserver.observe(this.panel, { attributes: true, attributeFilter: ['class'] });
       this.mutationObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+      // Refresh avatar head if account strip finishes hydrating after page load
+      const profileStrip = document.getElementById('phone-profile-strip');
+      if (profileStrip) {
+        this.profileObserver = new MutationObserver(() => {
+          if (this.state.mode === 'snake' && (this.state.snakeHead === 'avatar' || this.state.snakeHead === 'both')) {
+            this.rebuildSnakeHeads();
+          }
+        });
+        this.profileObserver.observe(profileStrip, { childList: true, subtree: true });
+      }
     }
   }
 
@@ -251,7 +372,7 @@ class PhoneBorderFxController {
       this.micActive = true;
       this.setStatus('Live mic active on Phone wave border.');
       this.renderSubControls();
-    } catch (err) {
+    } catch {
       this.setStatus('Mic permission declined — using simulated wave.');
       this.stopMic();
       this.renderSubControls();
@@ -261,19 +382,11 @@ class PhoneBorderFxController {
   stopMic() {
     this.micActive = false;
     if (this.micStream) {
-      try {
-        this.micStream.getTracks().forEach((t) => t.stop());
-      } catch {
-        // ignore
-      }
+      try { this.micStream.getTracks().forEach((t) => t.stop()); } catch {}
       this.micStream = null;
     }
     if (this.audioCtx) {
-      try {
-        this.audioCtx.close();
-      } catch {
-        // ignore
-      }
+      try { this.audioCtx.close(); } catch {}
       this.audioCtx = null;
     }
     this.analyser = null;
@@ -291,14 +404,20 @@ class PhoneBorderFxController {
     this.overlay = null;
     this.ringEl = null;
     this.turbulenceEl = null;
+    this.svgEl = null;
+    this.defsEl = null;
     this.snakePathEl = null;
+    this.snakeGroupEl = null;
+    this.snakeHeadsGroupEl = null;
     this.snakeCircles = [];
+    this.snakeHeads = [];
     this.audioPathEl = null;
   }
 
   applyMode() {
     this.stopLoops();
     this.removeOverlay();
+    this.hyperStart = null;
 
     const mode = this.state.mode;
     if (mode === 'off') {
@@ -357,6 +476,12 @@ class PhoneBorderFxController {
       stops = [...stops, ...[...stops].reverse().slice(1)];
     }
     this.ringEl.style.background = `conic-gradient(from ${this.angle.toFixed(1)}deg, ${stops.join(', ')})`;
+    if (this.state.diffBreathe) {
+      const pulse = 0.72 + (Math.sin(this.breatheTime * 0.5) * 0.5 + 0.5) * 0.28;
+      this.ringEl.style.opacity = pulse.toFixed(2);
+    } else {
+      this.ringEl.style.opacity = '1';
+    }
   }
 
   buildJumper() {
@@ -370,11 +495,12 @@ class PhoneBorderFxController {
     this.updateJumperFrame();
 
     if (this.state.jumpEnabled) {
+      const ms = Math.max(500, Math.round(Number(this.state.jumpIntervalSec || 3) * 1000));
       this.intervalId = setInterval(() => {
         if (this.isPaused()) return;
         this.cx = 20 + Math.random() * 60;
         this.cy = 20 + Math.random() * 60;
-      }, Math.max(400, this.state.jumpIntervalMs));
+      }, ms);
     }
   }
 
@@ -399,6 +525,9 @@ class PhoneBorderFxController {
     const ring = document.createElement('div');
     ring.className = `pbfx-static-ring${this.state.staticAnimated ? ' is-animated' : ''}`;
     ring.style.borderWidth = `${this.state.staticWidth}px`;
+    ring.style.borderColor = this.state.staticAnimated ? '#00ffff' : this.state.staticColor;
+    const dur = Math.max(0.15, 5 - (this.state.staticAnimSpeed / 100) * 4.85);
+    ring.style.animationDuration = `${dur.toFixed(2)}s`;
     ring.style.filter = `url(#pbfx-static-filter) brightness(${this.state.staticBrightness})`;
     this.overlay.appendChild(ring);
     this.ringEl = ring;
@@ -412,7 +541,9 @@ class PhoneBorderFxController {
   buildSnake() {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.classList.add('pbfx-svg');
-    svg.innerHTML = `<defs><filter id="pbfx-snake-glow"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+    const defs = document.createElementNS(SVG_NS, 'defs');
+    defs.innerHTML = `<filter id="pbfx-snake-glow"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    svg.appendChild(defs);
 
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('fill', 'none');
@@ -425,12 +556,18 @@ class PhoneBorderFxController {
     const group = document.createElementNS(SVG_NS, 'g');
     svg.appendChild(group);
 
+    const headsGroup = document.createElementNS(SVG_NS, 'g');
+    svg.appendChild(headsGroup);
+
     this.overlay.appendChild(svg);
     this.svgEl = svg;
+    this.defsEl = defs;
     this.snakePathEl = path;
     this.snakeGroupEl = group;
+    this.snakeHeadsGroupEl = headsGroup;
 
     this.rebuildSnakeCircles();
+    this.rebuildSnakeHeads();
     this.syncSvgGeometry();
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -443,15 +580,40 @@ class PhoneBorderFxController {
     if (!this.snakeGroupEl) return;
     this.snakeGroupEl.innerHTML = '';
     this.snakeCircles = [];
-    const count = Math.max(4, Math.min(60, Math.round(this.state.snakeCount)));
+    const count = Math.max(1, Math.min(100, Math.round(this.state.snakeCount)));
     for (let i = count - 1; i >= 0; i -= 1) {
       const c = document.createElementNS(SVG_NS, 'circle');
-      const r = 4.6 - (i / Math.max(count, 1)) * 2.4;
+      const r = 4.6 - (i / Math.max(count, 1)) * 2.5;
       c.setAttribute('r', r.toFixed(2));
       c.setAttribute('fill', `hsl(${(i * 15) % 360}, 100%, 62%)`);
       c.setAttribute('opacity', '0.88');
       this.snakeGroupEl.appendChild(c);
       this.snakeCircles.push({ el: c, index: i });
+    }
+  }
+
+  rebuildSnakeHeads() {
+    if (!this.snakeHeadsGroupEl) return;
+    this.snakeHeadsGroupEl.innerHTML = '';
+    this.snakeHeads = [];
+    const headMode = this.state.snakeHead || 'errl';
+    if (headMode === 'bubbles') return;
+
+    if (headMode === 'errl') {
+      const el = createErrlHeadBadge(this.defsEl, 9.5);
+      this.snakeHeadsGroupEl.appendChild(el);
+      this.snakeHeads.push({ el, offsetFrac: 0 });
+    } else if (headMode === 'avatar') {
+      const el = createAvatarHeadBadge(this.defsEl, 'pbfx-avatar-clip', 9.5);
+      this.snakeHeadsGroupEl.appendChild(el);
+      this.snakeHeads.push({ el, offsetFrac: 0 });
+    } else if (headMode === 'both') {
+      const errlEl = createErrlHeadBadge(this.defsEl, 9.5);
+      const avatarEl = createAvatarHeadBadge(this.defsEl, 'pbfx-avatar-clip-both', 9.5);
+      this.snakeHeadsGroupEl.appendChild(errlEl);
+      this.snakeHeadsGroupEl.appendChild(avatarEl);
+      this.snakeHeads.push({ el: errlEl, offsetFrac: 0 });
+      this.snakeHeads.push({ el: avatarEl, offsetFrac: 0.5 });
     }
   }
 
@@ -500,7 +662,7 @@ class PhoneBorderFxController {
 
   applyAudioStroke(pathEl) {
     if (!pathEl) return;
-    let stroke = '#ec4899';
+    let stroke = this.state.audioColor || '#ec4899';
     if (this.state.audioStyle === 'neon') stroke = 'url(#pbfx-grad-neon)';
     else if (this.state.audioStyle === 'heat') stroke = 'url(#pbfx-grad-heat)';
     else if (this.state.audioStyle === 'rainbow') stroke = 'url(#pbfx-grad-rainbow)';
@@ -520,7 +682,8 @@ class PhoneBorderFxController {
     this.boxR = radius;
 
     if (this.snakePathEl) {
-      const inset = 5 + this.state.snakeRailWidth / 2;
+      const hasHead = (this.state.snakeHead || 'errl') !== 'bubbles';
+      const inset = (hasHead ? 9 : 5) + this.state.snakeRailWidth / 2;
       this.snakePathEl.setAttribute('d', buildRoundedRectPath(w, h, inset, radius));
       try {
         this.snakePathLength = this.snakePathEl.getTotalLength();
@@ -541,10 +704,12 @@ class PhoneBorderFxController {
 
       if (!this.isPaused()) {
         if (this.state.mode === 'diffraction') {
-          this.angle = (this.angle + this.state.diffSpeed) % 360;
+          const dir = this.state.diffReverse ? -1 : 1;
+          this.angle = (this.angle + this.state.diffSpeed * dir + 360) % 360;
           if (this.state.diffJump > 0 && Math.random() < this.state.diffJump * 0.02) {
             this.angle = (this.angle + 130) % 360;
           }
+          this.breatheTime += 0.05;
           this.updateDiffractionFrame();
         } else if (this.state.mode === 'jumper') {
           this.angle = (this.angle + this.state.jumpSpeed) % 360;
@@ -565,21 +730,53 @@ class PhoneBorderFxController {
   tickSnake() {
     if (!this.snakePathEl || !this.snakePathLength) return;
     const len = this.snakePathLength;
-    this.snakePhase = (this.snakePhase + this.state.snakeSpeed * 2.2) % len;
 
-    if (this.state.snakeAutoGrow && this.state.snakeCount < 60 && Math.random() < 0.04) {
-      this.state.snakeCount += 1;
-      this.rebuildSnakeCircles();
+    let effectiveSpeed = this.state.snakeSpeed;
+    if (this.state.snakeHyperCycle) {
+      if (!this.hyperStart) this.hyperStart = Date.now();
+      const duration = 60 * 1000;
+      const progress = ((Date.now() - this.hyperStart) % duration) / duration;
+      if (progress <= 0.5) {
+        const targetCount = 1 + Math.floor(progress * 2 * 99);
+        if (targetCount !== this.snakeCircles.length) {
+          this.state.snakeCount = targetCount;
+          this.rebuildSnakeCircles();
+        }
+        effectiveSpeed = 0.25;
+      } else {
+        if (this.snakeCircles.length !== 100) {
+          this.state.snakeCount = 100;
+          this.rebuildSnakeCircles();
+        }
+        effectiveSpeed = 0.25 + (progress - 0.5) * 2 * 4.75;
+      }
+    } else {
+      this.hyperStart = null;
+      if (this.state.snakeAutoGrow && this.state.snakeCount < 100 && Math.random() < 0.05) {
+        this.state.snakeCount += 1;
+        this.rebuildSnakeCircles();
+      }
     }
 
-    const spacing = Math.min(11, (len * 0.55) / Math.max(this.snakeCircles.length, 1));
+    this.snakePhase = (this.snakePhase + effectiveSpeed * 2.2) % len;
+    const spacing = Math.min(11, (len * 0.62) / Math.max(this.snakeCircles.length, 1));
+    const headLeadOffset = this.snakeHeads.length > 0 ? 10 : 0;
+
     for (let k = 0; k < this.snakeCircles.length; k += 1) {
       const item = this.snakeCircles[k];
-      let d = (this.snakePhase - item.index * spacing) % len;
+      let d = (this.snakePhase - headLeadOffset - item.index * spacing) % len;
       if (d < 0) d += len;
       const pt = this.snakePathEl.getPointAtLength(d);
       item.el.setAttribute('cx', pt.x.toFixed(1));
       item.el.setAttribute('cy', pt.y.toFixed(1));
+    }
+
+    for (let h = 0; h < this.snakeHeads.length; h += 1) {
+      const head = this.snakeHeads[h];
+      let d = (this.snakePhase + head.offsetFrac * len) % len;
+      if (d < 0) d += len;
+      const pt = this.snakePathEl.getPointAtLength(d);
+      head.el.setAttribute('transform', `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
     }
   }
 
@@ -599,7 +796,7 @@ class PhoneBorderFxController {
       const base = band === 'bass' ? 3.8 : band === 'treble' ? 2.0 : 2.6;
       amp = base + Math.sin(this.time * 0.7) * 0.9 + (band === 'treble' ? Math.random() * 1.4 : 0);
     }
-    amp = Math.min(9, amp * this.state.audioGain);
+    amp = Math.min(9.5, amp * this.state.audioGain);
 
     const w = this.boxW;
     const h = this.boxH;
@@ -647,8 +844,9 @@ class PhoneBorderFxController {
       dists.push(totalDist);
     }
 
-    const rawFreq = band === 'bass' ? 0.035 : band === 'treble' ? 0.12 : 0.075;
-    const cycles = Math.max(2, Math.round((totalDist * rawFreq) / (2 * Math.PI)));
+    const baseFreq = band === 'bass' ? 0.035 : band === 'treble' ? 0.14 : 0.075;
+    const rawFreq = baseFreq * Number(this.state.audioFreq || 1);
+    const cycles = Math.max(1, Math.round((totalDist * rawFreq) / (2 * Math.PI)));
     const adjFreq = (cycles * 2 * Math.PI) / Math.max(1, totalDist);
 
     let d = '';
@@ -670,7 +868,7 @@ class PhoneBorderFxController {
     const mode = this.state.mode;
     if (mode === 'off') return;
 
-    const addRange = (label, key, min, max, step, onAfter) => {
+    const addRange = (label, key, min, max, step, onAfter, suffix = '') => {
       const row = document.createElement('div');
       row.className = 'sliderRow';
       const lbl = document.createElement('label');
@@ -681,13 +879,18 @@ class PhoneBorderFxController {
       input.max = String(max);
       input.step = String(step);
       input.value = String(this.state[key]);
+      const valEl = document.createElement('span');
+      valEl.className = 'pbfx-val';
+      valEl.textContent = `${this.state[key]}${suffix}`;
       input.addEventListener('input', () => {
         this.state[key] = parseFloat(input.value);
+        valEl.textContent = `${this.state[key]}${suffix}`;
         saveState(this.state);
         if (onAfter) onAfter();
       });
       row.appendChild(lbl);
       row.appendChild(input);
+      row.appendChild(valEl);
       this.controlsHost.appendChild(row);
     };
 
@@ -715,6 +918,25 @@ class PhoneBorderFxController {
       this.controlsHost.appendChild(row);
     };
 
+    const addColor = (label, key, onAfter) => {
+      const row = document.createElement('div');
+      row.className = 'sliderRow';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.value = this.state[key] || '#ffffff';
+      input.className = 'pbfx-color-input';
+      input.addEventListener('input', () => {
+        this.state[key] = input.value;
+        saveState(this.state);
+        if (onAfter) onAfter();
+      });
+      row.appendChild(lbl);
+      row.appendChild(input);
+      this.controlsHost.appendChild(row);
+    };
+
     const addCheck = (label, key, onAfter) => {
       const row = document.createElement('label');
       row.className = 'phone-check-row';
@@ -735,13 +957,15 @@ class PhoneBorderFxController {
 
     if (mode === 'diffraction') {
       addSelect('Palette', 'diffPalette', DIFFRACTION_PALETTES.map((p) => ({ value: p.id, label: p.name })), () => this.updateDiffractionFrame());
-      addRange('Width', 'diffWidth', 1, 8, 1, () => { if (this.ringEl) this.ringEl.style.padding = `${this.state.diffWidth}px`; });
-      addRange('Speed', 'diffSpeed', 0, 8, 0.5);
-      addRange('Jump %', 'diffJump', 0, 1, 0.05);
+      addRange('Width', 'diffWidth', 1, 12, 1, () => { if (this.ringEl) this.ringEl.style.padding = `${this.state.diffWidth}px`; }, 'px');
+      addRange('Speed', 'diffSpeed', 0, 10, 0.5);
+      addRange('Jump', 'diffJump', 0, 1, 0.05);
       addCheck('Mirror stops', 'diffMirror', () => this.updateDiffractionFrame());
       addCheck('Diffract contrast', 'diffDiffract', () => {
         if (this.ringEl) this.ringEl.style.filter = this.state.diffDiffract ? 'contrast(1.4) saturate(1.5)' : 'none';
       });
+      addCheck('Reverse spin', 'diffReverse');
+      addCheck('Breathe pulse', 'diffBreathe', () => this.updateDiffractionFrame());
     } else if (mode === 'jumper') {
       addSelect('Palette', 'jumpPalette', [
         { value: 'rainbow', label: 'Rainbow' },
@@ -749,35 +973,60 @@ class PhoneBorderFxController {
         { value: 'warm', label: 'Warm' },
         { value: 'cyber', label: 'Cyber' },
       ], () => this.updateJumperFrame());
-      addRange('Width', 'jumpWidth', 1, 8, 1, () => { if (this.ringEl) this.ringEl.style.padding = `${this.state.jumpWidth}px`; });
+      addRange('Width', 'jumpWidth', 1, 12, 1, () => { if (this.ringEl) this.ringEl.style.padding = `${this.state.jumpWidth}px`; }, 'px');
       addRange('Spin', 'jumpSpeed', 0, 6, 0.2);
       addCheck('Quantum Jump', 'jumpEnabled', () => this.applyMode());
+      if (this.state.jumpEnabled) {
+        addRange('Jump Timer', 'jumpIntervalSec', 1, 20, 0.5, () => this.applyMode(), 's');
+      }
       addCheck('Mirror', 'jumpMirror', () => this.updateJumperFrame());
       addCheck('Repeating Conic', 'jumpDiffract', () => this.updateJumperFrame());
     } else if (mode === 'static') {
-      addRange('Roughness', 'staticFreq', 0.05, 0.95, 0.05, () => {
+      addRange('Roughness', 'staticFreq', 0.01, 0.99, 0.01, () => {
         if (this.turbulenceEl) this.turbulenceEl.setAttribute('baseFrequency', String(this.state.staticFreq));
       });
-      addRange('Thickness', 'staticWidth', 2, 8, 1, () => {
+      addRange('Thickness', 'staticWidth', 1, 12, 1, () => {
         if (this.ringEl) this.ringEl.style.borderWidth = `${this.state.staticWidth}px`;
-      });
-      addRange('Brightness', 'staticBrightness', 0.6, 2.5, 0.1, () => {
+      }, 'px');
+      addRange('Brightness', 'staticBrightness', 0.5, 3.0, 0.1, () => {
         if (this.ringEl) this.ringEl.style.filter = `url(#pbfx-static-filter) brightness(${this.state.staticBrightness})`;
+      });
+      addColor('Color', 'staticColor', () => {
+        if (this.ringEl && !this.state.staticAnimated) this.ringEl.style.borderColor = this.state.staticColor;
       });
       addCheck('Monochrome', 'staticMono', () => this.applyMode());
       addCheck('Neon color cycle', 'staticAnimated', () => {
-        if (this.ringEl) this.ringEl.classList.toggle('is-animated', this.state.staticAnimated);
+        if (this.ringEl) {
+          this.ringEl.classList.toggle('is-animated', this.state.staticAnimated);
+          if (!this.state.staticAnimated) this.ringEl.style.borderColor = this.state.staticColor;
+        }
+      });
+      addRange('Anim Speed', 'staticAnimSpeed', 0, 100, 1, () => {
+        if (this.ringEl) {
+          const dur = Math.max(0.15, 5 - (this.state.staticAnimSpeed / 100) * 4.85);
+          this.ringEl.style.animationDuration = `${dur.toFixed(2)}s`;
+        }
       });
     } else if (mode === 'snake') {
-      addRange('Bubbles', 'snakeCount', 6, 60, 1, () => this.rebuildSnakeCircles());
-      addRange('Speed', 'snakeSpeed', 0.2, 4.5, 0.1);
-      addRange('Rail', 'snakeRailWidth', 1, 5, 1, () => {
-        if (this.snakePathEl) this.snakePathEl.setAttribute('stroke-width', String(this.state.snakeRailWidth));
+      addSelect('Head', 'snakeHead', [
+        { value: 'errl', label: 'Errl SVG' },
+        { value: 'avatar', label: 'My Avatar' },
+        { value: 'both', label: 'Errl + Avatar' },
+        { value: 'bubbles', label: 'Bubbles only' },
+      ], () => {
+        this.rebuildSnakeHeads();
         this.syncSvgGeometry();
       });
+      addRange('Length', 'snakeCount', 1, 100, 1, () => this.rebuildSnakeCircles());
+      addRange('Speed', 'snakeSpeed', 0.2, 5.0, 0.1);
+      addRange('Rail', 'snakeRailWidth', 1, 10, 1, () => {
+        if (this.snakePathEl) this.snakePathEl.setAttribute('stroke-width', String(this.state.snakeRailWidth));
+        this.syncSvgGeometry();
+      }, 'px');
       addCheck('Auto Grow', 'snakeAutoGrow');
+      addCheck('Hyper Cycle (60s)', 'snakeHyperCycle', () => { this.hyperStart = null; });
     } else if (mode === 'audio') {
-      addSelect('Wave', 'audioShape', [
+      addSelect('Shape', 'audioShape', [
         { value: 'sine', label: 'Sine' },
         { value: 'triangle', label: 'Triangle' },
         { value: 'square', label: 'Square' },
@@ -793,12 +1042,19 @@ class PhoneBorderFxController {
         { value: 'neon', label: 'Neon' },
         { value: 'rainbow', label: 'Rainbow' },
         { value: 'heat', label: 'Heat' },
-        { value: 'pink', label: 'Pink' },
-      ], () => this.applyAudioStroke(this.audioPathEl));
-      addRange('Gain', 'audioGain', 0.2, 2.5, 0.1);
-      addRange('Stroke', 'audioWidth', 1, 5, 0.5, () => {
-        if (this.audioPathEl) this.audioPathEl.setAttribute('stroke-width', String(this.state.audioWidth));
+        { value: 'color', label: 'Custom Color' },
+      ], () => {
+        this.applyAudioStroke(this.audioPathEl);
+        this.renderSubControls();
       });
+      if (this.state.audioStyle === 'color') {
+        addColor('Wave Color', 'audioColor', () => this.applyAudioStroke(this.audioPathEl));
+      }
+      addRange('Gain', 'audioGain', 0.1, 3.0, 0.1);
+      addRange('Density', 'audioFreq', 0.1, 3.0, 0.1);
+      addRange('Thickness', 'audioWidth', 1, 10, 0.5, () => {
+        if (this.audioPathEl) this.audioPathEl.setAttribute('stroke-width', String(this.state.audioWidth));
+      }, 'px');
       addCheck('Pulse corners', 'audioPulseCorners');
 
       const btnRow = document.createElement('div');
