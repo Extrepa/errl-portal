@@ -3938,18 +3938,13 @@ body.errl-zen-auto .errl-comfort-trigger {
 .errl-panel[data-phone-border-fx]:not(.minimized),
 #errlPanel[data-phone-border-fx]:not(.minimized) {
   border-color: transparent;
-  overflow: visible !important;
-}
-.errl-panel.minimized .phone-border-fx-overlay {
-  display: none !important;
 }
 .phone-border-fx-overlay {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  position: fixed;
   pointer-events: none;
-  z-index: 25;
+  z-index: 35;
   overflow: visible !important;
+  box-sizing: border-box;
 }
 .phone-border-fx-overlay .pbfx-ring {
   position: absolute;

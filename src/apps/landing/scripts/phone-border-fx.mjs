@@ -344,14 +344,21 @@ class PhoneBorderFxController {
       }
     });
 
+    window.addEventListener('resize', () => {
+      if (this.state.mode !== 'off') this.syncSvgGeometry();
+    }, { passive: true });
+
     if (typeof MutationObserver !== 'undefined') {
       this.mutationObserver = new MutationObserver(() => {
-        if (this.state.mode !== 'off' && !this.isPaused()) {
-          this.syncSvgGeometry();
-          this.ensureLoopRunning();
+        if (this.state.mode !== 'off') {
+          this.syncOverlayPosition();
+          if (!this.isPaused()) {
+            this.syncSvgGeometry();
+            this.ensureLoopRunning();
+          }
         }
       });
-      this.mutationObserver.observe(this.panel, { attributes: true, attributeFilter: ['class'] });
+      this.mutationObserver.observe(this.panel, { attributes: true, attributeFilter: ['class', 'style'] });
       this.mutationObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
       const profileStrip = document.getElementById('phone-profile-strip');
@@ -474,8 +481,10 @@ class PhoneBorderFxController {
     overlay.id = 'phoneBorderFxOverlay';
     overlay.className = `phone-border-fx-overlay phone-border-fx-overlay--${mode}`;
     overlay.setAttribute('aria-hidden', 'true');
-    this.panel.appendChild(overlay);
+    // Mount on document.body (position: fixed) so #errlPanel's overflow/backdrop-filter can NEVER clip outward bleed!
+    document.body.appendChild(overlay);
     this.overlay = overlay;
+    this.syncOverlayPosition();
 
     if (mode === 'diffraction') {
       this.buildDiffraction();
@@ -594,6 +603,11 @@ class PhoneBorderFxController {
       if (dataUrl) crt.style.backgroundImage = `url("${dataUrl}")`;
       this.overlay.appendChild(crt);
     }
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.syncOverlayPosition());
+      this.resizeObserver.observe(this.panel);
+    }
+    this.syncOverlayPosition();
   }
 
   buildSnake() {
@@ -727,10 +741,34 @@ class PhoneBorderFxController {
     pathEl.setAttribute('stroke', stroke);
   }
 
+  syncOverlayPosition() {
+    if (!this.overlay || !this.panel) return;
+    if (this.panel.classList.contains('minimized') || document.body.classList.contains('errl-phone-hidden')) {
+      this.overlay.style.display = 'none';
+      return;
+    }
+    const rect = this.panel.getBoundingClientRect();
+    if (rect.width < 20 || rect.height < 20) {
+      this.overlay.style.display = 'none';
+      return;
+    }
+    this.overlay.style.display = 'block';
+    this.overlay.style.left = `${rect.left}px`;
+    this.overlay.style.top = `${rect.top}px`;
+    this.overlay.style.width = `${rect.width}px`;
+    this.overlay.style.height = `${rect.height}px`;
+    const cs = window.getComputedStyle(this.panel);
+    this.overlay.style.borderRadius = cs.borderRadius || '14px';
+    const panelZ = parseInt(cs.zIndex, 10);
+    this.overlay.style.zIndex = String(Number.isFinite(panelZ) ? panelZ + 2 : 35);
+  }
+
   syncSvgGeometry() {
+    this.syncOverlayPosition();
     if (!this.svgEl || !this.panel) return;
-    const w = this.panel.clientWidth;
-    const h = this.panel.clientHeight;
+    const rect = this.panel.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
     if (w < 20 || h < 20) return;
     const pad = 16;
     this.svgEl.setAttribute('viewBox', `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`);
@@ -761,6 +799,7 @@ class PhoneBorderFxController {
       if (this.state.mode === 'off') return;
 
       if (!this.isPaused()) {
+        this.syncOverlayPosition();
         if (this.state.mode === 'diffraction') {
           const dir = this.state.diffReverse ? -1 : 1;
           this.angle = (this.angle + this.state.diffSpeed * dir + 360) % 360;
