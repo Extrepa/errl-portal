@@ -66,6 +66,7 @@ const BROWSE_SECTIONS = [
       { label: 'General', href: 'https://forum.errl.wtf/lobby', external: true, tag: 'general lobby chat' },
       { label: 'Lore & Memories', href: 'https://forum.errl.wtf/lore-memories', external: true, tag: 'lore memories story' },
       { label: 'Music', href: 'https://forum.errl.wtf/music', external: true, tag: 'music boombox soundcloud' },
+      { label: 'Nomads', href: 'https://forum.errl.wtf/nomads', external: true, tag: 'nomads vault private secret', roles: ['admin', 'drip_nomad'] },
       { label: 'Projects', href: 'https://forum.errl.wtf/projects', external: true, tag: 'projects builds prototypes' },
       { label: 'Shitposts', href: 'https://forum.errl.wtf/shitposts', external: true, tag: 'shitposts memes' },
     ],
@@ -103,15 +104,42 @@ function normalizePath(href) {
   }
 }
 
+const FX_INTENSITY_KEY = 'errl_fx_intensity_v1';
+const FX_INTENSITY_MODES = [
+  { id: 'still', label: 'Still', title: 'Fastest — minimal motion & border FX' },
+  { id: 'ambient', label: 'Ambient', title: 'Balanced — standard cosmic glow & rainbow bar' },
+  { id: 'pulse', label: 'Pulse', title: 'Lively — faster chromatic header & active glow' },
+  { id: 'overdrive', label: 'Overdrive', title: 'Max FX — high-energy rainbow flow' },
+];
+
+function readPortalIntensity() {
+  try {
+    const val = localStorage.getItem(FX_INTENSITY_KEY);
+    if (FX_INTENSITY_MODES.some((m) => m.id === val)) return val;
+  } catch (_) {}
+  return 'ambient';
+}
+
+function applyPortalIntensity(id) {
+  const next = FX_INTENSITY_MODES.some((m) => m.id === id) ? id : 'ambient';
+  try {
+    localStorage.setItem(FX_INTENSITY_KEY, next);
+  } catch (_) {}
+  document.documentElement.dataset.fxIntensity = next;
+  window.dispatchEvent(new CustomEvent('errl:fx-intensity-changed', { detail: { intensity: next } }));
+}
+
 function buildDisplayStyleFooterHtml(prefs, open) {
   const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
   const borderColor = prefs?.borderColor || '#34e1ff';
-  const modeLabel = mode === 1 ? 'Mono' : mode === 2 ? 'Neon' : 'Rainbow (default)';
+  const modeLabel = mode === 1 ? 'Mono' : mode === 2 ? 'Neon' : 'Rainbow';
+  const intensity = readPortalIntensity();
+  const intensityLabel = FX_INTENSITY_MODES.find((m) => m.id === intensity)?.label || 'Ambient';
 
   return `
     <details class="errl-browse-style"${open ? ' open' : ''}>
-      <summary class="errl-browse-style__summary" title="Change the site color style (synced with your Forum account)">
-        Display style · <span class="errl-browse-style__current">${escapeHtml(modeLabel)}</span>
+      <summary class="errl-browse-style__summary" title="Change site color style &amp; FX intensity">
+        Style · <span class="errl-browse-style__current">${escapeHtml(modeLabel)} · ${escapeHtml(intensityLabel)}</span>
       </summary>
       <div class="errl-browse-style__body">
         <div class="errl-browse-style__pills" role="group" aria-label="Site color style">
@@ -120,7 +148,10 @@ function buildDisplayStyleFooterHtml(prefs, open) {
           <button type="button" class="errl-vibe-pill${mode === 2 ? ' is-active' : ''}" data-errl-color-mode="2" aria-pressed="${mode === 2 ? 'true' : 'false'}" title="One steady neon accent color of your choice">Neon</button>
           <input type="color" class="errl-vibe-color" id="errl-browse-neon-color" value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" title="Pick your neon accent color"${mode !== 2 ? ' hidden' : ''} />
         </div>
-        <p class="errl-browse-style__hint">Rainbow is the intended Errl look. Mono is gentler on sensitive eyes.</p>
+        <div class="errl-browse-style__sublabel">FX Intensity</div>
+        <div class="errl-browse-style__pills" role="group" aria-label="FX intensity level">
+          ${FX_INTENSITY_MODES.map((m) => `<button type="button" class="errl-vibe-pill${intensity === m.id ? ' is-active' : ''}" data-errl-intensity="${m.id}" aria-pressed="${intensity === m.id ? 'true' : 'false'}" title="${escapeHtml(m.title)}">${m.label}</button>`).join('')}
+        </div>
         <div class="errl-browse-style__footer-row">
           <a class="errl-browse-style__lab-link" href="/fx/hue-examples.html" title="Open Theme Lab to preview Portal/Forum themes &amp; Background FX">Open Theme Lab ↗</a>
         </div>
@@ -144,6 +175,16 @@ function renderDisplayStyleFooter(container) {
       const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
       const current = readStoredUiPrefs();
       updateUiPrefs({ colorMode: nextMode, borderColor: current.borderColor });
+    });
+  });
+
+  container.querySelectorAll('[data-errl-intensity]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('data-errl-intensity');
+      if (next) {
+        applyPortalIntensity(next);
+        renderDisplayStyleFooter(container);
+      }
     });
   });
 
@@ -681,7 +722,10 @@ function buildMiniGreetingHtml(user) {
       <div class="errl-browse-mini" style="--mini-accent:${escapeHtml(color)};">
         ${avatarHtml}
         <div class="errl-browse-mini__body">
-          <span class="errl-browse-mini__hi">Hi, <button type="button" class="errl-browse-mini__name errl-browse-author-btn" id="errl-browse-mini-user-btn" style="--author-color:${escapeHtml(color)};" title="Preview your forum profile card">@${escapeHtml(user.username)}</button></span>
+          <div class="errl-browse-mini__top">
+            <span class="errl-browse-mini__hi">Hi, <button type="button" class="errl-browse-mini__name errl-browse-author-btn" id="errl-browse-mini-user-btn" style="--author-color:${escapeHtml(color)};" title="Preview your forum profile card">@${escapeHtml(user.username)}</button></span>
+            <button type="button" class="errl-browse-mini__signout" id="errl-browse-mini-signout">Sign out</button>
+          </div>
           <div class="errl-browse-mini__links">
             <a class="errl-browse-mini__chip" href="${escapeHtml(profileHref)}">Profile ↗</a>
             <a class="errl-browse-mini__chip" href="${escapeHtml(accountHref)}">Account ↗</a>
@@ -794,8 +838,11 @@ function renderSectionHtml(section, currentPath) {
           ${section.foldItems
             .map((sub) => {
               const subSearch = `${sub.label} ${sub.tag || ''} forum room`.toLowerCase();
+              const subRoles = Array.isArray(sub.roles) && sub.roles.length
+                ? ` data-roles="${sub.roles.join(',')}" hidden`
+                : '';
               return `
-                <li class="errl-browse-item" data-search="${subSearch.replace(/"/g, '&quot;')}">
+                <li class="errl-browse-item" data-search="${subSearch.replace(/"/g, '&quot;')}"${subRoles}>
                   <a class="errl-browse-link errl-browse-link--compact" href="${sub.href}">
                     <span class="errl-browse-link__row">
                       <span class="errl-browse-link__title">${sub.label}</span>
@@ -817,11 +864,16 @@ function renderSectionHtml(section, currentPath) {
   if (section.studioSubTray) {
     return `
       <section class="errl-browse-group ${section.themeClass || ''}" data-browse-group="1"${groupRolesAttr}>
-        <h3 class="errl-browse-group__title">${section.title}</h3>
-        <div class="errl-browse-portal-stage" id="errl-browse-portal-stage">
-          <ul class="${listClass}">${itemsHtml}</ul>
-          ${studioTrayHtml}
-        </div>
+        <details class="errl-browse-fold errl-browse-fold--portal" data-browse-fold="1" open>
+          <summary class="errl-browse-fold__summary">
+            <span class="errl-browse-fold__label">${section.title}</span>
+            <span class="errl-browse-fold__count">${section.items.length}</span>
+          </summary>
+          <div class="errl-browse-portal-stage errl-browse-fold__list" id="errl-browse-portal-stage">
+            <ul class="${listClass}">${itemsHtml}</ul>
+            ${studioTrayHtml}
+          </div>
+        </details>
         ${pulseSlot}
       </section>
     `;
@@ -847,7 +899,7 @@ function buildDrawerMarkup(currentPath) {
         <div class="errl-browse-drawer__head">
           <div class="errl-browse-drawer__brand">
             <span class="errl-browse-drawer__kicker">Errl Ecosystem</span>
-            <h2 class="errl-browse-drawer__title">Browse Portal</h2>
+            <h2 class="errl-browse-drawer__title">Browse Portal &amp; Forum</h2>
           </div>
           <div class="errl-browse-drawer__head-actions">
             <button type="button" class="errl-browse-drawer__search-toggle" id="errl-browse-search-toggle" aria-label="Search tools, rooms, pages" aria-expanded="false" title="Search">
@@ -993,6 +1045,16 @@ export function mountBrowseDrawer() {
   if (!scroller || !sheet || !closeBtn) return;
 
   const bindMiniUserBtn = (user) => {
+    const signoutChip = miniAccountWrap?.querySelector('#errl-browse-mini-signout');
+    if (signoutChip) {
+      signoutChip.addEventListener('click', async () => {
+        signoutChip.disabled = true;
+        signoutChip.textContent = '…';
+        portalAlertsOpen = false;
+        portalNotifState = { loading: false, loaded: false, items: [], unreadCount: 0 };
+        await logout();
+      });
+    }
     const btn = miniAccountWrap?.querySelector('#errl-browse-mini-user-btn');
     if (!btn || !user?.username) return;
     btn.addEventListener('click', (ev) => {
@@ -1310,6 +1372,9 @@ export function mountBrowseDrawer() {
     });
   }
 
+  // Apply stored FX intensity immediately so header bar reacts on boot
+  document.documentElement.dataset.fxIntensity = readPortalIntensity();
+
   const syncRoleGatedDrawerItems = (user) => {
     const role = String(user?.role || '').toLowerCase();
     drawer.querySelectorAll('.errl-browse-item[data-roles]').forEach((li) => {
@@ -1317,6 +1382,14 @@ export function mountBrowseDrawer() {
       const ok = Boolean(role && allowed.includes(role));
       li.dataset.roleBlocked = ok ? '0' : '1';
       li.hidden = !ok;
+    });
+    drawer.querySelectorAll('[data-browse-fold="1"]').forEach((fold) => {
+      const badge = fold.querySelector('.errl-browse-fold__count');
+      if (!badge) return;
+      const items = Array.from(fold.querySelectorAll('.errl-browse-item:not([data-studio-subitem="1"])'));
+      if (items.length > 0) {
+        badge.textContent = String(items.filter((li) => !li.hidden).length);
+      }
     });
     drawer.querySelectorAll('[data-browse-group="1"]').forEach((group) => {
       const groupRolesAttr = group.getAttribute('data-roles');

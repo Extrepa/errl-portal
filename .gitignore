@@ -41,6 +41,7 @@ playwright-report/
 
 # Playwright artifacts / generated runs
 test-results/
+.wrangler/
 
 
 # Build reports

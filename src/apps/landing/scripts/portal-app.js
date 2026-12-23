@@ -4895,9 +4895,70 @@
 
     const homeBurstBtn = panel.querySelector('[data-home-action="burst"]');
     if (homeBurstBtn) {
-      homeBurstBtn.addEventListener('click', () => {
+      let burstHoldTimer = null;
+      let burstHoldInterval = null;
+      let burstHeldFired = false;
+      const fireBurst = () => {
         const burst = document.getElementById('burstBtn');
         if (burst) burst.click();
+      };
+      const stopBurstHold = () => {
+        if (burstHoldTimer) {
+          clearTimeout(burstHoldTimer);
+          burstHoldTimer = null;
+        }
+        if (burstHoldInterval) {
+          clearInterval(burstHoldInterval);
+          burstHoldInterval = null;
+        }
+      };
+      homeBurstBtn.addEventListener('pointerdown', () => {
+        burstHeldFired = false;
+        stopBurstHold();
+        const prefersReduced =
+          window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        burstHoldTimer = setTimeout(() => {
+          burstHoldTimer = null;
+          burstHeldFired = true;
+          fireBurst();
+          if (!prefersReduced) {
+            burstHoldInterval = setInterval(fireBurst, 180);
+          }
+        }, 280);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach((evt) => {
+        homeBurstBtn.addEventListener(evt, stopBurstHold);
+      });
+      homeBurstBtn.addEventListener('click', (e) => {
+        if (burstHeldFired) {
+          burstHeldFired = false;
+          e.preventDefault();
+          return;
+        }
+        fireBurst();
+      });
+    }
+
+    // Wire Home tab "Keep phone unlocked on return visits" checkbox
+    const keepUnlockedEl = document.getElementById('phoneKeepUnlockedToggle');
+    if (keepUnlockedEl) {
+      const KEEP_KEY = 'errl_keep_phone_unlocked_v1';
+      const DEV_KEY = 'errl_dev_unlock_v1';
+      try {
+        keepUnlockedEl.checked = localStorage.getItem(KEEP_KEY) === '1';
+      } catch (_) {}
+      keepUnlockedEl.addEventListener('change', () => {
+        try {
+          if (keepUnlockedEl.checked) {
+            localStorage.setItem(KEEP_KEY, '1');
+            if (document.body.classList.contains('errl-phone-unlocked')) {
+              localStorage.setItem(DEV_KEY, 'true');
+            }
+          } else {
+            localStorage.removeItem(KEEP_KEY);
+            localStorage.removeItem(DEV_KEY);
+          }
+        } catch (_) {}
       });
     }
 
@@ -4990,8 +5051,68 @@
       });
     }
 
-    // Wire Home tab proxy sliders <-> real controls (#errlSize, #rbSpeed) without adding duplicate IDs
+    // Wire Home tab proxy sliders <-> real controls (#errlSize, #rbSpeed/#rbDensity/#rbScale) without adding duplicate IDs
+    const bubbleSliderEl = document.getElementById('phoneHomeBubbleSlider');
+    const bubbleReadoutEl = document.getElementById('phoneHomeBubbleReadout');
+    const bubbleModePills = Array.from(panel.querySelectorAll('[data-home-bubble-target]'));
+    const bubbleTargets = {
+      rbSpeed: { label: 'Bubble rise speed', min: '0', max: '2.2', step: '0.01', fmt: (v) => `${Number(v).toFixed(1)}×` },
+      rbDensity: { label: 'Bubble count multiplier', min: '0', max: '1.8', step: '0.01', fmt: (v) => `${Math.round(Number(v) * 100)}%` },
+      rbScale: { label: 'Bubble size scale', min: '0.6', max: '1.5', step: '0.01', fmt: (v) => `${Number(v).toFixed(2)}×` },
+    };
+    let activeBubbleTargetId = 'rbSpeed';
+    const syncBubbleProxy = () => {
+      if (!bubbleSliderEl) return;
+      const meta = bubbleTargets[activeBubbleTargetId] || bubbleTargets.rbSpeed;
+      const real = document.getElementById(activeBubbleTargetId);
+      bubbleSliderEl.min = meta.min;
+      bubbleSliderEl.max = meta.max;
+      bubbleSliderEl.step = meta.step;
+      bubbleSliderEl.setAttribute('aria-label', meta.label);
+      if (real) {
+        bubbleSliderEl.value = real.value;
+        if (bubbleReadoutEl) bubbleReadoutEl.textContent = meta.fmt(real.value);
+      }
+      bubbleModePills.forEach((pill) => {
+        const on = pill.getAttribute('data-home-bubble-target') === activeBubbleTargetId;
+        pill.classList.toggle('is-active', on);
+        pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    if (bubbleSliderEl && bubbleModePills.length) {
+      bubbleModePills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const next = pill.getAttribute('data-home-bubble-target');
+          if (!next || !bubbleTargets[next]) return;
+          activeBubbleTargetId = next;
+          bubbleSliderEl.setAttribute('data-home-proxy', next);
+          syncBubbleProxy();
+        });
+      });
+      ['input', 'change'].forEach((evt) => {
+        bubbleSliderEl.addEventListener(evt, () => {
+          const real = document.getElementById(activeBubbleTargetId);
+          if (!real) return;
+          real.value = bubbleSliderEl.value;
+          real.dispatchEvent(new Event(evt, { bubbles: true }));
+          const meta = bubbleTargets[activeBubbleTargetId];
+          if (bubbleReadoutEl && meta) bubbleReadoutEl.textContent = meta.fmt(bubbleSliderEl.value);
+        });
+      });
+      Object.keys(bubbleTargets).forEach((id) => {
+        const real = document.getElementById(id);
+        if (!real) return;
+        ['input', 'change'].forEach((evt) => {
+          real.addEventListener(evt, () => {
+            if (activeBubbleTargetId === id) syncBubbleProxy();
+          });
+        });
+      });
+      syncBubbleProxy();
+    }
+
     panel.querySelectorAll('[data-home-proxy]').forEach((proxy) => {
+      if (proxy === bubbleSliderEl) return;
       const targetId = proxy.getAttribute('data-home-proxy');
       const real = targetId ? document.getElementById(targetId) : null;
       if (!real) return;

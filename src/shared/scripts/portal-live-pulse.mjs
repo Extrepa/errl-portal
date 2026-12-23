@@ -167,7 +167,7 @@ function renderDrawerPulse(pulse) {
     section.id = 'errl-browse-live-pulse';
     section.className = 'errl-browse-fold errl-browse-pulse';
 
-    const membersBadge = pulse.stats?.members ? `${latest.length} · ${pulse.stats.members}m` : String(latest.length);
+    const membersBadge = latest.length === 1 ? '1 post' : `${latest.length} posts`;
     const itemsHtml = latest
       .map((item, idx) => {
         const safeHref = sanitizeForumUrl(item.url, `${forumOrigin}/`);

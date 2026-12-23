@@ -4,6 +4,7 @@
  */
 (function errlDevPhoneUnlock() {
   const DEV_KEY = 'errl_dev_unlock_v1';
+  const KEEP_UNLOCK_KEY = 'errl_keep_phone_unlocked_v1';
   const DEFAULTS = {
     longPressMs: 800,
     doubleTapMs: 350,
@@ -35,7 +36,9 @@
 
   function isUnlocked() {
     try {
-      return isDevUrl() || localStorage.getItem(DEV_KEY) === 'true';
+      if (isDevUrl()) return true;
+      if (document.body && document.body.classList.contains('errl-phone-unlocked')) return true;
+      return localStorage.getItem(KEEP_UNLOCK_KEY) === '1' && localStorage.getItem(DEV_KEY) === 'true';
     } catch (_) {
       return isDevUrl();
     }
@@ -57,14 +60,41 @@
     return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
   }
 
-  function unlock() {
+  function triggerErrlBurst(clientX, clientY) {
     try {
-      localStorage.setItem(DEV_KEY, 'true');
+      if (typeof window.enableErrlGL === 'function') window.enableErrlGL();
+      let bx = clientX;
+      let by = clientY;
+      if (typeof bx !== 'number' || typeof by !== 'number') {
+        const errl = document.getElementById('errl');
+        if (errl) {
+          const r = errl.getBoundingClientRect();
+          bx = r.left + r.width / 2;
+          by = r.top + r.height / 2;
+        } else {
+          bx = window.innerWidth / 2;
+          by = window.innerHeight / 2;
+        }
+      }
+      if (typeof window.errlGLBurst === 'function') {
+        window.errlGLBurst(bx, by);
+      }
+    } catch (_) {}
+  }
+
+  function unlock(clientX, clientY) {
+    try {
+      if (localStorage.getItem(KEEP_UNLOCK_KEY) === '1') {
+        localStorage.setItem(DEV_KEY, 'true');
+      } else {
+        localStorage.removeItem(DEV_KEY);
+      }
     } catch (_) {}
     document.body.classList.remove('errl-phone-hidden');
     document.body.classList.add('errl-phone-unlocked');
     const errl = document.getElementById('errl');
     if (errl) errl.classList.remove('errl-long-press-active');
+    triggerErrlBurst(clientX, clientY);
     try {
       navigator.vibrate?.(40);
     } catch (_) {}
@@ -76,6 +106,7 @@
     document.documentElement.dataset.devUnlockBound = '1';
 
     let pressTimer = null;
+    let holdBurstInterval = null;
     let startX = 0;
     let startY = 0;
     let lastTapTime = 0;
@@ -86,6 +117,10 @@
       if (pressTimer) {
         clearTimeout(pressTimer);
         pressTimer = null;
+      }
+      if (holdBurstInterval) {
+        clearInterval(holdBurstInterval);
+        holdBurstInterval = null;
       }
       const errl = document.getElementById('errl');
       if (errl) errl.classList.remove('errl-long-press-active');
@@ -99,7 +134,7 @@
       const dy = ev.clientY - lastTapY;
       if (now - lastTapTime <= config.doubleTapMs && Math.hypot(dx, dy) <= config.moveCancelPx) {
         lastTapTime = 0;
-        unlock();
+        unlock(ev.clientX, ev.clientY);
         return true;
       }
       lastTapTime = now;
@@ -111,9 +146,28 @@
     document.addEventListener(
       'pointerdown',
       (ev) => {
-        if (isUnlocked() || !isMainScene()) return;
+        if (!isMainScene()) return;
         if (isNavBubbleTarget(ev.target)) return;
         if (!pointInErrl(ev.clientX, ev.clientY)) return;
+
+        if (isUnlocked()) {
+          // Hold Errl while unlocked to repeat the Burst effect
+          clearPress();
+          startX = ev.clientX;
+          startY = ev.clientY;
+          const prefersReduced =
+            window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          pressTimer = setTimeout(() => {
+            pressTimer = null;
+            triggerErrlBurst(startX, startY);
+            if (!prefersReduced) {
+              holdBurstInterval = setInterval(() => {
+                triggerErrlBurst(startX, startY);
+              }, 220);
+            }
+          }, 380);
+          return;
+        }
 
         if (isTouchLike(ev.pointerType)) {
           if (tryDoubleTap(ev)) {
@@ -129,7 +183,7 @@
         if (errl) errl.classList.add('errl-long-press-active');
         pressTimer = setTimeout(() => {
           pressTimer = null;
-          unlock();
+          unlock(startX, startY);
         }, config.longPressMs);
       },
       { capture: true },

@@ -34,10 +34,12 @@
     } catch (_) {}
   }
 
+  const KEEP_UNLOCK_KEY = 'errl_keep_phone_unlocked_v1';
   let unlocked = dev;
   if (!unlocked) {
     try {
-      unlocked = localStorage.getItem(DEV_KEY) === 'true';
+      const keepUnlocked = localStorage.getItem(KEEP_UNLOCK_KEY) === '1';
+      unlocked = keepUnlocked && localStorage.getItem(DEV_KEY) === 'true';
     } catch (_) {}
   }
 

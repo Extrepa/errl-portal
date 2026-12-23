@@ -393,6 +393,46 @@ export async function savePortalState(payload) {
   return ok && data?.ok ? { ok: true, ...data } : { ok: false, error: data?.error || 'Unable to save cloud state.' };
 }
 
+export async function fetchPortalPresets() {
+  if (!shouldConnectForum()) return { ok: false, presets: [], isAdmin: false };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/portal/presets`,
+    { method: 'GET', credentials: 'include', cache: 'no-store' },
+    5000
+  );
+  return ok && data?.ok
+    ? { ok: true, presets: Array.isArray(data.presets) ? data.presets : [], isAdmin: Boolean(data.isAdmin) }
+    : { ok: false, presets: [], isAdmin: false };
+}
+
+export async function savePortalPreset({ name, blurb = '', scope = 'user', payload }) {
+  if (!shouldConnectForum()) return { ok: false, error: 'Not connected.' };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/portal/presets`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, blurb, scope, payload }),
+    },
+    6000
+  );
+  return ok && data?.ok ? { ok: true, ...data } : { ok: false, error: data?.error || 'Unable to save preset.' };
+}
+
+export async function deletePortalPreset(id) {
+  if (!shouldConnectForum() || !id) return { ok: false, error: 'Not connected.' };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/portal/presets?id=${encodeURIComponent(id)}`,
+    { method: 'DELETE', credentials: 'include' },
+    5000
+  );
+  return ok && data?.ok ? { ok: true, id } : { ok: false, error: data?.error || 'Unable to delete preset.' };
+}
+
 export async function fetchNotifications() {
   if (!shouldConnectForum()) return { ok: false, unreadCount: 0, items: [] };
   const origin = getForumOrigin();

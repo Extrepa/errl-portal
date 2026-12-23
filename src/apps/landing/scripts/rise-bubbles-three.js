@@ -74,18 +74,29 @@
         return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
       }
       
-      // Simple noise
+      // Smooth value noise (prevents raw hash speckling on close-up orbs)
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
       float noise(vec2 p) {
-        return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = hash(i);
+        float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0));
+        float d = hash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
       }
 
       void main() {
         vec3 viewDir = normalize(vViewPosition);
-        float fresnel = 1.0 - dot(viewDir, vNormal);
+        float fresnel = 1.0 - max(dot(viewDir, normalize(vNormal)), 0.0);
         fresnel = pow(fresnel, 2.0);
 
-        // Rainbow colors based on view angle and time
-        float hue = vNormal.y * 0.2 + uTime * 0.1 + noise(vNormal.xy * 5.0) * 0.1;
+        // Rainbow colors based on smooth view angle and time
+        float hue = vNormal.y * 0.2 + uTime * 0.1 + noise(vNormal.xy * 3.0 + uTime * 0.08) * 0.08;
         vec3 rainbow = hsv2rgb(vec3(hue, 0.7, 1.0));
         
         vec3 finalColor = mix(vec3(0.1, 0.1, 0.2), rainbow, fresnel);
@@ -127,7 +138,7 @@
       scene.add(directionalLight);
 
       // Bubble material (shared)
-      const bubbleGeometry = new T.SphereGeometry(1, 32, 32);
+      const bubbleGeometry = new T.SphereGeometry(1, 48, 36);
       const bubbleMaterial = new T.ShaderMaterial({
         vertexShader,
         fragmentShader,
@@ -137,7 +148,7 @@
         transparent: true,
         blending: T.AdditiveBlending,
         depthWrite: false,
-        side: T.DoubleSide
+        side: T.FrontSide
       });
 
       const navAngles = rbSpawn.angles;

@@ -1,12 +1,12 @@
 import { Suspense, useMemo, useRef } from 'react';
-import { Canvas, type ThreeEvent, useFrame } from '@react-three/fiber';
+import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { detectQualityTier } from '../landing/scene/quality';
 import { poseOnPath, windowSlice } from './orbitPath';
 import type { GalleryItem } from './useGalleryManifest';
 
-const ORBIT_FOV = 88;
+const ORBIT_FOV = 50;
 
 type FrameProps = {
   item: GalleryItem;
@@ -50,6 +50,7 @@ type SceneProps = {
 };
 
 function OrbitScene({ items, progressRef, windowKey, onSelectItem }: SceneProps) {
+  const { camera, size } = useThree();
   const tier = detectQualityTier();
   const maxItems = tier === 'low' ? 10 : tier === 'high' ? 16 : 13;
   const slice = useMemo(
@@ -64,13 +65,26 @@ function OrbitScene({ items, progressRef, windowKey, onSelectItem }: SceneProps)
   );
 
   useFrame(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    const isPortrait = aspect < 0.85;
+    const targetZ = isPortrait ? Math.min(8.6, Math.max(6.2, 4.4 / Math.max(0.45, aspect))) : 5.8;
+    const targetFov = isPortrait ? 56 : ORBIT_FOV;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      if (Math.abs(camera.fov - targetFov) > 0.25) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+    }
+    camera.position.set(0, 0.3, targetZ);
+    camera.lookAt(0, 0, 0);
+
     const progress = progressRef.current ?? 0;
     slice.forEach((_, i) => {
       const group = groupsRef.current[i];
       if (!group) return;
       const pose = poseOnPath(progress, i, slice.length);
       group.position.set(...pose.position);
-      group.rotation.set(...pose.rotation);
+      group.lookAt(camera.position);
     });
   });
 
@@ -112,7 +126,7 @@ export default function FloatingHall({ items, progressRef, windowKey, onSelectIt
   return (
     <div className="gallery-hall__canvas" data-gallery-ready="true">
       <Canvas
-        camera={{ position: [0, 0.08, 0], fov: ORBIT_FOV, near: 0.05, far: 50 }}
+        camera={{ position: [0, 0.3, 6.2], fov: ORBIT_FOV, near: 0.1, far: 60 }}
         dpr={tierDpr}
         gl={{ alpha: true, antialias: true }}
         style={{ background: 'transparent' }}

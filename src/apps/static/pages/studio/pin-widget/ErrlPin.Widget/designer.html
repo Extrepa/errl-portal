@@ -31,12 +31,37 @@ svg{max-width:100%;max-height:100%;display:block;touch-action:none;overflow:hidd
   svg{max-width:1000px;max-height:85vh}
 }
 
-/* Buttons */
-#randomBtn{position:absolute; right:10px; top:10px; height:28px; padding:0 10px; border-radius:10px; border:1px solid var(--line); cursor:pointer; overflow:hidden; z-index:1000; background:rgba(15,22,32,.35); backdrop-filter:saturate(110%) blur(2px); display:grid; place-items:center}
-#randomBtn .spinFill{position:absolute; inset:2px; border-radius:8px; background:var(--rainbow); animation:spin 3.2s linear infinite; opacity:.6; filter:brightness(.95) contrast(.95); pointer-events:none}
+/* Buttons & touch region dock */
+.pin-topbar{display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px 4px; flex-shrink:0; z-index:10; width:100%}
+.pin-topbar-right{display:flex; align-items:center; gap:6px; flex-shrink:0}
+#randomBtn{position:relative; height:30px; padding:0 12px; border-radius:10px; border:1px solid var(--line); cursor:pointer; overflow:hidden; background:rgba(15,22,32,.55); backdrop-filter:saturate(110%) blur(2px); display:inline-flex; align-items:center; justify-content:center; gap:6px; color:#f4f7fb; font-size:12px; font-weight:600; flex-shrink:0}
+#randomBtn .spinFill{position:absolute; inset:2px; border-radius:8px; background:var(--rainbow); animation:spin 3.2s linear infinite; opacity:.45; filter:brightness(.95) contrast(.95); pointer-events:none}
+#randomBtn .btnLabel{position:relative; z-index:1; text-shadow:0 1px 3px rgba(0,0,0,.85)}
 @keyframes spin{to{transform:rotate(1turn)}}
-#loadBtn{position:absolute; left:6px; top:6px; height:28px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:rgba(15,22,32,.35); color:#dbe2ea; cursor:pointer; z-index:1000}
+#loadBtn, #splitBtn{position:relative; height:30px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:rgba(15,22,32,.55); color:#dbe2ea; cursor:pointer; font-size:12px; font-weight:600; flex-shrink:0}
+#splitBtn.is-active{border-color:#00e5ff; background:rgba(0,229,255,.18); color:#ffffff}
 #fileInput{display:none}
+.pin-region-dock{display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px; padding:4px 8px 6px; flex-shrink:0; z-index:10}
+.pin-region-chip{height:28px; padding:0 10px; border-radius:999px; border:1px solid rgba(52,225,255,.28); background:rgba(15,22,32,.72); color:#dbe2ea; font-size:11.5px; font-weight:600; cursor:pointer; transition:background .15s, border-color .15s, color .15s}
+.pin-region-chip:hover, .pin-region-chip.is-active{background:rgba(0,229,255,.2); border-color:#00e5ff; color:#ffffff}
+.card{touch-action:pan-y; -webkit-overflow-scrolling:touch}
+.card.is-split{display:grid; grid-template-columns:minmax(0, 1fr) minmax(240px, 340px); grid-template-rows:auto minmax(0, 1fr) auto auto; align-items:stretch}
+.card.is-split .pin-topbar{grid-column:1 / -1}
+.card.is-split .stage{grid-column:1; grid-row:2}
+.card.is-split .pin-region-dock{grid-column:1; grid-row:3}
+.card.is-split #tip{grid-column:1; grid-row:4}
+.card.is-split .ctx-backdrop{display:none !important}
+.card.is-split .ctx{position:static; grid-column:2; grid-row:2 / 5; max-width:none; height:auto; transform:none !important; box-shadow:none; border-left:1px solid var(--line)}
+@media (max-width:600px){
+  .card.is-split{grid-template-columns:1fr; grid-template-rows:auto minmax(180px, 42dvh) auto auto}
+  .card.is-split .ctx{grid-column:1; grid-row:4; border-left:none; border-top:1px solid var(--line)}
+  .card.is-split #tip{display:none}
+}
+.tip-touch{display:none}
+@media (pointer:coarse){
+  .tip-desktop{display:none}
+  .tip-touch{display:block}
+}
 
 /* Context panel - Sidebar */
 .ctx-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:100; display:none; backdrop-filter:blur(2px)}
@@ -44,8 +69,8 @@ svg{max-width:100%;max-height:100%;display:block;touch-action:none;overflow:hidd
 .ctx.open{transform:translateX(0)}
 .ctx-header{padding:20px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; flex-shrink:0}
 .ctx-header h3{margin:0; font-size:18px; font-weight:600; color:#e7ecf5}
-.ctx-close{width:36px; height:36px; border-radius:8px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:#e7ecf5; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:20px; line-height:1; transition:background 0.2s}
-.ctx-close:hover{background:rgba(255,255,255,.12)}
+.ctx .ctx-close{width:36px; height:36px; padding:0; flex:0 0 36px; border-radius:8px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:#e7ecf5; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:20px; line-height:1; transition:background 0.2s}
+.ctx .ctx-close:hover{background:rgba(255,255,255,.12)}
 .ctx-content{padding:20px; flex:1; display:flex; flex-direction:column; gap:20px}
 .ctx label{display:block; font-size:13px; font-weight:500; opacity:.95; margin-bottom:8px; color:#e7ecf5}
 .ctx input[type="color"]{width:100%; height:48px; border-radius:8px; border:1px solid var(--line); background:rgba(255,255,255,.06); cursor:pointer; -webkit-appearance:none; appearance:none}
@@ -203,8 +228,14 @@ svg{max-width:100%;max-height:100%;display:block;touch-action:none;overflow:hidd
 </head>
 <body>
   <a id="backLink" href="/studio/" style="position:fixed; left:10px; top:10px; z-index:2000; padding:6px 10px; border-radius:999px; border:1px solid #ffffff22; background:rgba(15,22,32,.7); color:#dbe2ea; text-decoration:none; font-weight:600; backdrop-filter:saturate(110%) blur(2px); display:none;">← Back to Studio</a>
-  <div class="card">
-    <button id="loadBtn" type="button" title="Load custom SVG" data-tip="Load your own SVG to customize.">Load</button>
+  <div class="card" id="pinCard">
+    <div class="pin-topbar">
+      <button id="loadBtn" type="button" title="Load custom SVG" data-tip="Load your own SVG to customize.">Load SVG</button>
+      <div class="pin-topbar-right">
+        <button id="splitBtn" type="button" title="Toggle side-by-side controls" aria-pressed="false">Split</button>
+        <button id="randomBtn" type="button" aria-label="Randomize" data-tip="Randomize all regions."><span class="spinFill" aria-hidden="true"></span><span class="btnLabel">Randomize</span></button>
+      </div>
+    </div>
     <input id="fileInput" type="file" accept="image/svg+xml,.svg"/>
 
     <div class="stage" data-stage="1">
@@ -321,12 +352,22 @@ svg{max-width:100%;max-height:100%;display:block;touch-action:none;overflow:hidd
       </div>
     </div>
 
-    <button id="randomBtn" type="button" aria-label="Randomize" data-tip="Randomize all regions. Tip: double-click a region to randomize just that region."><span class="spinFill" aria-hidden="true"></span></button>
     
+    <div class="pin-region-dock" role="group" aria-label="Select region to customize">
+      <button type="button" class="pin-region-chip" data-pin-region="body">Body</button>
+      <button type="button" class="pin-region-chip" data-pin-region="face">Face</button>
+      <button type="button" class="pin-region-chip" data-pin-region="eyeL">L Eye</button>
+      <button type="button" class="pin-region-chip" data-pin-region="eyeR">R Eye</button>
+      <button type="button" class="pin-region-chip" data-pin-region="mouth">Mouth</button>
+    </div>
+
     <div id="tip" aria-hidden="true">
-      <div class="tipCols">
-        <div class="tipCol"><span class="tipText">Double-click any region to randomize</span></div>
-        <div class="tipCol"><span class="tipText">Right-click any region to customize</span></div>
+      <div class="tipCols tip-desktop">
+        <div class="tipCol"><span class="tipText">Double-click a region to randomize</span></div>
+        <div class="tipCol"><span class="tipText">Right-click or tap a chip above to customize</span></div>
+      </div>
+      <div class="tipCols tip-touch">
+        <div class="tipCol"><span class="tipText">Tap any region chip above to customize</span></div>
       </div>
     </div>
   </div>
@@ -367,9 +408,13 @@ var regionGs = {}, regionElems = {};
       var outlineValueEl = document.getElementById('ctxOutlineValue');
       if(outlineValueEl) outlineValueEl.textContent = ctxOutline.value;
     }
+    var regionLabels={body:'Body',face:'Face',eyeL:'Left Eye',eyeR:'Right Eye',mouth:'Mouth'};
     var titleEl = document.getElementById('ctxTitle');
-    if(titleEl) titleEl.textContent='Customize ' + region.toUpperCase();
+    if(titleEl) titleEl.textContent='Customize ' + (regionLabels[region] || region);
     panel.dataset.region=region;
+    $$('.pin-region-chip').forEach(function(ch){
+      ch.classList.toggle('is-active', ch.getAttribute('data-pin-region') === region);
+    });
     
     // Show sidebar and backdrop
     panel.style.display='flex';
@@ -924,6 +969,26 @@ function importFromDoc(doc){
       }
     })();
     randomBtn.addEventListener('click', function(){ randomizeAll(); this.style.transform='scale(0.96)'; setTimeout(()=>this.style.transform='',120); });
+
+    // Touch-friendly region dock buttons & Split layout toggle
+    $$('.pin-region-chip').forEach(function(chip){
+      chip.addEventListener('click', function(){
+        var reg = chip.getAttribute('data-pin-region');
+        if(reg) openCtx(reg);
+      });
+    });
+    var splitBtn = $('#splitBtn');
+    var pinCard = $('#pinCard');
+    if(splitBtn && pinCard){
+      splitBtn.addEventListener('click', function(){
+        var on = pinCard.classList.toggle('is-split');
+        splitBtn.classList.toggle('is-active', on);
+        splitBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if(on && (!ctx || ctx.style.display === 'none')){
+          openCtx('body');
+        }
+      });
+    }
 
     // per‑region interactions
     svg.addEventListener('dblclick', function(e){ var el=e.target.closest('#g-body, #g-face, #g-eyeL, #g-eyeR, #g-mouth'); if(!el) return; var reg=idToRegion['#'+el.id]; randomizeRegion(reg); });

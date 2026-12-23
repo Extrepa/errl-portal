@@ -10,14 +10,14 @@ export function poseOnPath(phase: number, slot: number, count: number): OrbitPos
   const angle = t * Math.PI * 2;
 
   const lane = (slot % 3) - 1;
-  const wobble = Math.sin(slot * 2.17 + 0.5) * 0.42;
-  const radius = 2.55 + wobble;
-  const x = Math.sin(angle * 1.05 + slot * 0.31) * radius + lane * 0.48;
-  const z = -Math.cos(angle * 0.92 + slot * 0.19) * (radius * 0.9);
-  const y = Math.sin(angle * 2.4 + slot * 1.33) * 0.78 + lane * 0.34;
+  const wobble = Math.sin(slot * 2.17 + 0.5) * 0.24;
+  const radius = 2.45 + wobble;
+  const x = Math.sin(angle) * radius;
+  const z = -Math.cos(angle) * (radius * 0.85);
+  const y = Math.sin(angle * 2 + slot * 1.15) * 0.42 + lane * 0.24;
 
   const yaw = Math.atan2(-x, -z);
-  const size = 1.02 + (slot % 4) * 0.13 + Math.sin(slot * 1.9) * 0.07;
+  const size = 0.96 + (slot % 4) * 0.1 + Math.sin(slot * 1.9) * 0.05;
 
   return {
     position: [x, y, z],

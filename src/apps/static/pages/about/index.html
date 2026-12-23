@@ -707,8 +707,8 @@
     @media (max-width: 780px) {
       .about-hero {
         min-height: auto;
-        padding: 1.25rem 1.1rem 1.75rem;
-        gap: 1.25rem;
+        padding: 0.85rem 1rem 1.1rem;
+        gap: 0.75rem;
       }
       .about-hero-grid,
       .about-origin-grid,
@@ -717,17 +717,35 @@
         grid-template-columns: 1fr;
       }
       .about-hero-grid {
-        gap: 1.4rem;
+        gap: 0.8rem;
       }
       .about-hero-visual {
         order: -1;
-        max-width: 340px;
+        max-width: 210px;
         margin: 0 auto;
         width: 100%;
+        padding: 0.5rem;
       }
       .about-hero-frame {
-        aspect-ratio: 4 / 3.6;
-        max-height: 280px;
+        aspect-ratio: 1 / 1;
+        max-height: 175px;
+      }
+      .about-hero-title {
+        font-size: clamp(1.75rem, 8vw, 2.2rem);
+        line-height: 1.05;
+        margin-bottom: 0.45rem;
+      }
+      .about-acronym-pill {
+        font-size: 0.78rem;
+        padding: 0.35rem 0.7rem;
+      }
+      .about-hero-subtitle {
+        font-size: 0.94rem;
+        line-height: 1.45;
+      }
+      .about-quick-nav {
+        gap: 0.4rem;
+        margin-top: 0.65rem;
       }
       .about-scroll-cue {
         display: none;
