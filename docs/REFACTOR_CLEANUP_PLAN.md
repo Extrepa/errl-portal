@@ -214,6 +214,16 @@ Add root `AGENTS.md` (short, current: routes, commands, "do not edit archive", p
 - [ ] Smoke-check these routes on `npm run portal:dev` (or `npm run portal:preview`):
   `/`, `/?dev=1`, `/about/`, `/about/between-the-glow/`, `/about/meaningful-object/`, `/forum/`, `/gallery/`, `/assets/`, `/assets/errl-head-coin-v4/`, `/assets/errl-face-popout/`, `/assets/walking-errl/`, `/assets/errl-shatter-loader/`, `/design/`, `/studio/`, `/studio/limewire-simulator/`, `/studio/bubble-blitz/`, `/studio/pin-widget/ErrlPin.Widget/designer`, `/errl-designer/`, `/fx/hue-examples.html`.
 
+### Forum integration contract (cross-repo audit 2026-12-23)
+
+The standalone Forum (`../errl-portal-forum-docs`, deployed at `forum.errl.wtf`) has live runtime contracts with the Portal. The cleanup must not break:
+
+- **Portal routes hardcoded by the Forum** (`SiteHeader.js`, `HomeWelcomeHero.js`, `AccountSettings.js`): `/`, `/about/`, `/gallery/`, `/studio/`, `/studio/bubble-blitz/`, `/studio/limewire-simulator/`, `/assets/`, `/errl-designer/`, `/fx/hue-examples.html`. Keep these Vite inputs/copy paths live; `/fx/hue-examples.html` also needs `src/shared/styles/*`, `src/shared/scripts/*` (`portal-nav-visibility.mjs`, `errl-session.mjs`), and `src/shared/assets/portal/L4_Central/errl-face-2.svg`.
+- **Portal → Forum API bridge** in `src/shared/scripts/errl-session.mjs` (kept): `/api/auth/me`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/ui-prefs`, `/api/auth/google`, `/api/public/pulse`, `/api/account/portal-state`, `/api/portal/presets`, `/api/notifications*`, `/api/account/avatar`, `/api/telemetry/click`. Keep `errl-session.mjs` exports, `window.errlSession`, `errl-design-sync.mjs` + `window.ErrlDesignSync`, `errl-mood-themes.mjs`, and all `portal-*.mjs` scripts intact during cleanup.
+- **Cross-origin storage/cookie contracts**: `errl_fx_v1` cookie is written by `portal-app.js` (`syncCompactFxCookie`), `hue-controller.ts`, and `hue-examples.html`, and parsed by the Forum's `PortalBackdrop.js`. Preserve its key schema (`h,s,b,he,vg,st,rb,rbm,rbs,rbd,rba,rbw,rbat,rbrip,rbh,pr`), name, and `Domain=.errl.wtf` on production. `errl_ui_prefs_v1` syncs via `/api/auth/ui-prefs`; `errl_vid` is the shared telemetry cookie; `errl_forum_origin` is the local override. Phase 5b must keep `syncCompactFxCookie` behavior when splitting `portal-app.js`.
+- **Dev/test origin**: Forum CORS (`src/lib/cors.js`) and safe-next allowlist (`ClaimUsernameForm.js`) allow `http://127.0.0.1:5174` / `localhost:5174` (plus `:3000`), matching Portal's Playwright config. Don't change the Portal dev/Playwright port without coordinating an update to those Forum files.
+- **Existing regression coverage**: `tests/site-health.spec.ts` includes mocked Forum bridge tests (Browse Account Hub identity/color sync, Phone profile strip + `/api/account/portal-state` backup/restore). Keep them passing. Baseline currently fails the `/forum/` "Live Community" text assertion (stale; page says "The Errl Forum is live at forum.errl.wtf") and the Browse drawer color-mode click; fix these in Phase 0. Phase 2's chatbot removal also requires deleting `/chat/` from `DESKTOP_ROUTES` and `MOBILE_ROUTES` in `tests/site-health.spec.ts`. Add `/studio/bubble-blitz/` (Forum-linked) to the automated route smoke list.
+
 ### Phase 1 — Tracked junk, duplicates, empty dirs (~45 min, low risk)
 - [ ] `git rm .dev-server.pid .npm-logs/2026-01-14T06_27_38_762Z-eresolve-report.txt`
 - [ ] `git rm -r dist-mini`
@@ -226,6 +236,7 @@ Add root `AGENTS.md` (short, current: routes, commands, "do not edit archive", p
 ### Phase 2 — Remove dead apps, dead shared code, dead deps (~2–3 h, medium risk)
 **2a. Remove retired apps & dead trees**
 - [ ] `git rm -r src/apps/designer src/apps/studio src/apps/chatbot src/components`
+- [ ] `tests/site-health.spec.ts`: remove `/chat/` from `DESKTOP_ROUTES` and `MOBILE_ROUTES` (chatbot removal makes those 404); keep the mocked Forum bridge tests intact; add Forum-linked `/studio/bubble-blitz/` to the route check.
 - [ ] `git rm vite.designer.config.ts vite.studio.config.ts`
 - [ ] `git rm -r src/shared/components` (ui, projects, component-library, svg — all dead after studio/cleanup; verify no live import remains)
 - [ ] `git rm src/shared/utils/{assetStore.js,bus.js,cloudAdapter.js,cookies.ts,historyManager.ts,paper.ts,settings.ts,urlResolver.ts,zipBundler.js} src/shared/hooks/index.ts src/shared/examples/cookie-usage.ts`
@@ -277,6 +288,7 @@ Do this **after** cleanup is merged so diffs stay readable. Characterize before 
 **5a. Behavior tests first**
 - [ ] Add Playwright coverage for the phone behaviors that keep changing:
   unlock gesture + `?dev=1`; phone drag by `#phone-vibe-bar`; stretch resize via `#phoneResizeHandle` (bounds + persistence key `errl_phone_custom_rect_v1`); per-tab Reset buttons restore defaults (all tabs); Play/Advanced expansion; saved scene presets (save/load); Border FX controls (at least mount/unmount + mode switch, remember reduced-motion guardrail).
+- [ ] Keep Forum-bridge regression coverage green while moving code: mocked `/api/auth/me` + `/api/public/pulse` identity/activity, `/api/account/portal-state` cloud backup/restore, `errl_fx_v1` compact cookie schema (`h,s,b,he,vg,st,rb,rbm,rbs,rbd,rba,rbw,rbat,rbrip,rbh,pr` with `Domain=.errl.wtf`), Errl/Forum avatar face sync, and Portal preset API contract (`/api/portal/presets`).
 - [ ] Decide test runner for pure logic (recommended: add `vitest` devDependency) to unit-test slider bounds/defaults/preset serialization once extracted.
 - [ ] Add a `npm run verify` = `typecheck && portal:build && portal:test`.
 
@@ -289,7 +301,7 @@ Do this **after** cleanup is merged so diffs stay readable. Characterize before 
   5. `phone/controls` (slider registry, bounds, labels, per-tab resets)
   6. `phone/presets` (saved scene presets)
   7. `bubbles` / nav/orbit code where separable
-- [ ] Put modules under `src/apps/landing/scripts/phone/` (or `src/apps/landing/phone/`) with normal ES imports; avoid globals where possible; expose only the existing `window.*` API used by tests/other scripts.
+- [ ] Put modules under `src/apps/landing/scripts/phone/` (or `src/apps/landing/phone/`) with normal ES imports; avoid globals where possible; expose only the existing `window.*` API used by tests/other scripts. Do **not** change the Forum-facing shared contracts: `syncCompactFxCookie` (name/keys/`.errl.wtf` domain), `errl-session.mjs` API calls/exports, `window.errlSession`, or cloud sync/avatar/notification flows.
 - [ ] Run targeted Playwright tests + full `portal:test` after each extraction.
 
 **5c. `src/index.html` split (2,344 lines / 171 KB)**
