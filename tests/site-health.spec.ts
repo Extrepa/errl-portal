@@ -688,16 +688,22 @@ test.describe('Errl Phone controls end-to-end', () => {
     page.on('pageerror', (e) => errors.push(e.message));
 
     await page.setViewportSize({ width: 1280, height: 800 });
+    // Headless CI pages can report document.hidden, which blocks Auto Zen
+    // (canEnterAutoZen) and rAF polling; mark the page focused/active.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await cdp.send('Page.setWebLifecycleState', { state: 'active' });
     await page.goto('/?autoZenMs=350', { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.body.classList.contains('errl-layout-ready'), { timeout: 15000 });
+    await page.waitForFunction(() => document.body.classList.contains('errl-layout-ready'), { timeout: 15000, polling: 'mutation' });
 
     // Wait for Auto Zen to engage after idle window (generous: slow CI
-    // runners may take a while to reach the idle timer)
+    // runners may take a while to reach the idle timer). Mutation polling
+    // instead of rAF — headless CI can stall requestAnimationFrame.
     await page.waitForFunction(
       () =>
         document.body.classList.contains('errl-zen-mode') &&
         document.body.classList.contains('errl-zen-auto'),
-      { timeout: 15000 },
+      { timeout: 15000, polling: 'mutation' },
     );
     await expect(page.locator('#errlZenExitBtn')).toBeHidden();
     await expect(page.locator('#zenModeToggle')).not.toBeChecked();
@@ -708,7 +714,7 @@ test.describe('Errl Phone controls end-to-end', () => {
       () =>
         !document.body.classList.contains('errl-zen-mode') &&
         !document.body.classList.contains('errl-zen-auto'),
-      { timeout: 5000 },
+      { timeout: 5000, polling: 'mutation' },
     );
 
     // Wait for Auto Zen to engage again, then wake via keyboard
@@ -716,14 +722,14 @@ test.describe('Errl Phone controls end-to-end', () => {
       () =>
         document.body.classList.contains('errl-zen-mode') &&
         document.body.classList.contains('errl-zen-auto'),
-      { timeout: 15000 },
+      { timeout: 15000, polling: 'mutation' },
     );
     await page.keyboard.press('Shift');
     await page.waitForFunction(
       () =>
         !document.body.classList.contains('errl-zen-mode') &&
         !document.body.classList.contains('errl-zen-auto'),
-      { timeout: 5000 },
+      { timeout: 5000, polling: 'mutation' },
     );
 
     expect(errors).toEqual([]);
