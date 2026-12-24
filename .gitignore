@@ -34,6 +34,11 @@ pnpm-debug.log*
 
 # Misc
 *.tsbuildinfo
+.dev-server.pid
+
+# Local-only folders
+.local/
+dist-mini/
 
 # Playwright
 .playwright/
