@@ -13,11 +13,7 @@
     "paths": {
       "@/*": ["src/*"],
       "@assets/*": ["src/shared/assets/*"],
-      "@shared/*": ["src/shared/*"],
-      "@studio/*": ["src/apps/studio/*"],
-      "@legacy/*": ["src/legacy/*"],
-      "@errl-design-system": ["src/types/errl-design-system.d.ts"],
-      "@errl-design-system/styles/*": ["../all-components/errl-design-system/src/styles/*"]
+      "@shared/*": ["src/shared/*"]
     }
   },
   "include": ["src"],

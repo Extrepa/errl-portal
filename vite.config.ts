@@ -73,14 +73,6 @@ const portalPagesRewritePlugin = () => ({
         if (req.url.match(/^\/(about|forum|gallery|assets|studio|design|errl-designer|fx)(\/|$)/)) {
           req.url = `/apps/static/pages${req.url}`;
         }
-        // Rewrite /chat to chatbot app
-        if (req.url === '/chat' || req.url.startsWith('/chat/')) {
-          req.url = '/apps/chatbot/index.html';
-        }
-        // Rewrite /designer.html or /designer to designer app
-        if (req.url === '/designer.html' || req.url === '/designer' || req.url === '/designer/') {
-          req.url = '/apps/designer/index.html';
-        }
       }
       next();
     });
@@ -338,16 +330,6 @@ const reorganizeBuildOutputPlugin = () => ({
       // Ignore errors
     }
     
-    // Move chat from apps/chatbot/index.html to chat/index.html
-    const chatSource = resolve(appsDir, 'chatbot');
-    const chatDest = resolve(distDir, 'chat');
-    if (existsSync(chatSource)) {
-      if (existsSync(chatDest)) {
-        rmSync(chatDest, { recursive: true, force: true });
-      }
-      renameSync(chatSource, chatDest);
-    }
-    
     const srcLandingDir = resolve(process.cwd(), 'src/apps/landing');
     const landingDest = resolve(distDir, 'apps/landing');
     const viteLandingDir = resolve(appsDir, 'landing');
@@ -428,24 +410,11 @@ export default defineConfig(({ command }) => ({
   ],
   // Use root base path for custom domain (errl.wtf)
   base: '/',
-  server: {
-    proxy: {
-      '/api/component-library': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/component-library/, ''),
-      },
-    },
-  },
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
       '@assets': resolve(__dirname, 'src/shared/assets'),
       '@shared': resolve(__dirname, 'src/shared'),
-      '@studio': resolve(__dirname, 'src/apps/studio'),
-      '@legacy': resolve(__dirname, 'src/legacy'),
-      '@designer': resolve(__dirname, 'src/apps/designer/src'),
-      // Removed @errl-design-system alias - no longer used, external dependency not available in CI
     },
     dedupe: ['react', 'react-dom'],
   },
@@ -460,7 +429,6 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       input: {
         main: resolve(process.cwd(), 'src/index.html'),
-        // 'designer.html': resolve(process.cwd(), 'src/apps/designer/index.html'), // Built separately via vite.designer.config.ts
         // Portal pages at root level - remove portal/pages/ prefix
         'index': resolve(process.cwd(), 'src/apps/static/pages/index.html'),
         'about/index': resolve(process.cwd(), 'src/apps/static/pages/about/index.html'),
@@ -479,7 +447,6 @@ export default defineConfig(({ command }) => ({
         'studio/limewire-simulator/index': resolve(process.cwd(), 'src/apps/static/pages/studio/limewire-simulator/index.html'),
         'studio/bubble-blitz/index': resolve(process.cwd(), 'src/apps/static/pages/studio/bubble-blitz/index.html'),
         'errl-designer/index': resolve(process.cwd(), 'src/apps/static/pages/errl-designer/index.html'),
-        'chat': resolve(process.cwd(), 'src/apps/chatbot/index.html'),
         'fx/hue-examples': resolve(process.cwd(), 'src/apps/landing/fx/hue-examples.html'),
       },
     },
