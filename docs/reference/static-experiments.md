@@ -1,59 +1,53 @@
-# Static experiments & legacy pages
+# Static pages & retired experiment routes
 
-**Last updated:** 2026-06-06  
-**Purpose:** Clarify which static HTML under `src/apps/static/` is **not** part of the cinematic landing product.
+**Last updated:** 2026-12-23
+**Purpose:** Clarify which static HTML under `src/apps/static/pages/` is built and deployed today, and where retired experiment URLs go.
 
-These pages are built and deployed, but they are reference labs, demos, or legacy content — not the core `/` experience.
+All pages listed below are Vite inputs in `vite.config.ts` and deploy as static output in `dist/`.
 
 ---
 
-## Shape Madness lab
+## Live static pages
 
-**Path:** `src/apps/static/pages/studio/shape-madness/`  
-**URL:** `/studio/shape-madness/` (and nested content paths)
+| Page | URL | Source |
+|------|-----|--------|
+| Home | `/` | `src/index.html` (landing runtime) |
+| About | `/about/` | `src/apps/static/pages/about/` |
+| About — archive essays | `/about/between-the-glow/`, `/about/meaningful-object/` | `src/apps/static/pages/about/{between-the-glow,meaningful-object}/` |
+| Forum launchpad | `/forum/` | `src/apps/static/pages/forum/` |
+| Gallery | `/gallery/` | `src/apps/static/pages/gallery/` + React app in `src/apps/gallery/` |
+| Element Vault | `/assets/` | `src/apps/static/pages/assets/` |
+| Element Vault standalones | `/assets/errl-head-coin-v4/`, `/assets/errl-face-popout/`, `/assets/walking-errl/`, `/assets/errl-shatter-loader/` | `src/apps/static/pages/assets/*/` |
+| Studio hub | `/studio/` | `src/apps/static/pages/studio/index.html` |
+| LimeWire Simulator | `/studio/limewire-simulator/` | `src/apps/static/pages/studio/limewire-simulator/` |
+| Bubble Blitz | `/studio/bubble-blitz/` | `src/apps/static/pages/studio/bubble-blitz/` |
+| Pin Widget Designer | `/studio/pin-widget/ErrlPin.Widget/designer` | `src/apps/static/pages/studio/pin-widget/` |
+| Errl Designer (unified) | `/errl-designer/` | `src/apps/static/pages/errl-designer/` |
+| Design handoff | `/design/` | `src/apps/static/pages/design/` |
+| Hue examples | `/fx/hue-examples.html` | `src/apps/landing/fx/hue-examples.html` |
 
-| Subpath | Contents |
+---
+
+## Retired routes (redirects in `public/_redirects`)
+
+| Old URL | Redirect |
 |---------|----------|
-| `content/css-examples/` | 60+ standalone CSS/HTML effect examples (`example-01-…` through `example-60-…`) |
-| `content/errl *.html` | Early Errl shape experiments |
-| `content/*/minimal.html`, `remix.html` | Themed mini-demos (chroma-bloom, quantum-slime-halo, etc.) |
+| `/designer`, `/designer/`, `/designer.html` | `/studio/` (302) |
+| `/studio/svg-colorer`, `/studio/svg-colorer/*` | `/errl-designer/` (301) |
+| `/pin-designer`, `/pin-designer/*` | `/errl-designer/` (301) |
+| `/pin-designer-face-only`, `/pin-designer-face-only/*` | `/errl-designer/?mode=face` (301) |
+| `/studio/math-lab`, `/studio/math-lab/*` | `/studio/` (301) |
+| `/studio/shape-madness`, `/studio/shape-madness/*` | `/studio/` (301) |
+| `/fx/metaball-lab`, `/fx/metaball-lab/*` | `/studio/` (301) |
 
-**Build:** Vite copies `content/` to `dist/studio/shape-madness/content` via `copyShapeMadnessContentPlugin` in `vite.config.ts`.
-
-**When to touch:** Adding new CSS demos, studio gallery links, or pruning unused examples. Do **not** confuse with landing scene code in `src/apps/landing/scene/`.
-
----
-
-## Other static pages (non-core)
-
-| Path | URL | Role |
-|------|-----|------|
-| `static/pages/fx/metaball-lab/` | `/fx/metaball-lab/` | Shader lab — **related** to landing metaball nav but isolated entry |
-| `static/pages/studio/svg-colorer/` | `/studio/svg-colorer/` | SVG color tool |
-| `static/pages/studio/limewire-simulator/` | `/studio/limewire-simulator/` | Nostalgia demo |
-| `static/pages/assets/` | `/assets/` | Asset browser |
-| `static/pages/about/` | `/about/` | About copy + Lenis scroll |
-| `static/pages/gallery/` | `/gallery/` | Gallery shell; R3F work also in `src/apps/gallery/` |
+Older prototypes (Shape Madness lab pages, SVG Colorer, Psychedelic Math Lab, Metaball Lab, legacy React Studio/Designer/chatbot) are no longer in the repo; historical copies live in the local untracked `archive/` folder and in git history.
 
 ---
 
-## React apps (separate Vite entries)
+## Notes
 
-These are **apps**, not static HTML dumps:
+- **Errl Designer** is `src/apps/static/pages/errl-designer/` (built at `/errl-designer/`), not the removed legacy React app. `copyIframeHtmlFilesPlugin` copies its iframe HTML (`errl-designer.html`) into `dist`.
+- **Studio hub** is `src/apps/static/pages/studio/index.html`, rendered from shared static data/scripts; there is no React Studio app anymore.
+- **Element Vault** copies `errl-components/` and `forum-elements/` into `dist/assets/` via `copyElementVaultContentPlugin`.
 
-| App | Config | URL |
-|-----|--------|-----|
-| Studio | `vite.studio.config.ts` | `/studio/` (React router) |
-| Designer | `vite.designer.config.ts` | `/designer` |
-| Chatbot | portal rewrite | `/chat` |
-| Landing scene | `src/index.html` + `src/apps/landing/scene/` | `/` |
-
----
-
-## Cleanup guidance
-
-- **Safe to archive:** Individual shape-madness examples with no inbound links — move to `archive/` after checking `rg example-XX` for references.
-- **Keep in repo:** Anything linked from Studio nav, tests, or manifests.
-- **Do not delete** the whole `shape-madness/` tree without updating `vite.config.ts` copy plugin and Studio routes.
-
-See also: [PROJECT_STATUS.md](../PROJECT_STATUS.md), [cinematic-scene-master-plan.md](../cinematic-scene-master-plan.md).
+See also: [PROJECT_STATUS.md](../PROJECT_STATUS.md), [architecture.md](../architecture.md).

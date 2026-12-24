@@ -1,81 +1,80 @@
 # Errl Portal
 
-A creative portal application featuring interactive visual effects, studio tools, and a component management system.
+A creative web portal for **Errl** — an interactive landing scene, a floating **Errl Phone** control panel, a unified **Errl Designer**, a **Gallery**, an **Element Vault** of reusable site components, and a **Studio** hub of toys and tools. Deployed to [https://errl.wtf/](https://errl.wtf/) on Cloudflare Pages.
 
-## What I'm Building
+## What's in it
 
-This project is an experimental web portal that combines visual design tools, interactive effects, and component management into a unified interface. It's a space for exploring creative web experiences, visual editing capabilities, and building a library of reusable components and effects.
-
-The portal serves as both a showcase for interactive web experiences and a toolkit for creating and managing visual assets, with features like real-time effect controls, SVG editing, and a comprehensive component catalog.
+- **Landing (`/`)** — classic DOM bubble nav around Errl, Rising Bubbles (Three.js), optional WebGL/Pixi layers, Comfort & Accessibility controls, Zen / Auto Zen, and the Errl Phone (compact, draggable, stretchable, with Play/Advanced tabs, Undo/Redo, saved scene presets, and opt-in Border FX).
+- **Errl Designer (`/errl-designer/`)** — unified SVG face/body designer with Full/Face modes and live preview; also handles retired SVG Colorer / Pin Designer / Face Designer URLs via redirects.
+- **Gallery (`/gallery/`)** — grid, orbit, and circles views, collections, lightbox, search, and downloads.
+- **Element Vault (`/assets/`)** — reusable loaders, Errl UI components, and CSS primitives, plus standalone element pages.
+- **Studio hub (`/studio/`)** — static hub linking toys (LimeWire Simulator, Bubble Blitz, Pin Widget Designer) and site elements.
+- **About / Forum** — lore and primary-source essays under `/about/`, launchpad to the live forum at [forum.errl.wtf](https://forum.errl.wtf/).
+- **Shared ecosystem** — cross-subdomain session/identity helpers, Browse mega-drawer, mood themes, and two-way Errl ↔ Forum avatar sync.
 
 ## Technology
 
-Built with modern web technologies:
+- **Vite** multi-page build from `src/` (no app server; static `dist/` output)
+- **Vanilla HTML/CSS/ES modules** for the landing page, static pages, and Phone
+- **React 19 + TypeScript** for scene islands and the Gallery
+- **Three.js / React Three Fiber / Drei** for 3D scene and gallery work
+- **GSAP** (transitions) and **Lenis** (smooth scroll)
+- **PixiJS** (self-hosted at `/vendor/pixi.min.js`) for optional WebGL layers
+- **JSZip** for gallery downloads
+- **Playwright** for end-to-end smoke tests
 
-- **React 19** - UI framework
-- **Vite** - Build tool and dev server
-- **TypeScript** - Type safety
-- **Monaco Editor** - Code editing
-- **Fabric.js** - Canvas manipulation
-- **Three.js / React Three Fiber** - 3D scene and gallery work
-- **GSAP** - Animations and cinematic transitions
-- **Lenis** - Smooth scroll
-- **Playwright** - End-to-end testing
+## Getting started
 
-## Getting Started
+Requires Node 22 (matches CI).
 
 ```bash
-# Install dependencies
 npm install
 
-# Start development server
-npm run dev
+# Dev server (http://127.0.0.1:5174)
+npm run portal:dev
 
-# Build for production
-npm run build
+# Typecheck
+npm run typecheck
 
-# Run portal smoke tests (prewarm, unlock, gallery)
+# Playwright suite (starts its own dev server)
 npm run portal:test
+
+# Production build → dist/
+npm run portal:build
 
 # Deploy to errl.wtf (Cloudflare Pages)
 npm run portal:deploy
 ```
 
-## Project Structure
+Useful landing URLs: `/?dev=1` (unlocked Phone), `/?intro=1` (optional Arrival overlay), `/?zen=1` (Zen Mode), `/?debug=migrate`.
+
+## Project structure
 
 ```
-errl-portal/
-├── src/
-│   ├── apps/
-│   │   ├── landing/     # Portal home — cinematic scene, Errl Phone, metaball nav
-│   │   ├── studio/      # Studio application (separate Vite entry)
-│   │   ├── designer/    # Design tool (separate Vite entry)
-│   │   ├── chatbot/     # Chat UI
-│   │   ├── gallery/     # Floating hall R3F spike
-│   │   └── static/      # Static HTML pages (about, games, shape-madness lab, etc.)
-│   └── shared/          # Shared utilities, assets, scripts
-├── docs/                # Documentation (see docs/PROJECT_STATUS.md)
-└── tests/               # Playwright specs
+src/
+  index.html               # Landing page markup (Errl, nav orbit, Errl Phone)
+  apps/
+    landing/               # Landing scripts, styles, scene islands, FX, config
+    gallery/               # Gallery React components
+    static/                # Static pages (about, forum, gallery, assets, studio, errl-designer, design)
+  shared/                  # Shared scripts, styles, assets, content, dev panel, types
+public/                    # _headers, _redirects, favicon, vendor/pixi.min.js, phone-previews, legacy
+tests/                     # Playwright specs
+tools/portal/              # Deploy, backup, doctor, safety, checkpoint/rollback scripts
+docs/                      # Documentation (start at docs/PROJECT_STATUS.md)
 ```
-
-## Features
-
-- **Interactive Portal**: Home page with customizable visual effects and controls
-- **Studio Tools**: Visual editing and design capabilities
-- **Component Management**: Catalog and management system for reusable components
-- **Effect System**: Real-time control over visual effects (particles, goo, animations, etc.)
-- **SVG Editing**: Tools for creating and editing vector graphics
 
 ## Documentation
 
-Start here:
+- **[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)** — live routes, recent work, known gaps, doc map
+- **[docs/architecture.md](docs/architecture.md)** — build entries, landing runtime, shared code, tests
+- **[docs/reference/runtime-global-api.md](docs/reference/runtime-global-api.md)** — `window.*` globals, events, storage keys
+- **[docs/reference/errl-phone-capabilities.md](docs/reference/errl-phone-capabilities.md)** — Errl Phone tabs, layers, gestures
+- **[docs/deployment/cloudflare-setup.md](docs/deployment/cloudflare-setup.md)** — Cloudflare Pages deployment
+- **[docs/REFACTOR_CLEANUP_PLAN.md](docs/REFACTOR_CLEANUP_PLAN.md)** — cleanup history, decisions, remaining phases
 
-- **[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)** — live routes, active work, known gaps, doc index
-- **[docs/reference/portal-seamless-ux.md](docs/reference/portal-seamless-ux.md)** — July 2026 UX fixes + deploy checklist
-- **[docs/cinematic-scene-master-plan.md](docs/cinematic-scene-master-plan.md)** — landing scene audit and roadmap
-- **[docs/reference/errl-phone-capabilities.md](docs/reference/errl-phone-capabilities.md)** — Errl Phone tabs, unlock gestures, tests
-- **[docs/deployment/cloudflare-setup.md](docs/deployment/cloudflare-setup.md)** — errl.wtf on Cloudflare Pages
+Local-only (gitignored) folders kept on disk for reference: `archive/`, `05-Logs/`, `docs/archive/`, `docs/internal/`.
 
 ---
 
-*This is a personal creative project exploring interactive web experiences and visual design tools.*
+*A personal creative project exploring interactive web experiences and visual design tools.*

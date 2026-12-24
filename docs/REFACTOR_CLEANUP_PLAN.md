@@ -1,6 +1,6 @@
 # Errl Portal — Refactor & Cleanup Plan
 
-**Status:** Draft for approval — no code or files changed yet  
+**Status:** Phases 0–4 executed on 2026-12-23 (branch `refactor/cleanup-2026-12`); Phases 5–6 remain open  
 **Created:** 2026-12-23  
 **Baseline commit:** `7eb9db7` (clean tree, `npm run typecheck` passes)  
 **Scope:** dead/frozen code, tracked junk, archive & session logs, documentation, build/test config, and the highest-leverage structural refactors in the shipped landing app.
@@ -13,6 +13,20 @@
 - **Remove `src/apps/designer/`, `src/apps/studio/` (React app), and `src/apps/chatbot/`** — all retired, not being continued.
 - **Keep the static Studio hub** (`src/apps/static/pages/studio/**`, including `limewire-simulator/`, `bubble-blitz/`, `pin-widget/ErrlPin.Widget/designer.html`) — only the dead React `src/apps/studio/` app goes.
 - **`docs/internal/` is old project notes** — keep locally as untracked archive rather than rewriting it.
+
+### Execution status
+
+| Phase | State | Commit / notes |
+|-------|-------|----------------|
+| 0 — Baseline | ✅ Done | Branch `refactor/cleanup-2026-12`; `typecheck` + `portal:build` pass; `dist` manifest captured; `portal:test` baseline has 3 pre-existing failing `site-health` assertions (stale Forum/Studio/Vault expectations, unrelated to cleanup). |
+| 1 — Junk, duplicates, empty dirs | ✅ Done | `4b9d7b6` |
+| 2 — Dead apps, shared code, tools, deps | ✅ Done | `800ff05`; removed Studio/Designer/chatbot, dead shared trees/tools, dead deps; `portal:test` now includes `portal-upgrades.spec.ts` (3 passing tests); typecheck + build pass. |
+| 3 — Untrack archive/logs/notes locally | ✅ Done | `c1ce84a`; files remain on disk; safety copy at `../errl-portal-local-archive/` (~113 MB). |
+| 4 — Docs rewrite & consolidation | ✅ Done | Stale pre-rewrite copies saved to `../errl-portal-local-archive/docs/stale/`; docs reorganized under `docs/reference/`; all tracked markdown links resolve. |
+| 5 — Landing structural refactor | ⏳ Pending | Separate branch recommended after cleanup merges. |
+| 6 — Guardrails (CI tests, link check) | ⏳ Pending | — |
+
+**Notable Phase 4 changes:** rewrote `PROJECT_STATUS.md`, `architecture.md`, `README.md`, `PURPOSE.md`, `cinematic-scene-master-plan.md`, `deployment/DEPLOYMENT_CHECKLIST.md`; updated `cloudflare-setup.md`; moved `border-fx-experiments.md`, `effects-master-reference.md`, `gallery-immersive-architecture.md`, `runtime-global-api.md` into `docs/reference/`; rewrote `static-experiments.md`; updated `errl-phone-capabilities.md`, `portal-seamless-ux.md`, `portal-nav-and-design-visibility.md`; deleted stale `docs/index.md`, `project-structure.md`, `upgrade-merge-handoff.md`, `test-fixes-plan-2026-01-15.md`, `active/README.md`, `reference/README.md`, `deployment/URL_SIMPLIFICATION_*.md`; added root `AGENTS.md`.
 
 ---
 

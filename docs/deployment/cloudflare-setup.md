@@ -7,7 +7,7 @@ Complete guide for deploying Errl Portal to Cloudflare Pages with the domain **e
 - Cloudflare account (free tier works)
 - Domain `errl.wtf` purchased and accessible
 - GitHub repository with the code
-- Node.js 18+ installed locally (for testing builds)
+- Node.js 22 installed locally (matches CI workflow)
 
 ## Step 1: Add Domain to Cloudflare
 
@@ -51,18 +51,20 @@ Cloudflare will provide you with two nameservers. You need to update these at yo
 
 5. **Select repository**: `errl-portal` (or your repository name)
 
-6. **Configure build settings**:
+6. **Configure build settings** (only needed if using Cloudflare's Git integration; the repo's GitHub Actions workflow deploys directly with `wrangler-action`, so the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are the primary path):
    - **Project name**: `errl-portal` (or your preferred name)
    - **Production branch**: `main`
    - **Framework preset**: None (or Vite if available)
    - **Build command**: `npm run portal:build`
    - **Build output directory**: `dist`
    - **Root directory**: `/` (leave empty or set to `/`)
-   - **Node.js version**: `18` or `20` (recommended: `20`)
+   - **Node.js version**: `22` (matches `.github/workflows/deploy-cloudflare.yml`)
 
 7. Click **"Save and Deploy"**
 
 8. Wait for the first build to complete (usually 2-5 minutes)
+
+> **Current CI path:** `.github/workflows/deploy-cloudflare.yml` runs on `main` pushes and PRs (typecheck + `portal:build` on PRs; deploy via `cloudflare/wrangler-action@v3` on `main`). It runs `npm ci`, `npm run typecheck`, `npm run portal:build`, deletes any `dist` file >25 MiB, then `pages deploy dist --project-name=errl-portal --branch=main`.
 
 ## Step 4: Configure Custom Domain
 
@@ -160,9 +162,9 @@ If your build requires environment variables:
 
 ### Check Site Accessibility
 
-1. Visit `https://errl.wtf` - should load the main page
-2. Visit `https://errl.wtf/studio` - should load Studio app
-3. Visit `https://errl.wtf/portal/pages/about/` - should load static pages
+1. Visit `https://errl.wtf` - should load the landing page (DOM nav + Errl Phone hidden until unlocked)
+2. Visit `https://errl.wtf/studio/` - should load the static Studio hub
+3. Visit `https://errl.wtf/about/`, `/forum/`, `/gallery/`, `/assets/`, `/errl-designer/` - static pages should load
 4. Check browser console for any errors
 
 ### Verify HTTPS
@@ -174,15 +176,17 @@ If your build requires environment variables:
 
 ### Test Routing
 
-1. **Studio app routing**:
-   - `/studio` → should load Studio app
-   - `/studio/code-lab` → should route within Studio app
-   - `/studio/math-lab` → should route within Studio app
+1. **Studio hub & tool routes**:
+   - `/studio/` → Studio hub
+   - `/studio/limewire-simulator/`, `/studio/bubble-blitz/` → standalone toys
+   - `/studio/pin-widget/ErrlPin.Widget/designer` → pin designer
+   - Retired: `/studio/math-lab/`, `/studio/shape-madness/`, `/fx/metaball-lab/` → 301 to `/studio/`; `/studio/svg-colorer/`, `/pin-designer/` → 301 to `/errl-designer/`
 
 2. **Static pages**:
-   - `/portal/pages/about/` → About page
-   - `/portal/pages/gallery/` → Gallery page
-   - `/portal/pages/assets/` → Assets page
+   - `/about/` → About page
+   - `/gallery/` → Gallery page
+   - `/assets/` → Element Vault
+   - `/errl-designer/` → Unified Errl Designer
 
 ### Check Build Logs
 
@@ -204,11 +208,13 @@ Once configured, Cloudflare Pages will automatically:
 
 ### Deployment Workflow
 
-1. Push code to `main` branch on GitHub
-2. Cloudflare Pages detects the push
-3. Runs build command: `npm run portal:build`
-4. Deploys `dist/` directory
-5. Updates production site automatically
+**Primary (GitHub Actions):**
+1. Push code to `main` (or open a PR)
+2. GitHub Actions runs `npm ci`, `npm run typecheck`, `npm run portal:build`
+3. On non-PR runs, `cloudflare/wrangler-action@v3` deploys `dist/` to the `errl-portal` Pages project
+4. Updates production site at `https://errl.wtf/`
+
+**Alternative (Cloudflare Git integration):** if connect-to-Git is enabled in the Pages project, Cloudflare runs the configured build command (`npm run portal:build`) and deploys `dist/` on push.
 
 ## Troubleshooting
 
@@ -228,10 +234,12 @@ Once configured, Cloudflare Pages will automatically:
 
 **Solutions**:
 1. Verify `_redirects` file exists in `dist/` after build
-2. Check `_redirects` file content is correct:
+2. Check `_redirects` file content is correct (see `public/_redirects`; it is copied to `dist/_redirects`):
    ```
-   /studio/*  /studio.html  200
-   /*  /index.html  200
+   /designer  /studio/  302
+   /studio/svg-colorer  /errl-designer/  301
+   /studio/math-lab  /studio/  301
+   /fx/metaball-lab  /studio/  301
    ```
 3. Verify Cloudflare Pages routing is enabled
 4. Check build logs to ensure `_redirects` was copied
@@ -252,7 +260,7 @@ Once configured, Cloudflare Pages will automatically:
 **Symptoms**: Deployment fails, build errors in logs
 
 **Solutions**:
-1. Check Node.js version matches (should be 18 or 20)
+1. Check Node.js version matches the CI workflow (Node 22)
 2. Verify all dependencies install correctly
 3. Test build locally: `npm run portal:build`
 4. Check for missing environment variables

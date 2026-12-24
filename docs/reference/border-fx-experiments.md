@@ -8,7 +8,7 @@
 Because `#errlPanel` is a single fixed floating container, all 5 border effects run directly on the Phone frame with minimal overhead.
 
 - **UI Location:** Errl Phone → **Adv ▴** → **HUD** tab → **Border FX (Experiment)** accordion (`#phoneBorderFxAccordion`).
-- **Storage Key:** `errl_phone_border_fx_v1` (`localStorage`). Note: live mic state is never persisted across reloads so the browser never prompts unexpectedly.
+- **Storage Key:** `errl_phone_border_fx_v2` (`localStorage`). Note: live mic state is never persisted across reloads so the browser never prompts unexpectedly.
 - **Files:**
   - `src/apps/landing/scripts/phone-border-fx.mjs` — self-contained controller
   - `src/index.html` — HUD accordion controls & module script tag

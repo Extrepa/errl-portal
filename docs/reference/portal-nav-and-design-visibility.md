@@ -1,35 +1,36 @@
-# Portal navigation, Design visibility, forum-aligned header
+# Portal navigation, Design visibility, shared header
 
-**Status:** Shipped on `main` (2026-04).  
-**Scope:** Landing orb nav, static pill headers, React `PortalHeader`, WebGL orbs, Errl Phone.
+**Last updated:** 2026-12-23 (originally 2026-04)
+**Status:** Shipped
 
 ## Behavior
 
-- **Default:** The **Design** entry is **hidden** (not removed from HTML) until enabled.
-- **Storage:** `localStorage` key `errl_portal_show_design_nav` — only set to `'true'` when the user turns on **Show Design in navigation** (Errl Phone → **DEV** → Portal (admin)).
-- **Document flag:** `html[data-errl-hide-design-nav]` toggles CSS that hides `[data-errl-nav="design"]`. A small inline script in the `<head>` of key pages reduces first-paint flash.
-- **Subpages:** [`src/shared/scripts/portal-nav-visibility.mjs`](../../src/shared/scripts/portal-nav-visibility.mjs) syncs the same key and dispatches `errl-design-nav-visibility` for same-tab updates.
+- **Default:** The **Design** entry is hidden (not removed from HTML) until enabled.
+- **Storage:** `localStorage` key `errl_portal_show_design_nav` — set to `'true'` only when the user enables **Show Design in navigation** (Errl Phone → **Dev** → Portal (admin)).
+- **Document flag:** `html[data-errl-hide-design-nav]` toggles CSS that hides `[data-errl-nav="design"]`. Small inline scripts in page `<head>` reduce first-paint flash.
+- **Subpages:** `src/shared/scripts/portal-nav-visibility.mjs` syncs the same key and dispatches `errl-design-nav-visibility` for same-tab updates.
 
 ## Code map
 
 | Area | File(s) |
 |------|---------|
-| Phone toggle, visible-bubble helper, skin/GL sync | [`src/apps/landing/scripts/portal-app.js`](../../src/apps/landing/scripts/portal-app.js) |
-| WebGL orbs (visible only + rebuild) | [`src/apps/landing/scripts/webgl.js`](../../src/apps/landing/scripts/webgl.js) |
-| Shared header (forum-style dark/cyan) | [`src/shared/styles/errlPortalHeader.css`](../../src/shared/styles/errlPortalHeader.css) |
-| Studio header | [`src/apps/studio/src/app/components/portal-header.css`](../../src/apps/studio/src/app/components/portal-header.css) (imports shared) |
-| React nav | [`src/apps/studio/src/app/components/PortalHeader.tsx`](../../src/apps/studio/src/app/components/PortalHeader.tsx) |
+| Phone toggle, visible-bubble helper, skin/GL sync | `src/apps/landing/scripts/portal-app.js` |
+| Shared nav visibility script | `src/shared/scripts/portal-nav-visibility.mjs` |
+| WebGL orbs (visible only + rebuild) | `src/apps/landing/scripts/webgl.js` |
+| Shared header styles | `src/shared/styles/errlPortalHeader.css` |
+| Shared Browse drawer + Account controls | `src/shared/scripts/portal-browse-drawer.mjs`, `src/shared/scripts/errl-session.mjs` |
+| Shared session / identity pill | `src/shared/scripts/portal-live-pulse.mjs`, `errl-session.mjs` |
 
 ## Tests
 
-- Playwright: `@controls Design nav hidden by default; DEV toggle shows Design bubble` in [`tests/errl-phone-controls.spec.ts`](../../tests/errl-phone-controls.spec.ts).
-- Related nav/UI tests were updated for default-hidden Design and viewport behavior.
+- `tests/site-health.spec.ts` — desktop/mobile route health, Browse drawer, Account Hub, Phone controls.
+- `tests/portal-upgrades.spec.ts` — Comfort popover, default scene behavior, Errl Designer sync.
 
 ## Admin note
 
-Controls are **client-only** (anyone can change `localStorage`). Server-side or signed flags are out of scope here.
+Controls are **client-only** (anyone can change `localStorage`). Server-side or signed flags are out of scope.
 
 ## Reference
 
-- Forum visual reference: `errl-portal-forum-docs` — `src/app/globals.css` (`.site-header`).
+- Forum visual reference: sibling `errl-portal-forum-docs` repo.
 - Errl Phone layers and WebGL: [errl-phone-capabilities.md](./errl-phone-capabilities.md).

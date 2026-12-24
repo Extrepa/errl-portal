@@ -1,62 +1,24 @@
-# Portal seamless UX (July 2026)
+# Portal seamless UX
 
-**Status:** Shipped  
-**Session log:** `05-Logs/Daily/2026-07-02-cursor-notes.md`
+**Last updated:** 2026-12-23 (originally July 2026)
+**Status:** Shipped
 
-This document describes the landing and subpage UX fixes for returning users, first-visit Enter flow, mobile phone unlock, nav click targets, and header spacing.
-
----
-
-## Summary of changes
-
-| Area | Problem | Fix |
-|------|---------|-----|
-| Returning users | Stale `navRenderMode: dom` in localStorage showed legacy orbit bubbles | `PORTAL_LAYOUT_VERSION = 2` migration forces metaball; `?dom=1` dev escape hatch only |
-| First visit Enter | Bubbles snapped from center after Enter | Background **scene prewarm** during arrival; Enter disabled until ready |
-| skipIntro refresh | Same post-enter jank | `errl-scene-booting` blocks interaction until prewarm |
-| Mobile Errl unlock | 2s long-press triggered iOS save-image callout | **Double-tap** on touch; **800ms hold** on mouse |
-| Metaball clicks | Small / overlapping hit targets | 44px touch padding, orbit snap before `--ready`, coarse separation bump |
-| Subpage header | Cramped Forum/About/Gallery/Studio pills | Larger header tokens; F/A/G/S abbreviations ≤480px |
-| Deploy cache | Stale `index.html` after deploy | `public/_headers` — no-cache for `/` and `/index.html` |
+This document tracks the landing/subpage UX behaviors that should remain true: returning-user settings migration, first-visit arrival, mobile Phone unlock, nav click targets, subpage headers, and deploy caching.
 
 ---
 
-## Layout migration
+## Behaviors
 
-- **Constant:** `src/apps/landing/scene/portalVersion.ts` → `PORTAL_LAYOUT_VERSION = 2` (sync comment in `boot-shell.js`)
-- **When:** On load, if `errl_portal_settings_v1.version < 2`, rewrite `bundle.scene.navRenderMode` to `metaball` and bump version
-- **Debug:** `?debug=migrate` logs migration to console
-- **Product default:** Metaball only; Scene tab DOM toggle hidden; all presets use metaball nav
-
----
-
-## Scene prewarm
-
-- **Module:** `src/apps/landing/scene/prewarm/scenePrewarm.ts`
-- **Event:** `errl:scene-prewarm-ready` on `window`; body class `errl-scene-prewarm-ready`
-- **Readiness:** `#errl` measured, `errl-layout-ready`, 4 `.errl-metaball-link--ready` snapped off-center, Meltdown MF font loaded
-- **Timeout:** 8s fallback (dev warns)
-- **Arrival:** Hidden `MainPhase` during `arrival` phase; Enter shows “Loading scene…” until ready
-- **Nav snap signal:** `errl:nav-orbit-snapped` from `MetaballNavLinks.tsx`
-
----
-
-## Phone unlock gestures
-
-- **File:** `src/apps/landing/scripts/dev-phone-unlock.js`
-- **Config:** `src/apps/landing/config/scene-defaults.json` → `devPhoneUnlock` (`longPressMs: 800`, `doubleTapMs: 350`, `moveCancelPx: 12`)
-- **Touch/pen:** Double-tap Errl bounding box within 350ms
-- **Mouse:** Long-press 800ms (move >12px cancels)
-- **Hardening:** `contextmenu` and `selectstart` prevented on Errl during main scene
-
----
-
-## Portal header (subpages)
-
-- **CSS:** `src/shared/styles/errlPortalHeader.css` — taller bar, flex nav, coarse 44px targets
-- **Partial:** `src/shared/partials/portal-nav-four.html`
-- **React:** `src/apps/studio/src/app/components/PortalHeader.tsx`
-- **Static pages:** About, Gallery, Studio, Design use abbreviated label markup
+| Area | Behavior | Where |
+|------|----------|-------|
+| Returning users | Stored settings from older layouts (including legacy `metaball` values) are migrated to `PORTAL_LAYOUT_VERSION = 3` → classic DOM nav + Atmospheric preset | `src/apps/landing/scene/portalVersion.ts`, `boot-shell.js`, `portal-app.js` |
+| Default landing | Loads directly into the main scene (no ENTER gate); optional Arrival overlay via `?intro=1` | `src/apps/landing/scene/App.tsx` |
+| Scene prewarm | DOM nav marks ready immediately (`errl-scene-prewarm-ready`, `errl:scene-prewarm-ready`); no hidden shader prewarm | `src/apps/landing/scene/prewarm/scenePrewarm.ts` |
+| Mobile Errl unlock | Double-tap on touch; 800ms long-press on mouse; move >12px cancels; `?dev=1` bypasses | `src/apps/landing/scripts/dev-phone-unlock.js` |
+| Nav clicks | Orbiting DOM bubbles stay separated and clickable on mobile (elastic separation + phone-panel avoidance); upper/lower halves both hit-testable | `portal-app.js` |
+| Subpage header | Shared compact header (`← [Errl Face] Portal` + `☰ Browse` + Account) with larger touch targets / abbreviated labels on narrow screens | `src/shared/styles/errlPortalHeader.css`, `src/shared/scripts/portal-browse-drawer.mjs` |
+| Design nav visibility | Design entry hidden by default; toggle stored in `localStorage` `errl_portal_show_design_nav` | `src/shared/scripts/portal-nav-visibility.mjs`, `portal-app.js` |
+| Deploy cache | `Cache-Control: no-cache, must-revalidate` for `/` and `/index.html` | `public/_headers` |
 
 ---
 
@@ -64,17 +26,18 @@ This document describes the landing and subpage UX fixes for returning users, fi
 
 ```bash
 npm run typecheck
-npm run portal:test      # Playwright: prewarm, unlock, gallery
+npm run portal:test      # Playwright (starts local dev server on 127.0.0.1:5174)
 npm run portal:build
 npm run portal:deploy    # wrangler → Cloudflare Pages project errl-portal
 ```
 
 After deploy:
 
-1. Hard refresh once if you still see old layout (migration runs client-side; `_headers` reduces HTML staleness going forward)
-2. Verify `/` — Enter gated until load completes
-3. Verify `/gallery/` — header nav readable on mobile width
-4. Verify double-tap Errl on phone (or DevTools touch emulation)
+1. Hard refresh once if old HTML is cached (`_headers` prevents future staleness).
+2. Verify `/` — main scene loads directly, DOM nav bubbles visible, Phone hidden until unlock.
+3. Verify `/?dev=1` — Phone unlocked.
+4. Verify `/gallery/` — grid loads, mobile header readable, lightbox opens.
+5. Verify double-tap Errl on a touch device (or DevTools touch emulation).
 
 **Domain:** Production at [https://errl.wtf/](https://errl.wtf/) via Cloudflare Pages (`tools/portal/deploy-pages.sh`). See [deployment/cloudflare-setup.md](../deployment/cloudflare-setup.md).
 
@@ -84,8 +47,10 @@ After deploy:
 
 | Spec | Covers |
 |------|--------|
-| `tests/scene-prewarm.spec.ts` | Enter gate, layout migration |
+| `tests/scene-prewarm.spec.ts` | Default direct landing, stale metaball coercion, opt-in `?intro=1`, Scene tab presets |
 | `tests/errl-phone-unlock.spec.ts` | Desktop long-press unlock |
-| `tests/gallery-floating-hall.spec.ts` | Gallery + header shell |
+| `tests/gallery-floating-hall.spec.ts` | Gallery views, density, lightbox |
+| `tests/portal-upgrades.spec.ts` | Comfort popover, Atmospheric default, RB modes, Errl Designer sync |
+| `tests/site-health.spec.ts` | Route health, Browse drawer, Gallery search, Studio, Vault, Phone controls, Account Hub |
 
 Run: `npm run portal:test`

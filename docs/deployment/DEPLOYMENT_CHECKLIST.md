@@ -1,109 +1,68 @@
-# Cloudflare Deployment Checklist
+# Deployment Checklist
 
-Quick reference checklist for deploying to Cloudflare Pages.
+Quick checklist for shipping Errl Portal to Cloudflare Pages at **https://errl.wtf/**.
 
-## Pre-Deployment Setup ✅
+---
 
-- [x] Base path updated to `/` in `vite.config.ts`
-- [x] `public/_redirects` file created for SPA routing
-- [x] Vite plugin added to copy `_redirects` to `dist/`
-- [x] GitHub Actions workflow created (optional)
-- [x] Wrangler config created (optional)
-- [x] Deployment documentation created
+## Local verification
 
-## Files Created
-
-1. ✅ `public/_redirects` - Cloudflare Pages routing rules
-2. ✅ `.github/workflows/deploy-cloudflare.yml` - GitHub Actions workflow (optional)
-3. ✅ `wrangler.toml` - Wrangler configuration (optional)
-4. ✅ `docs/deployment/cloudflare-setup.md` - Complete setup guide
-
-## Configuration Changes
-
-1. ✅ `vite.config.ts` - Base path changed from `/errl-portal/` to `/`
-2. ✅ `vite.config.ts` - Added `copyRedirectsPlugin()` to copy `_redirects` file
-
-## Before Deploying
-
-### Fix Build Issues (if any)
-
-⚠️ **Note**: There's a current build issue with `errl-design-system` dependency that needs to be resolved before deployment:
-
-```
-Error: Rollup failed to resolve import "react" from errl-design-system
-```
-
-This is unrelated to Cloudflare setup but must be fixed for successful deployment.
-
-**To verify build works:**
 ```bash
-npm run portal:build
+npm ci                   # clean install from lockfile
+npm run typecheck        # tsc --noEmit
+npm run portal:test      # Playwright smoke suite (starts local Vite on 127.0.0.1:5174)
+npm run portal:build     # production build → dist/
 ```
 
-**Expected output:**
-- Build completes successfully
-- `dist/` directory contains all files
-- `dist/_redirects` file exists
-- All assets are in correct locations
+- [ ] Typecheck passes
+- [ ] Playwright suite runs; note any known-stale specs (see `docs/PROJECT_STATUS.md` → Known gaps)
+- [ ] `dist/index.html`, `dist/about/index.html`, `dist/gallery/index.html`, `dist/studio/index.html`, `dist/errl-designer/index.html` exist
+- [ ] `dist/_redirects` and `dist/_headers` exist
+- [ ] No file in `dist/` exceeds 25 MiB (Cloudflare Pages per-file limit; CI deletes larger files)
 
-### Verify Redirects File
+## Smoke routes (built preview or dev)
 
-After build, check that `dist/_redirects` exists and contains:
-```
-/studio/*  /studio.html  200
-/*  /index.html  200
-```
+| Route | Expected |
+|-------|----------|
+| `/` | Landing loads directly into DOM nav; Phone hidden until unlock; no console errors |
+| `/?dev=1` | Phone unlocked |
+| `/?intro=1` | Arrival overlay with ENTER |
+| `/?zen=1` | Nav hidden; `Esc` or Zen pill restores |
+| `/about/`, `/about/between-the-glow/`, `/about/meaningful-object/` | Pages load, Lenis scroll works |
+| `/forum/` | Launchpad links to `https://forum.errl.wtf/` |
+| `/gallery/` | Grid loads from manifest; lightbox opens; collections/search work |
+| `/assets/` + four standalone element pages | Element Vault loads; standalone pages render |
+| `/studio/`, `/studio/limewire-simulator/`, `/studio/bubble-blitz/`, `/studio/pin-widget/ErrlPin.Widget/designer` | Studio hub + tools load |
+| `/errl-designer/` | Unified Errl Designer loads (iframes/preview intact) |
+| `/design/` | Handoff page loads |
+| `/fx/hue-examples.html` | Hue playground loads |
+| `/designer`, `/studio/svg-colorer/`, `/pin-designer/`, `/studio/math-lab/`, `/studio/shape-madness/`, `/fx/metaball-lab/` | Redirects per `public/_redirects` |
 
-## Cloudflare Dashboard Setup
+## Cloudflare configuration (one-time)
 
-Follow the complete guide in `docs/deployment/cloudflare-setup.md`
+- [ ] GitHub repo secrets set: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
+- [ ] Cloudflare Pages project `errl-portal` exists (production branch `main`, build output `dist`)
+- [ ] `errl.wtf` nameservers point to Cloudflare; SSL/TLS mode **Full (strict)**
+- [ ] Custom domain `errl.wtf` active in the Pages project
+- [ ] `.github/workflows/deploy-cloudflare.yml` runs on `main` pushes (Node 22 → `npm ci` → typecheck → build → wrangler deploy)
 
-### Quick Steps:
+## After deploy
 
-1. [ ] Add domain `errl.wtf` to Cloudflare
-2. [ ] Update nameservers at domain registrar
-3. [ ] Create Cloudflare Pages project
-4. [ ] Connect GitHub repository
-5. [ ] Configure build:
-   - Build command: `npm run portal:build`
-   - Output directory: `dist`
-   - Node version: `20`
-6. [ ] Add custom domain: `errl.wtf`
-7. [ ] Verify SSL/TLS is set to "Full (strict)"
-8. [ ] Enable performance optimizations
+- [ ] `https://errl.wtf/` loads latest build (hard refresh once if old HTML cached)
+- [ ] Check the deployment log in GitHub Actions and Cloudflare Pages
+- [ ] Verify `https://errl.wtf/.well-known/security.txt` returns `text/plain`
+- [ ] Spot-check Gallery images and Phone unlock on a real mobile device
 
-## Post-Deployment Verification
+## Rollback
 
-- [ ] Site loads at `https://errl.wtf`
-- [ ] Studio app routes work: `https://errl.wtf/studio`
-- [ ] Static pages work: `https://errl.wtf/portal/pages/about/`
-- [ ] HTTPS certificate is valid
-- [ ] All assets load correctly
-- [ ] No console errors in browser
-
-## Deployment Options
-
-### Option A: Cloudflare Pages GitHub Integration (Recommended)
-
-- Connect repo in Cloudflare dashboard
-- Automatic deployments on push to `main`
-- No GitHub Actions needed
-- Simplest setup
-
-### Option B: GitHub Actions + Wrangler
-
-- Uses `.github/workflows/deploy-cloudflare.yml`
-- Requires GitHub Secrets:
-  - `CLOUDFLARE_API_TOKEN`
-  - `CLOUDFLARE_ACCOUNT_ID`
-- More control over deployment process
+- Cloudflare Pages dashboard → project → Deployments → choose previous deployment → **Rollback**, or
+- `git revert <commit>` and push to `main` (CI redeploys), or
+- local fallback: `npm run portal:rollback` (see `tools/portal/rollback.sh`)
 
 ## Troubleshooting
 
-See `docs/deployment/cloudflare-setup.md` for detailed troubleshooting guide.
+- **404s**: confirm `dist/_redirects` was copied from `public/_redirects`; confirm route is an input in `vite.config.ts`.
+- **Missing assets**: confirm base path is `/` and paths in HTML/manifest resolve from root.
+- **Build failures**: confirm Node 22, run `npm run portal:build` locally, read the CI log.
+- **Slow or stale page**: check `public/_headers` no-cache rules for `/` and `/index.html`.
 
-Common issues:
-- DNS not resolving → Check nameservers
-- 404 errors on routes → Verify `_redirects` file in `dist/`
-- Assets not loading → Check base path is `/`
-- Build failures → Fix dependency issues first
+Full setup guide: [cloudflare-setup.md](./cloudflare-setup.md). Production domain: [https://errl.wtf/](https://errl.wtf/).
