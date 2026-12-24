@@ -1,0 +1,73 @@
+name: CI — typecheck, docs links, build, Playwright
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    name: Typecheck, doc links & build
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Doc link check
+        run: npm run docs:check-links
+
+      - name: Build portal
+        run: npm run portal:build
+
+      - name: Guard against Cloudflare Pages 25 MiB file limit
+        run: |
+          oversized="$(find dist -type f -size +25M -print)"
+          if [ -n "$oversized" ]; then
+            echo "::error::Files over 25 MiB in dist/:"
+            echo "$oversized"
+            exit 1
+          fi
+
+  playwright:
+    runs-on: ubuntu-latest
+    name: Playwright smoke suite
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright suite
+        run: npm run portal:test

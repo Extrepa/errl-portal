@@ -20,6 +20,7 @@
     "dev": "npm run portal:dev",
     "build": "npm run portal:build",
     "typecheck": "tsc --noEmit",
+    "docs:check-links": "node tools/portal/check-doc-links.mjs",
     "precommit": "npm run typecheck && npm run portal:build"
   },
   "dependencies": {
