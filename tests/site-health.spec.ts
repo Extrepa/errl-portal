@@ -13,7 +13,6 @@ const DESKTOP_ROUTES = [
   '/errl-designer/',
   '/errl-designer/?mode=face',
   '/design/',
-  '/chat/',
   '/fx/hue-examples.html',
   '/assets/',
 ];
@@ -28,9 +27,34 @@ const MOBILE_ROUTES = [
   '/studio/',
   '/assets/',
   '/design/',
-  '/chat/',
   '/errl-designer/',
 ];
+
+// Mock a signed-in forum admin so role-gated surfaces (Studio resources,
+// Element Vault) render their authorized content.
+async function mockAdminSession(page: Page) {
+  await page.route('https://forum.errl.wtf/api/auth/me', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        user: {
+          id: 'u-admin',
+          username: 'VaultTester',
+          role: 'admin',
+          avatarUrl: 'https://forum.errl.wtf/api/avatar/u-admin.svg',
+          uiColorMode: 0,
+          uiBorderColor: '#ff34f5',
+          uiInvertColors: false,
+          usernameColorIndex: 1,
+          profileMoodText: 'Testing',
+          profileMoodEmoji: '🧪',
+          unreadNotifications: 0,
+        },
+      }),
+    }),
+  );
+}
 
 async function collectHealth(page: Page, route: string, viewport: { width: number; height: number }) {
   const consoleErrors: string[] = [];
@@ -117,7 +141,8 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
     await page.goto('/forum/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1')).toContainText(/Forum/i);
     await expect(page.locator('a[href="https://forum.errl.wtf/"]').first()).toBeVisible();
-    await expect(page.locator('body')).toContainText(/Live Community/i);
+    await expect(page.locator('.forum-status-card p')).toContainText(/live at/i);
+    await expect(page.locator('.forum-status-card p strong')).toContainText('forum.errl.wtf');
   });
 
   test('Shared Browse mega-drawer opens, filters routes, and closes on subpages', async ({ page }) => {
@@ -173,9 +198,14 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
 
   test('Studio separates public-ready Tools vs Site Elements and omits archived experiments', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/studio/', { waitUntil: 'networkidle' });
-    await expect(page.locator('#studio-tools-heading')).toContainText(/Interactive Tools/i);
-    await expect(page.locator('#studio-resources-heading')).toContainText(/Site Elements/i);
+    // The Site Resources section (incl. the Element Vault card) is role-gated,
+    // so mock an admin session to render the full hub.
+    await mockAdminSession(page);
+    // ?pulse=1 enables forum session sync off errl.wtf hosts (see shouldConnectForum)
+    await page.goto('/studio/?pulse=1', { waitUntil: 'networkidle' });
+    await expect(page.locator('.studio-header__title')).toContainText('Studio');
+    await expect(page.locator('.studio-header__subtitle')).toContainText(/Interactive tools/i);
+    await expect(page.locator('#studio-resources-heading')).toContainText('Site Resources');
     await expect(page.locator('a[href="/errl-designer/"]').first()).toBeVisible();
     await expect(page.locator('a[href="/studio/limewire-simulator/"]').first()).toBeVisible();
     await expect(page.locator('a[href="/assets/"]').first()).toBeVisible();
@@ -187,22 +217,32 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
     await expect(page.locator('a[href="/fx/metaball-lab/"]')).toHaveCount(0);
   });
 
-  test('Element Vault (/assets/) filters reusable loaders, Errl UI components, and CSS primitives', async ({ page }) => {
+  test('Element Vault (/assets/) filters reusable loaders, Errl UI components, and Forum Elements for authorized roles', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/assets/', { waitUntil: 'networkidle' });
+    await mockAdminSession(page);
+    await page.goto('/assets/?pulse=1', { waitUntil: 'networkidle' });
     await page.waitForSelector('#vaultGrid .vault-card', { timeout: 15000 });
 
     const totalCards = await page.locator('#vaultGrid .vault-card').count();
-    expect(totalCards).toBeGreaterThanOrEqual(34);
+    expect(totalCards).toBe(16);
 
     await page.locator('#vaultTabs button[data-cat="Loaders & Badges"]').click();
     expect(await page.locator('#vaultGrid .vault-card').count()).toBe(4);
 
     await page.locator('#vaultTabs button[data-cat="Errl UI Components"]').click();
-    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(8);
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(4);
 
-    await page.locator('#vaultTabs button[data-cat="CSS UI Primitives"]').click();
-    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(24);
+    await page.locator('#vaultTabs button[data-cat="Forum Elements"]').click();
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(8);
+  });
+
+  test('Element Vault shows the sign-in gate to signed-out visitors', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/assets/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#vaultGate')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('#vaultGateTitle')).toContainText(/Admin or Drip Nomad/i);
+    await expect(page.locator('#vaultSignInLink')).toBeVisible();
+    await expect(page.locator('#vaultGrid')).toBeHidden();
   });
 });
 
