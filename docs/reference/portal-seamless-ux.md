@@ -52,5 +52,6 @@ After deploy:
 | `tests/gallery-floating-hall.spec.ts` | Gallery views, density, lightbox |
 | `tests/portal-upgrades.spec.ts` | Comfort popover, Atmospheric default, RB modes, Errl Designer sync |
 | `tests/site-health.spec.ts` | Route health, Browse drawer, Gallery search, Studio, Vault, Phone controls, Account Hub |
+| `tests/designer-mobile-layout.spec.ts` | Designer stage-left/controls-right layout at every width, pin-widget Split and region sheet |
 
 Run: `npm run portal:test`

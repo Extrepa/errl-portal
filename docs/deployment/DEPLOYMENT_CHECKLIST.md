@@ -32,7 +32,7 @@ npm run portal:build     # production build → dist/
 | `/gallery/` | Grid loads from manifest; lightbox opens; collections/search work |
 | `/assets/` + four standalone element pages | Element Vault loads; standalone pages render |
 | `/studio/`, `/studio/limewire-simulator/`, `/studio/bubble-blitz/`, `/studio/pin-widget/ErrlPin.Widget/designer` | Studio hub + tools load |
-| `/errl-designer/` | Unified Errl Designer loads (iframes/preview intact) |
+| `/errl-designer/` | Unified Errl Designer loads (iframes/preview intact); stage left, controls right at desktop and 390px widths |
 | `/design/` | Handoff page loads |
 | `/fx/hue-examples.html` | Hue playground loads |
 | `/designer`, `/studio/svg-colorer/`, `/pin-designer/`, `/studio/math-lab/`, `/studio/shape-madness/`, `/fx/metaball-lab/` | Redirects per `public/_redirects` |
@@ -51,6 +51,7 @@ npm run portal:build     # production build → dist/
 - [ ] Check the deployment log in GitHub Actions and Cloudflare Pages
 - [ ] Verify `https://errl.wtf/.well-known/security.txt` returns `text/plain`
 - [ ] Spot-check Gallery images and Phone unlock on a real mobile device
+- [ ] Spot-check `/errl-designer/` on a real mobile device: stage left, controls right (pin-widget Split likewise)
 
 ## Rollback
 

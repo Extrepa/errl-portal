@@ -5,7 +5,7 @@ A creative web portal for **Errl** — an interactive landing scene, a floating 
 ## What's in it
 
 - **Landing (`/`)** — classic DOM bubble nav around Errl, Rising Bubbles (Three.js), optional WebGL/Pixi layers, Comfort & Accessibility controls, Zen / Auto Zen, and the Errl Phone (compact, draggable, stretchable, with Play/Advanced tabs, Undo/Redo, saved scene presets, and opt-in Border FX).
-- **Errl Designer (`/errl-designer/`)** — unified SVG face/body designer with Full/Face modes and live preview; also handles retired SVG Colorer / Pin Designer / Face Designer URLs via redirects.
+- **Errl Designer (`/errl-designer/`)** — unified SVG face/body designer with Full/Face modes and live preview; stage on the left, controls on the right at every viewport width (same layout in the pin widget's Split mode and the Errl Phone's Mini Designer); also handles retired SVG Colorer / Pin Designer / Face Designer URLs via redirects.
 - **Gallery (`/gallery/`)** — grid, orbit, and circles views, collections, lightbox, search, and downloads.
 - **Element Vault (`/assets/`)** — reusable loaders, Errl UI components, and CSS primitives, plus standalone element pages.
 - **Studio hub (`/studio/`)** — static hub linking toys (LimeWire Simulator, Bubble Blitz, Pin Widget Designer) and site elements.

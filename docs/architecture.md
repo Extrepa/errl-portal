@@ -90,7 +90,7 @@ Scene settings live in `localStorage` under `errl_portal_settings_v1` → `bundl
 Plain HTML pages under `src/apps/static/pages/` share `src/shared/scripts/*` (Browse mega-drawer, session/identity pill, live pulse, header scroll, nav visibility, design sync) and `src/shared/styles/*`. They do not share a framework; each page embeds its own markup/CSS and imports the shared modules as needed.
 
 - **Gallery** boots React from `src/apps/gallery/` (views: grid, orbit, circles; `FloatingHall.tsx`; manifest in `src/apps/static/pages/gallery/manifest.json`).
-- **Errl Designer** (`/errl-designer/`) is a self-contained static page with iframe/live-preview behavior.
+- **Errl Designer** (`/errl-designer/`) is a self-contained static page with iframe/live-preview behavior. Layout is stage-left / controls-right at every width (desktop and mobile); the pin widget's Split mode and region panel follow the same arrangement (stacking again only below 360px).
 - **About** uses `about-content.mjs` and `about-scroll.mjs` (Lenis).
 - **Element Vault** (`/assets/`) loads `manifest.json` and shared element components.
 
@@ -112,8 +112,9 @@ Plain HTML pages under `src/apps/static/pages/` share `src/shared/scripts/*` (Br
 
 ## Tests & tooling
 
-- `playwright.config.ts` starts the Vite dev server on `127.0.0.1:5174`; `npm run portal:test` runs five specs: `scene-prewarm`, `errl-phone-unlock`, `gallery-floating-hall`, `portal-upgrades`, `site-health`.
+- `playwright.config.ts` starts the Vite dev server on `127.0.0.1:5174`; `npm run portal:test` runs six specs: `scene-prewarm`, `errl-phone-unlock`, `gallery-floating-hall`, `portal-upgrades`, `site-health`, `designer-mobile-layout`.
 - `tests/site-health.spec.ts` covers desktop/mobile route health plus forum, browse drawer, gallery, Errl Designer redirects, Studio hub, Element Vault, Phone controls, and Account Hub.
+- `tests/designer-mobile-layout.spec.ts` asserts the Designer left-to-right layout (stage left, controls right) at 390/768/1440px, desktop splitter drag, pin-widget Split side-by-side at 390px, the right-hand region sheet, and the <360px stacking fallback.
 - `tools/portal/` holds operational shell scripts: `deploy-pages.sh`, `backup-dist.sh`, `checkpoint.sh`, `rollback.sh`, `doctor-build.sh`, `doctor-env.sh`, `doctor-safe-mode.sh`, `safety-check.sh`, `visual-test.sh`.
 - CI: `.github/workflows/deploy-cloudflare.yml` (typecheck + build + deploy; guard deletes files >25 MiB from `dist`).
 

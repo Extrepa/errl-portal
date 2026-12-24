@@ -46,7 +46,7 @@ Older prototypes (Shape Madness lab pages, SVG Colorer, Psychedelic Math Lab, Me
 
 ## Notes
 
-- **Errl Designer** is `src/apps/static/pages/errl-designer/` (built at `/errl-designer/`), not the removed legacy React app. `copyIframeHtmlFilesPlugin` copies its iframe HTML (`errl-designer.html`) into `dist`.
+- **Errl Designer** is `src/apps/static/pages/errl-designer/` (built at `/errl-designer/`), not the removed legacy React app. `copyIframeHtmlFilesPlugin` copies its iframe HTML (`errl-designer.html`) into `dist`. Layout: stage left, controls right at every width; the Pin Widget Designer follows the same arrangement in Split mode and with its region panel (stacking only below 360px) — see `tests/designer-mobile-layout.spec.ts`.
 - **Studio hub** is `src/apps/static/pages/studio/index.html`, rendered from shared static data/scripts; there is no React Studio app anymore.
 - **Element Vault** copies `errl-components/` and `forum-elements/` into `dist/assets/` via `copyElementVaultContentPlugin`.
 

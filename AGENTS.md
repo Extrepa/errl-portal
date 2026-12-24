@@ -38,7 +38,7 @@ npm run portal:deploy   # build + wrangler deploy to errl.wtf
 
 ## Testing notes
 
-- `npm run portal:test` runs `tests/scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `gallery-floating-hall.spec.ts`, `portal-upgrades.spec.ts`, `site-health.spec.ts`, `designer-mobile-layout.spec.ts` (52 tests, green as of Dec 2026 designer left-to-right layout work; forum-sync surfaces need `?pulse=1` off `errl.wtf` hosts).
+- `npm run portal:test` runs `tests/scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `gallery-floating-hall.spec.ts`, `portal-upgrades.spec.ts`, `site-health.spec.ts`, `designer-mobile-layout.spec.ts` (53 tests, green as of Dec 2026 designer left-to-right layout work; forum-sync surfaces need `?pulse=1` off `errl.wtf` hosts).
 - `npm run docs:check-links` verifies tracked markdown links; both are enforced by `.github/workflows/ci.yml`.
 - `vite.config.ts` is now just config; build plugins live in `vite/plugins/`.
 - After removing/moving build inputs or assets, build and diff the `dist/` file list.

@@ -168,6 +168,7 @@ HUD tab → **Border FX (Experiment)** accordion. Controller: `src/apps/landing/
 - `tests/portal-upgrades.spec.ts` — Comfort popover, Atmospheric default + RB modes, Errl Designer Full/Face sync.
 - `tests/site-health.spec.ts` — route health, Browse drawer, Gallery, Studio/Vault, Phone sizing/BG/WebGL/Undo-Redo/Dev defaults, nav bubble clicks, Account Hub, Auto Zen.
 - `tests/gallery-floating-hall.spec.ts` — Gallery views, density, lightbox.
+- `tests/designer-mobile-layout.spec.ts` — Errl Designer stage-left/controls-right layout (incl. the Phone's Mini Designer pin widget Split mode and region sheet) at 390/768/1440px.
 
 Run: `npm run portal:test`
 

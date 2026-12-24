@@ -189,7 +189,7 @@ Hue bus: `window.ErrlHueController`; event `hueUpdate` → `{ detail: { layer, s
 | `/?skipIntro=1` | Main scene immediately |
 | `/?zen=1` | Nav hidden; Zen exit pill / `Esc` restores |
 | `/?scrollNav=0` | Scroll does not move nav orbit |
-| `/errl-designer/` | Unified Errl Designer shell |
+| `/errl-designer/` | Unified Errl Designer shell (stage left, controls right at every width) |
 | `/studio/svg-colorer/`, `/pin-designer/` | 301 → `/errl-designer/` |
 | `/studio/math-lab/`, `/studio/shape-madness/`, `/fx/metaball-lab/` | 301 → `/studio/` |
 | `/gallery/` | Grid view + collections + lightbox |
