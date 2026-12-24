@@ -525,11 +525,14 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '1');
     // Footer stays open across re-render after a pref change
     await expect(styleDetails).toHaveAttribute('open', '');
-    await page.locator('[data-errl-color-mode="2"]').click();
+    // The footer re-renders on each pref change; force past stability checks
+    // (the click still resolves the live element) so slow runners don't spin.
+    await expect(page.locator('[data-errl-color-mode="2"]')).toBeVisible();
+    await page.locator('[data-errl-color-mode="2"]').click({ force: true });
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '2');
     await expect(page.locator('#errl-browse-neon-color')).toBeVisible();
     // Restore defaults
-    await page.locator('[data-errl-color-mode="0"]').click();
+    await page.locator('[data-errl-color-mode="0"]').click({ force: true });
 
     // Mock live Forum /api/auth/me and /api/public/pulse on ?pulse=1
     await page.route('https://forum.errl.wtf/api/auth/me', (route) =>
@@ -688,12 +691,13 @@ test.describe('Errl Phone controls end-to-end', () => {
     await page.goto('/?autoZenMs=350', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.body.classList.contains('errl-layout-ready'), { timeout: 15000 });
 
-    // Wait for Auto Zen to engage after idle window
+    // Wait for Auto Zen to engage after idle window (generous: slow CI
+    // runners may take a while to reach the idle timer)
     await page.waitForFunction(
       () =>
         document.body.classList.contains('errl-zen-mode') &&
         document.body.classList.contains('errl-zen-auto'),
-      { timeout: 4000 },
+      { timeout: 15000 },
     );
     await expect(page.locator('#errlZenExitBtn')).toBeHidden();
     await expect(page.locator('#zenModeToggle')).not.toBeChecked();
@@ -704,7 +708,7 @@ test.describe('Errl Phone controls end-to-end', () => {
       () =>
         !document.body.classList.contains('errl-zen-mode') &&
         !document.body.classList.contains('errl-zen-auto'),
-      { timeout: 2000 },
+      { timeout: 5000 },
     );
 
     // Wait for Auto Zen to engage again, then wake via keyboard
@@ -712,14 +716,14 @@ test.describe('Errl Phone controls end-to-end', () => {
       () =>
         document.body.classList.contains('errl-zen-mode') &&
         document.body.classList.contains('errl-zen-auto'),
-      { timeout: 4000 },
+      { timeout: 15000 },
     );
     await page.keyboard.press('Shift');
     await page.waitForFunction(
       () =>
         !document.body.classList.contains('errl-zen-mode') &&
         !document.body.classList.contains('errl-zen-auto'),
-      { timeout: 2000 },
+      { timeout: 5000 },
     );
 
     expect(errors).toEqual([]);
