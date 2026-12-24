@@ -14,7 +14,7 @@ Start here for any agent or contributor session.
 npm install
 npm run portal:dev      # Vite dev server on http://127.0.0.1:5174
 npm run typecheck       # tsc --noEmit
-npm run portal:test     # Playwright (5 specs; starts its own dev server)
+npm run portal:test     # Playwright (6 specs; starts its own dev server)
 npm run portal:build    # build → dist/
 npm run portal:deploy   # build + wrangler deploy to errl.wtf
 ```
@@ -38,7 +38,7 @@ npm run portal:deploy   # build + wrangler deploy to errl.wtf
 
 ## Testing notes
 
-- `npm run portal:test` runs `tests/scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `gallery-floating-hall.spec.ts`, `portal-upgrades.spec.ts`, `site-health.spec.ts` (49 tests, green as of Dec 2026 cleanup; forum-sync surfaces need `?pulse=1` off `errl.wtf` hosts).
+- `npm run portal:test` runs `tests/scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `gallery-floating-hall.spec.ts`, `portal-upgrades.spec.ts`, `site-health.spec.ts`, `designer-mobile-layout.spec.ts` (52 tests, green as of Dec 2026 designer left-to-right layout work; forum-sync surfaces need `?pulse=1` off `errl.wtf` hosts).
 - `npm run docs:check-links` verifies tracked markdown links; both are enforced by `.github/workflows/ci.yml`.
 - `vite.config.ts` is now just config; build plugins live in `vite/plugins/`.
 - After removing/moving build inputs or assets, build and diff the `dist/` file list.

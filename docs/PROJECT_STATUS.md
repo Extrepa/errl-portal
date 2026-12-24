@@ -25,7 +25,7 @@ Built by `vite build` from `src/` and deployed to [https://errl.wtf/](https://er
 | `/studio/` | Studio hub — Interactive Tools & Toys + Site Elements & Lab Vault | `src/apps/static/pages/studio/` |
 | `/studio/limewire-simulator/`, `/studio/bubble-blitz/` | Standalone studio toys | `src/apps/static/pages/studio/*/` |
 | `/studio/pin-widget/ErrlPin.Widget/designer` | Pin widget designer | `src/apps/static/pages/studio/pin-widget/` |
-| `/errl-designer/` | Unified **Errl Designer** (Full / Face modes, presets, live preview) — also target of retired `/studio/svg-colorer/`, `/pin-designer/` redirects | `src/apps/static/pages/errl-designer/` |
+| `/errl-designer/` | Unified **Errl Designer** (Full / Face modes, presets, live preview) — also target of retired `/studio/svg-colorer/`, `/pin-designer/` redirects. Stage left, controls right at every width (incl. the pin widget's Split mode and region panel) | `src/apps/static/pages/errl-designer/` |
 | `/design/` | Studio tool handoff page | `src/apps/static/pages/design/` |
 | `/fx/hue-examples.html` | Hue / color effect playground | `src/apps/landing/fx/hue-examples.html` |
 
@@ -81,7 +81,7 @@ Retired routes redirect in `public/_redirects`: `/designer` → `/studio/` (302)
 npm install
 npm run portal:dev       # Local Vite dev server (127.0.0.1:5174)
 npm run typecheck        # tsc --noEmit
-npm run portal:test      # Playwright: scene-prewarm, phone-unlock, gallery, portal-upgrades, site-health
+npm run portal:test      # Playwright: scene-prewarm, phone-unlock, gallery, portal-upgrades, site-health, designer-mobile-layout
 npm run portal:build     # Production dist/
 npm run portal:deploy    # Build + wrangler → Cloudflare Pages project errl-portal
 ```

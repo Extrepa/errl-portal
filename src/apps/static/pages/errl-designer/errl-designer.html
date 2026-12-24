@@ -20,25 +20,24 @@
   .btn.brand{background:color-mix(in srgb,var(--errl-accent,#34e1ff) 20%,#11192b);border-color:color-mix(in srgb,var(--errl-accent,#34e1ff) 65%,transparent);color:#f4faff}
   .btn.brand:hover{background:color-mix(in srgb,var(--errl-accent,#34e1ff) 30%,#11192b);border-color:var(--errl-accent,#34e1ff)}
   .btn.ghost{background:transparent}
-  .content{display:grid;grid-template-columns:var(--sidebar) 8px 1fr;grid-template-areas:'left split stage';gap:6px;padding:6px;min-height:0;flex:1 1 auto}
+  /* Stage on the left, controls on the right (left-to-right) at every width. */
+  .content{display:grid;grid-template-columns:1fr 8px var(--sidebar);grid-template-areas:'stage split left';gap:6px;padding:6px;min-height:0;flex:1 1 auto}
   .panel{grid-area:left;background:#0f1422;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
   .splitter{grid-area:split;background:linear-gradient(180deg,#ffffff08,#ffffff10);border:1px solid var(--line);border-radius:6px;cursor:col-resize}
   .stage{grid-area:stage;position:relative;background:#0c101a;border:1px solid var(--line);border-radius:10px;min-height:0;overflow:hidden}
+  /* Small screens: stage on the left, controls on the right (left-to-right),
+     instead of the stage on top and the controls stacked below it. */
   @media(max-width:900px){
-    .content{grid-template-areas:'stage' 'left';grid-template-columns:1fr;grid-template-rows:clamp(175px,33dvh,260px) minmax(0,1fr);gap:6px;padding:5px}
+    .content{grid-template-columns:minmax(0,1fr) 0 min(46vw,420px);grid-template-rows:1fr;grid-template-areas:'stage split left';gap:6px;padding:5px}
+    /* Hiding the panel gives the stage the full width (no empty right column). */
+    .content:has(> .panel[hidden]){grid-template-columns:1fr;grid-template-areas:'stage'}
     .splitter{display:none}
-    :root{--sidebar:100%}
     .panel{max-height:none;min-height:0}
-    .stage{min-height:170px}
+    .stage{min-height:0}
     .designer-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;padding-bottom:2px}
     .designer-toolbar::-webkit-scrollbar{display:none}
     .designer-toolbar__left,.designer-toolbar__right{flex-wrap:nowrap;flex-shrink:0}
     .designer-toolbar__right{margin-left:0}
-  }
-  @media(max-width:900px) and (orientation:landscape){
-    .content{grid-template-columns:1fr 0 min(52vw, 460px);grid-template-rows:1fr;grid-template-areas:'stage split left'}
-    .panel{max-height:none}
-    .stage{min-height:0}
   }
   .panel h2{margin:0;padding:6px 8px;border-bottom:1px solid var(--line);font-size:11px;color:#cbd2e2;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;gap:6px}
   .region-dock{padding:7px 7px 6px;background:linear-gradient(180deg,#12192c,#0d1322);border-bottom:1px solid rgba(126,200,255,.22);display:grid;gap:6px;flex-shrink:0}
@@ -137,6 +136,24 @@
   body.roomy #wheel{width:28px;height:28px}
   body.dense .controls{gap:5px}
   body.roomy .controls{gap:10px}
+  /* Phone widths: keep the side-by-side layout, compacting the right-hand
+     control column so swatches, sliders and buttons stay usable. Placed after
+     the base rules above so these win at equal specificity. */
+  @media(max-width:600px){
+    .content{grid-template-columns:minmax(0,1fr) 0 min(52vw,230px)}
+    .panel h2{padding:5px 6px;font-size:10px}
+    .region-dock{padding:5px;gap:4px}
+    .controls{padding:5px;gap:6px}
+    .controls > *{min-width:0}
+    .ctrl-group{padding:6px;gap:6px}
+    .ctrl-group > *{min-width:0}
+    .swatches-grid--colors{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .swatches-grid--plating{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .row{grid-template-columns:1fr}
+    .sync-grid{grid-template-columns:1fr}
+    .color-bar{flex-wrap:wrap}
+    .zoombar{flex-wrap:wrap;justify-content:flex-end}
+  }
   .panel-toggle { display: none; }
   @media (max-width: 900px) {
     .panel-toggle { display: inline-block; }
@@ -2032,7 +2049,8 @@ window.addEventListener('DOMContentLoaded',()=>{
   splitter.addEventListener('pointermove', e=>{
     if(!dragging) return;
     const dx=e.clientX-startX;
-    const w=Math.max(320, Math.min(560, startW+dx));
+    // Controls sit on the right now: dragging the splitter left widens them.
+    const w=Math.max(320, Math.min(560, startW-dx));
     document.documentElement.style.setProperty('--sidebar', w+'px');
     applyDensityForWidth(w);
   });

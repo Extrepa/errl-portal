@@ -53,8 +53,10 @@ svg{max-width:100%;max-height:100%;display:block;touch-action:none;overflow:hidd
 .card.is-split .ctx-backdrop{display:none !important}
 .card.is-split .ctx{position:static; grid-column:2; grid-row:2 / 5; max-width:none; height:auto; transform:none !important; box-shadow:none; border-left:1px solid var(--line)}
 @media (max-width:600px){
-  .card.is-split{grid-template-columns:1fr; grid-template-rows:auto minmax(180px, 42dvh) auto auto}
-  .card.is-split .ctx{grid-column:1; grid-row:4; border-left:none; border-top:1px solid var(--line)}
+  /* Split stays left-to-right on mobile: stage on the left, controls on the
+     right — not stacked below the stage. */
+  .card.is-split{grid-template-columns:minmax(0,1fr) minmax(190px, 52vw); grid-template-rows:auto minmax(0,1fr) auto auto}
+  .card.is-split .ctx{grid-column:2; grid-row:2 / 5; width:auto; border-left:1px solid var(--line); border-top:none}
   .card.is-split #tip{display:none}
 }
 .tip-touch{display:none}
@@ -89,7 +91,12 @@ svg{max-width:100%;max-height:100%;display:block;touch-action:none;overflow:hidd
 .ctx .danger:hover{background:rgba(255,77,77,.15)}
 .ctx-value{font-size:12px; opacity:.7; margin-top:4px}
 @media (max-width:640px){
-  .ctx{max-width:100%; border-left:none}
+  /* Region controls stay on the right (preview remains visible on the left)
+     instead of taking over the whole width. */
+  .ctx{width:min(58%, 280px); max-width:280px; border-left:1px solid var(--line)}
+  .ctx-header{padding:14px}
+  .ctx-header h3{font-size:16px}
+  .ctx-content{padding:14px; gap:14px}
 }
 /* glitter chips */
 .chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
@@ -223,6 +230,27 @@ svg{max-width:100%;max-height:100%;display:block;touch-action:none;overflow:hidd
   #tip .tipCol{
     padding:2px 0;
   }
+}
+/* Compact the split control column on phones (placed after the base .ctx
+   rules above so these win at equal specificity). */
+@media (max-width:600px){
+  .card.is-split .ctx-header{padding:12px}
+  .card.is-split .ctx-header h3{font-size:15px}
+  .card.is-split .ctx-content{padding:12px; gap:12px}
+  .card.is-split .ctx label{font-size:12px; margin-bottom:5px}
+  .card.is-split .ctx input[type="color"]{height:40px}
+  .card.is-split .ctx select{height:40px; font-size:13px}
+  .card.is-split .ctx button{height:40px; padding:0 12px; font-size:13px}
+  .card.is-split .chips{gap:6px}
+  .card.is-split .chip{padding:8px 10px; min-height:36px; font-size:12px}
+  .card.is-split .ctx .row{gap:8px}
+}
+/* Very narrow (e.g. the Errl Phone at its smallest size): side-by-side has no
+   room for both preview and controls, so stack again below 360px. */
+@media (max-width:359px){
+  .ctx{width:min(88%, 300px); max-width:300px}
+  .card.is-split{grid-template-columns:1fr; grid-template-rows:auto minmax(180px, 42dvh) auto auto}
+  .card.is-split .ctx{grid-column:1; grid-row:4; border-left:none; border-top:1px solid var(--line)}
 }
 </style>
 </head>
@@ -984,7 +1012,7 @@ function importFromDoc(doc){
         var on = pinCard.classList.toggle('is-split');
         splitBtn.classList.toggle('is-active', on);
         splitBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        if(on && (!ctx || ctx.style.display === 'none')){
+        if(on && (!ctx || getComputedStyle(ctx).display === 'none')){
           openCtx('body');
         }
       });
