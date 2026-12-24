@@ -1,6 +1,6 @@
 # Errl Portal — Refactor & Cleanup Plan
 
-**Status:** Phases 0–4 executed on 2026-12-23 (branch `refactor/cleanup-2026-12`); Phases 5–6 remain open  
+**Status:** Phases 0–4 executed on 2026-12-23; Phase 5 partial (Vite plugins extracted), Phase 6 done, `portal:test` fully green (branch `refactor/cleanup-2026-12`)
 **Created:** 2026-12-23  
 **Baseline commit:** `7eb9db7` (clean tree, `npm run typecheck` passes)  
 **Scope:** dead/frozen code, tracked junk, archive & session logs, documentation, build/test config, and the highest-leverage structural refactors in the shipped landing app.
@@ -23,8 +23,8 @@
 | 2 — Dead apps, shared code, tools, deps | ✅ Done | `800ff05`; removed Studio/Designer/chatbot, dead shared trees/tools, dead deps; `portal:test` now includes `portal-upgrades.spec.ts` (3 passing tests); typecheck + build pass. |
 | 3 — Untrack archive/logs/notes locally | ✅ Done | `c1ce84a`; files remain on disk; safety copy at `../errl-portal-local-archive/` (~113 MB). |
 | 4 — Docs rewrite & consolidation | ✅ Done | Stale pre-rewrite copies saved to `../errl-portal-local-archive/docs/stale/`; docs reorganized under `docs/reference/`; all tracked markdown links resolve. |
-| 5 — Landing structural refactor | ⏳ Pending | Separate branch recommended after cleanup merges. |
-| 6 — Guardrails (CI tests, link check) | ⏳ Pending | — |
+| 5 — Landing structural refactor | 🟡 Partial | Vite plugins extracted to `vite/plugins/` (`239a4a7`); `portal-app.js` / `index.html` split still pending on a separate branch. |
+| 6 — Guardrails (CI tests, link check) | ✅ Done | `db43fcf`: `.github/workflows/ci.yml` + `docs:check-links`. Full `portal:test` green (49 passed). |
 
 **Notable Phase 4 changes:** rewrote `PROJECT_STATUS.md`, `architecture.md`, `README.md`, `PURPOSE.md`, `cinematic-scene-master-plan.md`, `deployment/DEPLOYMENT_CHECKLIST.md`; updated `cloudflare-setup.md`; moved `border-fx-experiments.md`, `effects-master-reference.md`, `gallery-immersive-architecture.md`, `runtime-global-api.md` into `docs/reference/`; rewrote `static-experiments.md`; updated `errl-phone-capabilities.md`, `portal-seamless-ux.md`, `portal-nav-and-design-visibility.md`; deleted stale `docs/index.md`, `project-structure.md`, `upgrade-merge-handoff.md`, `test-fixes-plan-2026-01-15.md`, `active/README.md`, `reference/README.md`, `deployment/URL_SIMPLIFICATION_*.md`; added root `AGENTS.md`.
 

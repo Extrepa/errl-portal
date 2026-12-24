@@ -68,8 +68,7 @@ Retired routes redirect in `public/_redirects`: `/designer` → `/studio/` (302)
 
 | Item | Priority | Location |
 |------|----------|----------|
-| Three `site-health` specs assert old copy/markup (Forum "Live Community" text, Studio `#studio-tools-heading`, Vault grid visible without gate) and fail against current pages | Medium | `tests/site-health.spec.ts` |
-| Landing monoliths still need Phase 5 split (`portal-app.js` ~6k lines, `index.html` ~2.3k lines, `vite.config.ts` inline plugins) | Medium | `src/apps/landing/scripts/portal-app.js`, `src/index.html`, `vite.config.ts` |
+| Landing monoliths still need Phase 5 split (`portal-app.js` ~6k lines, `index.html` ~2.3k lines; Vite plugins already extracted to `vite/plugins/`) | Medium | `src/apps/landing/scripts/portal-app.js`, `src/index.html` |
 | No unit-test runner; pure logic (defaults, presets, resize math) only covered by Playwright smoke | Medium | `tests/`, `package.json` |
 | Gallery assets (315 files, ~208 MB) live in git; build is fine under the 25 MiB Cloudflare cap, but clones are heavy | Low | `src/shared/assets/legacy/gallery/` |
 | `tests/` not included in `tsc --noEmit`; `src/apps/landing/fx/**` excluded from typecheck | Low | `tsconfig.json` |

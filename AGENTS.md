@@ -38,10 +38,11 @@ npm run portal:deploy   # build + wrangler deploy to errl.wtf
 
 ## Testing notes
 
-- `npm run portal:test` runs `tests/scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `gallery-floating-hall.spec.ts`, `portal-upgrades.spec.ts`, `site-health.spec.ts`.
-- Three assertions in `tests/site-health.spec.ts` are currently known-stale (Forum "Live Community" text, Studio `#studio-tools-heading`, Vault grid without sign-in gate) — see Known gaps in `docs/PROJECT_STATUS.md`.
+- `npm run portal:test` runs `tests/scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `gallery-floating-hall.spec.ts`, `portal-upgrades.spec.ts`, `site-health.spec.ts` (49 tests, green as of Dec 2026 cleanup; forum-sync surfaces need `?pulse=1` off `errl.wtf` hosts).
+- `npm run docs:check-links` verifies tracked markdown links; both are enforced by `.github/workflows/ci.yml`.
+- `vite.config.ts` is now just config; build plugins live in `vite/plugins/`.
 - After removing/moving build inputs or assets, build and diff the `dist/` file list.
 
 ## Remaining cleanup work
 
-Phase 5–6 of [docs/REFACTOR_CLEANUP_PLAN.md](docs/REFACTOR_CLEANUP_PLAN.md) are still open: splitting `portal-app.js` and `src/index.html`, extracting Vite plugins, consolidating defaults, CI test job, and doc-link checks. Do those on a separate branch after cleanup merges.
+Phase 5 is partially done (Vite plugins extracted to `vite/plugins/`); Phase 6 is done (`.github/workflows/ci.yml` + `docs:check-links`). Still open from [docs/REFACTOR_CLEANUP_PLAN.md](docs/REFACTOR_CLEANUP_PLAN.md): splitting `portal-app.js` and `src/index.html`, consolidating defaults. Do those on a separate branch after cleanup merges.
