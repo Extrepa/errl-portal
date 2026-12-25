@@ -1,0 +1,1223 @@
+/**
+ * Errl Phone UI controller: tabs, minimize/expand, drag, stretch resize,
+ * dock indicator, hover-glide, per-tab resets, and scroll-to-top.
+ * Extracted from portal-app.js — see docs/PORTAL_MAP.md.
+ */
+import { PORTAL_LAYOUT_VERSION, STORAGE_KEYS } from '../portal-constants.js';
+
+const SETTINGS_KEY = STORAGE_KEYS.SETTINGS;
+
+export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBundle, updateBundle, on, clamp }) {
+    const panel = document.getElementById('errlPanel');
+    if (!panel) return;
+    // Initialize: ALWAYS start minimized and docked in the bottom-right corner.
+    // Clear stale inline position/scale from previous sessions before first paint.
+    try { localStorage.removeItem('errl_phone_min'); } catch(_) {}
+    panel.classList.remove('expanded');
+    panel.classList.add('minimized');
+    panel.setAttribute('aria-expanded', 'false');
+    panel.setAttribute('role', 'button');
+    panel.setAttribute('tabindex', '0');
+    panel.style.removeProperty('--phone-user-scale');
+    panel.style.left = 'auto';
+    panel.style.top = 'auto';
+    panel.style.right = 'calc(10px + env(safe-area-inset-right, 0px))';
+    panel.style.bottom = 'calc(10px + env(safe-area-inset-bottom, 0px))';
+    
+    const tabsWrap = document.getElementById('panelTabs');
+    const minBtn = null;
+    const closeBtn = document.getElementById('phone-close-button');
+    const expandBtn = document.getElementById('phone-expand-button');
+    const vibeBar = document.getElementById('phone-vibe-bar');
+    const sections = Array.from(panel.querySelectorAll('.panel-section'));
+    const toTop = document.getElementById('panelScrollTop');
+    const contentWrapper = panel.querySelector('.panel-content-wrapper');
+    const TAB_DISPLAY_LABELS = {
+      home: 'Home',
+      hud: 'HUD',
+      errl: 'Errl',
+      pin: 'Pin',
+      nav: 'Navigation',
+      scene: 'Scene',
+      rb: 'Bubbles',
+      glb: 'GL Particles',
+      bg: 'Background',
+      dev: 'Developer',
+      hue: 'Color',
+    };
+    const TAB_HELP_SUMMARIES = {
+      home: 'Welcome guide and quick portal controls.',
+      hud: 'Zen mode, panel size, audio, accessibility, and site style.',
+      errl: 'Character scale, goo wobble, and WebGL body effects.',
+      pin: 'Pin widget editor and home SVG tools.',
+      nav: 'Orbiting menu bubbles, spacing, and bubble skins.',
+      scene: 'One-click presets, intro preview, and scroll orbit.',
+      rb: 'Floating bubbles, interaction modes, and motion.',
+      glb: 'Background WebGL particle layer behind the scene.',
+      bg: 'Starfield, shimmer, vignette, and custom backdrop.',
+      dev: 'Admin tools, saved defaults, and session logs.',
+      hue: 'Per-layer hue, saturation, and color animation.',
+    };
+    const PHONE_SIZE_KEY = 'errl_phone_size_v1';
+    const PHONE_SCALE_MIN = 1.1;
+    const PHONE_SCALE_MAX = 1.65;
+    const MOBILE_LARGE_KEY = 'errl_phone_mobile_large_v1';
+    const sizeInput = $('errlPhonePanelSize');
+    const mobileLargeCb = $('errlPhoneMobileLarge');
+
+    function formatPhoneSizeLabel(scaleNum, isCustom = false) {
+      if (isCustom) return 'Custom';
+      if (scaleNum < 1.24) return 'Compact';
+      if (scaleNum <= 1.44) return 'Default';
+      return 'Large';
+    }
+
+    function normalizeStoredPhoneSize(raw) {
+      const t = String(raw ?? '').trim();
+      if (t === '0') return '1.15';
+      if (t === '2') return '1.5';
+      const n = parseFloat(t);
+      if (!Number.isFinite(n)) return '1.35';
+      return String(clamp(n, PHONE_SCALE_MIN, PHONE_SCALE_MAX));
+    }
+
+    function computeDefaultPhoneScale() {
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const baseW = 200;
+      const baseH = 320;
+      const byW = (vw * 0.42) / baseW;
+      const byH = (vh * 0.52) / baseH;
+      let s = Math.min(byW, byH);
+      s = clamp(s, 1, 1.35);
+      if (vw < 768) s = Math.min(s, 1.15);
+      return String(clamp(s, PHONE_SCALE_MIN, PHONE_SCALE_MAX));
+    }
+
+    function applyDefaultPhoneScaleIfNeeded() {
+      if (!sizeInput || !panel || panel.classList.contains('minimized')) return;
+      try {
+        const b = getBundle();
+        if (b && b.ui && b.ui.errlPhonePanelSize !== undefined && b.ui.errlPhonePanelSize !== '') return;
+        if (localStorage.getItem(PHONE_SIZE_KEY) != null) return;
+      } catch (_) {}
+      const def = computeDefaultPhoneScale();
+      sizeInput.value = def;
+      syncPhoneUserScale(false);
+    }
+
+    function syncPhoneUserScale(persist = true) {
+      if (!sizeInput || !panel) return;
+      const normalizedStr = normalizeStoredPhoneSize(sizeInput.value);
+      if (sizeInput.value !== normalizedStr) sizeInput.value = normalizedStr;
+      let s = parseFloat(normalizedStr);
+      if (!Number.isFinite(s)) s = 1;
+      s = clamp(s, PHONE_SCALE_MIN, PHONE_SCALE_MAX);
+      const normalized = String(s);
+      if (sizeInput.value !== normalized) sizeInput.value = normalized;
+      if (panel.classList.contains('minimized')) {
+        try { panel.style.removeProperty('--phone-user-scale'); } catch (_) {}
+      } else {
+        panel.style.setProperty('--phone-user-scale', normalized);
+      }
+      const lab = $('errlPhonePanelSizeLabel');
+      if (lab) lab.textContent = formatPhoneSizeLabel(s, panel.classList.contains('is-custom-sized'));
+      sizeInput.setAttribute('aria-valuenow', normalized);
+      if (persist) {
+        sizeInput.dataset.userSet = '1';
+        try { localStorage.setItem(PHONE_SIZE_KEY, normalized); } catch (_) {}
+      }
+    }
+    on(sizeInput, 'input', () => syncPhoneUserScale(true));
+    on(sizeInput, 'change', () => syncPhoneUserScale(true));
+    syncPhoneUserScale(false);
+
+    function syncMobileLargePanel() {
+      if (!panel || !mobileLargeCb) return;
+      panel.classList.toggle('errl-panel--mobile-sheet', !!mobileLargeCb.checked);
+      try { localStorage.setItem(MOBILE_LARGE_KEY, mobileLargeCb.checked ? '1' : '0'); } catch (_) {}
+    }
+    if (mobileLargeCb) {
+      on(mobileLargeCb, 'change', syncMobileLargePanel);
+      on(mobileLargeCb, 'input', syncMobileLargePanel);
+      syncMobileLargePanel();
+    }
+
+    settingsReady
+      .then(() => {
+        try {
+          const b = getBundle();
+          if (b && b.ui && b.ui.errlPhonePanelSize !== undefined && b.ui.errlPhonePanelSize !== '') {
+            /* bundle owns phone size */
+          } else {
+            const leg = localStorage.getItem(PHONE_SIZE_KEY);
+            if (leg != null && sizeInput) {
+              sizeInput.value = normalizeStoredPhoneSize(leg);
+              sizeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }
+          if (!(b && b.ui && b.ui.errlPhoneMobileLarge !== undefined && String(b.ui.errlPhoneMobileLarge) !== '')) {
+            const legM = localStorage.getItem(MOBILE_LARGE_KEY);
+            if (legM != null && mobileLargeCb) {
+              mobileLargeCb.checked = legM === '1';
+              syncMobileLargePanel();
+            }
+          }
+        } catch (_) {}
+        requestAnimationFrame(() => recoverCorruptedPanelSize(true));
+      })
+      .catch(() => {});
+
+    const EXPANDED_KEY = 'errl_phone_expanded_v1';
+    const POS_KEY = 'errl_phone_expanded_pos_v1';
+    let expanded = false;
+    let dragging = false;
+    let dragPid = null;
+    let dragSX = 0, dragSY = 0, startLeft = 0, startTop = 0;
+
+    // This panel should never restore to a floating position on new page loads.
+    try {
+      localStorage.setItem(EXPANDED_KEY, '0');
+      localStorage.removeItem(POS_KEY);
+    } catch (_) {}
+
+    function lockPanelToBottomRight() {
+      panel.classList.remove('expanded');
+      panel.style.left = 'auto';
+      panel.style.top = 'auto';
+      panel.style.right = 'calc(10px + env(safe-area-inset-right, 0px))';
+      panel.style.bottom = 'calc(10px + env(safe-area-inset-bottom, 0px))';
+    }
+
+    function enforcePanelInViewport(margin){
+      const m = (typeof margin === 'number') ? margin : 10;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const r = panel.getBoundingClientRect();
+      if (!r || !Number.isFinite(r.width) || !Number.isFinite(r.height)) return;
+      const left = Math.max(m, Math.min(r.left, vw - r.width - m));
+      const top = Math.max(m, Math.min(r.top, vh - r.height - m));
+      panel.style.left = Math.round(left) + 'px';
+      panel.style.top = Math.round(top) + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+    }
+
+    function undockFromCorner(){
+      // Convert current corner-locked position into explicit left/top so dragging works.
+      const r = panel.getBoundingClientRect();
+      panel.style.left = Math.round(r.left) + 'px';
+      panel.style.top = Math.round(r.top) + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+    }
+
+    const PHONE_ICON_UNDOCK =
+      '<svg class="phone-expand-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
+      '<path d="M8 2v12M2 8h12M6 4L8 2l2 2M6 12l2 2 2-2M4 6L2 8l2 2M12 6l2 2-2 2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+    const PHONE_ICON_MOVE =
+      '<svg class="phone-expand-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
+      '<path d="M8 1.8v12.4M1.8 8h12.4M6 3.8L8 1.8l2 2M6 12.2L8 14.2l2-2M3.8 6L1.8 8l2 2M12.2 6L14.2 8l-2 2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+
+    function applyExpandedState(){
+      panel.classList.toggle('expanded', expanded);
+      if (expandBtn) {
+        expandBtn.innerHTML = expanded ? PHONE_ICON_MOVE : PHONE_ICON_UNDOCK;
+        expandBtn.title = expanded
+          ? 'Drag to move anywhere · Click to dock back in corner'
+          : 'Undock & move phone freely';
+        expandBtn.setAttribute(
+          'aria-label',
+          expanded
+            ? 'Move Errl Phone freely (drag) or click to dock back in corner'
+            : 'Undock Errl Phone to move freely'
+        );
+      }
+      if (!expanded) {
+        // Back to docked behavior.
+        try { localStorage.setItem(EXPANDED_KEY, '0'); } catch(_) {}
+        lockPanelToBottomRight();
+        return;
+      }
+      try { localStorage.setItem(EXPANDED_KEY, '1'); } catch(_) {}
+      undockFromCorner();
+      enforcePanelInViewport(10);
+    }
+
+    function refreshDevEcosystemStatus() {
+      const el = document.getElementById('devEcosystemStatus');
+      if (!el) return;
+      const modeNames = { '0': 'Rainbow', '1': 'Mono', '2': 'Neon' };
+      const colorMode = document.documentElement.getAttribute('data-ui-color-mode') || '0';
+      const invertOn = document.documentElement.getAttribute('data-ui-invert') === 'true';
+      const autoZenOn = !!document.getElementById('autoZenToggle')?.checked;
+      const glLoaded = !!window.errlGLLoaded;
+      let sessionLabel = 'Guest';
+      try {
+        const cached = sessionStorage.getItem('errl_forum_session_cache_v1');
+        const parsed = cached ? JSON.parse(cached) : null;
+        if (parsed && parsed.user && parsed.user.username) {
+          sessionLabel = '@' + parsed.user.username + ' (' + (parsed.user.role || 'member') + ')';
+        }
+      } catch (_) {}
+      const hasLocalBundle = !!localStorage.getItem(SETTINGS_KEY);
+      const rows = [
+        ['Account', sessionLabel],
+        ['Site style', (modeNames[colorMode] || 'Rainbow') + (invertOn ? ' · Inverted' : '')],
+        ['WebGL layer', glLoaded ? 'Active' : 'Dormant (DOM)'],
+        ['Auto Zen', autoZenOn ? 'On (~60s idle)' : 'Off'],
+        ['Local bundle', hasLocalBundle ? ('v' + PORTAL_LAYOUT_VERSION + ' saved') : 'Shipped default'],
+      ];
+      el.innerHTML = rows
+        .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;"><span style="opacity:.7">${k}</span><span>${String(v).replace(/</g, '&lt;')}</span></div>`)
+        .join('');
+    }
+    window.addEventListener('errl:session-changed', refreshDevEcosystemStatus);
+    window.addEventListener('errl:ui-prefs-changed', refreshDevEcosystemStatus);
+    refreshDevEcosystemStatus();
+
+    const moreTabsToggle = document.getElementById('panelTabsMoreToggle');
+    const moreTabsDrawer = document.getElementById('panelTabsMore');
+    const phoneTabsPill = document.getElementById('phoneTabsPill');
+    const phoneDockTrack = document.getElementById('phoneDockTrack');
+    const phoneDockIndicator = document.getElementById('phoneDockIndicator');
+    const phoneResizeHandle = document.getElementById('phoneResizeHandle');
+    const ADVANCED_TABS = new Set(['hud', 'bg', 'hue', 'nav', 'glb', 'dev']);
+    const CUSTOM_RECT_KEY = 'errl_phone_custom_rect_v1';
+    const TAB_ACCENT_COLORS = {
+      home: '#34e1ff',
+      errl: '#a855ff',
+      rb: '#ff4fd8',
+      scene: '#ffe95c',
+      pin: '#00f5a0',
+      adv: '#ff9f43',
+      hud: '#c084fc',
+      bg: '#38bdf8',
+      hue: '#ff6b9d',
+      nav: '#fb7185',
+      glb: '#2dd4bf',
+      dev: '#a3e635',
+    };
+
+    function applySavedCustomRect() {
+      if (panel.classList.contains('minimized')) return;
+      try {
+        const raw = localStorage.getItem(CUSTOM_RECT_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const maxW = Math.max(240, Math.min(window.innerWidth - 20, 720));
+        const maxH = Math.max(320, Math.min(window.innerHeight - 20, 880));
+        if (parsed && Number.isFinite(parsed.w) && Number.isFinite(parsed.h)) {
+          panel.style.width = `${Math.round(clamp(parsed.w, 220, maxW))}px`;
+          panel.style.height = `${Math.round(clamp(parsed.h, 300, maxH))}px`;
+          panel.classList.add('is-custom-sized');
+        }
+      } catch (_) {}
+    }
+
+    function clearCustomRect() {
+      try { localStorage.removeItem(CUSTOM_RECT_KEY); } catch (_) {}
+      panel.classList.remove('is-custom-sized');
+      panel.style.removeProperty('width');
+      panel.style.removeProperty('height');
+      requestAnimationFrame(syncPhoneDockIndicator);
+    }
+
+    // Drag top-left corner handle to stretch Errl Phone in the exact direction the pointer pulls (docked OR floating)
+    if (phoneResizeHandle) {
+      let resizing = false;
+      let startX = 0;
+      let startY = 0;
+      let startW = 0;
+      let startH = 0;
+      let anchorRight = 0;
+      let anchorBottom = 0;
+      let resizeUndocked = false;
+      phoneResizeHandle.addEventListener('pointerdown', (e) => {
+        if (panel.classList.contains('minimized')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        resizing = true;
+        const r = panel.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        startW = r.width;
+        startH = r.height;
+        anchorRight = r.right;
+        anchorBottom = r.bottom;
+        resizeUndocked = expanded || (Boolean(panel.style.left) && panel.style.left !== 'auto');
+        panel.classList.add('is-resizing', 'is-custom-sized');
+        try { phoneResizeHandle.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      phoneResizeHandle.addEventListener('pointermove', (e) => {
+        if (!resizing) return;
+        const maxW = Math.max(240, Math.min(window.innerWidth - 20, 540));
+        const maxH = Math.max(330, Math.min(window.innerHeight - 20, 720));
+        // Pulling top-left outward (up/left) grows width/height in that exact direction
+        let nextW = Math.round(clamp(startW + (startX - e.clientX), 230, maxW));
+        let nextH = Math.round(clamp(startH + (startY - e.clientY), 330, maxH));
+        if (resizeUndocked) {
+          const maxLeftW = Math.max(230, Math.round(anchorRight - 8));
+          const maxTopH = Math.max(330, Math.round(anchorBottom - 8));
+          nextW = Math.min(nextW, maxLeftW);
+          nextH = Math.min(nextH, maxTopH);
+          panel.style.left = `${Math.round(anchorRight - nextW)}px`;
+          panel.style.top = `${Math.round(anchorBottom - nextH)}px`;
+          panel.style.right = 'auto';
+          panel.style.bottom = 'auto';
+        }
+        panel.style.width = `${nextW}px`;
+        panel.style.height = `${nextH}px`;
+        const lab = $('errlPhonePanelSizeLabel');
+        if (lab) lab.textContent = 'Custom';
+        syncPhoneDockIndicator();
+      });
+      const finishResize = (e) => {
+        if (!resizing) return;
+        resizing = false;
+        panel.classList.remove('is-resizing');
+        try { phoneResizeHandle.releasePointerCapture(e.pointerId); } catch (_) {}
+        const r = panel.getBoundingClientRect();
+        try {
+          localStorage.setItem(CUSTOM_RECT_KEY, JSON.stringify({ w: Math.round(r.width), h: Math.round(r.height) }));
+        } catch (_) {}
+        requestAnimationFrame(syncPhoneDockIndicator);
+      };
+      phoneResizeHandle.addEventListener('pointerup', finishResize);
+      phoneResizeHandle.addEventListener('pointercancel', finishResize);
+      phoneResizeHandle.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        clearCustomRect();
+      });
+    }
+
+    // Home tab "?" quick guide toggle
+    const phoneHomeHelpBtn = document.getElementById('phoneHomeHelpBtn');
+    const phoneHomeGuide = document.getElementById('phoneHomeGuide');
+    if (phoneHomeHelpBtn && phoneHomeGuide) {
+      phoneHomeHelpBtn.addEventListener('click', () => {
+        const nextOpen = phoneHomeGuide.hidden;
+        phoneHomeGuide.hidden = !nextOpen;
+        phoneHomeHelpBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      });
+    }
+
+    let hoveredDockTab = null;
+
+    function moveDockIndicatorTo(targetEl, accentKey) {
+      const pillHost = phoneTabsPill || phoneDockTrack;
+      if (!pillHost || !phoneDockIndicator) return;
+      if (panel.classList.contains('minimized')) return;
+      if (!targetEl || targetEl.offsetWidth <= 0) {
+        phoneDockIndicator.style.opacity = '0';
+        return;
+      }
+      const hostRect = pillHost.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      if (!hostRect.width || !targetRect.width) {
+        phoneDockIndicator.style.opacity = '0';
+        return;
+      }
+      const color = TAB_ACCENT_COLORS[accentKey] || '#34e1ff';
+      phoneDockIndicator.style.setProperty('--indicator-color', color);
+      phoneDockIndicator.style.left = `${Math.round(targetRect.left - hostRect.left)}px`;
+      phoneDockIndicator.style.top = `${Math.round(targetRect.top - hostRect.top)}px`;
+      phoneDockIndicator.style.width = `${Math.round(targetRect.width)}px`;
+      phoneDockIndicator.style.height = `${Math.round(targetRect.height)}px`;
+      phoneDockIndicator.style.opacity = '1';
+    }
+
+    function syncPhoneDockIndicator() {
+      const pillHost = phoneTabsPill || phoneDockTrack;
+      if (!pillHost || !phoneDockIndicator) return;
+      if (panel.classList.contains('minimized')) return;
+      if (hoveredDockTab && hoveredDockTab.offsetParent !== null) {
+        const hoverKey = hoveredDockTab.getAttribute('data-tab') || (hoveredDockTab.classList.contains('tab-more-toggle') ? 'adv' : (panel.getAttribute('data-active-tab') || 'home'));
+        moveDockIndicatorTo(hoveredDockTab, hoverKey);
+        return;
+      }
+      const curKey = panel.getAttribute('data-active-tab') || 'home';
+      let target = pillHost.querySelector(`.tab[data-tab="${curKey}"]`);
+      if (target && target.offsetParent === null && moreTabsToggle) {
+        target = moreTabsToggle;
+      }
+      moveDockIndicatorTo(target, curKey);
+    }
+
+    // Smooth hover-glide animation across the neon switcher (returns to active tab on leave)
+    if (phoneTabsPill) {
+      const clearHoverDockTab = () => {
+        if (!hoveredDockTab) return;
+        hoveredDockTab = null;
+        syncPhoneDockIndicator();
+      };
+      phoneTabsPill.addEventListener('pointermove', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        const btn = e.target && e.target.closest ? e.target.closest('.tab, .tab-more-toggle') : null;
+        if (!btn || !phoneTabsPill.contains(btn)) return;
+        if (hoveredDockTab === btn) return;
+        hoveredDockTab = btn;
+        const key = btn.getAttribute('data-tab') || (btn.classList.contains('tab-more-toggle') ? 'adv' : (panel.getAttribute('data-active-tab') || 'home'));
+        moveDockIndicatorTo(btn, key);
+      });
+      phoneTabsPill.addEventListener('pointerleave', clearHoverDockTab);
+      phoneTabsPill.addEventListener('mouseleave', clearHoverDockTab);
+      phoneTabsPill.addEventListener('pointerout', (e) => {
+        if (!e.relatedTarget || !phoneTabsPill.contains(e.relatedTarget)) {
+          clearHoverDockTab();
+        }
+      });
+    }
+
+    window.addEventListener('resize', () => requestAnimationFrame(syncPhoneDockIndicator));
+    if (sizeInput) {
+      sizeInput.addEventListener('input', () => {
+        clearCustomRect();
+        requestAnimationFrame(syncPhoneDockIndicator);
+      });
+    }
+    if (typeof ResizeObserver === 'function' && (phoneTabsPill || phoneDockTrack)) {
+      const ro = new ResizeObserver(() => requestAnimationFrame(syncPhoneDockIndicator));
+      ro.observe(phoneTabsPill || phoneDockTrack);
+    }
+
+    function setMoreTabsOpen(open) {
+      if (!moreTabsToggle || !moreTabsDrawer) return;
+      moreTabsDrawer.hidden = !open;
+      moreTabsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      moreTabsToggle.classList.toggle('is-open', open);
+      if (phoneTabsPill) phoneTabsPill.classList.toggle('is-expanded', open);
+      const lbl = moreTabsToggle.querySelector('.label');
+      if (lbl) lbl.textContent = open ? 'Adv ▾' : 'Adv ▴';
+      requestAnimationFrame(syncPhoneDockIndicator);
+    }
+
+    if (moreTabsToggle && moreTabsDrawer) {
+      moreTabsToggle.addEventListener('click', () => {
+        setMoreTabsOpen(moreTabsDrawer.hidden);
+      });
+    }
+
+    function activateTab(key){
+      const tabButtons = tabsWrap ? Array.from(tabsWrap.querySelectorAll('.tab')) : [];
+      const tabSections = sections.filter((sec) => sec.getAttribute('data-tab') === key);
+      const tabSectionId = tabSections[0] ? (tabSections[0].id || `panel-section-${key}`) : '';
+      if (tabSections[0] && !tabSections[0].id) tabSections[0].id = tabSectionId;
+      // Keep Advanced row open when switching into an Advanced tab; highlight Adv toggle
+      if (ADVANCED_TABS.has(key)) {
+        setMoreTabsOpen(true);
+      }
+      if (moreTabsToggle) {
+        moreTabsToggle.classList.toggle('has-active-child', ADVANCED_TABS.has(key));
+      }
+      hoveredDockTab = null;
+      requestAnimationFrame(syncPhoneDockIndicator);
+      // toggle buttons
+      if (tabsWrap){
+        tabButtons.forEach((btn, idx)=>{
+          const on = btn.getAttribute('data-tab') === key;
+          btn.classList.toggle('active', on);
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+          btn.setAttribute('tabindex', on ? '0' : '-1');
+          if (tabSectionId) btn.setAttribute('aria-controls', tabSectionId);
+          if (!btn.id) {
+            const tabKey = btn.getAttribute('data-tab') || `idx${idx}`;
+            btn.id = `panel-tab-${tabKey}`;
+          }
+        });
+      }
+      // toggle sections
+      sections.forEach(sec=>{
+        const on = sec.getAttribute('data-tab') === key;
+        sec.style.display = on ? 'block' : 'none';
+        sec.setAttribute('role', 'tabpanel');
+        if (tabSectionId && sec.id !== tabSectionId) {
+          sec.removeAttribute('aria-labelledby');
+        }
+      });
+      if (tabSections[0]) {
+        const activeTab = tabButtons.find((btn) => btn.getAttribute('data-tab') === key);
+        if (activeTab) tabSections[0].setAttribute('aria-labelledby', activeTab.id);
+      }
+      try { panel.setAttribute('data-active-tab', key); } catch (_) {}
+      if (key === 'dev') refreshDevEcosystemStatus();
+      if (contentWrapper) {
+        contentWrapper.scrollTop = 0;
+        try { contentWrapper.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { contentWrapper.scrollTop = 0; }
+        if (toTop) toTop.style.display = 'none';
+      }
+    }
+
+    function setupTabHelpNotes() {
+      const tabDetails = new Map();
+      const firstSectionByTab = new Map();
+      const lastSectionByTab = new Map();
+      const intros = Array.from(panel.querySelectorAll('.panel-tab-intro'));
+
+      sections.forEach((section) => {
+        const key = section.getAttribute('data-tab');
+        if (!key) return;
+        if (!firstSectionByTab.has(key)) firstSectionByTab.set(key, section);
+        lastSectionByTab.set(key, section);
+      });
+
+      intros.forEach((intro) => {
+        const section = intro.closest('.panel-section');
+        const key = section && section.getAttribute ? section.getAttribute('data-tab') : '';
+        if (!key) return;
+        const html = String(intro.innerHTML || '').trim();
+        if (!html) return;
+        if (!tabDetails.has(key)) tabDetails.set(key, []);
+        tabDetails.get(key).push(html);
+      });
+
+      tabDetails.forEach((detailItems, key) => {
+        const host = firstSectionByTab.get(key);
+        if (!host || !detailItems.length) return;
+        if (host.querySelector('.panel-tab-help')) return;
+
+        const summary = TAB_HELP_SUMMARIES[key] || 'Quick controls for this tab.';
+        const helpId = `panel-tab-help-${key}`;
+        const listHtml = detailItems.map((item) => `<li>${item}</li>`).join('');
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'panel-tab-help';
+        wrapper.innerHTML = `
+          <div class="panel-tab-help__row">
+            <span class="panel-tab-help__summary">${summary}</span>
+            <button type="button" class="panel-tab-help__btn" aria-expanded="false" aria-controls="${helpId}" title="More info">?</button>
+          </div>
+          <div id="${helpId}" class="panel-tab-help__details" hidden>
+            <ul class="panel-tab-help__list">${listHtml}</ul>
+          </div>
+        `;
+
+        host.insertBefore(wrapper, host.firstChild);
+        const tabTail = lastSectionByTab.get(key) || host;
+        const tabLabel = TAB_DISPLAY_LABELS[key] || key.toUpperCase();
+        if (tabTail && !tabTail.querySelector('[data-tab-reset]')) {
+          const resetWrap = document.createElement('div');
+          resetWrap.className = 'sliderRow';
+          resetWrap.innerHTML = `
+            <button
+              type="button"
+              class="tab-reset-inline"
+              data-tab-reset="${key}"
+              title="Reset ${tabLabel} controls to default"
+              aria-label="Reset ${tabLabel} tab"
+            >Reset ${tabLabel} tab</button>
+          `;
+          tabTail.appendChild(resetWrap);
+        }
+        const helpBtn = wrapper.querySelector('.panel-tab-help__btn');
+        const helpDetails = wrapper.querySelector('.panel-tab-help__details');
+        if (helpBtn && helpDetails) {
+          helpBtn.addEventListener('click', () => {
+            const open = helpBtn.getAttribute('aria-expanded') === 'true';
+            helpBtn.setAttribute('aria-expanded', open ? 'false' : 'true');
+            helpDetails.hidden = open;
+          });
+        }
+      });
+
+      intros.forEach((intro) => {
+        intro.hidden = true;
+        intro.setAttribute('aria-hidden', 'true');
+      });
+    }
+
+    // Helper: clear any inline minimized constraints (from previous versions or HTML)
+    function clearMinimizedInlineStyles(){
+      const props = ['width','height','padding','border-radius','overflow','right','top','left','bottom','min-width','max-width','max-height'];
+      props.forEach(p => { try { panel.style.removeProperty(p); } catch(_) {} });
+    }
+
+    const PANEL_SIZE_FLOOR_PX = 120;
+
+    function recoverCorruptedPanelSize(reloadOnFailure) {
+      if (!panel || panel.classList.contains('minimized')) return false;
+      const r = panel.getBoundingClientRect();
+      if (r.width >= PANEL_SIZE_FLOOR_PX && r.height >= PANEL_SIZE_FLOOR_PX) return false;
+      try {
+        localStorage.removeItem(SETTINGS_KEY);
+        localStorage.removeItem(PHONE_SIZE_KEY);
+        localStorage.removeItem(EXPANDED_KEY);
+        localStorage.removeItem(POS_KEY);
+      } catch (_) {}
+      clearMinimizedInlineStyles();
+      panel.classList.remove('expanded');
+      try { panel.style.removeProperty('--phone-user-scale'); } catch (_) {}
+      if (sizeInput) {
+        sizeInput.value = '1';
+        syncPhoneUserScale(false);
+      }
+      lockPanelToBottomRight();
+      if (reloadOnFailure) {
+        window.location.reload();
+        return true;
+      }
+      return true;
+    }
+    setupTabHelpNotes();
+    // initial tab: start on the calm, welcoming Home tab
+    activateTab('home');
+    applySavedCustomRect();
+
+    // Wire Home tab guided jump cards & quick action shortcuts
+    panel.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-jump-tab');
+        if (target) activateTab(target);
+      });
+    });
+
+    const homeZenBtn = panel.querySelector('[data-home-action="zen"]');
+    const zenCheckbox = document.getElementById('zenModeToggle');
+    const syncHomeZenBtn = () => {
+      if (!homeZenBtn || !zenCheckbox) return;
+      const on = Boolean(zenCheckbox.checked);
+      homeZenBtn.classList.toggle('is-active', on);
+      homeZenBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    if (homeZenBtn && zenCheckbox) {
+      syncHomeZenBtn();
+      zenCheckbox.addEventListener('change', syncHomeZenBtn);
+      homeZenBtn.addEventListener('click', () => {
+        zenCheckbox.click();
+        syncHomeZenBtn();
+      });
+    }
+
+    const homeBurstBtn = panel.querySelector('[data-home-action="burst"]');
+    if (homeBurstBtn) {
+      let burstHoldTimer = null;
+      let burstHoldInterval = null;
+      let burstHeldFired = false;
+      const fireBurst = () => {
+        const burst = document.getElementById('burstBtn');
+        if (burst) burst.click();
+      };
+      const stopBurstHold = () => {
+        if (burstHoldTimer) {
+          clearTimeout(burstHoldTimer);
+          burstHoldTimer = null;
+        }
+        if (burstHoldInterval) {
+          clearInterval(burstHoldInterval);
+          burstHoldInterval = null;
+        }
+      };
+      homeBurstBtn.addEventListener('pointerdown', () => {
+        burstHeldFired = false;
+        stopBurstHold();
+        const prefersReduced =
+          window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        burstHoldTimer = setTimeout(() => {
+          burstHoldTimer = null;
+          burstHeldFired = true;
+          fireBurst();
+          if (!prefersReduced) {
+            burstHoldInterval = setInterval(fireBurst, 180);
+          }
+        }, 280);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach((evt) => {
+        homeBurstBtn.addEventListener(evt, stopBurstHold);
+      });
+      homeBurstBtn.addEventListener('click', (e) => {
+        if (burstHeldFired) {
+          burstHeldFired = false;
+          e.preventDefault();
+          return;
+        }
+        fireBurst();
+      });
+    }
+
+    // Wire Home tab "Keep phone unlocked on return visits" checkbox
+    const keepUnlockedEl = document.getElementById('phoneKeepUnlockedToggle');
+    if (keepUnlockedEl) {
+      const KEEP_KEY = 'errl_keep_phone_unlocked_v1';
+      const DEV_KEY = 'errl_dev_unlock_v1';
+      try {
+        keepUnlockedEl.checked = localStorage.getItem(KEEP_KEY) === '1';
+      } catch (_) {}
+      keepUnlockedEl.addEventListener('change', () => {
+        try {
+          if (keepUnlockedEl.checked) {
+            localStorage.setItem(KEEP_KEY, '1');
+            if (document.body.classList.contains('errl-phone-unlocked')) {
+              localStorage.setItem(DEV_KEY, 'true');
+            }
+          } else {
+            localStorage.removeItem(KEEP_KEY);
+            localStorage.removeItem(DEV_KEY);
+          }
+        } catch (_) {}
+      });
+    }
+
+    const homeResetBtn = panel.querySelector('[data-home-action="reset"]');
+    if (homeResetBtn) {
+      homeResetBtn.addEventListener('click', () => {
+        const reset = document.getElementById('hudResetAllDefaultsBtn');
+        if (reset) reset.click();
+      });
+    }
+
+    // Wire Home & Bubbles tab segmented mode pills <-> #rbInteractionMode
+    const rbModeSelect = document.getElementById('rbInteractionMode');
+    const homeRbBtns = Array.from(panel.querySelectorAll('[data-home-rb-mode], [data-rb-mode-pill]'));
+    const syncHomeRbMode = () => {
+      if (!rbModeSelect) return;
+      const val = String(rbModeSelect.value || 'ambient');
+      homeRbBtns.forEach((b) => {
+        const key = b.getAttribute('data-home-rb-mode') || b.getAttribute('data-rb-mode-pill');
+        const on = key === val;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    if (rbModeSelect && homeRbBtns.length) {
+      syncHomeRbMode();
+      rbModeSelect.addEventListener('change', syncHomeRbMode);
+      homeRbBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          const next = b.getAttribute('data-home-rb-mode') || b.getAttribute('data-rb-mode-pill');
+          if (!next) return;
+          rbModeSelect.value = next;
+          rbModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          syncHomeRbMode();
+        });
+      });
+    }
+
+    // Wire Colors (Hue) quick layer chips <-> #hueTarget
+    const hueTargetSelect = document.getElementById('hueTarget');
+    const hueTargetPills = Array.from(panel.querySelectorAll('[data-hue-target-pill]'));
+    const syncHueTargetPills = () => {
+      if (!hueTargetSelect) return;
+      const val = String(hueTargetSelect.value || 'nav');
+      hueTargetPills.forEach((b) => {
+        const on = b.getAttribute('data-hue-target-pill') === val;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    if (hueTargetSelect && hueTargetPills.length) {
+      syncHueTargetPills();
+      hueTargetSelect.addEventListener('change', syncHueTargetPills);
+      hueTargetPills.forEach((b) => {
+        b.addEventListener('click', () => {
+          const next = b.getAttribute('data-hue-target-pill');
+          if (!next) return;
+          hueTargetSelect.value = next;
+          hueTargetSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          syncHueTargetPills();
+        });
+      });
+    }
+
+    // Wire Home tab Portal Vibe buttons <-> #scenePresetAtmospheric / #scenePresetPortal
+    const homePresetBtns = Array.from(panel.querySelectorAll('[data-home-preset]'));
+    const homeVibeBadge = document.getElementById('phoneHomeVibeBadge');
+    const sceneAtmoBtn = document.getElementById('scenePresetAtmospheric');
+    const scenePortalBtn = document.getElementById('scenePresetPortal');
+    const syncHomePresets = (activeKey) => {
+      if (homeVibeBadge) {
+        homeVibeBadge.textContent = activeKey === 'portal' ? 'Portal Classic' : 'Atmospheric';
+      }
+      homePresetBtns.forEach((b) => {
+        const on = b.getAttribute('data-home-preset') === activeKey;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    if (homePresetBtns.length) {
+      sceneAtmoBtn?.addEventListener('click', () => syncHomePresets('atmospheric'));
+      scenePortalBtn?.addEventListener('click', () => syncHomePresets('portal'));
+      homePresetBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          const target = b.getAttribute('data-home-preset');
+          if (target === 'atmospheric') sceneAtmoBtn?.click();
+          if (target === 'portal') scenePortalBtn?.click();
+          if (target) syncHomePresets(target);
+        });
+      });
+    }
+
+    // Wire Home tab proxy sliders <-> real controls (#errlSize, #rbSpeed/#rbDensity/#rbScale) without adding duplicate IDs
+    const bubbleSliderEl = document.getElementById('phoneHomeBubbleSlider');
+    const bubbleReadoutEl = document.getElementById('phoneHomeBubbleReadout');
+    const bubbleModePills = Array.from(panel.querySelectorAll('[data-home-bubble-target]'));
+    const bubbleTargets = {
+      rbSpeed: { label: 'Bubble rise speed', min: '0', max: '2.2', step: '0.01', fmt: (v) => `${Number(v).toFixed(1)}×` },
+      rbDensity: { label: 'Bubble count multiplier', min: '0', max: '1.8', step: '0.01', fmt: (v) => `${Math.round(Number(v) * 100)}%` },
+      rbScale: { label: 'Bubble size scale', min: '0.6', max: '1.5', step: '0.01', fmt: (v) => `${Number(v).toFixed(2)}×` },
+    };
+    let activeBubbleTargetId = 'rbSpeed';
+    const syncBubbleProxy = () => {
+      if (!bubbleSliderEl) return;
+      const meta = bubbleTargets[activeBubbleTargetId] || bubbleTargets.rbSpeed;
+      const real = document.getElementById(activeBubbleTargetId);
+      bubbleSliderEl.min = meta.min;
+      bubbleSliderEl.max = meta.max;
+      bubbleSliderEl.step = meta.step;
+      bubbleSliderEl.setAttribute('aria-label', meta.label);
+      if (real) {
+        bubbleSliderEl.value = real.value;
+        if (bubbleReadoutEl) bubbleReadoutEl.textContent = meta.fmt(real.value);
+      }
+      bubbleModePills.forEach((pill) => {
+        const on = pill.getAttribute('data-home-bubble-target') === activeBubbleTargetId;
+        pill.classList.toggle('is-active', on);
+        pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    if (bubbleSliderEl && bubbleModePills.length) {
+      bubbleModePills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const next = pill.getAttribute('data-home-bubble-target');
+          if (!next || !bubbleTargets[next]) return;
+          activeBubbleTargetId = next;
+          bubbleSliderEl.setAttribute('data-home-proxy', next);
+          syncBubbleProxy();
+        });
+      });
+      ['input', 'change'].forEach((evt) => {
+        bubbleSliderEl.addEventListener(evt, () => {
+          const real = document.getElementById(activeBubbleTargetId);
+          if (!real) return;
+          real.value = bubbleSliderEl.value;
+          real.dispatchEvent(new Event(evt, { bubbles: true }));
+          const meta = bubbleTargets[activeBubbleTargetId];
+          if (bubbleReadoutEl && meta) bubbleReadoutEl.textContent = meta.fmt(bubbleSliderEl.value);
+        });
+      });
+      Object.keys(bubbleTargets).forEach((id) => {
+        const real = document.getElementById(id);
+        if (!real) return;
+        ['input', 'change'].forEach((evt) => {
+          real.addEventListener(evt, () => {
+            if (activeBubbleTargetId === id) syncBubbleProxy();
+          });
+        });
+      });
+      syncBubbleProxy();
+    }
+
+    panel.querySelectorAll('[data-home-proxy]').forEach((proxy) => {
+      if (proxy === bubbleSliderEl) return;
+      const targetId = proxy.getAttribute('data-home-proxy');
+      const real = targetId ? document.getElementById(targetId) : null;
+      if (!real) return;
+      proxy.value = real.value;
+      proxy.addEventListener('input', () => {
+        real.value = proxy.value;
+        real.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      proxy.addEventListener('change', () => {
+        real.value = proxy.value;
+        real.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      real.addEventListener('input', () => {
+        if (proxy.value !== real.value) proxy.value = real.value;
+      });
+      real.addEventListener('change', () => {
+        if (proxy.value !== real.value) proxy.value = real.value;
+      });
+    });
+    // tab clicks
+    if (tabsWrap){
+      tabsWrap.addEventListener('click', (e)=>{
+        const t = e.target.closest('.tab');
+        if (!t) return;
+        const key = t.getAttribute('data-tab');
+        if (key) activateTab(key);
+      });
+      tabsWrap.addEventListener('keydown', (e)=>{
+        // Only cycle through tabs that are currently unlocked and visible for this access tier
+        const tabs = Array.from(tabsWrap.querySelectorAll('.tab:not([hidden])')).filter((btn) => btn.offsetParent !== null);
+        if (!tabs.length) return;
+        const current = e.target && e.target.closest ? e.target.closest('.tab') : null;
+        const currentIdx = current ? tabs.indexOf(current) : -1;
+        if (currentIdx < 0) return;
+        let nextIdx = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          nextIdx = (currentIdx + 1) % tabs.length;
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          nextIdx = (currentIdx - 1 + tabs.length) % tabs.length;
+        } else if (e.key === 'Home') {
+          nextIdx = 0;
+        } else if (e.key === 'End') {
+          nextIdx = tabs.length - 1;
+        }
+        if (nextIdx < 0) return;
+        e.preventDefault();
+        const nextTab = tabs[nextIdx];
+        const key = nextTab && nextTab.getAttribute('data-tab');
+        if (!key) return;
+        activateTab(key);
+        nextTab.focus();
+      });
+    }
+
+    // Helper function to minimize the panel
+    function minimizePanel() {
+      expanded = false;
+      panel.classList.remove('expanded');
+      try { localStorage.setItem(EXPANDED_KEY, '0'); } catch(_) {}
+      panel.classList.add('minimized');
+      panel.setAttribute('aria-expanded', 'false');
+      panel.setAttribute('role', 'button');
+      panel.setAttribute('tabindex', '0');
+      panel.setAttribute('title', 'Open Errl Phone');
+      try { panel.style.removeProperty('--phone-user-scale'); } catch (_) {}
+      clearMinimizedInlineStyles();
+      lockPanelToBottomRight();
+      if (toTop) toTop.style.display = 'none';
+      try { localStorage.setItem('errl_phone_min', '1'); } catch(_) {}
+      try { window.dispatchEvent(new CustomEvent('errl:score-hud-sync')); } catch (_) {}
+    }
+
+    // Helper function to restore the panel
+    function restorePanel() {
+      panel.classList.remove('minimized');
+      panel.setAttribute('aria-expanded', 'true');
+      panel.removeAttribute('role');
+      panel.removeAttribute('tabindex');
+      panel.removeAttribute('title');
+      clearMinimizedInlineStyles();
+      applyDefaultPhoneScaleIfNeeded();
+      if (!expanded) lockPanelToBottomRight();
+      // Show content again (CSS handles layout)
+      const tabsEl = panel.querySelector('.panel-tabs');
+      if (tabsEl) tabsEl.style.display = '';
+      // Activate default tab to show content immediately (this will handle section visibility)
+      // Use setTimeout to ensure CSS has updated after removing minimized class
+      setTimeout(() => {
+        const curTab = panel.getAttribute('data-active-tab') || 'home';
+        activateTab(curTab);
+        syncPhoneUserScale(false);
+        recoverCorruptedPanelSize(false);
+        if (!expanded) lockPanelToBottomRight();
+      }, 0);
+      try { localStorage.setItem('errl_phone_min', '0'); } catch(_) {}
+      try { window.dispatchEvent(new CustomEvent('errl:score-hud-sync')); } catch (_) {}
+    }
+
+    // minimize toggle - minimize to bottom right corner
+    if (minBtn){
+      minBtn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        if (panel.classList.contains('minimized')) {
+          restorePanel();
+        } else {
+          minimizePanel();
+        }
+      });
+    }
+
+    // close button - toggle minimize/restore
+    if (closeBtn){
+      closeBtn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        e.preventDefault();
+        if (panel.classList.contains('minimized')) {
+          restorePanel();
+        } else {
+          minimizePanel();
+        }
+      });
+    }
+
+    // Expose jump helper so the bottom-left Comfort popover can link directly to HUD Accessibility.
+    window.__errlOpenPhoneToHudA11y = () => {
+      try {
+        document.body.classList.remove('errl-phone-hidden');
+        document.body.classList.add('errl-phone-unlocked');
+      } catch (_) {}
+      if (panel.classList.contains('minimized')) restorePanel();
+      activateTab('hud');
+      requestAnimationFrame(() => {
+        const a11yRow = document.getElementById('prefReduce')?.closest('.panel-section');
+        if (a11yRow && typeof a11yRow.scrollIntoView === 'function') {
+          a11yRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    };
+
+    // expand button - toggle expanded/floating mode; when expanded, dragging it moves the phone freely
+    let expandDragMoved = false;
+    if (expandBtn){
+      expandBtn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        e.preventDefault();
+        if (expandDragMoved) {
+          expandDragMoved = false;
+          return;
+        }
+        if (panel.classList.contains('minimized')) restorePanel();
+        expanded = !expanded;
+        applyExpandedState();
+      });
+    }
+    // restore from minimized when interacting with the bubble
+    function openMinimizedPanel(e) {
+      if (!panel.classList.contains('minimized')) return;
+      if (!document.body.classList.contains('errl-phone-unlocked')) return;
+      const hit = e.target && e.target.closest ? e.target.closest('#errlPanel') : null;
+      if (!hit) return;
+      e.preventDefault();
+      e.stopPropagation();
+      restorePanel();
+    }
+    panel.addEventListener('click', openMinimizedPanel);
+    panel.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openMinimizedPanel(e);
+      }
+    });
+
+    // Keep the main phone panel locked to the corner.
+    expanded = false;
+    applyExpandedState();
+    if (!expanded) lockPanelToBottomRight();
+    function selfHealPhoneIfTiny() {
+      if (panel.classList.contains('minimized')) return;
+      const r = panel.getBoundingClientRect();
+      if (r.width >= 100 && r.height >= 100) return;
+      try {
+        const b = getBundle();
+        if (b && b.ui) {
+          b.ui.errlPhonePanelSize = '1';
+          setBundle(b);
+        }
+        localStorage.removeItem('errl_phone_expanded_v1');
+        localStorage.removeItem('errl_phone_expanded_pos_v1');
+        localStorage.removeItem(PHONE_SIZE_KEY);
+      } catch (_) {}
+      if (sizeInput) {
+        sizeInput.value = '1';
+        sizeInput.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        panel.style.setProperty('--phone-user-scale', '1');
+      }
+      clearMinimizedInlineStyles();
+      panel.classList.remove('expanded');
+      expanded = false;
+      try { localStorage.setItem(EXPANDED_KEY, '0'); } catch (_) {}
+      applyExpandedState();
+      lockPanelToBottomRight();
+    }
+    function syncCoarsePointerClass() {
+      try {
+        const coarse =
+          (window.matchMedia('(max-width: 520px)').matches ||
+            window.matchMedia('(pointer: coarse)').matches);
+        panel.classList.toggle('errl-panel--coarse', !!coarse);
+      } catch (_) {}
+    }
+    syncCoarsePointerClass();
+    window.addEventListener('resize', () => {
+      syncCoarsePointerClass();
+      if (expanded) enforcePanelInViewport(10);
+      else lockPanelToBottomRight();
+    });
+    requestAnimationFrame(() => {
+      if (panel.classList.contains('minimized') || !expanded) lockPanelToBottomRight();
+      selfHealPhoneIfTiny();
+    });
+    setTimeout(selfHealPhoneIfTiny, 500);
+
+    // Drag handle: touching or clicking the top rainbow vibe bar moves the phone anywhere at any size (double-click to dock)
+    let dragHandleEl = null;
+    function onDown(e){
+      if (panel.classList.contains('minimized')) return;
+      if (e && e.button && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      dragHandleEl = e.currentTarget || vibeBar;
+      dragPid = e.pointerId;
+      expandDragMoved = false;
+      const r = panel.getBoundingClientRect();
+      dragSX = e.clientX;
+      dragSY = e.clientY;
+      startLeft = r.left;
+      startTop = r.top;
+      if (!expanded) {
+        expanded = true;
+        panel.classList.add('expanded');
+      }
+      undockFromCorner();
+      try { dragHandleEl && dragHandleEl.setPointerCapture && dragHandleEl.setPointerCapture(e.pointerId); } catch(_) {}
+      panel.classList.add('dragging');
+    }
+    function onMove(e){
+      if (!dragging) return;
+      if (e.pointerId !== dragPid) return;
+      const dx = e.clientX - dragSX;
+      const dy = e.clientY - dragSY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        expandDragMoved = true;
+      }
+      panel.style.left = Math.round(startLeft + dx) + 'px';
+      panel.style.top = Math.round(startTop + dy) + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+      enforcePanelInViewport(10);
+    }
+    function onUp(e){
+      if (!dragging) return;
+      if (e.pointerId !== dragPid) return;
+      dragging = false;
+      panel.classList.remove('dragging');
+      try { dragHandleEl && dragHandleEl.releasePointerCapture && dragHandleEl.releasePointerCapture(e.pointerId); } catch(_) {}
+      dragHandleEl = null;
+      requestAnimationFrame(syncPhoneDockIndicator);
+    }
+    if (vibeBar){
+      vibeBar.addEventListener('pointerdown', onDown);
+      vibeBar.addEventListener('dblclick', (e) => {
+        if (panel.classList.contains('minimized')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        expanded = false;
+        panel.classList.remove('expanded');
+        lockPanelToBottomRight();
+        requestAnimationFrame(syncPhoneDockIndicator);
+      });
+      if (expandBtn) expandBtn.addEventListener('pointerdown', onDown);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+
+    // scroll-to-top button - use content wrapper for scrolling
+    function isolatePanelScroll(el) {
+      if (!el) return;
+      const stop = (e) => {
+        e.stopPropagation();
+      };
+      el.addEventListener('wheel', stop, { passive: false, capture: true });
+      el.addEventListener('touchmove', stop, { passive: false, capture: true });
+    }
+    isolatePanelScroll(panel);
+    isolatePanelScroll(contentWrapper);
+
+    if (contentWrapper) {
+      contentWrapper.addEventListener('scroll', ()=>{
+        if (!toTop) return;
+        toTop.style.display = contentWrapper.scrollTop > 40 ? 'block' : 'none';
+      });
+      if (toTop){
+        toTop.addEventListener('click', (e)=>{ 
+          e.stopPropagation(); 
+          contentWrapper.scrollTo({ top: 0, behavior: 'smooth' }); 
+        });
+      }
+    }
+}
