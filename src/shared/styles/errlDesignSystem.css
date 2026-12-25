@@ -78,6 +78,25 @@
     radial-gradient(48% 50% at 84% 74%, rgba(88, 36, 128, 0.1), transparent 62%),
     linear-gradient(180deg, #04060f 0%, #050816 50%, #03050c 100%);
   --errl-panel-gradient: linear-gradient(135deg, rgba(2, 7, 10, 0.94) 0%, rgba(12, 18, 36, 0.96) 100%);
+
+  /* Canonical Z-Index Scale (shared across Landing, Phone, Header, Drawer, Modals) */
+  --z-bg: 0;
+  --z-stage: 10;
+  --z-nav: 20;
+  --z-header: 100;
+  --z-phone: 1000;
+  --z-drawer: 2000;
+  --z-modal: 3000;
+  --z-toast: 4000;
+
+  /* Shared Layout Geometry Tokens */
+  --errl-header-height: 54px;
+  --errl-phone-width-desktop: 270px;
+  --errl-phone-height-desktop: 432px;
+  --errl-phone-width-mobile: 200px;
+  --errl-phone-height-mobile: 320px;
+  --errl-phone-max-width: 720px;
+  --errl-phone-max-height: 880px;
 }
 
 /* Smooth arrival & departure transitions are orchestrated by warp-portal-nav.mjs
