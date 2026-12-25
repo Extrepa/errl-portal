@@ -502,7 +502,7 @@ function renderAccountPopover(container, sessionSnapshot) {
 
     container.style.setProperty('--account-accent', usernameColor);
     container.innerHTML = `
-      <section class="errl-browse-account errl-browse-account--popout" aria-label="Signed-in Errl account"
+      <section class="errl-browse-account errl-browse-account--popout" data-ui-part="browse-account-hub" aria-label="Signed-in Errl account"
         style="--account-username-color:${escapeHtml(usernameColor)};--account-role-color:${escapeHtml(roleMeta.color)};--account-mood-gradient:${escapeHtml(moodTheme.gradient)};">
         <div class="errl-browse-account__top">
           ${
@@ -616,7 +616,7 @@ function renderAccountPopover(container, sessionSnapshot) {
 
     container.style.removeProperty('--account-accent');
     container.innerHTML = `
-      <section class="errl-browse-account errl-browse-account--popout" aria-label="Errl account sign in">
+      <section class="errl-browse-account errl-browse-account--popout" data-ui-part="browse-account-hub" aria-label="Errl account sign in">
         <p class="errl-browse-account__kicker">
           <strong>Errl Account</strong> · One login for Portal + Forum — back up phone presets &amp; share your avatar.
         </p>
@@ -895,7 +895,7 @@ function buildDrawerMarkup(currentPath) {
 
   return `
     <div class="errl-browse-drawer__scroller">
-      <nav class="errl-browse-drawer__sheet" aria-label="Errl Portal directory">
+      <nav class="errl-browse-drawer__sheet" data-ui-part="browse-drawer" aria-label="Errl Portal directory">
         <div class="errl-browse-drawer__head">
           <div class="errl-browse-drawer__brand">
             <span class="errl-browse-drawer__kicker">Errl Ecosystem</span>
