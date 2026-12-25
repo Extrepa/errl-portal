@@ -1,0 +1,1075 @@
+/* 7. Control Panel ("Errl Phone") - Errl Club Style */
+.errl-panel {
+  --phone-user-scale: 1;
+  --panel-scale: 1;
+  position: fixed;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  top: auto;
+  width: calc(200px * var(--panel-scale) * var(--phone-user-scale, 1));
+  height: calc(320px * var(--panel-scale) * var(--phone-user-scale, 1));
+  overflow: hidden; /* let content wrapper handle scrolling */
+  background: var(--errl-panel-gradient);
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: rgba(var(--errl-neon-cyan-rgb), 0.3) transparent;
+  border-radius: calc(14px * var(--panel-scale));
+  padding: calc(8px * var(--panel-scale));
+  box-shadow: 
+    0 0 12px rgba(var(--errl-neon-cyan-rgb), 0.3),
+    0 10px 28px rgba(0, 0, 0, 0.8),
+    inset 0 0 10px rgba(var(--errl-neon-cyan-rgb), 0.08);
+  border: 1px solid rgba(52, 225, 255, 0.52);
+  color: var(--errl-text);
+  font-size: 11px;
+  line-height: 1.4;
+  font-family: 'Inter', system-ui, sans-serif;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  filter: none; /* Ensure sharp rendering, no blur */
+}
+body.errl-phone-unlocked .errl-panel:not(.minimized) {
+  z-index: 30;
+  pointer-events: auto;
+}
+/* Caps scale with --phone-user-scale, while allowing free stretching via .is-custom-sized */
+.errl-panel:not(.minimized) {
+  max-width: min(94vw, calc(420px * var(--phone-user-scale, 1)));
+  max-height: min(
+    90vh,
+    90dvh,
+    calc(540px * var(--phone-user-scale, 1)),
+    calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px)
+  );
+  box-sizing: border-box;
+}
+.errl-panel.is-custom-sized:not(.minimized) {
+  max-width: min(94vw, 720px);
+  max-height: min(90dvh, 880px);
+}
+.errl-panel:not(.expanded):not(.minimized) {
+  left: auto !important;
+  top: auto !important;
+  right: calc(10px + env(safe-area-inset-right, 0px)) !important;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.errl-panel .panel-minimized-label,
+.errl-panel .panel-minimized-face {
+  display: none;
+}
+/* Minimize to full-bleed neon Errl face orb — docked bottom-right, hover shows Customize tooltip */
+.errl-panel.minimized {
+  left: auto !important;
+  right: calc(14px + env(safe-area-inset-right, 0px)) !important;
+  top: auto !important;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 16;
+  width: 52px !important;
+  height: 52px !important;
+  margin-bottom: 0 !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  overflow: visible !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  min-width: 52px !important;
+  max-width: 52px !important;
+  max-height: 52px !important;
+  background: rgba(4, 12, 20, 0.94) !important;
+  border: none !important;
+  box-shadow:
+    0 0 22px rgba(52, 225, 255, 0.22),
+    0 0 30px rgba(255, 52, 245, 0.14),
+    0 4px 16px rgba(0, 0, 0, 0.48) !important;
+  filter: none !important;
+  transition: transform 0.16s ease, background-color 0.16s ease !important;
+  animation: none !important;
+}
+@media (max-width: 640px) {
+  .errl-panel.minimized {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
+    max-height: 44px !important;
+    right: calc(10px + env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+.errl-panel.minimized:hover {
+  background: rgba(13, 51, 68, 0.94) !important;
+  transform: translateY(-2px) scale(1.06) !important;
+}
+/* Rainbow neon border ring (Forum Return-to-Top style, arrowless) */
+.errl-panel.minimized::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 1.5px;
+  background: linear-gradient(
+    120deg,
+    rgba(52, 225, 255, 0.95),
+    rgba(255, 52, 245, 0.9),
+    rgba(245, 255, 183, 0.9),
+    rgba(0, 245, 160, 0.9),
+    rgba(52, 225, 255, 0.95)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.82;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+  animation: none !important;
+}
+.errl-panel.minimized:hover::before {
+  opacity: 1;
+}
+.errl-panel.minimized::after {
+  content: none !important;
+  display: none !important;
+}
+.errl-panel.minimized .panel-minimized-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  border-radius: 50%;
+  color: hsl(193, 95%, 72%);
+  position: relative;
+  z-index: 2;
+  transition: color 0.16s ease, transform 0.16s ease;
+  pointer-events: none;
+}
+.errl-panel.minimized:hover .panel-minimized-face {
+  color: hsl(300, 95%, 74%);
+  transform: scale(1.04);
+}
+.errl-panel.minimized .panel-minimized-face-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .errl-panel.minimized .panel-minimized-face {
+    animation: portalOrbGentleSpin 16s linear infinite;
+  }
+  body:not(.reduced-motion) .errl-panel.minimized:hover .panel-minimized-face {
+    animation-play-state: paused;
+  }
+}
+@keyframes portalOrbGentleSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.errl-panel.minimized .panel-minimized-label {
+  display: block;
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(6, 14, 26, 0.94);
+  border: 1px solid rgba(52, 225, 255, 0.48);
+  font-size: 10px;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #eaf6ff;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 3;
+}
+.errl-panel.minimized:hover .panel-minimized-label,
+.errl-panel.minimized:focus-visible .panel-minimized-label {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+.errl-panel.minimized .panel-header,
+.errl-panel.minimized .panel-tabs,
+.errl-panel.minimized .panel-section,
+.errl-panel.minimized .panel-content-wrapper,
+.errl-panel.minimized #panelScrollTop,
+.errl-panel.minimized #phone-vibe-bar,
+.errl-panel.minimized #phone-profile-strip,
+.errl-panel.minimized #phoneAppBar,
+.errl-panel.minimized #phone-close-button,
+.errl-panel.minimized #phone-expand-button,
+.errl-panel.minimized .settings-history-row { display:none !important; }
+.errl-panel.minimized .panel-mode button, .errl-panel.minimized .panel-title { display:none !important; }
+.errl-panel.dragging { cursor:grabbing; }
+@keyframes panelCtaGlow {
+  0%, 100% {
+    box-shadow:
+      0 0 18px rgba(var(--errl-neon-purple-rgb), 0.84),
+      0 0 34px rgba(var(--errl-neon-cyan-rgb), 0.38),
+      inset 0 0 12px rgba(var(--errl-text-rgb), 0.2);
+  }
+  50% {
+    box-shadow:
+      0 0 20px rgba(var(--errl-neon-purple-rgb), 0.92),
+      0 0 42px rgba(var(--errl-neon-cyan-rgb), 0.56),
+      inset 0 0 14px rgba(var(--errl-text-rgb), 0.26);
+  }
+}
+@keyframes panelCtaHalo {
+  0% {
+    opacity: 0.58;
+  }
+  70%, 100% {
+    opacity: 0;
+  }
+}
+body.reduced-motion .errl-panel.minimized,
+body.reduced-motion .errl-panel.minimized::before,
+body.reduced-motion .errl-panel.minimized::after {
+  animation: none !important;
+}
+
+/* Ephemeral WebGL / Burst status under HUD (see portal-app errlGlUserHints) */
+.errl-gl-hint {
+  margin: calc(4px * var(--panel-scale, 1)) 0 0;
+  font-size: calc(8px * var(--panel-scale, 1));
+  line-height: 1.35;
+  color: rgba(var(--errl-neon-cyan-rgb), 0.95);
+  max-width: 100%;
+  opacity: 0.92;
+}
+@media (prefers-reduced-motion: reduce) {
+  .errl-panel.minimized,
+  .errl-panel.minimized::before,
+  .errl-panel.minimized::after {
+    animation: none !important;
+  }
+}
+.hud-icons{ display:flex; gap:calc(10px * var(--panel-scale)); margin:calc(10px * var(--panel-scale)) 0 calc(6px * var(--panel-scale)); }
+.hud-icon{ width:calc(28px * var(--panel-scale)); height:calc(28px * var(--panel-scale)); border-radius:50%; border:none; cursor:pointer; position:relative; outline:none; background:
+  radial-gradient(circle at 28% 28%, rgba(255,255,255,0.85), rgba(255,255,255,0) 60%),
+  conic-gradient(from var(--h,0deg), #ff52ff, #00e5ff, #ffd560, #ff52ff);
+  box-shadow: 0 0 10px rgba(0,0,0,0.4), 0 0 16px rgba(0,200,255,0.35);
+  animation: iconShift 3.2s linear infinite;
+  animation-duration: calc(3.2s * var(--motionMultiplier, 1));
+}
+.hud-icon::after{ content:""; position:absolute; inset:calc(-3px * var(--panel-scale)); border-radius:inherit; box-shadow: inset 0 0 10px rgba(255,255,255,0.22); pointer-events:none; }
+@keyframes iconShift{ 0%{ --h: 0deg; } 100%{ --h: 360deg; } }
+
+/* Compact slider for per-control animation speed */
+.mini-slider{ width: calc(70px * var(--panel-scale)); min-width: calc(70px * var(--panel-scale)); }
+/* Compact number box for animation speed */
+.mini-number{ width:calc(45px * var(--panel-scale)); min-width:calc(45px * var(--panel-scale)); padding:calc(2px * var(--panel-scale)) calc(3px * var(--panel-scale)); font-size:calc(7px * var(--panel-scale)); }
+/* wider for speed boxes */
+.speed-number{ width:calc(55px * var(--panel-scale)); min-width:calc(55px * var(--panel-scale)); }
+/* remove native number spinners */
+.mini-number::-webkit-inner-spin-button, .mini-number::-webkit-outer-spin-button{ -webkit-appearance: none; margin:0; }
+.mini-number{ -moz-appearance: textfield; }
+
+/* Vibe bar at top - Errl Club style */
+#phone-vibe-bar {
+  height: calc(3px * var(--panel-scale));
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    #ff0080 0%,
+    #ff8000 14%,
+    #ffff00 28%,
+    #80ff00 42%,
+    #00ff80 57%,
+    #00ffff 71%,
+    #0080ff 85%,
+    #8000ff 100%
+  );
+  background-size: 200% 100%;
+  background-position: 0% 0%;
+  animation: rainbowFlow 3s linear infinite;
+  box-shadow: 0 0 calc(4px * var(--panel-scale)) rgba(0, 255, 255, 0.6);
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
+@keyframes rainbowFlow {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 200% 0%; }
+}
+
+/* Close button - Errl Club style */
+#phone-close-button {
+  position: absolute;
+  right: calc(4px * var(--panel-scale));
+  top: calc(4px * var(--panel-scale));
+  width: calc(20px * var(--panel-scale));
+  height: calc(20px * var(--panel-scale));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(20px * var(--panel-scale));
+  color: rgba(var(--errl-text-rgb), 0.9);
+  cursor: pointer;
+  z-index: 100;
+  pointer-events: auto;
+  transition: all 0.2s ease;
+  line-height: 1;
+  font-weight: bold;
+  background: rgba(var(--errl-bg-rgb), 0.3);
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+#phone-close-button:hover {
+  color: #ff0000;
+  transform: scale(1.2);
+  background: rgba(255, 0, 0, 0.2);
+  text-shadow: 0 0 8px rgba(255, 0, 0, 0.8);
+}
+
+/* Expand button (desktop) - sits next to close */
+#phone-expand-button{
+  position: absolute;
+  /* Place in opposite corner to avoid covering top-right tab (Pin). */
+  left: calc(4px * var(--panel-scale));
+  top: calc(4px * var(--panel-scale));
+  width: calc(20px * var(--panel-scale));
+  height: calc(20px * var(--panel-scale));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(14px * var(--panel-scale));
+  color: rgba(var(--errl-text-rgb), 0.9);
+  cursor: pointer;
+  z-index: 100;
+  pointer-events: auto;
+  transition: all 0.2s ease;
+  line-height: 1;
+  font-weight: bold;
+  background: rgba(var(--errl-bg-rgb), 0.3);
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.settings-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: calc(4px * var(--panel-scale)) calc(6px * var(--panel-scale));
+  border-top: 1px solid rgba(var(--errl-text-rgb), 0.1);
+  flex-shrink: 0;
+}
+
+.settings-history-row button {
+  flex: 1;
+  font-size: calc(8px * var(--panel-scale));
+  padding: calc(3px * var(--panel-scale)) calc(6px * var(--panel-scale));
+  border-radius: 6px;
+  border: 1px solid rgba(var(--errl-text-rgb), 0.18);
+  background: rgba(var(--errl-bg-rgb), 0.5);
+  color: var(--errl-text);
+  cursor: pointer;
+}
+
+.settings-history-row button:not(:disabled):hover {
+  background: rgba(var(--errl-neon-cyan-rgb), 0.16);
+  border-color: rgba(var(--errl-neon-cyan-rgb), 0.45);
+}
+
+.settings-history-row button:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  border-color: rgba(var(--errl-text-rgb), 0.1);
+  color: rgba(var(--errl-text-rgb), 0.55);
+}
+#phone-expand-button:hover{
+  color: rgba(var(--errl-neon-cyan-rgb), 0.95);
+  transform: scale(1.2);
+  background: rgba(var(--errl-accent-rgb), 0.18);
+  text-shadow: 0 0 8px rgba(var(--errl-accent-rgb), 0.8);
+}
+
+/* Expanded phone: larger + draggable on desktop */
+.errl-panel.expanded{
+  --panel-scale: 1.8;
+}
+.errl-panel.expanded #phone-expand-button{
+  cursor: grab;
+  color: rgba(var(--errl-neon-cyan-rgb), 0.85);
+}
+.errl-panel.expanded.dragging #phone-expand-button{
+  cursor: grabbing;
+}
+.phone-expand-icon {
+  display: block;
+  width: calc(11px * var(--panel-scale));
+  height: calc(11px * var(--panel-scale));
+  pointer-events: none;
+}
+
+/* Hide expand control when minimized (bubble state). */
+.errl-panel.minimized #phone-expand-button{ display:none !important; }
+
+/* Compact Errl Account strip inside Errl Phone */
+.phone-profile-strip {
+  width: 100%;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(52, 225, 255, 0.24);
+  background:
+    radial-gradient(circle at 12% 50%, rgba(52, 225, 255, 0.14), transparent 55%),
+    radial-gradient(circle at 88% 50%, rgba(255, 52, 245, 0.12), transparent 55%),
+    rgba(4, 14, 24, 0.88);
+  padding: calc(3px * var(--panel-scale)) calc(6px * var(--panel-scale));
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+}
+
+.phone-profile__bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(5px * var(--panel-scale));
+  background: transparent;
+  border: 0;
+  padding: calc(3px * var(--panel-scale)) calc(28px * var(--panel-scale));
+  color: #ecf9ff;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: calc(9px * var(--panel-scale));
+  line-height: 1.2;
+}
+
+.phone-profile__avatar-ring {
+  width: calc(20px * var(--panel-scale));
+  height: calc(20px * var(--panel-scale));
+  border-radius: 999px;
+  padding: 1.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.phone-profile__avatar,
+.phone-profile__avatar-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+  background: #041017;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(8px * var(--panel-scale));
+  font-weight: 700;
+  color: #34e1ff;
+}
+
+.phone-profile__avatar.phone-profile__avatar--bare {
+  width: calc(20px * var(--panel-scale));
+  height: calc(20px * var(--panel-scale));
+  min-width: calc(20px * var(--panel-scale));
+  max-width: calc(20px * var(--panel-scale));
+  border-radius: 999px;
+  object-fit: cover;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  flex-shrink: 0;
+  display: block;
+}
+
+.phone-profile__errl-svg {
+  width: calc(16px * var(--panel-scale));
+  height: calc(16px * var(--panel-scale));
+  color: #7eeeff;
+  flex-shrink: 0;
+  display: block;
+}
+
+.phone-profile__google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6px * var(--panel-scale));
+  width: 100%;
+  box-sizing: border-box;
+  padding: calc(4.5px * var(--panel-scale)) calc(8px * var(--panel-scale));
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f9ff;
+  font-size: calc(8.5px * var(--panel-scale));
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.phone-profile__google-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(52, 225, 255, 0.65);
+}
+
+.phone-profile__google-icon {
+  width: calc(11px * var(--panel-scale));
+  height: calc(11px * var(--panel-scale));
+  flex-shrink: 0;
+  display: block;
+}
+
+.phone-profile__divider {
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--panel-scale));
+  font-size: calc(7.5px * var(--panel-scale));
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(190, 220, 240, 0.6);
+}
+
+.phone-profile__divider::before,
+.phone-profile__divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(126, 200, 255, 0.18);
+}
+
+.phone-profile__forgot {
+  margin-left: auto;
+  font-size: calc(7.8px * var(--panel-scale));
+  opacity: 0.85;
+}
+
+.phone-profile__guest-dot {
+  width: calc(8px * var(--panel-scale));
+  height: calc(8px * var(--panel-scale));
+  border-radius: 999px;
+  background: linear-gradient(135deg, #34e1ff, #ff34f5);
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.7);
+  flex-shrink: 0;
+}
+
+.phone-profile__handle,
+.phone-profile__guest-label {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+
+.phone-profile__mood {
+  font-size: calc(9px * var(--panel-scale));
+  flex-shrink: 0;
+}
+
+.phone-profile__badge {
+  min-width: calc(14px * var(--panel-scale));
+  height: calc(14px * var(--panel-scale));
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #ff34f5;
+  color: #02070a;
+  font-size: calc(7px * var(--panel-scale));
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phone-profile__chev {
+  font-size: calc(8px * var(--panel-scale));
+  opacity: 0.75;
+  margin-left: auto;
+}
+
+.phone-profile__tray {
+  padding-top: calc(5px * var(--panel-scale));
+  margin-top: calc(3px * var(--panel-scale));
+  border-top: 1px solid rgba(126, 200, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: calc(5px * var(--panel-scale));
+}
+
+.phone-profile__tray[hidden] {
+  display: none !important;
+}
+
+.phone-profile__meta-row,
+.phone-profile__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(3.5px * var(--panel-scale));
+}
+
+.phone-profile__cloud-tools {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--panel-scale));
+  flex-shrink: 0;
+}
+
+.phone-profile__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(18px * var(--panel-scale));
+  height: calc(18px * var(--panel-scale));
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.34);
+  background: rgba(6, 20, 32, 0.88);
+  color: #cfefff;
+  cursor: pointer;
+  flex-shrink: 0;
+  font: inherit;
+  font-size: calc(8px * var(--panel-scale));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.phone-profile__icon-btn svg {
+  width: calc(11px * var(--panel-scale));
+  height: calc(11px * var(--panel-scale));
+  display: block;
+}
+
+.phone-profile__icon-btn--primary {
+  border-color: rgba(52, 225, 255, 0.65);
+  background: linear-gradient(135deg, rgba(52, 225, 255, 0.24), rgba(255, 52, 245, 0.24));
+  color: #ffffff;
+}
+
+.phone-profile__icon-btn--info {
+  width: calc(15px * var(--panel-scale));
+  height: calc(15px * var(--panel-scale));
+  border-color: rgba(126, 200, 255, 0.32);
+  background: transparent;
+  color: rgba(180, 220, 250, 0.82);
+  font-size: calc(7.2px * var(--panel-scale));
+}
+
+.phone-profile__icon-btn:hover,
+.phone-profile__icon-btn:focus-visible,
+.phone-profile__icon-btn.is-active {
+  border-color: #ff34f5;
+  background: rgba(52, 225, 255, 0.2);
+  color: #ffffff;
+}
+
+.phone-profile__info-box {
+  padding: calc(4px * var(--panel-scale)) calc(6px * var(--panel-scale));
+  border-radius: 6px;
+  border: 1px solid rgba(126, 200, 255, 0.18);
+  background: rgba(4, 14, 24, 0.78);
+  font-size: calc(6.8px * var(--panel-scale));
+  line-height: 1.38;
+  color: rgba(196, 224, 248, 0.86);
+}
+
+.phone-profile__info-box[hidden] {
+  display: none !important;
+}
+
+.phone-profile__role {
+  font-size: calc(7px * var(--panel-scale));
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 255, 183, 0.45);
+}
+
+.phone-profile__link {
+  font-size: calc(7.5px * var(--panel-scale));
+  font-weight: 600;
+  color: #8ee8ff;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  padding: 1px 3px;
+  cursor: pointer;
+}
+
+.phone-profile__link:hover {
+  color: #ff9ef8;
+  text-decoration: underline;
+}
+
+.phone-profile__chip {
+  padding: calc(2.5px * var(--panel-scale)) calc(6px * var(--panel-scale));
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.34);
+  background: rgba(6, 20, 32, 0.88);
+  color: #eaf6ff;
+  font: inherit;
+  font-size: calc(7.5px * var(--panel-scale));
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.phone-profile__chip:hover,
+.phone-profile__chip.is-active {
+  border-color: #ff34f5;
+  background: rgba(52, 225, 255, 0.18);
+  color: #ffffff;
+}
+
+.phone-profile__chip--primary {
+  background: linear-gradient(135deg, #34e1ff, #ff34f5);
+  border-color: transparent;
+  color: #020912;
+  font-weight: 700;
+}
+
+.phone-profile__form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--panel-scale));
+}
+
+.phone-profile__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.phone-profile__field label {
+  font-size: calc(7px * var(--panel-scale));
+  color: rgba(190, 224, 245, 0.86);
+}
+
+.phone-profile__field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: calc(3px * var(--panel-scale)) calc(5px * var(--panel-scale));
+  border-radius: 6px;
+  border: 1px solid rgba(52, 225, 255, 0.3);
+  background: rgba(2, 10, 18, 0.92);
+  color: #f4faff;
+  font: inherit;
+  font-size: calc(8.5px * var(--panel-scale));
+}
+
+.phone-profile__status {
+  margin: 0;
+  font-size: calc(7.5px * var(--panel-scale));
+  color: #f5ffb7;
+}
+
+.panel-header {
+  display: none; /* Hide original header, using vibe bar instead */
+}
+.panel-title {
+  display: none; /* Hide title */
+}
+/* Concept A: Phone App Header + Home App Grid + Bottom Dock + Forum-style subtle surfaces */
+.phone-app-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(5px * var(--panel-scale));
+  padding: calc(4px * var(--panel-scale)) calc(6px * var(--panel-scale));
+  background: rgba(4, 16, 23, 0.88);
+  border-bottom: 1px solid rgba(22, 58, 74, 0.78);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.phone-app-bar[hidden] {
+  display: none !important;
+}
+.phone-app-bar__back,
+.phone-app-bar__reset {
+  appearance: none;
+  border: 1px solid rgba(22, 58, 74, 0.85);
+  background: rgba(7, 27, 37, 0.72);
+  color: #cfeaf6;
+  border-radius: 999px;
+  padding: calc(2.5px * var(--panel-scale)) calc(6.5px * var(--panel-scale));
+  font: inherit;
+  font-size: calc(7.4px * var(--panel-scale));
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.15;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.phone-app-bar__reset {
+  width: calc(20px * var(--panel-scale));
+  height: calc(18px * var(--panel-scale));
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(9px * var(--panel-scale));
+}
+.phone-app-bar__back:hover,
+.phone-app-bar__reset:hover {
+  background: rgba(13, 51, 68, 0.92);
+  border-color: rgba(52, 225, 255, 0.55);
+  color: #ecf9ff;
+}
+.phone-app-bar__id {
+  display: flex;
+  align-items: center;
+  gap: calc(5px * var(--panel-scale));
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.phone-app-bar__icon {
+  width: calc(16px * var(--panel-scale));
+  height: calc(16px * var(--panel-scale));
+  border-radius: calc(4px * var(--panel-scale));
+  overflow: hidden;
+  display: inline-flex;
+  flex-shrink: 0;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+}
+.phone-app-bar__title {
+  font-size: calc(8.6px * var(--panel-scale));
+  font-weight: 700;
+  color: #ecf9ff;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-app-icon__svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Bottom Phone Dock (Forum-adapted .tabs-pill with gliding indicator) + Pop-up All Apps Drawer */
+.panel-tabs {
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  width: 100%;
+  height: auto;
+  border-top: 1px solid rgba(22, 58, 74, 0.72);
+  border-bottom: none;
+  background: rgba(2, 8, 14, 0.92);
+  padding: calc(4px * var(--panel-scale)) calc(5px * var(--panel-scale)) calc(4px * var(--panel-scale));
+  gap: calc(4px * var(--panel-scale));
+  margin: 0;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.phone-tabs-pill {
+  position: relative;
+  width: 100%;
+  padding: calc(2.5px * var(--panel-scale));
+  border-radius: calc(14px * var(--panel-scale));
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.92), rgba(2, 10, 16, 0.72));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 8px 20px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  isolation: isolate;
+  box-sizing: border-box;
+}
+.panel-tabs__primary.phone-tabs-pill__inner {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: calc(2px * var(--panel-scale));
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.panel-tabs__primary.phone-tabs-pill__inner::-webkit-scrollbar {
+  display: none;
+}
+.phone-tabs-pill__indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: calc(11px * var(--panel-scale));
+  border: 1.5px solid var(--indicator-color, rgba(52, 225, 255, 0.75));
+  background: rgba(13, 51, 68, 0.42);
+  box-shadow: 0 0 12px rgba(52, 225, 255, 0.22);
+  pointer-events: none;
+  z-index: 0;
+  box-sizing: border-box;
+  opacity: 0;
+  transition:
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    opacity 0.18s ease;
+}
+body.reduced-motion .phone-tabs-pill__indicator {
+  transition: none !important;
+}
+.panel-tabs__primary .tab,
+.panel-tabs__primary .tab-more-toggle {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: calc(11px * var(--panel-scale));
+}
+.panel-tabs__primary .tab[hidden],
+.panel-tabs__primary .tab-more-toggle[hidden],
+.panel-tabs__more .tab[hidden],
+.phone-app-tile[hidden],
+.phone-bridge-btn[hidden] {
+  display: none !important;
+}
+.panel-tabs__more {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(38px * var(--panel-scale)), 1fr));
+  gap: calc(4px * var(--panel-scale));
+  width: 100%;
+  padding: calc(5px * var(--panel-scale));
+  margin-bottom: calc(2px * var(--panel-scale));
+  border-radius: calc(12px * var(--panel-scale));
+  background: rgba(4, 16, 23, 0.96);
+  border: 1px solid rgba(22, 58, 74, 0.85);
+  box-sizing: border-box;
+}
+.panel-tabs__more[hidden] {
+  display: none !important;
+}
+.panel-tabs .tab,
+.panel-tabs .tab-more-toggle {
+  appearance: none;
+  background: rgba(4, 16, 23, 0.55);
+  color: #8eb7c7;
+  border: 1px solid rgba(22, 58, 74, 0.55);
+  border-radius: calc(8px * var(--panel-scale));
+  padding: calc(3px * var(--panel-scale)) calc(2px * var(--panel-scale)) calc(2.5px * var(--panel-scale));
+  min-height: calc(32px * var(--panel-scale)) !important;
+  height: auto !important;
+  width: auto !important;
+  cursor: pointer;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2px * var(--panel-scale));
+  font-family: inherit;
+  margin: 0;
+  box-sizing: border-box;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+.panel-tabs .tab-app-icon {
+  width: calc(19px * var(--panel-scale));
+  height: calc(19px * var(--panel-scale));
+  border-radius: calc(5.5px * var(--panel-scale));
+  overflow: hidden;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+.panel-tabs .tab-more-glyph {
+  width: calc(19px * var(--panel-scale));
+  height: calc(19px * var(--panel-scale));
+  border-radius: calc(5.5px * var(--panel-scale));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 27, 37, 0.9);
+  border: 1px solid rgba(52, 225, 255, 0.24);
+  color: #7ceeff;
+  font-size: calc(10px * var(--panel-scale));
+  line-height: 1;
+}
+.panel-tabs .tab .label,
+.panel-tabs .tab-more-toggle .label {
+  position: static;
+  transform: none;
+  display: block;
+  width: 100%;
+  font-size: calc(6.3px * var(--panel-scale)) !important;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  text-transform: none;
+  text-align: center;
+  color: #a9ccd9;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0.92;
+  transition: color 0.2s ease;
+}
+.panel-tabs__more .tab:hover {
+  background: rgba(7, 27, 37, 0.92);
+  border-color: rgba(52, 225, 255, 0.45);
+  color: #ecf9ff;
+  transform: translateY(-1px);
+  filter: none;
+}
+.panel-tabs__primary .tab:hover .label,
+.panel-tabs__primary .tab-more-toggle:hover .label,
+.panel-tabs__more .tab:hover .label {
+  color: var(--tab-color, #ecf9ff);
+}
+.errl-panel .panel-tabs__more .tab.active {
+  border: 1px solid var(--tab-color, rgba(52, 225, 255, 0.72)) !important;
+  background: rgba(13, 51, 68, 0.88) !important;
+  color: #ecf9ff !important;
+  transform: none;
+  filter: none;
+}
+.errl-panel .panel-tabs .tab.active .tab-app-icon {
+  border-color: var(--tab-color, rgba(52, 225, 255, 0.8));
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.32);
+}
+.errl-panel .panel-tabs .tab.active .label,
+.panel-tabs .tab-more-toggle.is-open .label,
+.panel-tabs .tab-more-toggle.has-active-child .label {
+  opacity: 1;
+  font-weight: 700;
+  color: var(--tab-color, #ecf9ff);
+}
+
+/* Guest Studio Unlock Callout on Home Screen */
+.phone-guest-unlock[hidden] {
+  display: none !important;
+}
+.phone-guest-unlock__tag {
+  font-size: calc(6.5px * var(--panel-scale));
+  font-weight: 700;
+  padding: calc(1.5px * var(--panel-scale)) calc(5.5px * var(--panel-scale));
+  border-radius: 999px;
+  background: rgba(0, 245, 160, 0.12);
+  border: 1px solid rgba(0, 245, 160, 0.35);
+  color: #7df5c7;
+}
+.phone-guest-unlock__copy {
+  margin: 0;
+  font-size: calc(7.4px * var(--panel-scale));
+  line-height: 1.38;
+  color: #b7d7e6;
+}
+.phone-guest-unlock__copy strong {
+  color: #ecf9ff;
+}
+

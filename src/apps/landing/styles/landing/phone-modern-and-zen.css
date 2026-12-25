@@ -1,0 +1,686 @@
+/* Zen Mode — hide nav bubbles cleanly and show unobtrusive exit pill */
+.errl-zen-exit {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  z-index: 245;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--errl-neon-cyan-rgb), 0.32);
+  background: rgba(8, 12, 24, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(var(--errl-text-rgb), 0.88);
+  font: 600 11px/1.2 'Inter', system-ui, sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0.36;
+  transition: opacity 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+  pointer-events: auto;
+}
+.errl-zen-exit[hidden] {
+  display: none !important;
+}
+.errl-zen-exit:hover,
+.errl-zen-exit:focus-visible {
+  opacity: 0.96;
+  border-color: rgba(var(--errl-neon-cyan-rgb), 0.78);
+  background: rgba(10, 18, 36, 0.84);
+  outline: none;
+}
+body.errl-zen-mode .errl-panel.minimized {
+  opacity: 0.32;
+  transition: opacity 0.6s ease;
+}
+body.errl-zen-mode .errl-panel.minimized:hover,
+body.errl-zen-mode .errl-panel.minimized:focus-visible {
+  opacity: 1;
+}
+/* Idle Auto Zen: softly fade HUD chrome out; any mouse/key wakes it immediately */
+body.errl-zen-auto .errl-panel.minimized,
+body.errl-zen-auto .errl-comfort-trigger {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.9s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.errl-zen-auto .errl-panel.minimized,
+  body.errl-zen-auto .errl-comfort-trigger {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Errl Phone — Compact Default Size, Fluid Stretch Resize, Real Mini Previews
+   & Play / Advanced Word-Tab Switcher
+   ========================================================================== */
+#errlPanel:not(.minimized) {
+  padding: 6px 8px 6px !important;
+  font-size: 11px !important;
+  overflow: hidden !important;
+}
+/* Top Chrome Strip above User Bar: Corner-rounded Stretch (left) + Draggable Rainbow Bar (center) + Corner-rounded Close (right) */
+#errlPanel:not(.minimized) #phone-vibe-bar {
+  position: relative;
+  width: calc(100% - 54px);
+  height: 5px;
+  margin: 6px auto 10px;
+  border-radius: 999px;
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.42);
+  cursor: grab;
+  touch-action: none;
+  z-index: 102;
+}
+#errlPanel:not(.minimized) #phone-vibe-bar::before {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+  cursor: grab;
+}
+#errlPanel.dragging #phone-vibe-bar,
+#errlPanel.dragging #phone-vibe-bar::before {
+  cursor: grabbing;
+}
+#errlPanel.minimized #phoneResizeHandle {
+  display: none !important;
+}
+#errlPanel:not(.minimized) #phoneResizeHandle {
+  appearance: none;
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  border-radius: 11px 6px 6px 6px;
+  background: rgba(4, 16, 23, 0.9);
+  color: rgba(175, 230, 255, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: nwse-resize;
+  z-index: 105;
+  touch-action: none;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+#errlPanel:not(.minimized) #phoneResizeHandle:hover,
+#errlPanel.is-resizing #phoneResizeHandle {
+  border-color: #34e1ff;
+  background: rgba(13, 51, 68, 0.96);
+  color: #ffffff;
+}
+/* Move button retired — dragging the rainbow bar moves the phone at any size */
+#errlPanel:not(.minimized) #phone-expand-button {
+  display: none !important;
+}
+#errlPanel:not(.minimized) #phone-close-button {
+  top: 5px !important;
+  right: 5px !important;
+  width: 22px !important;
+  height: 20px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  border-radius: 6px 11px 6px 6px !important;
+  background: rgba(4, 16, 23, 0.9);
+}
+#errlPanel:not(.minimized) #phone-close-button::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+}
+#errlPanel.is-resizing {
+  user-select: none;
+}
+/* Undocking / dragging via the rainbow bar preserves the phone's exact current size (no sudden scale jump) */
+#errlPanel.expanded:not(.minimized) {
+  --panel-scale: 1;
+}
+
+/* Full-width Account Strip & Expanded Dropdown (cleanly below top chrome bar, 10px radius, zero overlap!) */
+#errlPanel:not(.minimized) #phone-profile-strip {
+  width: 100% !important;
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  border: 1px solid rgba(22, 58, 74, 0.78);
+  background: rgba(4, 16, 23, 0.86);
+}
+#errlPanel:not(.minimized) .phone-profile__bar {
+  min-height: 26px;
+  padding: 4px 10px;
+  font-size: 10.5px;
+  width: 100%;
+  border: none !important;
+  background: transparent !important;
+}
+#errlPanel:not(.minimized) .phone-profile__tray {
+  padding: 6px 8px 8px;
+  border-top: 1px solid rgba(22, 58, 74, 0.65);
+  background: rgba(2, 10, 16, 0.78);
+}
+#errlPanel:not(.minimized) .panel-tab-help {
+  display: none !important;
+}
+#errlPanel:not(.minimized) .panel-section {
+  border-top: none;
+  padding-top: 0;
+  margin-bottom: 4px;
+}
+#errlPanel:not(.minimized) .panel-content-wrapper {
+  padding: 4px 3px 6px !important;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Real-site Mini Preview Window inside visual tabs */
+#errlPanel .phone-preview-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: rgba(4, 16, 23, 0.78);
+  border: 1px solid rgba(22, 58, 74, 0.72);
+}
+#errlPanel .phone-preview-strip__img {
+  width: 54px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(52, 225, 255, 0.3);
+  background: #02070a;
+  flex-shrink: 0;
+  display: block;
+}
+#errlPanel .phone-preview-strip__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+#errlPanel .phone-preview-strip__copy strong {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ecf9ff;
+  line-height: 1.2;
+}
+#errlPanel .phone-preview-strip__copy span {
+  font-size: 9.8px;
+  color: #8eb7c7;
+  line-height: 1.25;
+}
+
+/* Pin Designer Tab — Full Flex Room so #pinWidgetFrame stretches cleanly */
+#errlPanel .phone-pin-section[style*="display: block"] {
+  display: flex !important;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-height: 100%;
+}
+#errlPanel .phone-pin__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#errlPanel .phone-pin__head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#errlPanel .phone-pin-section .pin-widget-frame {
+  flex: 1 1 220px;
+  min-height: 210px;
+  height: auto !important;
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 58, 74, 0.8);
+  background: #040812;
+}
+
+/* Cards, Accordions & Controls — Clean Compact Readability */
+#errlPanel .phone-card {
+  padding: 7px 8px;
+  gap: 6px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+}
+#errlPanel .phone-card__title,
+#errlPanel .phone-home__mini-label {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+#errlPanel .phone-home__vibe-badge {
+  font-size: 9px;
+  padding: 1.5px 7px;
+}
+#errlPanel .phone-home__seg-btn,
+#errlPanel .phone-home__quick-btn {
+  padding: 4.5px 6px;
+  font-size: 10.5px;
+}
+#errlPanel .phone-home__slider-row {
+  font-size: 10.5px;
+  gap: 6px;
+}
+#errlPanel .phone-home__slider-row span {
+  flex: 0 0 54px;
+}
+#errlPanel .phone-home__bubble-control {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#errlPanel .phone-home__bubble-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+}
+#errlPanel .phone-home__bubble-label {
+  flex: 0 0 auto;
+  color: #cfe9f5;
+  font-weight: 600;
+}
+#errlPanel .phone-home__bubble-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1.5px;
+  border-radius: 999px;
+  background: rgba(4, 16, 23, 0.72);
+  border: 1px solid rgba(52, 225, 255, 0.24);
+  flex: 1 1 auto;
+}
+#errlPanel .phone-home__bubble-pill {
+  flex: 1 1 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #9ec0cf;
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 4px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+#errlPanel .phone-home__bubble-pill.is-active {
+  background: rgba(52, 225, 255, 0.22);
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.28);
+}
+#errlPanel .phone-home__bubble-readout {
+  flex: 0 0 30px;
+  text-align: right;
+  font-size: 9.5px;
+  color: #7ee7ff;
+  font-variant-numeric: tabular-nums;
+}
+#errlPanel .phone-home__keep-unlocked {
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: #9ec0cf;
+}
+#errlPanel .phone-home__help-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 7px;
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(4, 16, 23, 0.62);
+  border: 1px solid rgba(22, 58, 74, 0.65);
+}
+#errlPanel .phone-home__help-row .phone-home__hint {
+  margin: 0;
+  padding: 0;
+  font-size: 9.8px;
+  line-height: 1.38;
+  color: #a9d5e4;
+}
+#errlPanel .phone-home__help-btn {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+#errlPanel .phone-home__guide {
+  margin: -2px 0 7px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(6, 22, 32, 0.9);
+  border: 1px solid rgba(52, 225, 255, 0.32);
+}
+#errlPanel .phone-home__guide[hidden] {
+  display: none !important;
+}
+#errlPanel .phone-home__guide-list {
+  margin: 0;
+  padding-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 9.5px;
+  line-height: 1.38;
+  color: #cdeeff;
+}
+#errlPanel .phone-home__guide-list strong {
+  color: #ffffff;
+}
+#errlPanel .phone-home__ext-link {
+  padding: 5.5px 8px;
+  font-size: 10.5px;
+}
+#errlPanel .phone-bridge-btn {
+  padding: 4px 8px;
+  font-size: 10px;
+}
+#errlPanel .phone-accordion {
+  margin: 5px 0;
+  border-radius: 10px;
+}
+#errlPanel .phone-accordion > summary {
+  padding: 7px 9px;
+  font-size: 10.8px;
+}
+#errlPanel .phone-accordion__body {
+  padding: 6px 9px 8px;
+  gap: 5px;
+}
+#errlPanel .phone-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: #d7eef8;
+  cursor: pointer;
+  line-height: 1.3;
+  padding: 1.5px 0;
+}
+#errlPanel .phone-check-row input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: #34e1ff;
+  flex-shrink: 0;
+  margin: 0;
+}
+#errlPanel .phone-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#errlPanel .phone-helper-copy {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.38;
+  color: #9ec0cf;
+}
+#errlPanel .phone-inline-toggle {
+  font-size: 10.5px;
+  gap: 5px;
+}
+#errlPanel .phone-inline-toggle input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: #34e1ff;
+}
+#errlPanel .sliderRow {
+  font-size: 10.5px;
+  gap: 6px;
+  margin: 4px 0;
+}
+#errlPanel .sliderRow > label:first-child[for] {
+  width: 58px;
+  font-size: 10.5px;
+}
+#errlPanel .sliderRow select {
+  font-size: 10.5px;
+  padding: 4px 6px;
+}
+#errlPanel .panel-section button {
+  font-size: 10px;
+  padding: 4px 8px;
+}
+
+/* Persistent Undo/Redo History Strip */
+#errlPanel .settings-history-row {
+  padding: 4px 2px 3px;
+  gap: 5px;
+}
+#errlPanel .settings-history-row button {
+  padding: 3.5px 6px;
+  font-size: 10px;
+  border-radius: 999px;
+}
+
+/* Unified Expanding Neon Switcher (1x height Play -> at most 2x height with Advanced row inside) */
+#errlPanel .panel-tabs {
+  padding: 4px 1px 1px;
+  gap: 0;
+}
+#errlPanel .phone-tabs-pill {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 16px;
+  border: 1px solid rgba(52, 225, 255, 0.34);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.94), rgba(2, 10, 16, 0.78));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 0 14px rgba(52, 225, 255, 0.14);
+  max-height: 36px;
+  transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+#errlPanel .phone-tabs-pill.is-expanded {
+  max-height: 66px;
+  border-color: rgba(52, 225, 255, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 18px rgba(52, 225, 255, 0.24);
+}
+#errlPanel .phone-tabs-pill__indicator {
+  border-radius: 999px;
+  border: 1.5px solid var(--indicator-color, #34e1ff);
+  background: color-mix(in srgb, var(--indicator-color, #34e1ff) 14%, rgba(6, 20, 32, 0.55));
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--indicator-color, #34e1ff) 52%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--indicator-color, #34e1ff) 22%, transparent);
+  z-index: 0;
+  transition:
+    width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.22s ease,
+    opacity 0.18s ease;
+}
+#errlPanel .panel-tabs__primary.phone-tabs-pill__inner {
+  justify-content: space-between;
+  gap: 1px;
+  position: relative;
+  z-index: 1;
+}
+#errlPanel .panel-tabs .tab,
+#errlPanel .panel-tabs .tab-icon,
+#errlPanel .panel-tabs .tab-more-toggle {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto !important;
+  flex-direction: row !important;
+  gap: 0 !important;
+  padding: 4.5px 5px !important;
+  min-height: 25px !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+}
+#errlPanel .panel-tabs .tab .label,
+#errlPanel .panel-tabs .tab-more-toggle .label {
+  font-size: 9.5px !important;
+  font-weight: 600;
+  line-height: 1.1 !important;
+  overflow: visible;
+  text-overflow: clip;
+  color: var(--tab-color, #34e1ff);
+  opacity: 0.88;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--tab-color, #34e1ff) 32%, transparent);
+  transition: opacity 0.16s ease, text-shadow 0.16s ease, color 0.16s ease;
+}
+#errlPanel .panel-tabs .tab.active .label,
+#errlPanel .panel-tabs .tab:hover .label,
+#errlPanel .panel-tabs .tab-more-toggle:hover .label,
+#errlPanel .panel-tabs .tab-more-toggle.is-open .label,
+#errlPanel .panel-tabs .tab-more-toggle.has-active-child .label {
+  opacity: 1;
+  color: var(--tab-color, #34e1ff) !important;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--tab-color, #34e1ff) 72%, transparent);
+}
+/* Distinct Neon / Errl palette colors for every Play & Advanced tab (always shown on text) */
+#errlPanel .panel-tabs .tab[data-tab="home"]  { --tab-color: #34e1ff; }
+#errlPanel .panel-tabs .tab[data-tab="errl"]  { --tab-color: #a855ff; }
+#errlPanel .panel-tabs .tab[data-tab="rb"]    { --tab-color: #ff4fd8; }
+#errlPanel .panel-tabs .tab[data-tab="scene"] { --tab-color: #ffe95c; }
+#errlPanel .panel-tabs .tab[data-tab="pin"]   { --tab-color: #00f5a0; }
+#errlPanel .panel-tabs .tab-more-toggle       { --tab-color: #ff9f43; }
+#errlPanel .panel-tabs .tab[data-tab="hud"]   { --tab-color: #c084fc; }
+#errlPanel .panel-tabs .tab[data-tab="bg"]    { --tab-color: #38bdf8; }
+#errlPanel .panel-tabs .tab[data-tab="hue"]   { --tab-color: #ff6b9d; }
+#errlPanel .panel-tabs .tab[data-tab="nav"]   { --tab-color: #fb7185; }
+#errlPanel .panel-tabs .tab[data-tab="glb"]   { --tab-color: #2dd4bf; }
+#errlPanel .panel-tabs .tab[data-tab="dev"]   { --tab-color: #a3e635; }
+[data-ui-color-mode="1"] #errlPanel .panel-tabs .tab,
+[data-ui-color-mode="1"] #errlPanel .panel-tabs .tab-more-toggle {
+  --tab-color: #e2e8f0 !important;
+}
+#errlPanel .panel-tabs__more {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 2px !important;
+  padding: 0 0 3px 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(52, 225, 255, 0.16) !important;
+  border-radius: 0 !important;
+}
+#errlPanel .panel-tabs__more .tab {
+  min-height: 24px !important;
+  padding: 4px 2px !important;
+  justify-content: center;
+}
+#errlPanel .panel-tabs__more .tab.active {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+#errlPanel .panel-tabs__more .tab .label {
+  font-size: 9.2px !important;
+}
+
+@media (max-width: 640px) {
+  #errlPanel:not(.minimized):not(.is-custom-sized) {
+    width: min(92vw, 290px) !important;
+    height: min(68dvh, 430px) !important;
+  }
+}
+
+/* Experimental Phone Border FX (opt-in via HUD tab) */
+.errl-panel[data-phone-border-fx]:not(.minimized),
+#errlPanel[data-phone-border-fx]:not(.minimized) {
+  border-color: transparent;
+}
+.phone-border-fx-overlay {
+  position: fixed;
+  pointer-events: none;
+  z-index: 35;
+  overflow: visible !important;
+  box-sizing: border-box;
+}
+.phone-border-fx-overlay .pbfx-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  box-sizing: border-box;
+}
+.phone-border-fx-overlay .pbfx-static-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  box-sizing: border-box;
+  opacity: 0.9;
+}
+.phone-border-fx-overlay .pbfx-static-ring.is-animated {
+  animation: pbfxStaticShift 1.4s steps(4) infinite;
+}
+.phone-border-fx-overlay .pbfx-static-crt {
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  opacity: 0.045;
+  background-repeat: repeat;
+  background-size: 48px 48px;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+#phone-vibe-bar.pbfx-vibe-static {
+  background-image: var(--pbfx-noise-url), linear-gradient(90deg, #34e1ff, #ff34f5, #f5ffb7) !important;
+  background-blend-mode: overlay;
+  background-size: 48px 48px, 100% 100%;
+}
+@keyframes pbfxStaticShift {
+  0% { background-position: 0 0; }
+  25% { background-position: 16px -12px; }
+  50% { background-position: -14px 18px; }
+  75% { background-position: 22px 8px; }
+  100% { background-position: 0 0; }
+}
+.phone-border-fx-overlay .pbfx-svg {
+  position: absolute;
+  inset: -16px;
+  width: calc(100% + 32px);
+  height: calc(100% + 32px);
+  overflow: visible;
+  display: block;
+}
+.phone-border-fx-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.phone-border-fx-controls .pbfx-val {
+  min-width: 28px;
+  text-align: right;
+  font-size: 9px;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+.phone-border-fx-controls .pbfx-color-input {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(52, 225, 255, 0.35);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+body.reduced-motion .phone-border-fx-overlay .pbfx-static-ring.is-animated,
+body.perf-safe .phone-border-fx-overlay .pbfx-static-ring.is-animated {
+  animation: none !important;
+}

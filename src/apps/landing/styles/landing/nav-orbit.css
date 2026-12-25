@@ -1,0 +1,285 @@
+/* 6. Orbiting / menu bubbles */
+.bubble {
+  position: absolute;
+  width: clamp(67px, 9.6vw, 118px) !important;
+  height: clamp(67px, 9.6vw, 118px) !important;
+  min-width: clamp(67px, 9.6vw, 118px) !important;
+  min-height: clamp(67px, 9.6vw, 118px) !important;
+  max-width: clamp(67px, 9.6vw, 118px) !important;
+  max-height: clamp(67px, 9.6vw, 118px) !important;
+  border-radius: 50%;
+  box-shadow:
+    0 0 20px rgba(180,120,255,0.5),
+    0 0 40px rgba(0,200,255,0.35),
+    0 4px 12px rgba(0,0,0,0.3),
+    inset 0 2px 8px rgba(255,255,255,0.3),
+    inset 0 -2px 8px rgba(0,0,0,0.2);
+  line-height: clamp(67px, 9.6vw, 118px);
+  text-align: center;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--errl-text);
+  background: 
+    radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.8) 15%, rgba(255,255,255,0.4) 40%, rgba(255,255,255,0.1) 70%, transparent 100%),
+    radial-gradient(circle at 70% 70%, rgba(0,200,255,0.3) 0%, rgba(180,120,255,0.2) 30%, transparent 60%),
+    conic-gradient(from var(--orbHue, 0deg),
+      rgba(255,0,255,0.4) 0%,
+      rgba(0,229,255,0.5) 30%,
+      rgba(255,215,0,0.4) 60%,
+      rgba(255,0,255,0.4) 100%);
+  text-shadow: 0 2px 4px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.6);
+  mix-blend-mode: screen;
+  user-select: none;
+  cursor: pointer;
+  pointer-events: auto;
+  /* Faster taps on mobile; prevent double-tap zoom delays. */
+  touch-action: manipulation;
+  /* z-index set dynamically by JS to layer bubbles in front/behind Errl */
+  animation: wobble 3s ease-in-out infinite, bubbleShine 8s ease-in-out infinite;
+  animation-duration: calc(3s * var(--motionMultiplier, 1)), calc(8s * var(--motionMultiplier, 1));
+  font-family: 'Baloo 2', 'Fredoka', 'Poppins', 'Inter', sans-serif;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Shiny overlay for glossy effect */
+.bubble::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  background: 
+    radial-gradient(ellipse at 30% 25%, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.3) 25%, transparent 50%),
+    radial-gradient(ellipse at 70% 75%, rgba(0,0,0,0.1) 0%, transparent 40%);
+  pointer-events: none;
+  z-index: 1;
+  animation: shineMove 6s ease-in-out infinite;
+  animation-duration: calc(6s * var(--motionMultiplier, 1));
+  opacity: 0.8;
+}
+
+@keyframes bubbleShine {
+  0%, 100% { 
+    box-shadow:
+      0 0 20px rgba(180,120,255,0.5),
+      0 0 40px rgba(0,200,255,0.35),
+      0 4px 12px rgba(0,0,0,0.3),
+      inset 0 2px 8px rgba(255,255,255,0.3),
+      inset 0 -2px 8px rgba(0,0,0,0.2);
+  }
+  50% { 
+    box-shadow:
+      0 0 30px rgba(180,120,255,0.7),
+      0 0 60px rgba(0,200,255,0.5),
+      0 4px 12px rgba(0,0,0,0.3),
+      inset 0 2px 8px rgba(255,255,255,0.4),
+      inset 0 -2px 8px rgba(0,0,0,0.2);
+  }
+}
+
+@keyframes shineMove {
+  0% { 
+    transform: translate(-10%, -10%) scale(1);
+    opacity: 0.6;
+  }
+  50% { 
+    transform: translate(10%, 10%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% { 
+    transform: translate(-10%, -10%) scale(1);
+    opacity: 0.6;
+  }
+}
+.bubble--behind {
+  z-index: 0;
+}
+.bubble--behind .label,
+.bubble--behind span {
+  opacity: 1 !important;
+  animation: none !important;
+  text-shadow:
+    0 0 8px rgba(0, 0, 0, 0.95),
+    0 0 14px rgba(120, 200, 255, 0.55),
+    0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.bubble--focus,
+.bubble:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 4px;
+  box-shadow:
+    0 0 30px rgba(255,255,255,0.95),
+    0 0 60px rgba(0,200,255,0.75);
+  animation: none !important;
+}
+.bubble .label,
+.bubble span {
+  position: relative;
+  display: inline-block;
+  color: var(--errl-text);
+  text-shadow: 
+    0 1px 2px rgba(0,0,0,0.9),
+    0 2px 4px rgba(0,0,0,0.85), 
+    0 0 8px rgba(0,0,0,0.6),
+    0 0 12px rgba(255,255,255,0.3);
+  opacity: 0;
+  animation: labelFade 6s ease-in-out infinite;
+  animation-duration: calc(6s * var(--motionMultiplier, 1));
+  pointer-events: none;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  z-index: 2; /* Label above bubble background and shine overlay */
+  font-family: 'Baloo 2', 'Fredoka', 'Poppins', 'Inter', sans-serif;
+  font-size: clamp(12px, 2.2vw, 16px);
+  font-weight: 600;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+@keyframes labelFade { 0%,18%{ opacity:0; } 35%,65%{ opacity:1; } 82%,100%{ opacity:0; } }
+@keyframes textPulse { 0%,100%{ color: rgba(255,255,255,0.75); } 50%{ color: rgba(255,255,255,1); } }
+/* Stop label fade animation while hovering */
+.bubble:hover .label,
+.bubble--focus .label {
+  opacity: 1 !important;
+  animation: none !important;
+}
+.bubble:hover{ color:#fff; animation: wobble 4.2s ease-in-out infinite; animation-duration: calc(4.2s * var(--motionMultiplier, 1)); }
+.bubble.hidden-bubble { display: none !important; }
+.bubble.has-custom-media {
+  background-image:
+    radial-gradient(circle at 20% 18%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.08) 28%, transparent 54%),
+    var(--navBubbleMedia, none);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat;
+  border: 1px solid rgba(255,255,255,0.35);
+}
+.nav-orbit { filter: none; }
+.nav-orbit.goo-on { filter: url(#uiGoo); }
+
+/* Iridescent / oil-slick color cycling */
+.menuOrb .label {
+  max-width: 96%;
+  overflow: visible;
+  text-overflow: clip;
+  letter-spacing: 0.05em;
+  font-size: clamp(8px, 1.85vw, 12px);
+}
+
+.menuOrb {
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.7) 20%, rgba(255,255,255,0.3) 45%, transparent 70%),
+    radial-gradient(circle at 70% 70%, rgba(0,229,255,0.4) 0%, rgba(255,0,255,0.3) 35%, transparent 65%),
+    conic-gradient(from var(--orbHue, 0deg),
+      rgba(255,0,255,0.6) 0%,
+      rgba(0,229,255,0.7) 30%,
+      rgba(255,215,0,0.6) 60%,
+      rgba(255,0,255,0.6) 100%);
+  animation: orbShift 4s linear infinite, wobble 3s ease-in-out infinite, bubbleShine 8s ease-in-out infinite;
+  animation-duration: calc(4s * var(--motionMultiplier, 1)), calc(3s * var(--motionMultiplier, 1)), calc(8s * var(--motionMultiplier, 1));
+  box-shadow:
+    0 0 25px rgba(180,120,255,0.6),
+    0 0 50px rgba(0,200,255,0.4),
+    0 4px 12px rgba(0,0,0,0.3),
+    inset 0 2px 8px rgba(255,255,255,0.35),
+    inset 0 -2px 8px rgba(0,0,0,0.2);
+  position: relative;
+}
+
+.menuOrb::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  background: 
+    radial-gradient(ellipse at 30% 25%, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.4) 25%, transparent 50%),
+    radial-gradient(ellipse at 70% 75%, rgba(0,0,0,0.15) 0%, transparent 40%);
+  pointer-events: none;
+  z-index: 1;
+  animation: shineMove 6s ease-in-out infinite;
+  animation-duration: calc(6s * var(--motionMultiplier, 1));
+  opacity: 0.85;
+}
+@keyframes orbShift {
+  0%   { --orbHue: 0deg; }
+  100% { --orbHue: 360deg; }
+}
+
+@keyframes wobble {
+  0%   { transform: translate(-50%, -50%) scale(calc(var(--navOrbScale, 1) * 1)); }
+  50%  { transform: translate(-50%, -52%) scale(calc(var(--navOrbScale, 1) * 1.07)); }
+  100% { transform: translate(-50%, -50%) scale(calc(var(--navOrbScale, 1) * 1)); }
+}
+
+.bubble:hover {
+  /* Glow will be set dynamically via JS to match background color */
+  box-shadow:
+    0 0 35px rgba(255,255,255,0.95),
+    0 0 70px rgba(0,200,255,0.75),
+    0 6px 16px rgba(0,0,0,0.4),
+    inset 0 3px 10px rgba(255,255,255,0.4),
+    inset 0 -3px 10px rgba(0,0,0,0.25);
+  animation: wobble 3s ease-in-out infinite, bubbleShine 4s ease-in-out infinite;
+  animation-duration: calc(3s * var(--motionMultiplier, 1)), calc(4s * var(--motionMultiplier, 1));
+}
+
+.bubble:hover::before {
+  opacity: 1;
+  animation: shineMove 3s ease-in-out infinite;
+  animation-duration: calc(3s * var(--motionMultiplier, 1));
+}
+
+@media (max-width: 768px) {
+  .errl-wrapper {
+    width: clamp(260px, 56vw, 520px);
+    height: clamp(260px, 56vw, 520px);
+  }
+}
+
+@media (max-width: 480px) {
+  .errl-wrapper {
+    width: clamp(200px, 52vw, 340px);
+    height: clamp(200px, 52vw, 340px);
+  }
+  .nav-orbit {
+    --navOrbScale: 0.82;
+  }
+  .bubble {
+    font-size: clamp(11px, 3vw, 14px);
+    width: clamp(58px, 15vw, 80px) !important;
+    height: clamp(58px, 15vw, 80px) !important;
+    min-width: clamp(58px, 15vw, 80px) !important;
+    min-height: clamp(58px, 15vw, 80px) !important;
+    max-width: clamp(58px, 15vw, 80px) !important;
+    max-height: clamp(58px, 15vw, 80px) !important;
+    line-height: clamp(58px, 15vw, 80px);
+  }
+  .bubble.menuOrb .label {
+    font-size: clamp(7px, 2vw, 10px);
+    letter-spacing: 0.04em;
+  }
+  .bubble .label,
+  .bubble span {
+    font-size: clamp(9px, 2.4vw, 12px);
+    animation: labelFadeMobile 4s ease-in-out infinite;
+    animation-duration: calc(4s * var(--motionMultiplier, 1));
+  }
+}
+
+@keyframes labelFadeMobile {
+  0%, 18% { opacity: 0.75; }
+  35%, 65% { opacity: 1; }
+  82%, 100% { opacity: 0.75; }
+}
+

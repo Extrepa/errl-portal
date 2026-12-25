@@ -1,0 +1,93 @@
+/* --- Warp portal nav (static pages) --- */
+html.errl-warp-departing body {
+  overflow: hidden;
+}
+
+html.errl-warp-departing .errl-header,
+html.errl-warp-departing .errl-static-main,
+html.errl-warp-departing main,
+html.errl-warp-departing .about-shell {
+  opacity: 0;
+  transition: opacity 0.22s ease-out;
+  pointer-events: none;
+}
+
+.errl-warp-portal-overlay {
+  --warp-c1: #34e1ff;
+  --warp-c2: #ff34f5;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--warp-c1) 20%, transparent), transparent 56%),
+    radial-gradient(circle at 65% 35%, color-mix(in srgb, var(--warp-c2) 14%, transparent), transparent 52%),
+    rgba(2, 7, 10, 0.35);
+  animation: errlWarpPortalOverlayIn 0.24s ease-out both;
+}
+
+.errl-warp-progress {
+  --warp-c1: #34e1ff;
+  --warp-c2: #ff34f5;
+  --warp-c3: #00f5a0;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--warp-c1), var(--warp-c2), var(--warp-c3));
+  box-shadow: 0 0 14px var(--warp-c1), 0 0 22px var(--warp-c2);
+}
+
+.errl-warp-progress.is-active {
+  animation: errlWarpRibbon 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes errlWarpRibbon {
+  0% {
+    opacity: 0.95;
+    transform: scaleX(0.08);
+  }
+  55% {
+    opacity: 1;
+    transform: scaleX(0.78);
+  }
+  100% {
+    opacity: 0.95;
+    transform: scaleX(0.94);
+  }
+}
+
+.errl-warp-portal-overlay[hidden] {
+  display: none !important;
+}
+
+.errl-warp-portal-overlay__loader {
+  width: 220px;
+  height: 220px;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  transform: scale(min(2.65, calc(78vmin / 220px)));
+  transform-origin: center center;
+}
+
+@keyframes errlWarpPortalOverlayIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
