@@ -55,6 +55,9 @@ playwright-report/
 test-results/
 .wrangler/
 
+# On-demand UI map screenshots (regenerate with npm run portal:map-shots)
+docs/reference/maps/
+
 
 # Build reports
 .reports/

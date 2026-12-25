@@ -71,4 +71,4 @@ Use the `data-ui-part` names below (or open any page with `?inspect=1` to see li
 - **Canonical Landing Defaults:** `src/apps/landing/config/errl-defaults.json`.
 - **Runtime `window.*` API:** [docs/reference/runtime-global-api.md](reference/runtime-global-api.md).
 - **Live Visual Inspector:** Append `?inspect=1` to any local URL (e.g. `http://127.0.0.1:5174/?dev=1&inspect=1`) to show clickable `data-ui-part` badges on screen.
-- **Auto-Labeled Reference Screenshots:** Run `npm run portal:map-shots` to capture fresh annotated PNGs under `docs/reference/maps/`.
+- **Auto-Labeled Reference Screenshots:** Run `npm run portal:map-shots` to capture fresh annotated PNGs under `docs/reference/maps/` (gitignored; regenerate on demand).
