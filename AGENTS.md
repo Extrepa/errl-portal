@@ -1,9 +1,10 @@
 # AGENTS.md — working in errl-portal
 
-Start here for any agent or contributor session.
+Start here for any agent or contributor session. For cross-site work with `forum.errl.wtf`, also read `../AGENTS.md` and `../errl-portal-forum-docs/AGENTS.md`.
 
 ## Read first
 
+0. [docs/PORTAL_MAP.md](docs/PORTAL_MAP.md) — **start here when adjusting any visual part of the portal** (`data-ui-part` anchors, exact HTML/CSS/JS files, `?inspect=1` live overlay)
 1. [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) — live routes, recent work, known gaps, doc map
 2. [docs/architecture.md](docs/architecture.md) — build entries, landing runtime, plugins, tests
 3. [docs/reference/runtime-global-api.md](docs/reference/runtime-global-api.md) — `window.*` globals, events, storage keys
@@ -27,12 +28,12 @@ npm run portal:deploy   # build + wrangler deploy to errl.wtf
 - **Keep the static Studio hub** (`src/apps/static/pages/studio/**`) intact.
 - **Metaball is retired.** DOM nav is the only nav mode (`PORTAL_LAYOUT_VERSION = 3`); keep scene/migration code DOM-only.
 - **Don't touch gallery assets** in `src/shared/assets/legacy/gallery/` without checking `src/apps/static/pages/gallery/manifest.json` — all are referenced.
-- **Update docs when behavior changes**, especially `docs/PROJECT_STATUS.md` and `docs/reference/runtime-global-api.md`.
+- **Update docs when behavior changes**, especially `docs/PORTAL_MAP.md`, `docs/PROJECT_STATUS.md`, and `docs/reference/runtime-global-api.md`. Keep new modules focused (~200–500 lines) and add `data-ui-part="..."` anchors to new major UI regions.
 
 ## Edit surface warnings
 
-- `src/apps/landing/scripts/portal-app.js` (~6k lines) owns Phone UI, sliders, history, presets, DOM bubbles — high blast radius. Prefer small targeted edits, and run `npm run portal:test` after.
-- `src/index.html` (~2.3k lines) has inline scripts/styles plus the Phone markup. Keep script ids/hooks stable for Playwright.
+- `src/apps/landing/scripts/portal-app.js` (~4.1k lines) orchestrates landing controls/orbit/history; Phone UI, state bundle, debug harness, and tab resets now live under `src/apps/landing/scripts/phone/`. Prefer small targeted edits, and run `npm run portal:test` after.
+- `src/index.html` (~1k lines) is now pure landing/Phone markup (inline scripts extracted to `src/apps/landing/scripts/landing/`). Keep script ids/hooks stable for Playwright.
 - `vite.config.ts` holds the build inputs and 10 inline plugins; keep `copyIframeHtmlFilesPlugin` and Element Vault copy behavior.
 - `public/_redirects` and `public/_headers` are deployed as-is.
 
