@@ -1,12 +1,16 @@
 /**
  * Landing portal orchestrator (see docs/PORTAL_MAP.md).
  * Extracted modules:
- *   - ./portal-constants.js   (storage keys, events, layout version, canonical defaults)
- *   - ./phone/state-bundle.js (unified settings bundle + Forum errl_fx_v1 cookie sync)
- *   - ./phone/phone-ui.js     (Errl Phone shell, tabs, drag, resize, dock)
+ *   - ./portal-constants.js    (storage keys, events, layout version, canonical defaults)
+ *   - ./phone/state-bundle.js  (unified settings bundle + Forum errl_fx_v1 cookie sync)
+ *   - ./phone/history.js       (Undo/Redo stack, bundle updater, external history hooks)
+ *   - ./phone/phone-ui.js      (Errl Phone shell, tabs, drag, resize, dock)
  *   - ./phone/debug-harness.js (debug layer toggles & dev panel bootstrap)
- *   - ./phone/tab-resets.js   (per-tab resets, custom base underlay, preset gates)
- *   - ./landing/nav-audio.js  (WebAudio hover ping & bubble pop synth)
+ *   - ./phone/tab-resets.js    (per-tab resets, custom base underlay, preset gates)
+ *   - ./landing/nav-audio.js   (WebAudio hover ping & bubble pop synth)
+ *   - ./landing/nav-skins.js   (procedural/custom nav bubble skins & skin pack strip)
+ *   - ./landing/zen-mode.js    (Zen Mode & Idle Auto Zen controller)
+ *   - ./landing/comfort-a11y.js (Comfort popover, OS reduced-motion, Alt+M)
  */
 import {
   DEFAULTS_URL,
@@ -16,6 +20,9 @@ import {
   BUILTIN_REPO_DEFAULTS,
 } from './portal-constants.js';
 import { createNavAudioEngine } from './landing/nav-audio.js';
+import { initNavSkins } from './landing/nav-skins.js';
+import { initZenMode } from './landing/zen-mode.js';
+import { initComfortA11y } from './landing/comfort-a11y.js';
 import {
   SETTINGS_KEY,
   normalizeBundle,
@@ -25,6 +32,7 @@ import {
   getBundle,
   setBundle,
 } from './phone/state-bundle.js';
+import { createSettingsHistory } from './phone/history.js';
 import { initPhoneUI } from './phone/phone-ui.js';
 import { initDebugHarness } from './phone/debug-harness.js';
 import { initTabResets } from './phone/tab-resets.js';
@@ -40,175 +48,21 @@ import { initTabResets } from './phone/tab-resets.js';
     return Math.min(max, Math.max(min, value));
   }
 
-  const HISTORY_MAX = 25;
-  const historyUndo = [];
-  const historyRedo = [];
-  let historyDebounce = null;
-  let historyPreState = null;
-  let historyReady = false;
-  let lastCommittedJson = null;
-  let flushAutoSyncNow = null;
-
-  function syncHistoryButtons(){
-    const undoBtn = $('settingsUndoBtn');
-    const redoBtn = $('settingsRedoBtn');
-    let hasPending = false;
-    if (historyPreState !== null) {
-      try {
-        hasPending = JSON.stringify(getBundle()) !== historyPreState;
-      } catch (_) {
-        hasPending = false;
-      }
-    }
-    const canUndo = historyUndo.length > 0 || hasPending;
-    const canRedo = historyRedo.length > 0;
-    if (undoBtn) {
-      undoBtn.disabled = !canUndo;
-      undoBtn.setAttribute('aria-disabled', canUndo ? 'false' : 'true');
-      undoBtn.title = canUndo ? 'Undo last settings change' : 'Nothing to undo';
-    }
-    if (redoBtn) {
-      redoBtn.disabled = !canRedo;
-      redoBtn.setAttribute('aria-disabled', canRedo ? 'false' : 'true');
-      redoBtn.title = canRedo ? 'Redo settings change' : 'Nothing to redo';
-    }
-  }
-
-  function flushPendingHistory(){
-    if (typeof flushAutoSyncNow === 'function') {
-      try { flushAutoSyncNow(); } catch (_) {}
-    }
-    if (historyDebounce) {
-      clearTimeout(historyDebounce);
-      historyDebounce = null;
-    }
-    if (historyPreState !== null) {
-      const cur = JSON.stringify(getBundle());
-      if (cur !== historyPreState) {
-        historyUndo.push(historyPreState);
-        if (historyUndo.length > HISTORY_MAX) historyUndo.shift();
-        historyRedo.length = 0;
-      }
-      lastCommittedJson = cur;
-      historyPreState = null;
-    }
-    syncHistoryButtons();
-  }
-
-  function markHistoryBaseline(){
-    if (historyDebounce) {
-      clearTimeout(historyDebounce);
-      historyDebounce = null;
-    }
-    historyPreState = null;
-    lastCommittedJson = JSON.stringify(getBundle());
-    historyReady = true;
-    syncHistoryButtons();
-  }
-
-  function scheduleHistorySnapshot(beforeJson){
-    if (window.__errlHistorySkip || window.__errlAutoTick || !historyReady) return;
-    if (historyPreState === null) historyPreState = beforeJson;
-    historyRedo.length = 0;
-    syncHistoryButtons();
-    clearTimeout(historyDebounce);
-    historyDebounce = setTimeout(() => {
-      historyDebounce = null;
-      if (historyPreState !== null) {
-        const cur = JSON.stringify(getBundle());
-        if (cur !== historyPreState) {
-          historyUndo.push(historyPreState);
-          if (historyUndo.length > HISTORY_MAX) historyUndo.shift();
-          historyRedo.length = 0;
-        }
-        lastCommittedJson = cur;
-      }
-      historyPreState = null;
-      syncHistoryButtons();
-    }, 420);
-  }
-
-  function recordExternalHistory(beforeJson, afterJson){
-    if (window.__errlHistorySkip || window.__errlAutoTick) return;
-    if (!historyReady) {
-      lastCommittedJson = beforeJson || JSON.stringify(getBundle());
-      historyReady = true;
-    }
-    if (beforeJson && afterJson && beforeJson !== afterJson) {
-      scheduleHistorySnapshot(beforeJson);
-    }
-  }
-  window.__errlRecordExternalHistory = recordExternalHistory;
-
-  function updateBundle(mutator){
-    const skip = !!window.__errlHistorySkip || !!window.__errlAutoTick || !historyReady;
-    const before = skip ? null : (lastCommittedJson || JSON.stringify(getBundle()));
-    const bundle = getBundle();
-    try{ mutator && mutator(bundle); }catch(_){}
-    bundle.version = Math.max(typeof bundle.version === 'number' ? bundle.version : 0, PORTAL_LAYOUT_VERSION);
-    setBundle(bundle);
-    const after = JSON.stringify(getBundle());
-    if (!skip && before != null && after !== before) {
-      scheduleHistorySnapshot(before);
-    } else if (skip && historyReady) {
-      lastCommittedJson = after;
-    }
-    return bundle;
-  }
-
-  function applyRestoredBundle(parsed){
-    setBundle(parsed);
-    const b = getBundle();
-    applyUiSnapshot(b.ui || {});
-    if (b.rb && window.__errlApplyRbBundle) window.__errlApplyRbBundle(b.rb);
-    if (b.hue && b.hue.layers && window.__errlApplyHueLayers) window.__errlApplyHueLayers(b.hue.layers);
-    if (window.__errlRefreshNavSkins) window.__errlRefreshNavSkins();
-    if (window.__errlApplyCustomBase) window.__errlApplyCustomBase();
-    if (window.__errlSyncGlMoodFromBundle) window.__errlSyncGlMoodFromBundle();
-    if (window.__errlSyncZenFromBundle) window.__errlSyncZenFromBundle();
-  }
-
-  function settingsUndo(){
-    flushPendingHistory();
-    if (!historyUndo.length) {
-      syncHistoryButtons();
-      return false;
-    }
-    const cur = JSON.stringify(getBundle());
-    const prev = historyUndo.pop();
-    historyRedo.push(cur);
-    try {
-      window.__errlHistorySkip = true;
-      applyRestoredBundle(JSON.parse(prev));
-    } catch (_) {}
-    delete window.__errlHistorySkip;
-    lastCommittedJson = JSON.stringify(getBundle());
-    syncHistoryButtons();
-    return true;
-  }
-  function settingsRedo(){
-    flushPendingHistory();
-    if (!historyRedo.length) {
-      syncHistoryButtons();
-      return false;
-    }
-    const cur = JSON.stringify(getBundle());
-    const next = historyRedo.pop();
-    historyUndo.push(cur);
-    try {
-      window.__errlHistorySkip = true;
-      applyRestoredBundle(JSON.parse(next));
-    } catch (_) {}
-    delete window.__errlHistorySkip;
-    lastCommittedJson = JSON.stringify(getBundle());
-    syncHistoryButtons();
-    return true;
-  }
-  window.__errlSettingsUndo = settingsUndo;
-  window.__errlSettingsRedo = settingsRedo;
-  on($('settingsUndoBtn'), 'click', () => { settingsUndo(); });
-  on($('settingsRedoBtn'), 'click', () => { settingsRedo(); });
-  syncHistoryButtons();
+  const {
+    updateBundle,
+    syncHistoryButtons,
+    flushPendingHistory,
+    markHistoryBaseline,
+    scheduleHistorySnapshot,
+    recordExternalHistory,
+    settingsUndo,
+    settingsRedo,
+    isHistoryReady,
+    getLastCommittedJson,
+    setLastCommittedJson,
+    hasPendingPreState,
+    setFlushAutoSyncNow,
+  } = createSettingsHistory({ getBundle, setBundle, applyUiSnapshot, on });
   function deepMerge(base, override){
     if (!override || typeof override !== 'object') return base;
     if (!base || typeof base !== 'object') base = Array.isArray(override) ? [] : {};
@@ -1992,354 +1846,8 @@ import { initTabResets } from './phone/tab-resets.js';
     }
   })();
 
-  // Rotate Skins - procedural iridescent SVG orb skins (plus globbed user overrides)
-  const userSkinGlob = import.meta.glob('../../../shared/assets/shared/orb-skins/**/*.{png,jpg,jpeg,webp,avif,gif,svg}', {
-    eager: true,
-    import: 'default',
-    query: '?url'
-  });
-  const userSkins = Object.values(userSkinGlob);
-  function makeOrbSkinSvgDataUrl(c1, c2, c3, ringColor){
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><radialGradient id="g" cx="35%" cy="30%" r="72%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/><stop offset="22%" stop-color="${c1}" stop-opacity="0.88"/><stop offset="62%" stop-color="${c2}" stop-opacity="0.72"/><stop offset="100%" stop-color="${c3}" stop-opacity="0.94"/></radialGradient></defs><circle cx="128" cy="128" r="122" fill="url(#g)" stroke="${ringColor}" stroke-width="8"/><ellipse cx="86" cy="76" rx="34" ry="20" transform="rotate(-24 86 76)" fill="#ffffff" fill-opacity="0.48"/><circle cx="176" cy="176" r="18" fill="${c1}" fill-opacity="0.38"/></svg>`;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  }
-  const BUILTIN_SKIN_URLS = {
-    orb: makeOrbSkinSvgDataUrl('#34e1ff', '#7c4dff', '#0b1024', '#ff34f5'),
-    sheetRainbow: makeOrbSkinSvgDataUrl('#00f5ff', '#ff2ef5', '#fbbf24', '#00ff9d'),
-    sheetPink: makeOrbSkinSvgDataUrl('#ff7ae5', '#ff2ef5', '#3b0764', '#ffd166'),
-    prismMint: makeOrbSkinSvgDataUrl('#00ff9d', '#00f5ff', '#072a38', '#a855f7'),
-    solarDrip: makeOrbSkinSvgDataUrl('#fbbf24', '#ff4d94', '#1f0b2e', '#00f5ff'),
-    violetGoo: makeOrbSkinSvgDataUrl('#a855f7', '#6366f1', '#090d24', '#34e1ff'),
-  };
-  const defaultSkins = Object.values(BUILTIN_SKIN_URLS);
-  const skinFiles = [...new Set([...userSkins, ...defaultSkins])];
-  skinFiles.push(null); // null = procedural fallback
-  const NAV_SKIN_KEY = 'errl_nav_skin_pref_v1';
-  const NAV_MAX_UPLOAD_BYTES = 1_500_000;
-  const NAV_MAX_IMAGE_DIM = 2048;
-  const navSkinTarget = $("navSkinTarget");
-  const navSkinPreset = $("navSkinPreset");
-  const navSkinApply = $("navSkinApply");
-  const navSkinUpload = $("navSkinUpload");
-  const navSkinReset = $("navSkinReset");
-  const navPresetMap = {
-    orb: BUILTIN_SKIN_URLS.orb,
-    sheetRainbow: BUILTIN_SKIN_URLS.sheetRainbow,
-    sheetPink: BUILTIN_SKIN_URLS.sheetPink,
-    proc: null
-  };
+  initNavSkins({ on, updateBundle, syncDesignNavFromStorage, writeShowDesignNav });
 
-  function resolveLandingAssetUrl(relPath){
-    if (!relPath || typeof relPath !== 'string') return null;
-    if (/^(data:|https?:|blob:)/i.test(relPath)) return relPath;
-    try { return new URL(relPath, import.meta.url).href; }
-    catch(_) { return relPath; }
-  }
-
-  function clampDataUrlForStorage(url){
-    return url && url.length <= 120000 ? url : null;
-  }
-
-  function displayUrlForRecord(rec){
-    if (!rec || rec.kind === 'proc' || !rec.url) return null;
-    const u = String(rec.url);
-    return /^(https?:|data:|blob:)/i.test(u) ? u : resolveLandingAssetUrl(u);
-  }
-
-  function applySkinToBubbleEl(bubble, displayUrl){
-    if (!bubble) return;
-    if (!displayUrl) {
-      bubble.classList.remove('has-custom-media');
-      bubble.style.removeProperty('--navBubbleMedia');
-      return;
-    }
-    bubble.classList.add('has-custom-media');
-    bubble.style.setProperty('--navBubbleMedia', `url("${displayUrl}")`);
-  }
-
-  function glOrbArgsForRecord(rec){
-    if (!rec || rec.kind === 'proc' || !rec.url) return { kind: 'proc', url: null };
-    return { kind: 'custom', url: displayUrlForRecord(rec) };
-  }
-
-  function syncBackgroundBubbleLayersFromGlobal(displayUrl){
-    if (!window.errlGLLoaded || !window.errlGLSetBubblesLayerTexture) return;
-    const mode = displayUrl ? 'custom' : 'proc';
-    for (let i = 0; i < 6; i++) {
-      window.errlGLSetBubblesLayerTexture(i, mode, displayUrl || null);
-    }
-  }
-
-  function paintNavSkins(){
-    const bundle = getBundle();
-    const nav = bundle.nav || {};
-    const mode = nav.skinMode === 'perBubble' ? 'perBubble' : 'global';
-    const domBubbles = Array.from(document.querySelectorAll('.nav-orbit .bubble'));
-    const globalSkin = nav.skin && typeof nav.skin === 'object' ? nav.skin : { kind: 'proc', url: null, preset: null };
-    const per = (nav.bubbleSkins && typeof nav.bubbleSkins === 'object') ? nav.bubbleSkins : {};
-
-    if (mode === 'global') {
-      const disp = displayUrlForRecord(globalSkin);
-      syncBackgroundBubbleLayersFromGlobal(disp);
-      const orbArgs = glOrbArgsForRecord(globalSkin);
-      domBubbles.forEach((bubble) => {
-        applySkinToBubbleEl(bubble, disp);
-      });
-      if (window.errlGLLoaded && window.errlGLSetOrbTexture) {
-        const vis = (typeof window.__errlGetVisibleNavBubbles === 'function') ? window.__errlGetVisibleNavBubbles() : domBubbles;
-        vis.forEach((bubble, i) => {
-          window.errlGLSetOrbTexture(i, orbArgs.kind, orbArgs.url);
-        });
-      }
-    } else {
-      syncBackgroundBubbleLayersFromGlobal(null);
-      domBubbles.forEach((bubble) => {
-        const key = (bubble.getAttribute && bubble.getAttribute('data-nav-bubble-key')) || '';
-        const rec = (key && per[key] && typeof per[key] === 'object') ? per[key] : { kind: 'proc', url: null };
-        const disp = displayUrlForRecord(rec);
-        applySkinToBubbleEl(bubble, disp);
-      });
-      if (window.errlGLLoaded && window.errlGLSetOrbTexture) {
-        const vis = (typeof window.__errlGetVisibleNavBubbles === 'function') ? window.__errlGetVisibleNavBubbles() : domBubbles;
-        vis.forEach((bubble, i) => {
-          const key = (bubble.getAttribute && bubble.getAttribute('data-nav-bubble-key')) || '';
-          const rec = (key && per[key] && typeof per[key] === 'object') ? per[key] : { kind: 'proc', url: null };
-          const orbArgs = glOrbArgsForRecord(rec);
-          window.errlGLSetOrbTexture(i, orbArgs.kind, orbArgs.url);
-        });
-      }
-    }
-  }
-
-  window.__errlRefreshNavSkins = paintNavSkins;
-  try {
-    window.errlSetDesignNavVisibility = function(visible) {
-      writeShowDesignNav(!!visible);
-      syncDesignNavFromStorage();
-    };
-    window.__errlSyncDesignNavFromStorage = syncDesignNavFromStorage;
-    syncDesignNavFromStorage();
-  } catch (_) {}
-
-  function persistLegacyNavJson(){
-    const nav = getBundle().nav || {};
-    if (nav.skinMode === 'perBubble') return;
-    try { writeJson(NAV_SKIN_KEY, nav.skin || { kind: 'proc', url: null, preset: 'proc' }); } catch(_) {}
-  }
-
-  function getNavApplyTargetKey(){
-    const v = navSkinTarget && navSkinTarget.value;
-    if (!v || v === '__all__') return null;
-    return v;
-  }
-
-  function skinRecordFromPresetKey(presetKey){
-    if (presetKey === 'random') {
-      const randomSkin = skinFiles[Math.floor(Math.random() * skinFiles.length)];
-      if (!randomSkin) return { kind: 'proc', url: null, preset: 'proc' };
-      return { kind: 'custom', url: randomSkin, preset: 'random' };
-    }
-    const raw = Object.prototype.hasOwnProperty.call(navPresetMap, presetKey) ? navPresetMap[presetKey] : null;
-    if (!raw) return { kind: 'proc', url: null, preset: 'proc' };
-    return { kind: 'custom', url: raw, preset: presetKey };
-  }
-
-  function applyNavPresetOrRandom(presetKey){
-    const rec = skinRecordFromPresetKey(presetKey);
-    const targetKey = getNavApplyTargetKey();
-    if (!targetKey) {
-      updateBundle((b)=>{
-        b.nav = b.nav || {};
-        b.nav.skinMode = 'global';
-        b.nav.bubbleSkins = {};
-        b.nav.skin = {
-          kind: rec.kind,
-          url: clampDataUrlForStorage(rec.url),
-          preset: rec.preset
-        };
-      });
-    } else {
-      updateBundle((b)=>{
-        b.nav = b.nav || {};
-        b.nav.skinMode = 'perBubble';
-        b.nav.bubbleSkins = { ...(b.nav.bubbleSkins || {}) };
-        b.nav.bubbleSkins[targetKey] = {
-          kind: rec.kind,
-          url: clampDataUrlForStorage(rec.url),
-          preset: rec.preset
-        };
-      });
-    }
-    paintNavSkins();
-    persistLegacyNavJson();
-  }
-
-  function validateDecodedImageSize(dataUrl, cb){
-    const img = new Image();
-    img.onload = ()=>{
-      const ok = img.naturalWidth <= NAV_MAX_IMAGE_DIM && img.naturalHeight <= NAV_MAX_IMAGE_DIM;
-      cb(ok ? null : `Image is too large (${img.naturalWidth}x${img.naturalHeight}). Max side ${NAV_MAX_IMAGE_DIM}px.`);
-    };
-    img.onerror = ()=>{ cb('Could not read image.'); };
-    img.src = dataUrl;
-  }
-
-  on($("rotateSkins"), 'click', ()=>{
-    window.enableErrlGL && window.enableErrlGL();
-    if (skinFiles.length === 0) return;
-    if (navSkinPreset) navSkinPreset.value = 'random';
-    applyNavPresetOrRandom('random');
-  });
-
-  on(navSkinApply, 'click', ()=>{
-    if (!navSkinPreset) return;
-    const preset = navSkinPreset.value || 'random';
-    applyNavPresetOrRandom(preset === 'random' ? 'random' : preset);
-  });
-
-  on(navSkinReset, 'click', ()=>{
-    const targetKey = getNavApplyTargetKey();
-    if (!targetKey) {
-      updateBundle((b)=>{
-        b.nav = b.nav || {};
-        b.nav.skinMode = 'global';
-        b.nav.skin = { kind: 'proc', url: null, preset: 'proc' };
-        b.nav.bubbleSkins = {};
-      });
-      try { localStorage.removeItem(NAV_SKIN_KEY); } catch(_) {}
-    } else {
-      updateBundle((b)=>{
-        b.nav = b.nav || {};
-        b.nav.skinMode = 'perBubble';
-        b.nav.bubbleSkins = { ...(b.nav.bubbleSkins || {}) };
-        delete b.nav.bubbleSkins[targetKey];
-        if (!Object.keys(b.nav.bubbleSkins).length) {
-          b.nav.skinMode = 'global';
-          b.nav.skin = { kind: 'proc', url: null, preset: 'proc' };
-          b.nav.bubbleSkins = {};
-        }
-      });
-    }
-    paintNavSkins();
-    persistLegacyNavJson();
-    if (navSkinPreset) navSkinPreset.value = 'proc';
-    if (navSkinUpload) navSkinUpload.value = '';
-  });
-
-  on(navSkinUpload, 'change', ()=>{
-    const file = navSkinUpload && navSkinUpload.files && navSkinUpload.files[0];
-    if (!file) return;
-    if (file.size > NAV_MAX_UPLOAD_BYTES) {
-      alert('Image is too large. Please use a file under 1.5MB.');
-      navSkinUpload.value = '';
-      return;
-    }
-    if (!/^image\//.test(file.type || '')) {
-      alert('Unsupported file type. Please upload an image or GIF.');
-      navSkinUpload.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) return;
-      validateDecodedImageSize(dataUrl, (errMsg)=>{
-        if (errMsg) {
-          alert(errMsg);
-          navSkinUpload.value = '';
-          return;
-        }
-        const targetKey = getNavApplyTargetKey();
-        const slot = { kind: 'custom', url: clampDataUrlForStorage(dataUrl), preset: 'upload' };
-        if (!targetKey) {
-          updateBundle((b)=>{
-            b.nav = b.nav || {};
-            b.nav.skinMode = 'global';
-            b.nav.bubbleSkins = {};
-            b.nav.skin = slot;
-          });
-        } else {
-          updateBundle((b)=>{
-            b.nav = b.nav || {};
-            b.nav.skinMode = 'perBubble';
-            b.nav.bubbleSkins = { ...(b.nav.bubbleSkins || {}) };
-            b.nav.bubbleSkins[targetKey] = slot;
-          });
-        }
-        paintNavSkins();
-        persistLegacyNavJson();
-        if (navSkinPreset) navSkinPreset.value = 'random';
-      });
-    };
-    reader.readAsDataURL(file);
-  });
-
-  (function loadSavedNavSkin(){
-    const bundle = getBundle();
-    const nav = bundle.nav || {};
-    if (nav.skinMode === 'perBubble' && nav.bubbleSkins && Object.keys(nav.bubbleSkins).length) {
-      paintNavSkins();
-      return;
-    }
-    const saved = readJson(NAV_SKIN_KEY);
-    const bundled = nav.skin && typeof nav.skin === 'object' ? nav.skin : null;
-    const src = bundled && typeof bundled === 'object' ? bundled : saved;
-    if (!src || typeof src !== 'object') {
-      paintNavSkins();
-      return;
-    }
-    const kind = src.kind === 'proc' ? 'proc' : 'custom';
-    const url = (kind === 'custom' && src.url) ? src.url : null;
-    updateBundle((b)=>{
-      b.nav = b.nav || {};
-      b.nav.skinMode = 'global';
-      b.nav.bubbleSkins = {};
-      b.nav.skin = { kind, url: clampDataUrlForStorage(url), preset: src.preset || null };
-    });
-    paintNavSkins();
-    if (navSkinPreset && src.preset && navSkinPreset.querySelector(`option[value="${src.preset}"]`)) {
-      navSkinPreset.value = src.preset;
-    }
-  })();
-
-  (function mountNavSkinPacks(){
-    const strip = document.getElementById('navSkinPackStrip');
-    if (!strip) return;
-    fetch('./apps/landing/config/nav-skin-packs.json', { cache: 'no-cache' })
-      .then((r)=> (r.ok ? r.json() : []))
-      .then((list)=>{
-        if (!Array.isArray(list)) return;
-        strip.innerHTML = '';
-        list.forEach((pack)=>{
-          if (!pack || !pack.preset) return;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'nav-skin-pack-btn';
-          btn.title = pack.label || pack.preset;
-          btn.dataset.pack = pack.preset;
-          const rel = pack.thumb && String(pack.thumb);
-          const thumbSrc = rel ? resolveLandingAssetUrl(rel) : null;
-          if (thumbSrc) {
-            const img = document.createElement('img');
-            img.className = 'nav-skin-pack-thumb';
-            img.alt = '';
-            img.loading = 'lazy';
-            img.src = thumbSrc;
-            btn.appendChild(img);
-          }
-          const lab = document.createElement('span');
-          lab.className = 'nav-skin-pack-label';
-          lab.textContent = pack.label || pack.preset;
-          btn.appendChild(lab);
-          btn.addEventListener('click', ()=>{
-            if (navSkinPreset) navSkinPreset.value = pack.preset === 'random' ? 'random' : pack.preset;
-            applyNavPresetOrRandom(pack.preset === 'random' ? 'random' : pack.preset);
-          });
-          strip.appendChild(btn);
-        });
-      })
-      .catch(()=>{ try { strip.innerHTML = ''; } catch(_) {} });
-  })();
 
   // Rising Bubbles (Three.js) controls
   (function risingBubblesControls(){
@@ -2869,7 +2377,7 @@ import { initTabResets } from './phone/tab-resets.js';
     }
     buttons.forEach((btn)=>{
       on(btn, 'click', ()=>{
-        if (!historyReady) markHistoryBaseline();
+        if (!isHistoryReady()) markHistoryBaseline();
         const name = btn.getAttribute('data-gl-mood') || 'off';
         applyMood(name, { persist: true, activateGL: true });
       });
@@ -2882,249 +2390,8 @@ import { initTabResets } from './phone/tab-resets.js';
     settingsReady.then(() => syncFromBundle()).catch(() => setActiveVisual('off'));
   })();
 
-  // Zen Mode: hide navigation bubbles to watch Errl and rising bubbles cleanly
-  // Plus Idle Auto Zen: on errl.wtf, gently fades the nav & chrome after ~60s of inactivity
-  // and brings everything right back on any mouse move, touch, scroll, or keypress.
-  (function zenModeControls(){
-    const toggle = $("zenModeToggle");
-    const autoToggle = $("autoZenToggle");
-    const exitBtn = $("errlZenExitBtn");
-    const copyBtn = $("zenCopyLinkBtn");
-    const statusEl = $("zenModeStatus");
-    const AUTO_ZEN_PREF_KEY = 'errl_auto_zen_v1';
-    const DEFAULT_AUTO_ZEN_MS = 60000;
-    let statusTimer = null;
-    let idleTimer = null;
-    let lastActivityResetTs = 0;
-    let manualZenActive = false;
-    let autoZenActive = false;
+  initZenMode({ on, updateBundle, markHistoryBaseline, isHistoryReady });
 
-    function getAutoZenDelayMs(){
-      try {
-        if (typeof window.__errlAutoZenMs === 'number' && window.__errlAutoZenMs >= 100) {
-          return window.__errlAutoZenMs;
-        }
-        const param = new URLSearchParams(window.location.search).get('autoZenMs');
-        if (param) {
-          const parsed = Number(param);
-          if (Number.isFinite(parsed) && parsed >= 100) return parsed;
-        }
-      } catch (_) {}
-      return DEFAULT_AUTO_ZEN_MS;
-    }
-
-    function readAutoZenEnabled(){
-      try {
-        const raw = localStorage.getItem(AUTO_ZEN_PREF_KEY);
-        if (raw === '0' || raw === 'false') return false;
-        if (raw === '1' || raw === 'true') return true;
-      } catch (_) {}
-      return true;
-    }
-
-    function isAutoZenEnabled(){
-      return autoToggle ? !!autoToggle.checked : readAutoZenEnabled();
-    }
-
-    function setZenStatus(msg){
-      if (!statusEl) return;
-      statusEl.textContent = msg;
-      if (statusTimer) clearTimeout(statusTimer);
-      if (msg) {
-        statusTimer = setTimeout(() => { statusEl.textContent = ''; }, 2800);
-      }
-    }
-
-    function clearIdleTimer(){
-      if (idleTimer) {
-        clearTimeout(idleTimer);
-        idleTimer = null;
-      }
-    }
-
-    function canEnterAutoZen(){
-      if (!isAutoZenEnabled() || manualZenActive || autoZenActive) return false;
-      if (document.hidden) return false;
-      const body = document.body;
-      if (!body || body.classList.contains('errl-arrival-active')) return false;
-      const panel = document.getElementById('errlPanel');
-      if (panel && !panel.classList.contains('minimized') && panel.style.display !== 'none') return false;
-      const colorizer = document.getElementById('colorizerPhone');
-      if (colorizer && colorizer.style.display !== 'none') return false;
-      const comfortPanel = document.getElementById('errlComfortPanel');
-      try {
-        if (comfortPanel && comfortPanel.matches(':popover-open')) return false;
-      } catch (_) {}
-      return true;
-    }
-
-    function scheduleAutoZen(){
-      clearIdleTimer();
-      if (!isAutoZenEnabled() || manualZenActive || autoZenActive) return;
-      idleTimer = setTimeout(() => {
-        idleTimer = null;
-        if (!canEnterAutoZen()) {
-          // User has a panel/overlay open or tab hidden; check again on next idle window.
-          scheduleAutoZen();
-          return;
-        }
-        autoZenActive = true;
-        applyZenMode(true, { syncUrl: false, isAuto: true });
-      }, getAutoZenDelayMs());
-    }
-
-    function wakeFromAutoZen(){
-      if (!autoZenActive) return;
-      autoZenActive = false;
-      if (!manualZenActive) {
-        applyZenMode(false, { syncUrl: false, isAuto: false });
-      } else if (document.body) {
-        document.body.classList.remove('errl-zen-auto');
-      }
-    }
-
-    function applyZenMode(enabled, { syncUrl = false, isAuto = false } = {}){
-      const on = !!enabled;
-      if (!isAuto) {
-        manualZenActive = on;
-        if (on) autoZenActive = false;
-      }
-      if (document.body) {
-        document.body.classList.toggle('errl-zen-mode', on);
-        document.body.classList.toggle('errl-zen-auto', on && isAuto);
-      }
-      const orbitFront = document.getElementById('navOrbit');
-      const orbitBehind = document.getElementById('navOrbitBehind');
-      if (orbitFront) orbitFront.setAttribute('aria-hidden', on ? 'true' : 'false');
-      if (orbitBehind) orbitBehind.setAttribute('aria-hidden', on ? 'true' : 'false');
-      // Only show the manual exit pill for explicit Zen Mode; Auto Zen wakes on any mouse/key input.
-      if (exitBtn) exitBtn.hidden = !(on && !isAuto);
-      if (!isAuto && toggle && toggle.checked !== on) toggle.checked = on;
-
-      if (on) {
-        clearIdleTimer();
-        if (window.errlGLLoaded && typeof window.errlGLShowOrbs === 'function') {
-          window.errlGLShowOrbs(false);
-        }
-      } else {
-        const glToggle = $("glOrbsToggle");
-        if (glToggle && glToggle.checked && window.errlGLLoaded && typeof window.errlGLShowOrbs === 'function') {
-          window.errlGLShowOrbs(true);
-        }
-        scheduleAutoZen();
-      }
-
-      if (syncUrl && !on) {
-        try {
-          const u = new URL(window.location.href);
-          if (u.searchParams.has('zen')) {
-            u.searchParams.delete('zen');
-            window.history.replaceState({}, '', u.pathname + u.search + u.hash);
-          }
-        } catch (_) {}
-      }
-    }
-
-    if (autoToggle) {
-      autoToggle.checked = readAutoZenEnabled();
-      on(autoToggle, 'change', () => {
-        const enabled = !!autoToggle.checked;
-        try { localStorage.setItem(AUTO_ZEN_PREF_KEY, enabled ? '1' : '0'); } catch (_) {}
-        if (!enabled) {
-          clearIdleTimer();
-          wakeFromAutoZen();
-          setZenStatus('Auto Zen paused.');
-        } else {
-          scheduleAutoZen();
-          setZenStatus('Auto Zen on (~60s idle).');
-        }
-      });
-    }
-
-    function handleUserActivity(){
-      if (autoZenActive) {
-        wakeFromAutoZen();
-        lastActivityResetTs = Date.now();
-        return;
-      }
-      const now = Date.now();
-      if (now - lastActivityResetTs < 250) return;
-      lastActivityResetTs = now;
-      scheduleAutoZen();
-    }
-
-    ['pointermove', 'mousemove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((evt) => {
-      window.addEventListener(evt, handleUserActivity, { passive: true });
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        clearIdleTimer();
-      } else if (!manualZenActive && !autoZenActive) {
-        scheduleAutoZen();
-      }
-    });
-
-    window.errlSetZenMode = (enabled) => {
-      applyZenMode(!!enabled, { syncUrl: !enabled });
-      updateBundle((b) => {
-        b.ui = b.ui || {};
-        b.ui.zenModeToggle = !!enabled;
-      });
-    };
-    window.__errlSyncZenFromBundle = () => {
-      const saved = !!(getBundle().ui && getBundle().ui.zenModeToggle);
-      applyZenMode(saved, { syncUrl: !saved });
-    };
-
-    on(toggle, 'change', () => {
-      const syncUrl = !window.__errlHistorySkip && !toggle.checked;
-      applyZenMode(!!toggle.checked, { syncUrl });
-    });
-
-    on(exitBtn, 'click', () => {
-      if (!historyReady) markHistoryBaseline();
-      if (toggle) {
-        toggle.checked = false;
-        toggle.dispatchEvent(new Event('change', { bubbles: true }));
-      } else {
-        applyZenMode(false, { syncUrl: true });
-      }
-      updateBundle((b) => {
-        b.ui = b.ui || {};
-        b.ui.zenModeToggle = false;
-      });
-    });
-
-    on(copyBtn, 'click', async () => {
-      const url = `${window.location.origin}${window.location.pathname}?zen=1`;
-      try {
-        await navigator.clipboard.writeText(url);
-        setZenStatus('Copied ?zen=1 link.');
-      } catch (_) {
-        setZenStatus('Add ?zen=1 to the page URL.');
-      }
-    });
-
-    window.addEventListener('keydown', (e) => {
-      if (!e || e.key !== 'Escape') return;
-      if (!document.body || !document.body.classList.contains('errl-zen-mode')) return;
-      const colorizer = document.getElementById('colorizerPhone');
-      if (colorizer && colorizer.style.display !== 'none') return;
-      const tag = e.target && e.target.tagName ? String(e.target.tagName).toUpperCase() : '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      e.preventDefault();
-      if (autoZenActive) {
-        wakeFromAutoZen();
-      } else if (exitBtn) {
-        exitBtn.click();
-      } else {
-        applyZenMode(false, { syncUrl: true });
-      }
-    });
-
-    const bootZen = !!(window.__errlBootShell && window.__errlBootShell.zenMode);
-    applyZenMode(bootZen, { syncUrl: false });
-  })();
 
   // Pin guidance hint updates for action clarity
   (function pinActionGuidance(){
@@ -3162,7 +2429,7 @@ import { initTabResets } from './phone/tab-resets.js';
         if (prevSkip) window.__errlHistorySkip = prevSkip;
         else delete window.__errlHistorySkip;
       }
-      if (!historyReady) markHistoryBaseline();
+      if (!isHistoryReady()) markHistoryBaseline();
     }).catch(()=>{});
   }
 
@@ -3187,7 +2454,7 @@ import { initTabResets } from './phone/tab-resets.js';
         delete window.__errlHistorySkip;
       }
       setTimeout(() => {
-        if (!historyReady) markHistoryBaseline();
+        if (!isHistoryReady()) markHistoryBaseline();
       }, 650);
     };
     settingsReady.then(finishBoot).catch(finishBoot);
@@ -3306,228 +2573,8 @@ import { initTabResets } from './phone/tab-resets.js';
 
   // Background vignette, shimmer removed
 
-  // Accessibility toggles (synced between Errl Phone HUD, always-visible Comfort popover, OS prefers-reduced-motion, and Forum Vibe Invert)
-  (function a11y(){
-    const COMFORT_KEY = 'errl_a11y_comfort_v1';
-    const UI_PREFS_KEY = 'errl_ui_prefs_v1';
-    const body = document.body;
-    const root = document.documentElement;
-    const reduce = document.getElementById('prefReduce');
-    const contrast = document.getElementById('prefContrast');
-    const invert = document.getElementById('prefInvert');
-    const comfortTrigger = document.getElementById('errlComfortTrigger');
-    const comfortPanel = document.getElementById('errlComfortPanel');
-    const comfortClose = document.getElementById('errlComfortClose');
-    const comfortReduce = document.getElementById('comfortReduce');
-    const comfortContrast = document.getElementById('comfortContrast');
-    const comfortInvert = document.getElementById('comfortInvert');
-    const comfortReset = document.getElementById('comfortResetDefaults');
-    const comfortStatus = document.getElementById('comfortLiveStatus');
+  initComfortA11y({ MOTION, setMotionMultiplier });
 
-    const mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-
-    function readComfort(){
-      try {
-        const raw = localStorage.getItem(COMFORT_KEY);
-        const parsed = raw ? JSON.parse(raw) : null;
-        return parsed && typeof parsed === 'object' ? parsed : {};
-      } catch (_) { return {}; }
-    }
-    function writeComfort(patch){
-      try {
-        const next = { ...readComfort(), ...patch };
-        localStorage.setItem(COMFORT_KEY, JSON.stringify(next));
-      } catch (_) {}
-    }
-    function readVibeInvert(){
-      try {
-        const raw = localStorage.getItem(UI_PREFS_KEY);
-        const parsed = raw ? JSON.parse(raw) : null;
-        return !!(parsed && parsed.invertColors);
-      } catch (_) { return false; }
-    }
-    function syncVibeInvert(inv){
-      try {
-        const raw = localStorage.getItem(UI_PREFS_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        if (!!parsed.invertColors !== !!inv) {
-          parsed.invertColors = !!inv;
-          localStorage.setItem(UI_PREFS_KEY, JSON.stringify(parsed));
-          window.dispatchEvent(new CustomEvent('errl:ui-prefs-changed', { detail: parsed }));
-        }
-      } catch (_) {}
-    }
-
-    let comfortStatusTimer = null;
-    function announce(msg){
-      if (!comfortStatus || !msg) return;
-      comfortStatus.textContent = msg;
-      comfortStatus.hidden = false;
-      if (comfortStatusTimer) clearTimeout(comfortStatusTimer);
-      comfortStatusTimer = setTimeout(() => {
-        comfortStatus.textContent = '';
-        comfortStatus.hidden = true;
-      }, 2600);
-    }
-
-    function applyState({ rm, hc, inv, persist = false, announcement = '' }){
-      body.classList.toggle('reduced-motion', !!rm);
-      setMotionMultiplier(rm ? MOTION.reduced : MOTION.base);
-      body.classList.toggle('high-contrast', !!hc);
-      root.setAttribute('data-errl-contrast', hc ? 'true' : 'false');
-      // Use unified data-ui-invert on <html> so Phone HUD, Comfort popover, and Vibe Invert never double-invert.
-      body.classList.remove('invert-colors');
-      root.setAttribute('data-ui-invert', inv ? 'true' : 'false');
-
-      if (reduce) reduce.checked = !!rm;
-      if (comfortReduce) comfortReduce.checked = !!rm;
-      if (contrast) contrast.checked = !!hc;
-      if (comfortContrast) comfortContrast.checked = !!hc;
-      if (invert) invert.checked = !!inv;
-      if (comfortInvert) comfortInvert.checked = !!inv;
-      if (comfortTrigger) {
-        comfortTrigger.classList.toggle('is-active', !!(rm || hc || inv));
-      }
-
-      if (persist) {
-        writeComfort({ reduce: !!rm, contrast: !!hc, invert: !!inv });
-        syncVibeInvert(!!inv);
-      }
-      if (announcement) announce(announcement);
-      try {
-        window.dispatchEvent(new CustomEvent('errl:a11y-changed', { detail: { reduce: !!rm, contrast: !!hc, invert: !!inv } }));
-      } catch (_) {}
-    }
-
-    const stored = readComfort();
-    const initialRm = typeof stored.reduce === 'boolean' ? stored.reduce : !!(mqReduce && mqReduce.matches);
-    const initialHc = typeof stored.contrast === 'boolean' ? stored.contrast : !!contrast?.checked;
-    const initialInv = typeof stored.invert === 'boolean' ? stored.invert : (readVibeInvert() || !!invert?.checked);
-    applyState({ rm: initialRm, hc: initialHc, inv: initialInv, persist: false });
-
-    function onChangeFrom(src){
-      const rm = src === comfortReduce ? !!comfortReduce.checked : !!reduce?.checked;
-      const hc = src === comfortContrast ? !!comfortContrast.checked : !!contrast?.checked;
-      const inv = src === comfortInvert ? !!comfortInvert.checked : !!invert?.checked;
-      // Never announce during programmatic boot/snapshot hydration (avoids stray "Normal colors restored." on load).
-      const silent = !!window.__errlHistorySkip;
-      const msg = silent ? '' : (
-        (src === reduce || src === comfortReduce) ? (rm ? 'Motion paused / reduced.' : 'Motion resumed.') :
-        (src === contrast || src === comfortContrast) ? (hc ? 'High contrast enabled.' : 'High contrast disabled.') :
-        (inv ? 'Colors inverted.' : 'Normal colors restored.')
-      );
-      applyState({ rm, hc, inv, persist: !silent, announcement: msg });
-    }
-
-    [reduce, contrast, invert, comfortReduce, comfortContrast, comfortInvert].forEach((el) => {
-      if (el) el.addEventListener('change', () => onChangeFrom(el));
-    });
-
-    // Sync when Vibe Invert changes from Errl Phone Profile Strip or Browse Drawer
-    window.addEventListener('errl:ui-prefs-changed', () => {
-      const inv = readVibeInvert();
-      const currentInv = root.getAttribute('data-ui-invert') === 'true';
-      if (inv !== currentInv || (invert && invert.checked !== inv) || (comfortInvert && comfortInvert.checked !== inv)) {
-        applyState({
-          rm: !!reduce?.checked,
-          hc: !!contrast?.checked,
-          inv,
-          persist: false,
-        });
-        writeComfort({ invert: inv });
-      }
-    });
-
-    // Follow OS prefers-reduced-motion changes unless the user explicitly saved a preference
-    if (mqReduce && typeof mqReduce.addEventListener === 'function') {
-      mqReduce.addEventListener('change', (ev) => {
-        const cur = readComfort();
-        if (typeof cur.reduce === 'boolean') return;
-        applyState({
-          rm: !!ev.matches,
-          hc: !!contrast?.checked,
-          inv: !!invert?.checked,
-          persist: false,
-          announcement: ev.matches ? 'Reduced motion enabled from system setting.' : 'System reduced motion disabled.',
-        });
-      });
-    }
-
-    // Native Popover state sync + progressive fallback when browser lacks Popover API
-    if (comfortTrigger && comfortPanel) {
-      const hasNativePopover = Object.hasOwn(HTMLElement.prototype, 'popover');
-      if (hasNativePopover) {
-        comfortPanel.addEventListener('toggle', (ev) => {
-          const isOpen = ev.newState === 'open';
-          comfortTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        });
-      } else {
-        comfortTrigger.addEventListener('click', () => {
-          const next = !comfortPanel.classList.contains('is-open');
-          comfortPanel.classList.toggle('is-open', next);
-          comfortTrigger.setAttribute('aria-expanded', next ? 'true' : 'false');
-        });
-        if (comfortClose) {
-          comfortClose.addEventListener('click', () => {
-            comfortPanel.classList.remove('is-open');
-            comfortTrigger.setAttribute('aria-expanded', 'false');
-            comfortTrigger.focus();
-          });
-        }
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && comfortPanel.classList.contains('is-open')) {
-            comfortPanel.classList.remove('is-open');
-            comfortTrigger.setAttribute('aria-expanded', 'false');
-            comfortTrigger.focus();
-          }
-        });
-      }
-    }
-
-    if (comfortReset) {
-      comfortReset.addEventListener('click', () => {
-        if (typeof window.__errlResetAllToAtmospheric === 'function') {
-          window.__errlResetAllToAtmospheric();
-        }
-      });
-    }
-
-    const comfortOpenPhoneBtn = document.getElementById('comfortOpenPhoneSettings');
-    if (comfortOpenPhoneBtn) {
-      comfortOpenPhoneBtn.addEventListener('click', () => {
-        try {
-          if (comfortPanel && typeof comfortPanel.hidePopover === 'function' && comfortPanel.matches(':popover-open')) {
-            comfortPanel.hidePopover();
-          } else if (comfortPanel) {
-            comfortPanel.classList.remove('is-open');
-            comfortTrigger?.setAttribute('aria-expanded', 'false');
-          }
-        } catch (_) {}
-        try {
-          if (typeof window.__errlOpenPhoneToHudA11y === 'function') {
-            window.__errlOpenPhoneToHudA11y();
-          }
-        } catch (_) {}
-      });
-    }
-
-    // Global keyboard shortcut: Alt+M toggles Pause / Reduce Motion from anywhere
-    window.addEventListener('keydown', (e) => {
-      if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.key === 'm' || e.key === 'M')) {
-        const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
-        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-        e.preventDefault();
-        const nextRm = !(reduce ? reduce.checked : body.classList.contains('reduced-motion'));
-        applyState({
-          rm: nextRm,
-          hc: !!contrast?.checked,
-          inv: !!invert?.checked,
-          persist: true,
-          announcement: nextRm ? 'Motion paused / reduced (Alt+M).' : 'Motion resumed (Alt+M).',
-        });
-      }
-    });
-  })();
   
   // Random buttons
   // Overlay randomizer removed
@@ -3918,7 +2965,7 @@ import { initTabResets } from './phone/tab-resets.js';
     ]);
     function commitSync(recordHistory){
       try{
-        const before = lastCommittedJson || JSON.stringify(getBundle());
+        const before = getLastCommittedJson() || JSON.stringify(getBundle());
         const existing = getBundle();
         existing.ui = { ...(existing.ui || {}), ...snapshotUiControls() };
         try{
@@ -3930,22 +2977,22 @@ import { initTabResets } from './phone/tab-resets.js';
         }catch(_){}
         setBundle(existing);
         const after = JSON.stringify(getBundle());
-        if (recordHistory && historyReady && !window.__errlHistorySkip && !window.__errlAutoTick && after !== before) {
+        if (recordHistory && isHistoryReady() && !window.__errlHistorySkip && !window.__errlAutoTick && after !== before) {
           scheduleHistorySnapshot(before);
-        } else if (!recordHistory && historyReady) {
-          lastCommittedJson = after;
+        } else if (!recordHistory && isHistoryReady()) {
+          setLastCommittedJson(after);
         }
       }catch(_){}
     }
     let pendingRecord = false;
-    flushAutoSyncNow = () => {
+    setFlushAutoSyncNow(() => {
       if (t) {
         clearTimeout(t);
         t = null;
         commitSync(pendingRecord);
         pendingRecord = false;
       }
-    };
+    });
     function schedule(ev){
       if (window.__errlHistorySkip || window.__errlAutoTick) return;
       const targetId = ev && ev.target && ev.target.id ? String(ev.target.id) : '';
@@ -3953,13 +3000,13 @@ import { initTabResets } from './phone/tab-resets.js';
       if (ev && ev.target && ev.target.type === 'file') return;
       if (targetId.startsWith('scene')) return;
       const isUserEvent = !!(ev && ev.isTrusted);
-      const shouldRecord = !IGNORED_HISTORY_IDS.has(targetId) && (historyReady || isUserEvent);
-      if (shouldRecord && !historyReady) {
+      const shouldRecord = !IGNORED_HISTORY_IDS.has(targetId) && (isHistoryReady() || isUserEvent);
+      if (shouldRecord && !isHistoryReady()) {
         markHistoryBaseline();
       }
-      if (shouldRecord && historyPreState === null) {
+      if (shouldRecord && !hasPendingPreState()) {
         // Capture pre-change snapshot synchronously so rapid Undo sees the exact prior state.
-        const before = lastCommittedJson || JSON.stringify(getBundle());
+        const before = getLastCommittedJson() || JSON.stringify(getBundle());
         scheduleHistorySnapshot(before);
       }
       if (t) clearTimeout(t);
