@@ -6,6 +6,7 @@
 import { PORTAL_LAYOUT_VERSION, STORAGE_KEYS } from '../portal-constants.js';
 
 const SETTINGS_KEY = STORAGE_KEYS.SETTINGS;
+const $ = (id) => document.getElementById(id);
 
 export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBundle, updateBundle, on, clamp }) {
     const panel = document.getElementById('errlPanel');

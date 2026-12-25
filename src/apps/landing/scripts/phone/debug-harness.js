@@ -2,6 +2,8 @@
  * Debug harness & Dev Panel bootstrap (perfSafe, DPR cap, layer toggles).
  * Extracted from portal-app.js — see docs/PORTAL_MAP.md.
  */
+const $ = (id) => document.getElementById(id);
+
 export function initDebugHarness({ on, clamp }) {
   // ------------------------------------------------------------
   // Debug harness: toggle heavy layers / adjust DPR cap safely
