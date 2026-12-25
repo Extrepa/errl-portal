@@ -1,6 +1,6 @@
 # Portal seamless UX
 
-**Last updated:** 2026-12-23 (originally July 2026)
+**Last updated:** 2026-12-25 (originally July 2026)
 **Status:** Shipped
 
 This document tracks the landing/subpage UX behaviors that should remain true: returning-user settings migration, first-visit arrival, mobile Phone unlock, nav click targets, subpage headers, and deploy caching.
@@ -16,7 +16,7 @@ This document tracks the landing/subpage UX behaviors that should remain true: r
 | Scene prewarm | DOM nav marks ready immediately (`errl-scene-prewarm-ready`, `errl:scene-prewarm-ready`); no hidden shader prewarm | `src/apps/landing/scene/prewarm/scenePrewarm.ts` |
 | Mobile Errl unlock | Double-tap on touch; 800ms long-press on mouse; move >12px cancels; `?dev=1` bypasses | `src/apps/landing/scripts/dev-phone-unlock.js` |
 | Nav clicks | Orbiting DOM bubbles stay separated and clickable on mobile (elastic separation + phone-panel avoidance); upper/lower halves both hit-testable | `portal-app.js` |
-| Subpage header | Shared compact header (`← [Errl Face] Portal` + `☰ Browse` + Account) with larger touch targets / abbreviated labels on narrow screens | `src/shared/styles/errlPortalHeader.css`, `src/shared/scripts/portal-browse-drawer.mjs` |
+| Subpage header | Shared compact header (`← [Errl Face] Portal` + `☰ Browse` + Account) with larger touch targets / abbreviated labels on narrow screens | `src/shared/styles/header/*` (imported by `errlPortalHeader.css`), `src/shared/scripts/portal-browse-drawer.mjs` |
 | Design nav visibility | Design entry hidden by default; toggle stored in `localStorage` `errl_portal_show_design_nav` | `src/shared/scripts/portal-nav-visibility.mjs`, `portal-app.js` |
 | Deploy cache | `Cache-Control: no-cache, must-revalidate` for `/` and `/index.html` | `public/_headers` |
 
@@ -53,5 +53,6 @@ After deploy:
 | `tests/portal-upgrades.spec.ts` | Comfort popover, Atmospheric default, RB modes, Errl Designer sync |
 | `tests/site-health.spec.ts` | Route health, Browse drawer, Gallery search, Studio, Vault, Phone controls, Account Hub |
 | `tests/designer-mobile-layout.spec.ts` | Designer stage-left/controls-right layout at every width, pin-widget Split and region sheet |
+| `tests/errl-designer-features.spec.ts` | Designer selection overlay, duplication/Pieces tracker, flips/transforms, and Save/Library modals |
 
 Run: `npm run portal:test`

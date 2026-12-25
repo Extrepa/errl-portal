@@ -16,7 +16,7 @@ Start here for any agent or contributor session. For cross-site work with `forum
 npm install
 npm run portal:dev      # Vite dev server on http://127.0.0.1:5174
 npm run typecheck       # tsc --noEmit
-npm run portal:test     # Playwright (6 specs; starts its own dev server)
+npm run portal:test     # Playwright (7 specs; starts its own dev server)
 npm run portal:build    # build → dist/
 npm run portal:deploy   # build + wrangler deploy to errl.wtf
 ```
@@ -35,16 +35,16 @@ npm run portal:deploy   # build + wrangler deploy to errl.wtf
 
 - `src/apps/landing/scripts/portal-app.js` (~1.3k lines) is the thin landing orchestrator; Phone modules live under `src/apps/landing/scripts/phone/` (`state-bundle`, `history`, `phone-ui`, `presets`, `debug-harness`, `tab-resets`) and landing modules under `src/apps/landing/scripts/landing/` (`nav-orbit`, `nav-audio`, `nav-skins`, `classic-goo`, `rising-bubbles-controls`, `zen-mode`, `comfort-a11y`). Run `npm run portal:test` after changes.
 - `src/index.html` (~1k lines) is now pure landing/Phone markup (inline scripts extracted to `src/apps/landing/scripts/landing/`). Keep script ids/hooks stable for Playwright.
-- `vite.config.ts` holds the build inputs and 10 inline plugins; keep `copyIframeHtmlFilesPlugin` and Element Vault copy behavior.
+- `vite.config.ts` holds the build inputs and imports the modular build plugins from `vite/plugins/` (`copy-assets.ts`, `legacy-gallery-assets.ts`, `portal-pages-rewrite.ts`, `reorganize-build-output.ts`, `replace-base-url.ts`); keep `copyIframeHtmlFilesPlugin` and Element Vault copy behavior.
 - `public/_redirects` and `public/_headers` are deployed as-is.
 
 ## Testing notes
 
-- `npm run portal:test` runs `tests/scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `gallery-floating-hall.spec.ts`, `portal-upgrades.spec.ts`, `site-health.spec.ts`, `designer-mobile-layout.spec.ts` (53 tests, green as of Dec 2026 designer left-to-right layout work; forum-sync surfaces need `?pulse=1` off `errl.wtf` hosts).
+- `npm run portal:test` runs `tests/scene-prewarm.spec.ts`, `errl-phone-unlock.spec.ts`, `gallery-floating-hall.spec.ts`, `portal-upgrades.spec.ts`, `site-health.spec.ts`, `designer-mobile-layout.spec.ts`, and `errl-designer-features.spec.ts` (7 specs; forum-sync surfaces need `?pulse=1` off `errl.wtf` hosts).
 - `npm run docs:check-links` verifies tracked markdown links; both are enforced by `.github/workflows/ci.yml`.
 - `vite.config.ts` is now just config; build plugins live in `vite/plugins/`.
 - After removing/moving build inputs or assets, build and diff the `dist/` file list.
 
 ## Remaining cleanup work
 
-Phase 5 is partially done (Vite plugins extracted to `vite/plugins/`); Phase 6 is done (`.github/workflows/ci.yml` + `docs:check-links`). Still open from [docs/REFACTOR_CLEANUP_PLAN.md](docs/REFACTOR_CLEANUP_PLAN.md): splitting `portal-app.js` and `src/index.html`, consolidating defaults. Do those on a separate branch after cleanup merges.
+Phase 5 is largely done: Vite plugins are extracted to `vite/plugins/`, `src/index.html` and CSS monoliths are split, `errl-designer` is split, and `portal-app.js` is down to ~1.3k lines. Phase 6 is done (`.github/workflows/ci.yml` + `docs:check-links`). Only optional remaining extraction of the last ~1.3k lines of `portal-app.js` and adding a unit-test runner remain open in [docs/REFACTOR_CLEANUP_PLAN.md](docs/REFACTOR_CLEANUP_PLAN.md).

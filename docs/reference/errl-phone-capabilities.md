@@ -1,6 +1,6 @@
 # Errl Phone: capabilities and extension guide
 
-**Status:** Current as of 2026-12-23
+**Status:** Current as of 2026-12-25
 **Audience:** Implementers extending the landing “Errl Phone” control panel, WebGL layer, or related tests.
 
 This is the durable reference for the Phone UI, layer model, WebGL contract, storage keys, and tests. Session-by-session history lives in local-only `05-Logs/` (untracked).
@@ -15,7 +15,7 @@ This is the durable reference for the Phone UI, layer model, WebGL contract, sto
   - **Advanced (expands the pill):** `HUD | BG | Hue | Nav | GL | Dev`
   - `Undo` / `Redo` sit pinned above the switcher; tab labels stay color-coded neon.
 - **Chrome:** top corner `Stretch (↖↘)` and `Close (×)` buttons, `#phone-vibe-bar` (drag handle) centered above `#phone-profile-strip`.
-- **Code:** markup in `src/index.html`, behavior in `src/apps/landing/scripts/portal-app.js`, styles in `src/apps/landing/styles/styles.css`, extras in `phone-account-bridge.mjs` and `phone-border-fx.mjs`.
+- **Code:** markup in `src/index.html`, thin orchestrator in `src/apps/landing/scripts/portal-app.js` (~1.3k lines), Phone modules in `src/apps/landing/scripts/phone/` (`state-bundle.js`, `history.js`, `phone-ui.js`, `presets.js`, `debug-harness.js`, `tab-resets.js`), landing helpers in `src/apps/landing/scripts/landing/`, constants/defaults in `portal-constants.js`, styles in `src/apps/landing/styles/landing/` (`phone-shell.css`, `phone-controls.css`, `phone-modern-and-zen.css`), extras in `phone-account-bridge.mjs` and `phone-border-fx.mjs`.
 - The phone starts **hidden** until unlocked (gesture or `?dev=1`).
 
 ---
@@ -52,7 +52,7 @@ When adding features, name the layer in UI copy to avoid “nothing happens” r
 | **GL** | WebGL opt-in toggle, ORBs, bubble layer, DPR/perf controls |
 | **Dev** | Defaults/reset, export/import settings (HTML/JSON), debug log, snapshot/export/reset, Dev panel, ecosystem status |
 
-**Tab resets:** every tab has a reset button; `applyRepoTabReset` restores defaults from `src/apps/landing/config/errl-defaults.json` (with an inline `BUILTIN_REPO_DEFAULTS` fallback).
+**Tab resets:** every tab has a reset button; `applyRepoTabReset` (`src/apps/landing/scripts/phone/tab-resets.js`) restores defaults from `src/apps/landing/config/errl-defaults.json` with shared fallback constants in `src/apps/landing/scripts/portal-constants.js`.
 
 ---
 
@@ -169,6 +169,7 @@ HUD tab → **Border FX (Experiment)** accordion. Controller: `src/apps/landing/
 - `tests/site-health.spec.ts` — route health, Browse drawer, Gallery, Studio/Vault, Phone sizing/BG/WebGL/Undo-Redo/Dev defaults, nav bubble clicks, Account Hub, Auto Zen.
 - `tests/gallery-floating-hall.spec.ts` — Gallery views, density, lightbox.
 - `tests/designer-mobile-layout.spec.ts` — Errl Designer stage-left/controls-right layout (incl. the Phone's Mini Designer pin widget Split mode and region sheet) at 390/768/1440px.
+- `tests/errl-designer-features.spec.ts` — Errl Designer selection overlay, duplication/Pieces tracker, flips/transforms, and Save/Library modals.
 
 Run: `npm run portal:test`
 
@@ -198,11 +199,14 @@ Run: `npm run portal:test`
 ## File checklist for changes in this area
 
 - `src/apps/landing/scripts/webgl.js` — init, queues, public `window` APIs.
-- `src/apps/landing/scripts/portal-app.js` — Phone UI, layout, sliders, resets, history, presets, streaks, hints.
+- `src/apps/landing/scripts/portal-app.js` — thin landing orchestrator (~1.3k lines).
+- `src/apps/landing/scripts/phone/*` — `state-bundle.js`, `history.js`, `phone-ui.js`, `presets.js`, `debug-harness.js`, `tab-resets.js`.
+- `src/apps/landing/scripts/landing/*` — `nav-orbit.js`, `nav-audio.js`, `nav-skins.js`, `classic-goo.js`, `rising-bubbles-controls.js`, `zen-mode.js`, `comfort-a11y.js`.
+- `src/apps/landing/scripts/portal-constants.js` — shared storage keys, event names, layout version, and fallback defaults.
 - `src/apps/landing/scripts/phone-border-fx.mjs` — Border FX controller.
 - `src/index.html` — panel markup, copy, `#errlGlHint`, resize handle, preview strips.
-- `src/apps/landing/styles/styles.css` — panel, a11y rows, CTA, streak, minimized label, preview strip.
-- `src/apps/landing/config/errl-defaults.json` — default slider/reset values.
+- `src/apps/landing/styles/landing/*` — `phone-shell.css`, `phone-controls.css`, `phone-modern-and-zen.css`, `comfort-and-a11y.css`, `nav-orbit.css`, `stage-and-errl.css`, `colorizer-modal.css`.
+- `src/apps/landing/config/errl-defaults.json` — canonical default slider/reset values.
 - `tests/portal-upgrades.spec.ts`, `tests/site-health.spec.ts`, `tests/scene-prewarm.spec.ts` — regressions.
 
 After deploying, confirm production matches the branch (cached bundles on `errl.wtf` can look like an “old” Dev tab layout in screenshots).

@@ -1,9 +1,9 @@
 # Errl Portal — runtime global API
 
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-25
 **Audience:** Agents, landing scripts, Phone panel code, Playwright tests.
 
-The landing page exposes several `window.*` globals and DOM events. Prefer `errlSceneControls` / `errlSceneScroll` for new work, and always guard optional globals (`typeof window.errlX === 'function'`).
+The landing page exposes several `window.*` globals and DOM events. Prefer `errlSceneControls` / `errlSceneScroll` for new work, and always guard optional globals (`typeof window.errlX === 'function'`). Canonical `PORTAL_LAYOUT_VERSION`, storage keys, event names, and `FX_COOKIE_NAME` are centralized in `src/apps/landing/scripts/portal-constants.js`.
 
 ---
 

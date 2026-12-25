@@ -1,7 +1,8 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-25
 **Purpose:** Single entry point for what is live, what changed recently, and what is left to do.
+**Companion repo:** [Extrepa/forum](https://github.com/Extrepa/forum) (`https://forum.errl.wtf/`) — accounts/SSO, community rooms, messaging, notifications, Avatar Studio, Theme Studio, and D1 cloud sync.
 
 ---
 
@@ -50,7 +51,7 @@ Retired routes redirect in `public/_redirects`: `/designer` → `/studio/` (302)
 5. **Ecosystem & seamlessness upgrades (Dec 6–9)** — shared `<dialog>` Browse mega-drawer across pages, live Forum Pulse + identity pill, Gallery cross-collection search & `?album=&item=` deep links, shareable `#preset=` links, Zen Mode, Undo/Redo history, self-hosted PixiJS (`/vendor/pixi.min.js`), security headers (`public/_headers`) and `/.well-known/security.txt`.
 6. **Repo cleanup (Dec 23)** — removed the retired React Studio (`src/apps/studio/`), frozen legacy Designer (`src/apps/designer/`), and placeholder Chatbot (`src/apps/chatbot/`); untracked local-only archive/logs (`archive/`, `05-Logs/`, `docs/archive/`, `docs/internal/`); trimmed dead shared code, broken scripts, duplicate assets, and unused dependencies; refreshed docs. See [REFACTOR_CLEANUP_PLAN.md](./REFACTOR_CLEANUP_PLAN.md).
 7. **Errl Designer left-to-right layout (Dec 23, commit `589e2f1`, deployed to errl.wtf)** — stage on the left, controls on the right at every width, in both the full Designer (`src/apps/static/pages/errl-designer/errl-designer.html`) and the pin widget (`src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html`, incl. the Errl Phone's Mini Designer and its Larger modal): pin Split stays side-by-side on phones and its region panel is a right-hand sheet; the desktop splitter drag was inverted for the right-hand panel, and Split now opens the panel on first click (computed-style check). Below 360px the pin widget stacks again (no room for both). Covered by `tests/designer-mobile-layout.spec.ts` (53-test suite).
-8. **AI-ergonomics & modular refactor (Dec 24, branch `refactor/ai-ergonomics-2026-12`)** — added [PORTAL_MAP.md](./PORTAL_MAP.md) (linked first in `AGENTS.md`), `data-ui-part` semantic anchors across landing/Phone/drawer/Designer, the dev-only `?inspect=1` badge overlay (`portal-ui-inspector.mjs`), and `npm run portal:map-shots` (`tools/portal/capture-portal-maps.mjs`). Centralized CSS z-index/geometry tokens in `errlDesignSystem.css` and JS keys/events/defaults in `src/apps/landing/scripts/portal-constants.js` (removing the duplicate inline `BUILTIN_REPO_DEFAULTS` copy). Split `errlPortalHeader.css` (3,045 → 5 files in `header/`), landing `styles.css` (4,089 → 7 files in `landing/`), `src/index.html` (2,347 → 1,026 lines), `errl-designer.html` (2,615 → 428 lines + `.css`/`.js`), and extracted `phone/` (`state-bundle.js`, `phone-ui.js`, `debug-harness.js`, `tab-resets.js`) and `landing/nav-audio.js` from `portal-app.js` (5,982 → ~4k lines).
+8. **AI-ergonomics & modular refactor (Dec 24, branches `refactor/ai-ergonomics-2026-12` & `refactor/portal-app-split-2`)** — added [PORTAL_MAP.md](./PORTAL_MAP.md) (linked first in `AGENTS.md`), `data-ui-part` semantic anchors across landing/Phone/drawer/Designer, the dev-only `?inspect=1` badge overlay (`portal-ui-inspector.mjs`), and `npm run portal:map-shots` (`tools/portal/capture-portal-maps.mjs`). Centralized CSS z-index/geometry tokens in `errlDesignSystem.css` and JS keys/events/defaults in `src/apps/landing/scripts/portal-constants.js` (removing the duplicate inline `BUILTIN_REPO_DEFAULTS` copy). Split `errlPortalHeader.css` (3,045 → 5 files in `header/`), landing `styles.css` (4,089 → 7 files in `landing/`), `src/index.html` (2,347 → 1,026 lines), `errl-designer.html` (2,615 → 428 lines + `.css`/`.js`), extracted Vite plugins to `vite/plugins/`, and reduced `portal-app.js` across passes 1–3 (5,982 → ~1,358 lines) into `phone/` (`state-bundle.js`, `history.js`, `phone-ui.js`, `presets.js`, `debug-harness.js`, `tab-resets.js`) and `landing/` (`nav-orbit.js`, `nav-audio.js`, `nav-skins.js`, `classic-goo.js`, `rising-bubbles-controls.js`, `zen-mode.js`, `comfort-a11y.js`).
 9. **Errl Designer selection, copy/layers, flips & Library modal (Dec 24)** — added crisp `#selection-overlay` dashed bounding boxes, corner handles, hover outlines, and label badges on stage (cyan primary, magenta multi-select) with reliable threshold-based click/drag/pan disambiguation. Added part duplication (`⌘/Ctrl+D`, `C`/`V`, quick bar, context menu) backed by `extraParts` and a **Pieces** tracker (z-order `↑`/`↓`, visibility toggle, duplicate, delete, drag & arrow-key nudge). Added whole-Errl (`↔`/`↕`) and per-part (`↔`/`↕`, scale, rotate) flip & transform controls. Restored the missing **Library** UI as a native `<dialog>` with live SVG thumbnails (`Rename`, `Delete`, `Load`, built-in examples) and replaced `prompt()` Save Design with a `<dialog>` preview modal, saved-count badge, and floating toast with `Open Library` action (v2 snapshots, backward-compatible with v1 `dataUrl` entries). Covered by `tests/errl-designer-features.spec.ts`.
 
 ---
@@ -84,7 +85,7 @@ Retired routes redirect in `public/_redirects`: `/designer` → `/studio/` (302)
 npm install
 npm run portal:dev       # Local Vite dev server (127.0.0.1:5174)
 npm run typecheck        # tsc --noEmit
-npm run portal:test      # Playwright: scene-prewarm, phone-unlock, gallery, portal-upgrades, site-health, designer-mobile-layout
+npm run portal:test      # Playwright (7 specs): scene-prewarm, phone-unlock, gallery, portal-upgrades, site-health, designer-mobile-layout, errl-designer-features
 npm run portal:build     # Production dist/
 npm run portal:deploy    # Build + wrangler → Cloudflare Pages project errl-portal
 ```
@@ -104,6 +105,8 @@ npm run portal:deploy    # Build + wrangler → Cloudflare Pages project errl-po
 | [REFACTOR_CLEANUP_PLAN.md](./REFACTOR_CLEANUP_PLAN.md) | Cleanup plan, decisions, remaining phases (5–6) |
 | [reference/runtime-global-api.md](./reference/runtime-global-api.md) | `window.*` globals, events, storage keys, boot shell |
 | [reference/errl-phone-capabilities.md](./reference/errl-phone-capabilities.md) | Errl Phone tabs, layers, gestures, tests |
+| [reference/errl-designer-guide.md](./reference/errl-designer-guide.md) | Errl Designer modes, selection, layers, Library & Forum sync |
+| [reference/studio-and-element-vault.md](./reference/studio-and-element-vault.md) | Studio Hub toys (Bubble Blitz, LimeWire, Pin Widget) & Element Vault |
 | [reference/border-fx-experiments.md](./reference/border-fx-experiments.md) | Opt-in Border FX experiment |
 | [reference/gallery-immersive-architecture.md](./reference/gallery-immersive-architecture.md) | Gallery views, Floating Hall, manifest, assets |
 | [reference/portal-seamless-ux.md](./reference/portal-seamless-ux.md) | Landing/subpage UX notes & deploy checklist |
