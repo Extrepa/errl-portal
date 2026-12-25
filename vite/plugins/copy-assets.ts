@@ -110,6 +110,8 @@ export function copyIframeHtmlFilesPlugin(): Plugin {
       // These files need to be in the same directories as their index.html files
       const iframeHtmlFiles = [
         { src: resolve(srcPagesDir, 'errl-designer/errl-designer.html'), dest: resolve(distDir, 'errl-designer/errl-designer.html') },
+        { src: resolve(srcPagesDir, 'errl-designer/errl-designer.css'), dest: resolve(distDir, 'errl-designer/errl-designer.css') },
+        { src: resolve(srcPagesDir, 'errl-designer/errl-designer.js'), dest: resolve(distDir, 'errl-designer/errl-designer.js') },
       ];
 
       for (const { src, dest } of iframeHtmlFiles) {
