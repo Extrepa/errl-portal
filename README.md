@@ -66,6 +66,8 @@ docs/                      # Documentation (start at docs/PROJECT_STATUS.md)
 
 ## Documentation
 
+- **[docs/AI_EDITING_PLAYBOOK.md](docs/AI_EDITING_PLAYBOOK.md)** — quick guide & copy-paste prompts for editing Portal & Forum
+- **[docs/PORTAL_MAP.md](docs/PORTAL_MAP.md)** — visual-to-code UI map (`data-ui-part` anchors, `?inspect=1`)
 - **[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)** — live routes, recent work, known gaps, doc map
 - **[docs/architecture.md](docs/architecture.md)** — build entries, landing runtime, shared code, tests
 - **[docs/reference/runtime-global-api.md](docs/reference/runtime-global-api.md)** — `window.*` globals, events, storage keys

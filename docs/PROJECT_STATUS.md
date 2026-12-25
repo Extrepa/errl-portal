@@ -99,6 +99,7 @@ npm run portal:deploy    # Build + wrangler → Cloudflare Pages project errl-po
 |-----|------|
 | **This file** | North star — routes, recent work, gaps, commands |
 | [PORTAL_MAP.md](./PORTAL_MAP.md) | Visual-to-code UI map (`data-ui-part` anchors, exact files, `?inspect=1`) |
+| [AI_EDITING_PLAYBOOK.md](./AI_EDITING_PLAYBOOK.md) | Copy-paste prompt starters, `?inspect=1` guide, and Forum contract checklist |
 | [architecture.md](./architecture.md) | Current architecture, build entries, plugins |
 | [REFACTOR_CLEANUP_PLAN.md](./REFACTOR_CLEANUP_PLAN.md) | Cleanup plan, decisions, remaining phases (5–6) |
 | [reference/runtime-global-api.md](./reference/runtime-global-api.md) | `window.*` globals, events, storage keys, boot shell |

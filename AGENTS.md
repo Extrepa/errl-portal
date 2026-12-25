@@ -5,6 +5,7 @@ Start here for any agent or contributor session. For cross-site work with `forum
 ## Read first
 
 0. [docs/PORTAL_MAP.md](docs/PORTAL_MAP.md) — **start here when adjusting any visual part of the portal** (`data-ui-part` anchors, exact HTML/CSS/JS files, `?inspect=1` live overlay)
+0b. [docs/AI_EDITING_PLAYBOOK.md](docs/AI_EDITING_PLAYBOOK.md) — copy-paste prompt starters, `?inspect=1` workflow, and Portal ↔ Forum contract checklist
 1. [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) — live routes, recent work, known gaps, doc map
 2. [docs/architecture.md](docs/architecture.md) — build entries, landing runtime, plugins, tests
 3. [docs/reference/runtime-global-api.md](docs/reference/runtime-global-api.md) — `window.*` globals, events, storage keys
