@@ -53,6 +53,7 @@ export function maybeMountUiInspector() {
   function render() {
     boxesRoot.textContent = '';
     const nodes = document.querySelectorAll('[data-ui-part]');
+    const cornerCounts = new Map();
     let idx = 0;
     nodes.forEach((el) => {
       const rect = el.getBoundingClientRect();
@@ -63,13 +64,19 @@ export function maybeMountUiInspector() {
       if (!name) return;
       const color = COLORS[idx++ % COLORS.length];
 
+      const boxLeft = Math.max(0, rect.left);
+      const boxTop = Math.max(0, rect.top);
+      const bucketKey = `${Math.round(boxLeft / 16)},${Math.round(boxTop / 16)}`;
+      const offset = cornerCounts.get(bucketKey) || 0;
+      cornerCounts.set(bucketKey, offset + 1);
+
       const box = document.createElement('div');
       Object.assign(box.style, {
         position: 'fixed',
-        left: `${Math.max(0, rect.left)}px`,
-        top: `${Math.max(0, rect.top)}px`,
-        width: `${Math.min(window.innerWidth - Math.max(0, rect.left), rect.width)}px`,
-        height: `${Math.min(window.innerHeight - Math.max(0, rect.top), rect.height)}px`,
+        left: `${boxLeft}px`,
+        top: `${boxTop}px`,
+        width: `${Math.min(window.innerWidth - boxLeft, rect.width)}px`,
+        height: `${Math.min(window.innerHeight - boxTop, rect.height)}px`,
         outline: `1.5px dashed ${color}`,
         outlineOffset: '-1px',
         pointerEvents: 'none',
@@ -80,7 +87,7 @@ export function maybeMountUiInspector() {
       badge.textContent = name;
       Object.assign(badge.style, {
         position: 'absolute',
-        top: '2px',
+        top: `${2 + offset * 20}px`,
         left: '2px',
         background: 'rgba(2, 7, 14, 0.9)',
         color,
