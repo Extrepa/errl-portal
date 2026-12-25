@@ -1,6 +1,6 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24
 **Purpose:** Single entry point for what is live, what changed recently, and what is left to do.
 
 ---
@@ -50,6 +50,7 @@ Retired routes redirect in `public/_redirects`: `/designer` → `/studio/` (302)
 5. **Ecosystem & seamlessness upgrades (Dec 6–9)** — shared `<dialog>` Browse mega-drawer across pages, live Forum Pulse + identity pill, Gallery cross-collection search & `?album=&item=` deep links, shareable `#preset=` links, Zen Mode, Undo/Redo history, self-hosted PixiJS (`/vendor/pixi.min.js`), security headers (`public/_headers`) and `/.well-known/security.txt`.
 6. **Repo cleanup (Dec 23)** — removed the retired React Studio (`src/apps/studio/`), frozen legacy Designer (`src/apps/designer/`), and placeholder Chatbot (`src/apps/chatbot/`); untracked local-only archive/logs (`archive/`, `05-Logs/`, `docs/archive/`, `docs/internal/`); trimmed dead shared code, broken scripts, duplicate assets, and unused dependencies; refreshed docs. See [REFACTOR_CLEANUP_PLAN.md](./REFACTOR_CLEANUP_PLAN.md).
 7. **Errl Designer left-to-right layout (Dec 23, commit `589e2f1`, deployed to errl.wtf)** — stage on the left, controls on the right at every width, in both the full Designer (`src/apps/static/pages/errl-designer/errl-designer.html`) and the pin widget (`src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html`, incl. the Errl Phone's Mini Designer and its Larger modal): pin Split stays side-by-side on phones and its region panel is a right-hand sheet; the desktop splitter drag was inverted for the right-hand panel, and Split now opens the panel on first click (computed-style check). Below 360px the pin widget stacks again (no room for both). Covered by `tests/designer-mobile-layout.spec.ts` (53-test suite).
+8. **AI-ergonomics & modular refactor (Dec 24, branch `refactor/ai-ergonomics-2026-12`)** — added [PORTAL_MAP.md](./PORTAL_MAP.md) (linked first in `AGENTS.md`), `data-ui-part` semantic anchors across landing/Phone/drawer/Designer, the dev-only `?inspect=1` badge overlay (`portal-ui-inspector.mjs`), and `npm run portal:map-shots` (`tools/portal/capture-portal-maps.mjs`). Centralized CSS z-index/geometry tokens in `errlDesignSystem.css` and JS keys/events/defaults in `src/apps/landing/scripts/portal-constants.js` (removing the duplicate inline `BUILTIN_REPO_DEFAULTS` copy). Split `errlPortalHeader.css` (3,045 → 5 files in `header/`), landing `styles.css` (4,089 → 7 files in `landing/`), `src/index.html` (2,347 → 1,026 lines), `errl-designer.html` (2,615 → 428 lines + `.css`/`.js`), and extracted `phone/` (`state-bundle.js`, `phone-ui.js`, `debug-harness.js`, `tab-resets.js`) and `landing/nav-audio.js` from `portal-app.js` (5,982 → ~4k lines).
 
 ---
 
@@ -69,7 +70,7 @@ Retired routes redirect in `public/_redirects`: `/designer` → `/studio/` (302)
 
 | Item | Priority | Location |
 |------|----------|----------|
-| Landing monoliths still need Phase 5 split (`portal-app.js` ~6k lines, `index.html` ~2.3k lines; Vite plugins already extracted to `vite/plugins/`) | Medium | `src/apps/landing/scripts/portal-app.js`, `src/index.html` |
+| Remaining `portal-app.js` Phase 5 split (~4k lines left: nav orbit, history, controls; `phone/`, `nav-audio.js`, `index.html`, `errl-designer.html`, and CSS monoliths are already extracted) | Medium | `src/apps/landing/scripts/portal-app.js` |
 | No unit-test runner; pure logic (defaults, presets, resize math) only covered by Playwright smoke | Medium | `tests/`, `package.json` |
 | Gallery assets (315 files, ~208 MB) live in git; build is fine under the 25 MiB Cloudflare cap, but clones are heavy | Low | `src/shared/assets/legacy/gallery/` |
 | `tests/` not included in `tsc --noEmit`; `src/apps/landing/fx/**` excluded from typecheck | Low | `tsconfig.json` |
@@ -96,6 +97,7 @@ npm run portal:deploy    # Build + wrangler → Cloudflare Pages project errl-po
 | Doc | Role |
 |-----|------|
 | **This file** | North star — routes, recent work, gaps, commands |
+| [PORTAL_MAP.md](./PORTAL_MAP.md) | Visual-to-code UI map (`data-ui-part` anchors, exact files, `?inspect=1`) |
 | [architecture.md](./architecture.md) | Current architecture, build entries, plugins |
 | [REFACTOR_CLEANUP_PLAN.md](./REFACTOR_CLEANUP_PLAN.md) | Cleanup plan, decisions, remaining phases (5–6) |
 | [reference/runtime-global-api.md](./reference/runtime-global-api.md) | `window.*` globals, events, storage keys, boot shell |

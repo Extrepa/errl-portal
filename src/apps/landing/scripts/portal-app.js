@@ -3,14 +3,19 @@
  * Extracted modules:
  *   - ./portal-constants.js   (storage keys, events, layout version, canonical defaults)
  *   - ./phone/state-bundle.js (unified settings bundle + Forum errl_fx_v1 cookie sync)
- *   - ./phone/phone-ui.js     (Errl Phone shell, tabs, drag, resize, dock, per-tab resets)
+ *   - ./phone/phone-ui.js     (Errl Phone shell, tabs, drag, resize, dock)
+ *   - ./phone/debug-harness.js (debug layer toggles & dev panel bootstrap)
+ *   - ./phone/tab-resets.js   (per-tab resets, custom base underlay, preset gates)
+ *   - ./landing/nav-audio.js  (WebAudio hover ping & bubble pop synth)
  */
 import {
   DEFAULTS_URL,
   PORTAL_LAYOUT_VERSION,
   PHONE_PANEL_SIZE_MIN,
   PHONE_PANEL_SIZE_MAX,
+  BUILTIN_REPO_DEFAULTS,
 } from './portal-constants.js';
+import { createNavAudioEngine } from './landing/nav-audio.js';
 import {
   SETTINGS_KEY,
   normalizeBundle,
@@ -268,49 +273,6 @@ import { initTabResets } from './phone/tab-resets.js';
     };
   }
 
-  const BUILTIN_REPO_DEFAULTS = {
-    version: 3,
-    ui: {
-      rbSpeed: '1.03', rbDensity: '1.2', rbScale: '1', rbAlpha: '0.52',
-      rbWobble: '0.28', rbFreq: '0.42', rbMin: '14', rbMax: '36',
-      rbSizeHz: '0.42', rbJumboPct: '0.33', rbJumboScale: '1.95',
-      rbAttract: false, rbAttractIntensity: '0.4', rbRipples: false,
-      rbRippleIntensity: '0.8', rbInteractionMode: 'ambient', rbAdvAnimSpeed: '0.10',
-      classicGooEnabled: true, classicGooStrength: '0.187', classicGooWobble: '0.432',
-      classicGooSpeed: '0.201', classicGooStrengthAuto: true, classicGooWobbleAuto: true,
-      classicGooSpeedAuto: true, classicGooAutoSpeed: '0.16', classicGooMouseReact: true,
-      navOrbitSpeed: '0.55', navRadius: '1.05', navOrbSize: '1.22',
-      navWiggle: '0.57', navFlow: '1.07', navGrip: '0.35', navDrip: '-0.02', navVisc: '0.26',
-      glOrbsToggle: false,
-      bgSpeed: '0.72', bgDensity: '0.95', glAlpha: '0.85',
-      shimmerToggle: false, vignetteToggle: true, glOverlayAlpha: '0.18', glOverlayDX: '24', glOverlayDY: '18',
-      errlSize: '1', errlOutlineThickness: '2.5',
-      hueTarget: 'nav', hueEnabled: false, hueShift: '0', hueSat: '1', hueInt: '1', hueTimeline: '0',
-      audioEnabled: true, audioMaster: '0.4', audioBass: '0.2',
-      prefReduce: false, prefContrast: false, prefInvert: false,
-      zenModeToggle: false, glMood: 'off', errlPhoneMobileLarge: false, portalShowDesignNav: false
-    },
-    hue: {
-      layers: {
-        background: { hue: 0, saturation: 1, intensity: 1, enabled: false },
-        riseBubbles: { hue: 0, saturation: 1, intensity: 1, enabled: false },
-        nav: { hue: 0, saturation: 1, intensity: 1, enabled: false },
-        glOverlay: { hue: 0, saturation: 1, intensity: 1, enabled: false },
-        bgBubbles: { hue: 0, saturation: 1, intensity: 1, enabled: false }
-      }
-    },
-    rb: {
-      speed: 1.03, density: 1.2, scale: 1, alpha: 0.52, wobble: 0.28, freq: 0.42,
-      min: 14, max: 36, sizeHz: 0.42, jumboPct: 0.33, jumboScale: 1.95,
-      attract: false, attractIntensity: 0.4, ripples: false, rippleIntensity: 0.8,
-      interactionMode: 'ambient'
-    },
-    gl: { bubbles: { speed: 0.72, density: 0.95, alpha: 0.85 } },
-    goo: { auto: { rate: 0.16, strength: true, wobble: true, speed: true }, mouseReactive: true },
-    nav: { goo: {}, skin: { kind: 'proc' }, skinMode: 'all', bubbleSkins: {} },
-    scene: { navRenderMode: 'dom', preset: 'atmospheric', sculpture: { scrollInfluence: 0.85 } }
-  };
-
   async function loadRepoDefaults(){
     try{
       const res = await fetch(DEFAULTS_URL, { cache: 'no-cache' });
@@ -464,99 +426,12 @@ import { initTabResets } from './phone/tab-resets.js';
     if (ev.key === SHOW_DESIGN_NAV_KEY) syncDesignNavFromStorage();
   });
 
-  // Lightweight audio engine for nav bubble hover pings
-  const audioEngine = (function(){
-    const Ctor = window.AudioContext || window.webkitAudioContext;
-    let ctx = null;
-    let masterGain = null;
-    let bassFilter = null;
-    let enabled = !!$("audioEnabled")?.checked;
-    let master = parseFloat($("audioMaster")?.value || '0.4');
-    let bass = parseFloat($("audioBass")?.value || '0.2');
-
-    function ensure(){
-      if (!enabled || !Ctor) return null;
-      if (!ctx){
-        try{
-          ctx = new Ctor();
-          masterGain = ctx.createGain();
-          masterGain.gain.value = master;
-          bassFilter = ctx.createBiquadFilter();
-          bassFilter.type = 'lowshelf';
-          bassFilter.frequency.value = 160;
-          bassFilter.gain.value = (bass * 24) - 12;
-          bassFilter.connect(masterGain);
-          masterGain.connect(ctx.destination);
-        }catch(e){
-          console.warn('AudioContext unavailable', e);
-          enabled = false;
-          return null;
-        }
-      }
-      if (ctx.state === 'suspended') ctx.resume().catch(()=>{});
-      return { ctx, destination: bassFilter || masterGain || ctx.destination };
-    }
-
-    return {
-      playHover(index){
-        const chain = ensure();
-        if (!chain) return;
-        const { ctx, destination } = chain;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const now = ctx.currentTime;
-        osc.type = 'sine';
-        osc.frequency.value = 320 + index * 28;
-        osc.connect(gain);
-        gain.connect(destination);
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.05, master * 0.25), now + 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
-        osc.start(now);
-        osc.stop(now + 0.5);
-      },
-      playPop(intensity){
-        const chain = ensure();
-        if (!chain) return;
-        const { ctx, destination } = chain;
-        const now = ctx.currentTime;
-        const gain = ctx.createGain();
-        const oscA = ctx.createOscillator();
-        const oscB = ctx.createOscillator();
-        const level = Math.max(0.03, Math.min(0.2, (master * 0.18) + (Number(intensity) || 0) * 0.02));
-        oscA.type = 'triangle';
-        oscB.type = 'sine';
-        oscA.frequency.value = 530;
-        oscB.frequency.value = 780;
-        oscA.connect(gain);
-        oscB.connect(gain);
-        gain.connect(destination);
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(level, now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-        oscA.start(now);
-        oscB.start(now + 0.004);
-        oscA.stop(now + 0.17);
-        oscB.stop(now + 0.17);
-      },
-      setEnabled(on){
-        enabled = !!on;
-        if (!enabled && ctx && ctx.state !== 'closed'){
-          ctx.suspend().catch(()=>{});
-        } else if (enabled && ctx){
-          ctx.resume().catch(()=>{});
-        }
-      },
-      setMaster(value){
-        master = value;
-        if (masterGain) masterGain.gain.value = value;
-      },
-      setBass(value){
-        bass = value;
-        if (bassFilter) bassFilter.gain.value = (value * 24) - 12;
-      }
-    };
-  })();
+  // Lightweight audio engine for nav bubble hover pings & bubble pops
+  const audioEngine = createNavAudioEngine({
+    enabled: !!$("audioEnabled")?.checked,
+    master: parseFloat($("audioMaster")?.value || '0.4'),
+    bass: parseFloat($("audioBass")?.value || '0.2'),
+  });
 
   const MOTION = { base: 1.35, reduced: 4 };
   function setMotionMultiplier(mult){
