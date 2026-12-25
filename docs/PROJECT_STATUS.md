@@ -70,7 +70,7 @@ Retired routes redirect in `public/_redirects`: `/designer` → `/studio/` (302)
 
 | Item | Priority | Location |
 |------|----------|----------|
-| Remaining `portal-app.js` Phase 5 split (~4k lines left: nav orbit, history, controls; `phone/`, `nav-audio.js`, `index.html`, `errl-designer.html`, and CSS monoliths are already extracted) | Medium | `src/apps/landing/scripts/portal-app.js` |
+| Remaining `portal-app.js` Phase 5 split (~3k lines left: nav orbit physics, presets, control bindings; `phone/{state-bundle,history,phone-ui,debug-harness,tab-resets}.js`, `landing/{nav-audio,nav-skins,zen-mode,comfort-a11y}.js`, `index.html`, `errl-designer.html`, and CSS monoliths are extracted) | Medium | `src/apps/landing/scripts/portal-app.js` |
 | No unit-test runner; pure logic (defaults, presets, resize math) only covered by Playwright smoke | Medium | `tests/`, `package.json` |
 | Gallery assets (315 files, ~208 MB) live in git; build is fine under the 25 MiB Cloudflare cap, but clones are heavy | Low | `src/shared/assets/legacy/gallery/` |
 | `tests/` not included in `tsc --noEmit`; `src/apps/landing/fx/**` excluded from typecheck | Low | `tsconfig.json` |
