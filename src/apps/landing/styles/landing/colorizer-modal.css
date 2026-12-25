@@ -1,0 +1,36 @@
+/* Extracted from src/index.html (#colorizerPanel & #colorizerContent) */
+      /* NOTE: do NOT force display here (we toggle it via JS). */
+      /* Override global .errl-panel padding for this modal */
+      #colorizerPhone { flex-direction:column !important; background:#0b0f18 !important; overflow:hidden !important; padding:0 !important; }
+      #colorizerPhone .panel-header { display:flex !important; justify-content:space-between !important; align-items:center !important; padding:calc(12px + env(safe-area-inset-top)) 16px 12px 16px !important; border-bottom:1px solid rgba(255,255,255,.08) !important; flex-shrink:0 !important; flex-grow:0 !important; background:#0b0f18 !important; position:relative !important; z-index:1000 !important; width:100% !important; box-sizing:border-box !important; min-height:56px !important; pointer-events:auto !important; }
+      #colorizerPhone .panel-title { display:block !important; font-size:14px !important; font-weight:600 !important; color:#e7ecf5 !important; }
+      #colorizerPhone .panel-mode { display:block !important; }
+      #colorizerPhone .panel-mode button { width:32px !important; height:32px !important; padding:0 !important; border-radius:8px !important; border:1px solid rgba(255,255,255,.12) !important; background:rgba(255,255,255,.06) !important; color:#e7ecf5 !important; cursor:pointer !important; font-size:22px !important; line-height:1 !important; display:flex !important; align-items:center !important; justify-content:center !important; transition:background 0.2s !important; position:relative !important; z-index:2001 !important; pointer-events:auto !important; }
+      #colorizerPhone .panel-mode button:hover { background:rgba(255,77,77,.2) !important; border-color:rgba(255,77,77,.4) !important; color:#ff4d4d !important; }
+      @media (max-width:768px){
+        #colorizerPhone { width:100vw !important; max-width:100vw !important; max-height:100dvh !important; height:100dvh !important; border-radius:0 !important; }
+      }
+      @media (min-width:1200px){
+        #colorizerPhone { max-width:900px !important; }
+        #colorizerContent { max-width:100% !important; }
+      }
+      @media (min-width:1600px){
+        #colorizerPhone { max-width:1100px !important; }
+      }
+
+        #colorizerContent .colorizer-controls{display:flex; flex-wrap:nowrap; gap:10px; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,.08); flex-shrink:0; background:#0b0f18}
+        /* Allow labels to wrap instead of clipping */
+        #colorizerContent .colorizer-controls button{min-height:44px; height:auto; padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06); color:#e7ecf5; cursor:pointer; font-size:13px; font-weight:500; line-height:1.15; transition:background 0.2s; flex:1; min-width:0; white-space:normal; word-break:break-word; overflow-wrap:anywhere; text-align:center}
+        #colorizerContent .colorizer-controls button:hover{background:rgba(255,255,255,.12)}
+        #colorizerContent .colorizer-controls button.primary{background:rgba(0,229,255,.2); border-color:rgba(0,229,255,.4); color:#00e5ff}
+        #colorizerContent .colorizer-controls button.primary:hover{background:rgba(0,229,255,.3)}
+        #colorizerContent .colorizer-controls button.success{background:rgba(83,249,0,.15); border-color:rgba(83,249,0,.3); color:#53f900}
+        #colorizerContent .colorizer-controls button.success:hover{background:rgba(83,249,0,.25)}
+        #colorizerContent .colorizer-controls button.neutral{background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.16); color:#cfd6df}
+        #colorizerContent .colorizer-controls button.neutral:hover{background:rgba(255,255,255,.10)}
+        #colorizerContent .colorizer-controls button:disabled{opacity:0.45; cursor:not-allowed; background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.08)}
+        @media (max-width:520px){
+          #colorizerContent .colorizer-controls{gap:8px; padding:10px 12px}
+          #colorizerContent .colorizer-controls button{padding:8px 10px; font-size:12px}
+        }
+        #colorizerContent #colorizerFrame{flex:1; border:none; width:100% !important; min-width:0 !important; min-height:0 !important; max-width:100% !important; height:100% !important; background:#0b0f18; display:block !important; margin:0 !important; padding:0 !important; overflow:hidden !important; box-sizing:border-box !important}
