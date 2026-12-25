@@ -8,7 +8,7 @@
     "portal:dev": "vite",
     "portal:build": "vite build",
     "portal:deploy": "bash tools/portal/deploy-pages.sh",
-    "portal:test": "playwright test tests/scene-prewarm.spec.ts tests/errl-phone-unlock.spec.ts tests/gallery-floating-hall.spec.ts tests/portal-upgrades.spec.ts tests/site-health.spec.ts tests/designer-mobile-layout.spec.ts",
+    "portal:test": "playwright test tests/scene-prewarm.spec.ts tests/errl-phone-unlock.spec.ts tests/gallery-floating-hall.spec.ts tests/portal-upgrades.spec.ts tests/site-health.spec.ts tests/designer-mobile-layout.spec.ts tests/errl-designer-features.spec.ts",
     "portal:backup": "bash tools/portal/backup-dist.sh",
     "portal:doctor:build": "bash tools/portal/doctor-build.sh",
     "portal:doctor:env": "bash tools/portal/doctor-env.sh",

@@ -1,6 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 
-const SHOT = '/private/var/folders/jc/1325kqs90jb5bg9ydssx2f240000gn/T/opencode';
+const SHOT = path.join(os.tmpdir(), 'errl-designer-layout-shots');
+fs.mkdirSync(SHOT, { recursive: true });
 
 async function boxOf(page: any, selector: string) {
   return page.evaluate((sel: string) => {
