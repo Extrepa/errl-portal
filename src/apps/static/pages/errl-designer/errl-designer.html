@@ -53,7 +53,7 @@
         <button class="btn" id="redoBtn" title="Redo style change (Ctrl/Cmd+Shift+Z)" disabled>↷ Redo</button>
         <button class="btn" id="openLivePreview" title="Preview how this looks on Portal Home, Forum Avatar &amp; corner orb before saving">Preview Live</button>
         <button class="btn brand" id="saveDesign" title="Save this design into your Library">Save Design</button>
-        <button class="btn" id="openLibrary" title="Browse your saved designs and built-in starter examples">Library</button>
+        <button class="btn" id="openLibrary" title="Browse your saved designs and built-in starter examples">Library <span class="lib-count-badge" id="libraryCountBadge" hidden>0</span></button>
       </div>
     </div>
   </div>
@@ -84,6 +84,18 @@
         <button type="button" class="bubble" data-region="eyeL" aria-pressed="false" title="Left eye (Shift/⌘-click or + Multi to multi-select)">Eye L</button>
         <button type="button" class="bubble" data-region="eyeR" aria-pressed="false" title="Right eye (Shift/⌘-click or + Multi to multi-select)">Eye R</button>
         <button type="button" class="bubble" data-region="mouth" aria-pressed="false" title="Mouth (Shift/⌘-click or + Multi to multi-select)">Mouth</button>
+      </div>
+      <div class="part-quickbar" data-ui-part="designer-part-actions" role="group" aria-label="Selected part actions">
+        <button type="button" class="region-tool" id="dupPartBtn" title="Duplicate selected part(s) (⌘/Ctrl+D)">⧉ Copy</button>
+        <button type="button" class="region-tool" id="flipPartHBtn" title="Flip selected part(s) horizontally">↔ Flip</button>
+        <button type="button" class="region-tool" id="flipPartVBtn" title="Flip selected part(s) vertically">↕ Flip</button>
+        <button type="button" class="region-tool region-tool--danger" id="delPartBtn" title="Delete selected copied piece(s)" disabled>✕ Del</button>
+      </div>
+      <div class="extra-parts-bar" id="extraPartsBar" hidden>
+        <div class="extra-parts-bar__head">
+          <span class="mini" style="margin:0">Added Pieces (<span id="extraPartsCount">0</span>)</span>
+        </div>
+        <div class="extra-parts-row" id="extraPartsRow" role="group" aria-label="Added copied pieces"></div>
       </div>
       <div class="region-hint" id="regionSelectHint">Click Errl or a pill to pick 1 · Shift/⌘-click or tap <strong>+ Multi</strong> for several</div>
     </div>
@@ -139,6 +151,42 @@
         </div>
       </div>
 
+      <div class="ctrl-group" data-ui-part="designer-transform-pieces">
+        <div class="ctrl-group__head">
+          <span class="mini" style="margin:0">Flip &amp; Transform</span>
+          <button type="button" class="region-tool" id="resetWholeFlipBtn" title="Reset whole Errl flip">Reset Errl</button>
+        </div>
+        <div class="transform-btn-row" role="group" aria-label="Flip whole Errl">
+          <button type="button" class="btn" id="flipErrlHBtn" aria-pressed="false" title="Mirror the entire Errl left-to-right">Flip Errl ↔</button>
+          <button type="button" class="btn" id="flipErrlVBtn" aria-pressed="false" title="Flip the entire Errl upside down">Flip Errl ↕</button>
+        </div>
+        <div class="transform-btn-row transform-btn-row--quad" role="group" aria-label="Transform selected part">
+          <button type="button" class="btn" id="panelFlipPartH" title="Flip selected part(s) horizontally">Part ↔</button>
+          <button type="button" class="btn" id="panelFlipPartV" title="Flip selected part(s) vertically">Part ↕</button>
+          <button type="button" class="btn" id="panelDupPart" title="Duplicate selected part(s) (⌘/Ctrl+D)">Duplicate</button>
+          <button type="button" class="btn" id="resetPartTransformBtn" title="Reset position, scale, rotation, and flip of selected part(s)">Reset Part</button>
+        </div>
+        <div class="row">
+          <div>
+            <label for="partScale">Scale <span id="partScaleVal" class="range-val">100%</span></label>
+            <input id="partScale" type="range" min="25" max="250" step="5" value="100"/>
+          </div>
+          <div>
+            <label for="partRotate">Rotate <span id="partRotateVal" class="range-val">0°</span></label>
+            <input id="partRotate" type="range" min="-180" max="180" step="5" value="0"/>
+          </div>
+        </div>
+        <div class="region-hint" style="text-align:left">Drag selected parts on stage or use arrow keys to nudge</div>
+
+        <div class="pieces-tracker" data-ui-part="designer-pieces-list">
+          <div class="ctrl-group__head">
+            <span class="mini" style="margin:0">Pieces <span class="pieces-count-badge" id="piecesCountBadge">5</span></span>
+            <button type="button" class="region-tool" id="trackerDupBtn" title="Duplicate selected part(s)">+ Duplicate</button>
+          </div>
+          <div class="pieces-list" id="piecesTrackerList" role="list" aria-label="All Errl pieces and copied layers"></div>
+        </div>
+      </div>
+
       <div class="ctrl-group">
         <div class="ctrl-group__head">
           <span class="mini" style="margin:0">Quick Starters &amp; Presets</span>
@@ -177,6 +225,10 @@
   <div class="splitter" id="splitter" title="Drag to resize"></div>
 
   <div class="stage">
+    <div class="stage-flipbar" role="group" aria-label="Quick flip whole Errl">
+      <button type="button" class="btn" id="stageFlipH" aria-pressed="false" title="Flip whole Errl horizontally (mirror)">↔ Flip Errl</button>
+      <button type="button" class="btn" id="stageFlipV" aria-pressed="false" title="Flip whole Errl vertically">↕ Flip Errl</button>
+    </div>
     <button class="btn fitBtn" id="fitBtn" title="Fit the design into view">Fit</button>
     <svg id="pinSVG" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -216,13 +268,17 @@
           <stop offset="100%" stop-color="#9900cc" />
         </linearGradient>
       </defs>
-      <g id="region-body"></g>
-      <g id="region-face"></g>
-      <g id="region-eyeL"></g>
-      <g id="region-eyeR"></g>
-      <g id="region-mouth"></g>
-      <g id="glitter-layer" pointer-events="none"></g>
-      <path id="outline-plating" fill="none" stroke="#0a0a0c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <g id="errl-stage-root">
+        <g id="region-body"></g>
+        <g id="region-face"></g>
+        <g id="region-eyeL"></g>
+        <g id="region-eyeR"></g>
+        <g id="region-mouth"></g>
+        <g id="region-extras"></g>
+        <g id="glitter-layer" pointer-events="none"></g>
+        <path id="outline-plating" fill="none" stroke="#0a0a0c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+      <g id="selection-overlay" pointer-events="none"></g>
     </svg>
     <script>
       (function(){
@@ -256,6 +312,7 @@
         window.removeGlitter = removeGlitter;
       })();
     </script>
+    <div id="designerToast" class="designer-toast" role="status" aria-live="polite" hidden></div>
     <div class="zoombar">
       <button class="btn" id="zoomOut" title="Zoom out">−</button>
       <button class="btn" id="zoomIn" title="Zoom in">+</button>
@@ -277,6 +334,13 @@
   </div>
   <label>Color</label>
   <input type="color" id="ctxColor" value="#7b5cff"/>
+  <div class="ctx-actions">
+    <button type="button" class="region-tool" id="ctxDupBtn" title="Duplicate part">⧉ Copy</button>
+    <button type="button" class="region-tool" id="ctxFlipHBtn" title="Flip horizontally">↔ Flip</button>
+    <button type="button" class="region-tool" id="ctxFlipVBtn" title="Flip vertically">↕ Flip</button>
+    <button type="button" class="region-tool" id="ctxResetPosBtn" title="Reset position and transform">Reset Pos</button>
+    <button type="button" class="region-tool region-tool--danger" id="ctxDelBtn" title="Delete copied piece" hidden>Delete Copy</button>
+  </div>
 </div>
 
 <dialog id="errlLivePreviewDialog" closedby="any" aria-labelledby="errlPreviewTitle">
@@ -327,6 +391,49 @@
       <button type="button" class="btn brand" id="lpSaveBoth">Save &amp; Publish Both</button>
     </div>
   </div>
+</dialog>
+
+<dialog id="pinLibraryDialog" closedby="any" aria-labelledby="pinLibraryTitle" data-ui-part="designer-library-dialog">
+  <div class="lp-head">
+    <div>
+      <h1 id="pinLibraryTitle">Design Library</h1>
+      <p class="lp-sub">Saved locally in this browser — load, rename, or delete your Errl designs anytime.</p>
+    </div>
+    <div class="lib-head-actions">
+      <button type="button" class="btn brand" id="libSaveCurrentBtn">+ Save Current</button>
+      <button type="button" class="pin-library-close" id="closeLibrary" aria-label="Close library" autofocus>×</button>
+    </div>
+  </div>
+  <div class="pin-library-body" id="pinLibraryBody">
+    <p class="pin-library-empty">Loading…</p>
+  </div>
+</dialog>
+
+<dialog id="saveDesignDialog" closedby="any" aria-labelledby="saveDesignTitle" data-ui-part="designer-save-dialog">
+  <div class="lp-head">
+    <div>
+      <h1 id="saveDesignTitle">Save Design to Library</h1>
+      <p class="lp-sub">Saves to your local Design Library in this browser.</p>
+    </div>
+    <button type="button" class="pin-library-close" id="closeSaveDialog" aria-label="Close save dialog">×</button>
+  </div>
+  <form id="saveDesignForm" class="save-dialog-form">
+    <div class="save-dialog-preview">
+      <img id="savePreviewImg" alt="Preview of design being saved" />
+      <div class="save-dialog-meta">
+        <label for="saveDesignName">Design name</label>
+        <input id="saveDesignName" type="text" required maxlength="60" placeholder="Name your Errl…" autocomplete="off" />
+        <div class="save-dialog-dest" id="saveDialogDest">Destination: Browser Design Library (<code>errl_designer_library_v1</code>)</div>
+      </div>
+    </div>
+    <div class="save-dialog-foot">
+      <button type="button" class="btn" id="cancelSaveDialog">Cancel</button>
+      <div class="lp-foot-actions">
+        <button type="button" class="btn" id="saveOverwriteBtn" hidden>Update Existing</button>
+        <button type="submit" class="btn brand" id="saveNewBtn">Save to Library</button>
+      </div>
+    </div>
+  </form>
 </dialog>
 
   <script src="./errl-designer.js"></script>

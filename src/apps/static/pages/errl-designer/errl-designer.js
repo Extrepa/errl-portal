@@ -135,23 +135,51 @@ function createPinAssetBridge(){
       throw new Error('Storage full — delete an older design first.');
     }
   }
+  function extractMetaFromEntry(item) {
+    let previewSvg = item.previewSvg || '';
+    let pieceCount = Number.isFinite(item.pieceCount) ? item.pieceCount : 5;
+    if ((!previewSvg || !Number.isFinite(item.pieceCount)) && item.snapshot) {
+      if (!previewSvg && item.snapshot.svg) previewSvg = item.snapshot.svg;
+      if (!Number.isFinite(item.pieceCount)) {
+        const extras = Array.isArray(item.snapshot.state?.extraParts) ? item.snapshot.state.extraParts.length : 0;
+        pieceCount = 5 + extras;
+      }
+    } else if ((!previewSvg || !Number.isFinite(item.pieceCount)) && item.dataUrl) {
+      try {
+        const snap = pinDecodeSnapshot(item.dataUrl);
+        if (!previewSvg && snap && snap.svg) previewSvg = snap.svg;
+        const extras = Array.isArray(snap?.state?.extraParts) ? snap.state.extraParts.length : 0;
+        pieceCount = 5 + extras;
+      } catch (_) {}
+    }
+    return { previewSvg, pieceCount };
+  }
 
   return {
     available: true,
+    countSaved: () => readSaved().length,
     list: async () => {
-      const saved = readSaved().map((item) => ({
-        id: item.id,
-        name: item.name,
-        size: item.dataUrl ? item.dataUrl.length : 0,
-        updatedAt: item.updatedAt,
-        builtIn: false,
-      }));
+      const saved = readSaved().map((item) => {
+        const { previewSvg, pieceCount } = extractMetaFromEntry(item);
+        const rawSize = item.dataUrl ? item.dataUrl.length : (item.snapshot ? JSON.stringify(item.snapshot).length : 0);
+        return {
+          id: item.id,
+          name: item.name,
+          size: rawSize,
+          updatedAt: item.updatedAt,
+          builtIn: false,
+          previewSvg,
+          pieceCount,
+        };
+      });
       const examples = BUILTIN_LIBRARY_EXAMPLES.map((ex) => ({
         id: ex.id,
         name: ex.name,
         size: 0,
         updatedAt: '',
         builtIn: true,
+        presetState: ex.presetState,
+        pieceCount: 5,
       }));
       return [...saved, ...examples];
     },
@@ -172,7 +200,10 @@ function createPinAssetBridge(){
         id,
         name: payload.name || 'Untitled Errl',
         mimeType: payload.mimeType || 'application/json',
-        dataUrl: payload.dataUrl,
+        ...(payload.snapshot ? { snapshot: payload.snapshot } : {}),
+        ...(payload.dataUrl ? { dataUrl: payload.dataUrl } : {}),
+        ...(payload.previewSvg ? { previewSvg: payload.previewSvg } : {}),
+        pieceCount: Number.isFinite(payload.pieceCount) ? payload.pieceCount : 5,
         updatedAt: now,
       };
       const idx = items.findIndex((i) => i.id === id);
@@ -180,6 +211,16 @@ function createPinAssetBridge(){
       else items.unshift(entry);
       writeSaved(items.slice(0, 30));
       return entry;
+    },
+    rename: async (id, newName) => {
+      const clean = String(newName || '').trim();
+      if (!clean) throw new Error('Name cannot be empty.');
+      const items = readSaved();
+      const idx = items.findIndex((i) => i.id === id);
+      if (idx < 0) throw new Error('Design not found in library.');
+      items[idx] = { ...items[idx], name: clean, updatedAt: new Date().toISOString() };
+      writeSaved(items);
+      return items[idx];
     },
     remove: async (id) => {
       const items = readSaved().filter((i) => i.id !== id);
@@ -196,11 +237,45 @@ if (typeof window !== 'undefined') {
 
 window.addEventListener('DOMContentLoaded',()=>{
   const svgEl = document.getElementById('pinSVG');
+  const stageRoot = document.getElementById('errl-stage-root');
+  const extrasGroup = document.getElementById('region-extras');
+  const selectionOverlay = document.getElementById('selection-overlay');
   const outline = document.getElementById('outline-plating');
+  const SVG_NS = 'http://www.w3.org/2000/svg';
   const randomColors = [
     '#7b5cff', '#f87171', '#facc15', '#34d399', '#38bdf8', '#a855f7', '#f472b6', '#fb7185',
     '#f97316', '#c084fc', '#22d3ee', '#fbbf24', '#60a5fa', '#4ade80', '#fda4af', '#e879f9'
   ];
+
+  const toastEl = document.getElementById('designerToast');
+  let toastTimer = null;
+  function showToast(message, opts = {}){
+    if (!toastEl) return;
+    toastEl.innerHTML = '';
+    const text = document.createElement('span');
+    text.className = 'designer-toast__text';
+    text.textContent = message;
+    toastEl.appendChild(text);
+    if (opts.actionLabel && typeof opts.onAction === 'function') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'designer-toast__action';
+      btn.textContent = opts.actionLabel;
+      btn.addEventListener('click', () => {
+        hideToast();
+        opts.onAction();
+      });
+      toastEl.appendChild(btn);
+    }
+    toastEl.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    const dur = Number.isFinite(opts.duration) ? opts.duration : (opts.actionLabel ? 5200 : 2600);
+    toastTimer = setTimeout(hideToast, dur);
+  }
+  function hideToast(){
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    if (toastEl) toastEl.hidden = true;
+  }
 
   const loadBtn = document.getElementById('loadBtn');
   const fileInput = document.getElementById('moldFile');
@@ -243,38 +318,135 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   const saveDesignBtn = document.getElementById('saveDesign');
   const openLibraryBtn = document.getElementById('openLibrary');
+  const libraryCountBadge = document.getElementById('libraryCountBadge');
+  const libraryDialog = document.getElementById('pinLibraryDialog');
   const closeLibraryBtn = document.getElementById('closeLibrary');
-  const libraryOverlay = document.getElementById('pinLibraryOverlay');
+  const libSaveCurrentBtn = document.getElementById('libSaveCurrentBtn');
   const libraryBody = document.getElementById('pinLibraryBody');
+
+  const saveDialog = document.getElementById('saveDesignDialog');
+  const saveDesignForm = document.getElementById('saveDesignForm');
+  const saveDesignNameInput = document.getElementById('saveDesignName');
+  const savePreviewImg = document.getElementById('savePreviewImg');
+  const closeSaveDialogBtn = document.getElementById('closeSaveDialog');
+  const cancelSaveDialogBtn = document.getElementById('cancelSaveDialog');
+  const saveOverwriteBtn = document.getElementById('saveOverwriteBtn');
+  const saveNewBtn = document.getElementById('saveNewBtn');
+
+  const dupPartBtn = document.getElementById('dupPartBtn');
+  const flipPartHBtn = document.getElementById('flipPartHBtn');
+  const flipPartVBtn = document.getElementById('flipPartVBtn');
+  const delPartBtn = document.getElementById('delPartBtn');
+  const extraPartsBar = document.getElementById('extraPartsBar');
+  const extraPartsCount = document.getElementById('extraPartsCount');
+  const extraPartsRow = document.getElementById('extraPartsRow');
+
+  const stageFlipH = document.getElementById('stageFlipH');
+  const stageFlipV = document.getElementById('stageFlipV');
+  const flipErrlHBtn = document.getElementById('flipErrlHBtn');
+  const flipErrlVBtn = document.getElementById('flipErrlVBtn');
+  const resetWholeFlipBtn = document.getElementById('resetWholeFlipBtn');
+  const panelFlipPartH = document.getElementById('panelFlipPartH');
+  const panelFlipPartV = document.getElementById('panelFlipPartV');
+  const panelDupPart = document.getElementById('panelDupPart');
+  const resetPartTransformBtn = document.getElementById('resetPartTransformBtn');
+  const partScaleInput = document.getElementById('partScale');
+  const partRotateInput = document.getElementById('partRotate');
+  const partScaleVal = document.getElementById('partScaleVal');
+  const partRotateVal = document.getElementById('partRotateVal');
+  const piecesCountBadge = document.getElementById('piecesCountBadge');
+  const piecesTrackerList = document.getElementById('piecesTrackerList');
+  const trackerDupBtn = document.getElementById('trackerDupBtn');
+
+  const ctxDupBtn = document.getElementById('ctxDupBtn');
+  const ctxFlipHBtn = document.getElementById('ctxFlipHBtn');
+  const ctxFlipVBtn = document.getElementById('ctxFlipVBtn');
+  const ctxResetPosBtn = document.getElementById('ctxResetPosBtn');
+  const ctxDelBtn = document.getElementById('ctxDelBtn');
 
   let currentAssetId = null;
   let currentAssetName = '';
+  let libBlobUrls = [];
+  let savePreviewBlobUrl = null;
+
+  function clearLibBlobUrls(){
+    libBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch {} });
+    libBlobUrls = [];
+  }
+
+  function updateLibraryCountBadge(){
+    if (!libraryCountBadge || !pinAssetBridge.countSaved) return;
+    const count = pinAssetBridge.countSaved();
+    libraryCountBadge.textContent = String(count);
+    libraryCountBadge.hidden = count === 0;
+  }
 
   function isLibraryOpen(){
-    return !!(libraryOverlay && libraryOverlay.classList.contains('active'));
+    return !!(libraryDialog && (libraryDialog.open || libraryDialog.hasAttribute('open')));
   }
 
-  function openLibraryOverlay(){
-    if (!libraryOverlay) return;
-    libraryOverlay.classList.add('active');
-    libraryOverlay.setAttribute('aria-hidden', 'false');
+  function openLibraryModal(){
+    if (!libraryDialog) return;
+    if (typeof libraryDialog.showModal === 'function') {
+      if (!libraryDialog.open) libraryDialog.showModal();
+    } else {
+      libraryDialog.setAttribute('open', '');
+    }
   }
 
-  function closeLibraryOverlay(){
-    if (!libraryOverlay) return;
-    libraryOverlay.classList.remove('active');
-    libraryOverlay.setAttribute('aria-hidden', 'true');
+  function closeLibraryModal(){
+    if (!libraryDialog) return;
+    if (typeof libraryDialog.close === 'function' && libraryDialog.open) libraryDialog.close();
+    else libraryDialog.removeAttribute('open');
+    clearLibBlobUrls();
+  }
+
+  function closeSaveModal(){
+    if (!saveDialog) return;
+    if (typeof saveDialog.close === 'function' && saveDialog.open) saveDialog.close();
+    else saveDialog.removeAttribute('open');
+    if (savePreviewBlobUrl) { try { URL.revokeObjectURL(savePreviewBlobUrl); } catch {} savePreviewBlobUrl = null; }
+  }
+
+  function generateExampleThumbnailSvg(presetState){
+    try {
+      const embed = document.getElementById('defaultMold');
+      if (!embed || !embed.textContent) return '';
+      const doc = new DOMParser().parseFromString(embed.textContent, 'image/svg+xml');
+      const root = doc.documentElement;
+      if (!root || root.nodeName.toLowerCase() !== 'svg') return '';
+      root.setAttribute('xmlns', SVG_NS);
+      const out = root.querySelector('#outline-plating');
+      if (out) {
+        out.setAttribute('stroke', presetState.plating || '#0a0a0c');
+        out.setAttribute('stroke-width', String((Number(presetState.outlineW) || 8) * STROKE_UNIT_SCALE));
+      }
+      BASE_REGION_KEYS.forEach((k) => {
+        const cfg = presetState.regions && presetState.regions[k];
+        const g = root.querySelector(`#region-${k}`);
+        const p = g && (g.querySelector('path') || g);
+        if (!p || !cfg) return;
+        p.setAttribute('fill', cfg.finish === 'none' ? 'none' : (cfg.color || '#ffffff'));
+        p.setAttribute('stroke', presetState.plating || '#0a0a0c');
+        if (cfg.finish === 'glow') p.setAttribute('filter', 'url(#gitd)');
+        else p.removeAttribute('filter');
+      });
+      return new XMLSerializer().serializeToString(root);
+    } catch (_) {
+      return '';
+    }
   }
 
   async function refreshLibrary(){
     if (!libraryBody) return;
-    libraryBody.innerHTML = '<p class=\"pin-library-empty\">Loading…</p>';
+    clearLibBlobUrls();
+    libraryBody.innerHTML = '<p class="pin-library-empty">Loading…</p>';
     try {
       const assets = await pinAssetBridge.list();
       renderLibrary(Array.isArray(assets) ? assets : []);
     } catch (error) {
       console.error(error);
-      libraryBody.innerHTML = `<p class=\"pin-library-empty\">${(error && error.message) || 'Could not load saved pins.'}</p>`;
+      libraryBody.innerHTML = `<p class="pin-library-empty">${(error && error.message) || 'Could not load saved designs.'}</p>`;
     }
   }
 
@@ -282,172 +454,286 @@ window.addEventListener('DOMContentLoaded',()=>{
     if (isLibraryOpen()) await refreshLibrary();
   }
 
-  function renderLibrary(assets){
-    if (!libraryBody) return;
-    if (!assets.length) {
-      libraryBody.innerHTML = '<p class=\"pin-library-empty\">No saved designs yet.</p>';
-      return;
+  function buildLibraryCard(asset){
+    const item = document.createElement('div');
+    item.className = 'pin-library-item';
+    if (asset.id && asset.id === currentAssetId) item.classList.add('active');
+
+    const thumb = document.createElement('div');
+    thumb.className = 'pin-library-thumb';
+    const thumbSvg = asset.builtIn && asset.presetState
+      ? generateExampleThumbnailSvg(asset.presetState)
+      : (asset.previewSvg || '');
+    if (thumbSvg && thumbSvg.includes('<svg')) {
+      const url = URL.createObjectURL(new Blob([thumbSvg], { type: 'image/svg+xml' }));
+      libBlobUrls.push(url);
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = asset.name || 'Errl design preview';
+      thumb.appendChild(img);
     }
-    const frag = document.createDocumentFragment();
-    assets.forEach((asset)=>{
-      const item = document.createElement('div');
-      item.className = 'pin-library-item';
-      if (asset.id && asset.id === currentAssetId) item.classList.add('active');
 
-      const info = document.createElement('div');
-      const title = document.createElement('div');
-      title.className = 'pin-library-title';
-      title.textContent = asset.name || 'Untitled Errl';
-      if (asset.builtIn) {
-        const badge = document.createElement('span');
-        badge.className = 'pin-library-badge';
-        badge.textContent = 'Example';
-        title.appendChild(badge);
-      }
-      const meta = document.createElement('div');
-      meta.className = 'pin-library-meta';
-      const size = asset.size ? `${Math.max(1, Math.round(asset.size / 1024))} KB` : '';
-      const time = asset.updatedAt ? pinFormatTimestamp(asset.updatedAt) : (asset.builtIn ? 'Built-in starter' : '');
-      meta.textContent = [time, size].filter(Boolean).join(' • ');
-      info.appendChild(title);
-      info.appendChild(meta);
+    const info = document.createElement('div');
+    info.className = 'pin-library-info';
+    const title = document.createElement('div');
+    title.className = 'pin-library-title';
+    const titleText = document.createElement('span');
+    titleText.className = 'pin-library-title-text';
+    titleText.textContent = asset.name || 'Untitled Errl';
+    title.appendChild(titleText);
+    if (asset.builtIn) {
+      const badge = document.createElement('span');
+      badge.className = 'pin-library-badge';
+      badge.textContent = 'Example';
+      title.appendChild(badge);
+    }
+    const meta = document.createElement('div');
+    meta.className = 'pin-library-meta';
+    const pieces = asset.pieceCount ? `${asset.pieceCount} pcs` : '';
+    const time = asset.updatedAt ? pinFormatTimestamp(asset.updatedAt) : (asset.builtIn ? 'Starter preset' : '');
+    meta.textContent = [time, pieces].filter(Boolean).join(' • ');
 
-      const buttons = document.createElement('div');
-      buttons.className = 'pin-library-buttons';
-      const loadBtnEl = document.createElement('button');
-      loadBtnEl.textContent = asset.id === currentAssetId ? 'Reload' : 'Load';
-      loadBtnEl.classList.add('primary');
-      const deleteBtnEl = document.createElement('button');
-      deleteBtnEl.textContent = 'Delete';
-
-      loadBtnEl.addEventListener('click', async ()=>{
-        if (!asset.id) return;
-        loadBtnEl.disabled = true;
-        loadBtnEl.textContent = 'Loading…';
-        try {
-          const payload = await pinAssetBridge.get(asset.id);
-          if (payload && payload.presetState) {
-            pushUndoHistory();
-            const ps = payload.presetState;
-            setAllPlating(ps.plating || '#0a0a0c');
-            if (ps.outlineW) {
-              applyOutlineWidth(ps.outlineW);
-            }
-            regionKeys.forEach((k) => {
-              state.glitterGrads[k] = null;
-              if (ps.regions && ps.regions[k]) {
-                state.regions[k] = { ...ps.regions[k] };
-              }
-              if (ps.wires && ps.wires[k]) {
-                applyRegionStrokeWidth(k, ps.wires[k]);
-              }
-              applyPaint(k);
-            });
-            selectRegion(ps.selected || 'body');
-            updateBubbleFills();
-            currentAssetId = asset.id;
-            currentAssetName = asset.name || '';
-            setSyncMsg(`Loaded "${asset.name}" ✓`);
-            closeLibraryOverlay();
-            return;
-          }
-          if (!payload || !payload.dataUrl) throw new Error('Empty design payload');
+    const buttons = document.createElement('div');
+    buttons.className = 'pin-library-buttons';
+    const loadBtnEl = document.createElement('button');
+    loadBtnEl.type = 'button';
+    loadBtnEl.textContent = asset.id === currentAssetId ? 'Reload' : 'Load';
+    loadBtnEl.classList.add('primary');
+    loadBtnEl.addEventListener('click', async ()=>{
+      if (!asset.id) return;
+      loadBtnEl.disabled = true;
+      loadBtnEl.textContent = 'Loading…';
+      try {
+        const payload = await pinAssetBridge.get(asset.id);
+        if (payload && payload.presetState) {
           pushUndoHistory();
-          const snapshot = pinDecodeSnapshot(payload.dataUrl);
-          await applyDesignSnapshot(snapshot);
+          const ps = payload.presetState;
+          state.wholeFlip = { flipX: 1, flipY: 1 };
+          state.extraParts = [];
+          BASE_REGION_KEYS.forEach((k) => { state.transforms[k] = defTransform(); });
+          renderExtraParts();
+          setAllPlating(ps.plating || '#0a0a0c');
+          if (ps.outlineW) applyOutlineWidth(ps.outlineW);
+          BASE_REGION_KEYS.forEach((k) => {
+            state.glitterGrads[k] = null;
+            if (ps.regions && ps.regions[k]) state.regions[k] = { ...ps.regions[k] };
+            if (ps.wires && ps.wires[k]) applyRegionStrokeWidth(k, ps.wires[k]);
+            applyPaint(k);
+            applyPartTransform(k);
+          });
+          applyWholeFlip();
+          selectRegion(ps.selected || 'body');
+          updateBubbleFills();
+          renderPiecesTracker();
           currentAssetId = asset.id;
           currentAssetName = asset.name || '';
           setSyncMsg(`Loaded "${asset.name}" ✓`);
-          closeLibraryOverlay();
+          showToast(`Loaded "${asset.name}"`);
+          closeLibraryModal();
+          return;
+        }
+        const snapshot = payload && payload.snapshot
+          ? payload.snapshot
+          : (payload && payload.dataUrl ? pinDecodeSnapshot(payload.dataUrl) : null);
+        if (!snapshot) throw new Error('Empty design payload');
+        pushUndoHistory();
+        await applyDesignSnapshot(snapshot);
+        currentAssetId = asset.id;
+        currentAssetName = asset.name || '';
+        setSyncMsg(`Loaded "${asset.name}" ✓`);
+        showToast(`Loaded "${asset.name}"`);
+        closeLibraryModal();
+      } catch (error) {
+        console.error(error);
+        setSyncMsg(`Failed to load: ${(error && error.message) || error}`);
+        showToast(`Failed to load design`);
+      } finally {
+        loadBtnEl.disabled = false;
+        loadBtnEl.textContent = asset.id === currentAssetId ? 'Reload' : 'Load';
+      }
+    });
+    buttons.appendChild(loadBtnEl);
+
+    if (!asset.builtIn) {
+      const renameBtnEl = document.createElement('button');
+      renameBtnEl.type = 'button';
+      renameBtnEl.textContent = 'Rename';
+      renameBtnEl.addEventListener('click', async ()=>{
+        const nextName = prompt('Rename design:', asset.name || '');
+        if (!nextName || !nextName.trim()) return;
+        try {
+          await pinAssetBridge.rename(asset.id, nextName.trim());
+          if (asset.id === currentAssetId) currentAssetName = nextName.trim();
+          showToast(`Renamed to "${nextName.trim()}"`);
+          await refreshLibrary();
         } catch (error) {
-          console.error(error);
-          setSyncMsg(`Failed to load: ${(error && error.message) || error}`);
-        } finally {
-          loadBtnEl.disabled = false;
-          loadBtnEl.textContent = asset.id === currentAssetId ? 'Reload' : 'Load';
+          showToast(`Rename failed: ${(error && error.message) || error}`);
         }
       });
+      buttons.appendChild(renameBtnEl);
 
-      buttons.appendChild(loadBtnEl);
-      if (!asset.builtIn) {
-        deleteBtnEl.addEventListener('click', async ()=>{
-          if (!asset.id) return;
-          if (!confirm('Delete this design from the library?')) return;
-          deleteBtnEl.disabled = true;
-          try {
-            await pinAssetBridge.remove(asset.id);
-            if (asset.id === currentAssetId) {
-              currentAssetId = null;
-              currentAssetName = '';
-            }
-            await refreshLibrary();
-          } catch (error) {
-            console.error(error);
-            setSyncMsg(`Delete failed: ${(error && error.message) || error}`);
-            deleteBtnEl.disabled = false;
+      const deleteBtnEl = document.createElement('button');
+      deleteBtnEl.type = 'button';
+      deleteBtnEl.className = 'danger';
+      deleteBtnEl.textContent = 'Delete';
+      deleteBtnEl.addEventListener('click', async ()=>{
+        if (!asset.id) return;
+        if (!confirm(`Delete "${asset.name || 'this design'}" from your library?`)) return;
+        deleteBtnEl.disabled = true;
+        try {
+          await pinAssetBridge.remove(asset.id);
+          if (asset.id === currentAssetId) {
+            currentAssetId = null;
+            currentAssetName = '';
           }
-        });
-        buttons.appendChild(deleteBtnEl);
-      }
-      item.appendChild(info);
-      item.appendChild(buttons);
-      frag.appendChild(item);
-    });
-    libraryBody.innerHTML = '';
-    libraryBody.appendChild(frag);
+          updateLibraryCountBadge();
+          showToast(`Deleted "${asset.name || 'design'}"`);
+          await refreshLibrary();
+        } catch (error) {
+          console.error(error);
+          setSyncMsg(`Delete failed: ${(error && error.message) || error}`);
+          deleteBtnEl.disabled = false;
+        }
+      });
+      buttons.appendChild(deleteBtnEl);
+    }
+
+    info.appendChild(title);
+    info.appendChild(meta);
+    info.appendChild(buttons);
+    item.appendChild(thumb);
+    item.appendChild(info);
+    return item;
   }
 
-  if (!pinAssetBridge.available) {
-    if (saveDesignBtn) {
-      saveDesignBtn.setAttribute('disabled', 'disabled');
-      saveDesignBtn.title = 'Library bridge available when running inside the Studio hub.';
+  function renderLibrary(assets){
+    if (!libraryBody) return;
+    libraryBody.innerHTML = '';
+    const saved = assets.filter((a) => !a.builtIn);
+    const examples = assets.filter((a) => a.builtIn);
+
+    const savedSec = document.createElement('section');
+    savedSec.className = 'pin-library-section';
+    const savedTitle = document.createElement('h2');
+    savedTitle.className = 'pin-library-section__title';
+    savedTitle.textContent = `Your Saved Designs (${saved.length})`;
+    savedSec.appendChild(savedTitle);
+    if (!saved.length) {
+      const empty = document.createElement('p');
+      empty.className = 'pin-library-empty';
+      empty.textContent = 'No saved designs yet. Click Save Design to save your Errl here!';
+      savedSec.appendChild(empty);
+    } else {
+      const grid = document.createElement('div');
+      grid.className = 'pin-library-grid';
+      saved.forEach((a) => grid.appendChild(buildLibraryCard(a)));
+      savedSec.appendChild(grid);
     }
-    if (openLibraryBtn) {
-      openLibraryBtn.setAttribute('disabled', 'disabled');
-      openLibraryBtn.title = 'Library bridge available when running inside the Studio hub.';
+    libraryBody.appendChild(savedSec);
+
+    if (examples.length) {
+      const exSec = document.createElement('section');
+      exSec.className = 'pin-library-section';
+      const exTitle = document.createElement('h2');
+      exTitle.className = 'pin-library-section__title';
+      exTitle.textContent = `Built-in Starter Examples (${examples.length})`;
+      exSec.appendChild(exTitle);
+      const exGrid = document.createElement('div');
+      exGrid.className = 'pin-library-grid';
+      examples.forEach((a) => exGrid.appendChild(buildLibraryCard(a)));
+      exSec.appendChild(exGrid);
+      libraryBody.appendChild(exSec);
     }
+  }
+
+  async function saveDesignToLibrary({ name, overwrite }){
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return;
+    try {
+      const snapshot = buildDesignSnapshot();
+      snapshot.meta = { name: cleanName };
+      const previewSvg = buildStandaloneSVG();
+      const pieceCount = BASE_REGION_KEYS.length + (state.extraParts ? state.extraParts.length : 0);
+      const targetId = (overwrite && currentAssetId && !String(currentAssetId).startsWith('builtin-'))
+        ? currentAssetId
+        : undefined;
+      const payload = await pinAssetBridge.save({
+        id: targetId,
+        name: cleanName,
+        mimeType: 'application/json',
+        snapshot,
+        previewSvg,
+        pieceCount,
+      });
+      currentAssetId = (payload && payload.id) || currentAssetId;
+      currentAssetName = cleanName;
+      updateLibraryCountBadge();
+      setSyncMsg(`Saved "${currentAssetName}" to Library ✓`);
+      closeSaveModal();
+      await refreshLibraryIfOpen();
+      showToast(`Saved "${currentAssetName}" to Library`, {
+        actionLabel: 'Open Library',
+        onAction: async () => { openLibraryModal(); await refreshLibrary(); },
+      });
+    } catch (error) {
+      console.error(error);
+      showToast(`Save failed: ${(error && error.message) || error}`);
+    }
+  }
+
+  function openSaveDesignModal(){
+    if (!saveDialog) return;
+    if (savePreviewBlobUrl) { try { URL.revokeObjectURL(savePreviewBlobUrl); } catch {} savePreviewBlobUrl = null; }
+    const previewSvg = buildStandaloneSVG();
+    savePreviewBlobUrl = URL.createObjectURL(new Blob([previewSvg], { type: 'image/svg+xml' }));
+    if (savePreviewImg) savePreviewImg.src = savePreviewBlobUrl;
+    const isExisting = Boolean(currentAssetId && !String(currentAssetId).startsWith('builtin-'));
+    if (saveDesignNameInput) {
+      saveDesignNameInput.value = currentAssetName || `Errl ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+    if (saveOverwriteBtn) {
+      saveOverwriteBtn.hidden = !isExisting;
+      saveOverwriteBtn.textContent = isExisting ? `Update "${currentAssetName || 'Existing'}"` : 'Update Existing';
+    }
+    if (saveNewBtn) {
+      saveNewBtn.textContent = isExisting ? 'Save as New' : 'Save to Library';
+    }
+    if (typeof saveDialog.showModal === 'function') {
+      if (!saveDialog.open) saveDialog.showModal();
+    } else {
+      saveDialog.setAttribute('open', '');
+    }
+    requestAnimationFrame(() => { saveDesignNameInput?.focus(); saveDesignNameInput?.select(); });
   }
 
   openLibraryBtn?.addEventListener('click', async ()=>{
-    if (!pinAssetBridge.available) {
-      alert('Library bridge is available when running inside the Studio hub.');
-      return;
-    }
-    openLibraryOverlay();
+    openLibraryModal();
     await refreshLibrary();
   });
-
-  closeLibraryBtn?.addEventListener('click', closeLibraryOverlay);
-  libraryOverlay?.addEventListener('click', (event)=>{ if (event.target === libraryOverlay) closeLibraryOverlay(); });
-  window.addEventListener('keydown', (event)=>{ if (event.key === 'Escape') closeLibraryOverlay(); });
-
-  saveDesignBtn?.addEventListener('click', async ()=>{
-    if (!pinAssetBridge.available) {
-      alert('Library bridge is available when running inside the Studio hub.');
-      return;
-    }
-    try {
-      const snapshot = buildDesignSnapshot();
-      const suggested = currentAssetName || `Pin ${new Date().toLocaleTimeString()}`;
-      const name = prompt('Save design as…', suggested);
-      if (!name) return;
-      snapshot.meta = { name: name.trim() };
-      const dataUrl = pinEncodeSnapshot(snapshot);
-      const payload = await pinAssetBridge.save({
-        id: currentAssetId || undefined,
-        name: name.trim(),
-        mimeType: 'application/json',
-        dataUrl,
-      });
-      currentAssetId = (payload && payload.id) || currentAssetId;
-      currentAssetName = name.trim();
-      setSyncMsg(`Saved "${currentAssetName}" to Library ✓`);
-      await refreshLibraryIfOpen();
-    } catch (error) {
-      console.error(error);
-      alert(`Failed to save design: ${(error && error.message) || error}`);
-    }
+  libSaveCurrentBtn?.addEventListener('click', ()=>{
+    closeLibraryModal();
+    openSaveDesignModal();
   });
+  closeLibraryBtn?.addEventListener('click', closeLibraryModal);
+  libraryDialog?.addEventListener('click', (event)=>{ if (event.target === libraryDialog) closeLibraryModal(); });
+  libraryDialog?.addEventListener('close', clearLibBlobUrls);
+
+  saveDesignBtn?.addEventListener('click', openSaveDesignModal);
+  closeSaveDialogBtn?.addEventListener('click', closeSaveModal);
+  cancelSaveDialogBtn?.addEventListener('click', closeSaveModal);
+  saveDialog?.addEventListener('click', (event)=>{ if (event.target === saveDialog) closeSaveModal(); });
+  saveDialog?.addEventListener('close', ()=>{
+    if (savePreviewBlobUrl) { try { URL.revokeObjectURL(savePreviewBlobUrl); } catch {} savePreviewBlobUrl = null; }
+  });
+  saveDesignForm?.addEventListener('submit', (event)=>{
+    event.preventDefault();
+    saveDesignToLibrary({ name: saveDesignNameInput?.value, overwrite: false });
+  });
+  saveOverwriteBtn?.addEventListener('click', ()=>{
+    saveDesignToLibrary({ name: saveDesignNameInput?.value, overwrite: true });
+  });
+
+  updateLibraryCountBadge();
 
   const regionGs = {
     body:  document.getElementById('region-body'),
@@ -459,6 +745,15 @@ window.addEventListener('DOMContentLoaded',()=>{
   const regions = { body:null, face:null, eyeL:null, eyeR:null, mouth:null };
 
   const regionKeys = ['body','face','eyeL','eyeR','mouth'];
+  const BASE_REGION_KEYS = regionKeys;
+  const defTransform = () => ({ x: 0, y: 0, scale: 1, rotate: 0, flipX: 1, flipY: 1 });
+  const baseBBoxes = {};
+  let wholeCenter = { cx: 740, cy: 1023 };
+  let hoveredPartKey = null;
+  let copyCounter = 0;
+  let partClipboard = [];
+  let designerViewMode = 'full';
+
   const defaultRegionColors = {
     body: '#7b5cff',
     face: '#f8fafc',
@@ -492,6 +787,15 @@ window.addEventListener('DOMContentLoaded',()=>{
     selectedRegions: ['body'],
     plating: '#0a0a0c',
     outlineW: 8,
+    wholeFlip: { flipX: 1, flipY: 1 },
+    transforms: {
+      body: defTransform(),
+      face: defTransform(),
+      eyeL: defTransform(),
+      eyeR: defTransform(),
+      mouth: defTransform(),
+    },
+    extraParts: [],
     strokes: { body:'#0a0a0c', face:'#0a0a0c', eyeL:'#0a0a0c', eyeR:'#0a0a0c', mouth:'#0a0a0c' },
     wires: { body:6, face:6, eyeL:6, eyeR:6, mouth:6 },
     glitterGrads: { body:null, face:null, eyeL:null, eyeR:null, mouth:null },
@@ -504,10 +808,231 @@ window.addEventListener('DOMContentLoaded',()=>{
     }
   };
 
-  function visibleRegionKeys(){
+  function isBaseRegion(key){ return BASE_REGION_KEYS.includes(key); }
+  function findExtraPart(key){ return state.extraParts.find((p) => p.id === key) || null; }
+  function getPartLabel(key){
+    if (REGION_LABELS[key]) return REGION_LABELS[key];
+    const ex = findExtraPart(key);
+    return ex ? ex.label : String(key);
+  }
+  function getPartStyle(key){
+    if (isBaseRegion(key)) return state.regions[key];
+    const ex = findExtraPart(key);
+    return ex || null;
+  }
+  function getPartStroke(key){
+    if (isBaseRegion(key)) return state.strokes[key] || state.plating;
+    const ex = findExtraPart(key);
+    return (ex && ex.stroke) || state.plating;
+  }
+  function setPartStroke(key, color){
+    if (isBaseRegion(key)) state.strokes[key] = color;
+    else {
+      const ex = findExtraPart(key);
+      if (ex) ex.stroke = color;
+    }
+  }
+  function getPartWire(key){
+    if (isBaseRegion(key)) return state.wires[key] || 6;
+    const ex = findExtraPart(key);
+    return (ex && ex.wire) || 6;
+  }
+  function getPartGlitterGrad(key){
+    if (isBaseRegion(key)) return state.glitterGrads[key] || null;
+    const ex = findExtraPart(key);
+    return (ex && ex.glitterGrad) || null;
+  }
+  function setPartGlitterGrad(key, grad){
+    if (isBaseRegion(key)) state.glitterGrads[key] = grad;
+    else {
+      const ex = findExtraPart(key);
+      if (ex) ex.glitterGrad = grad;
+    }
+  }
+  function getPartTransform(key){
+    if (isBaseRegion(key)) {
+      if (!state.transforms[key]) state.transforms[key] = defTransform();
+      return state.transforms[key];
+    }
+    const ex = findExtraPart(key);
+    if (ex) {
+      if (!ex.transform) ex.transform = defTransform();
+      return ex.transform;
+    }
+    return defTransform();
+  }
+  function getPartGroup(key){
+    if (isBaseRegion(key)) return regionGs[key];
+    return document.getElementById(`region-${key}`);
+  }
+  function getPartElement(key){
+    if (isBaseRegion(key)) return regions[key];
+    const g = document.getElementById(`region-${key}`);
+    return g ? findPaintable(g) : null;
+  }
+  function isPartVisibleInMode(key){
+    const isFace = (typeof designerViewMode !== 'undefined' && designerViewMode === 'face');
+    if (isBaseRegion(key)) return !(isFace && key === 'body');
+    const ex = findExtraPart(key);
+    if (!ex || ex.visible === false) return false;
+    return !(isFace && ex.sourceRegion === 'body');
+  }
+  function visibleBaseKeys(){
     return (typeof designerViewMode !== 'undefined' && designerViewMode === 'face')
       ? ['face','eyeL','eyeR','mouth']
-      : regionKeys;
+      : [...BASE_REGION_KEYS];
+  }
+  function visibleRegionKeys(){
+    const isFace = (typeof designerViewMode !== 'undefined' && designerViewMode === 'face');
+    const bases = visibleBaseKeys();
+    const extras = state.extraParts
+      .filter((p) => p.visible !== false && !(isFace && p.sourceRegion === 'body'))
+      .map((p) => p.id);
+    return [...bases, ...extras];
+  }
+  function roundNum(n){ return Math.round((Number(n) || 0) * 100) / 100; }
+  function isIdentityTransform(t){
+    if (!t) return true;
+    return roundNum(t.x) === 0 && roundNum(t.y) === 0 &&
+      roundNum(t.scale - 1) === 0 && roundNum(t.rotate) === 0 &&
+      (Number(t.flipX) === -1 ? -1 : 1) === 1 &&
+      (Number(t.flipY) === -1 ? -1 : 1) === 1;
+  }
+  function buildTransformString(t, cx, cy){
+    if (!t || isIdentityTransform(t)) return '';
+    const sx = (Number.isFinite(Number(t.scale)) ? Number(t.scale) : 1) * (Number(t.flipX) === -1 ? -1 : 1);
+    const sy = (Number.isFinite(Number(t.scale)) ? Number(t.scale) : 1) * (Number(t.flipY) === -1 ? -1 : 1);
+    return `translate(${roundNum(t.x)} ${roundNum(t.y)}) translate(${roundNum(cx)} ${roundNum(cy)}) rotate(${roundNum(t.rotate)}) scale(${roundNum(sx)} ${roundNum(sy)}) translate(${roundNum(-cx)} ${roundNum(-cy)})`;
+  }
+  function captureBaseBBox(key, el){
+    if (!el || typeof el.getBBox !== 'function') return;
+    const g = getPartGroup(key);
+    const prevT = g ? g.getAttribute('transform') : null;
+    if (g && prevT) g.removeAttribute('transform');
+    try {
+      const b = el.getBBox();
+      if (b && b.width > 0 && b.height > 0 && Number.isFinite(b.x) && Number.isFinite(b.y)) {
+        baseBBoxes[key] = { x: b.x, y: b.y, width: b.width, height: b.height, cx: b.x + b.width / 2, cy: b.y + b.height / 2 };
+      }
+    } catch (_) {}
+    if (g && prevT) g.setAttribute('transform', prevT);
+  }
+  function computeWholeCenter(){
+    const prevRootT = stageRoot ? stageRoot.getAttribute('transform') : null;
+    if (stageRoot && prevRootT) stageRoot.removeAttribute('transform');
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const nodes = [...BASE_REGION_KEYS.map((k) => regions[k]), outline].filter(Boolean);
+    nodes.forEach((n) => {
+      try {
+        const g = n === outline ? outline : n.closest('[id^="region-"]');
+        const prevT = g ? g.getAttribute('transform') : null;
+        if (g && prevT) g.removeAttribute('transform');
+        const b = n.getBBox();
+        if (g && prevT) g.setAttribute('transform', prevT);
+        if (b && b.width > 0 && b.height > 0) {
+          minX = Math.min(minX, b.x);
+          minY = Math.min(minY, b.y);
+          maxX = Math.max(maxX, b.x + b.width);
+          maxY = Math.max(maxY, b.y + b.height);
+        }
+      } catch (_) {}
+    });
+    if (stageRoot && prevRootT) stageRoot.setAttribute('transform', prevRootT);
+    if (Number.isFinite(minX) && Number.isFinite(maxX)) {
+      wholeCenter = { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+    }
+  }
+  function applyPartTransform(key){
+    const g = getPartGroup(key);
+    if (!g) return;
+    const el = getPartElement(key);
+    if (!baseBBoxes[key] && el) captureBaseBBox(key, el);
+    const box = baseBBoxes[key];
+    const cx = box ? box.cx : wholeCenter.cx;
+    const cy = box ? box.cy : wholeCenter.cy;
+    const tStr = buildTransformString(getPartTransform(key), cx, cy);
+    if (tStr) g.setAttribute('transform', tStr);
+    else g.removeAttribute('transform');
+    if (key === 'body' && outline) {
+      if (tStr) outline.setAttribute('transform', tStr);
+      else outline.removeAttribute('transform');
+    }
+  }
+  function syncFlipButtons(){
+    const fx = Number(state.wholeFlip?.flipX) === -1;
+    const fy = Number(state.wholeFlip?.flipY) === -1;
+    [stageFlipH, flipErrlHBtn].forEach((b) => { if (b) b.setAttribute('aria-pressed', fx ? 'true' : 'false'); });
+    [stageFlipV, flipErrlVBtn].forEach((b) => { if (b) b.setAttribute('aria-pressed', fy ? 'true' : 'false'); });
+  }
+  function applyWholeFlip(){
+    if (!stageRoot) return;
+    const fx = Number(state.wholeFlip?.flipX) === -1 ? -1 : 1;
+    const fy = Number(state.wholeFlip?.flipY) === -1 ? -1 : 1;
+    if (fx === 1 && fy === 1) {
+      stageRoot.removeAttribute('transform');
+    } else {
+      stageRoot.setAttribute('transform', `translate(${roundNum(wholeCenter.cx)} ${roundNum(wholeCenter.cy)}) scale(${fx} ${fy}) translate(${roundNum(-wholeCenter.cx)} ${roundNum(-wholeCenter.cy)})`);
+    }
+    syncFlipButtons();
+    if (typeof designerViewMode !== 'undefined' && designerViewMode === 'face') {
+      fitFaceViewTransformed();
+    }
+    renderSelectionOverlay();
+  }
+  function flipWholeErrl(axis){
+    pushUndoHistory();
+    if (axis === 'x') state.wholeFlip.flipX = state.wholeFlip.flipX === -1 ? 1 : -1;
+    else state.wholeFlip.flipY = state.wholeFlip.flipY === -1 ? 1 : -1;
+    applyWholeFlip();
+    showToast(axis === 'x'
+      ? (state.wholeFlip.flipX === -1 ? 'Errl flipped horizontally ↔' : 'Errl unflipped horizontally')
+      : (state.wholeFlip.flipY === -1 ? 'Errl flipped vertically ↕' : 'Errl unflipped vertically'));
+  }
+  function syncTransformControls(){
+    const key = state.selected || 'body';
+    const t = getPartTransform(key);
+    const pct = Math.round((Number.isFinite(Number(t.scale)) ? Number(t.scale) : 1) * 100);
+    const rot = Math.round(Number(t.rotate) || 0);
+    if (partScaleInput) partScaleInput.value = String(Math.max(25, Math.min(250, pct)));
+    if (partScaleVal) partScaleVal.textContent = `${pct}%`;
+    if (partRotateInput) partRotateInput.value = String(Math.max(-180, Math.min(180, rot)));
+    if (partRotateVal) partRotateVal.textContent = `${rot}°`;
+    const hasCopySelected = (state.selectedRegions || []).some((k) => !isBaseRegion(k));
+    if (delPartBtn) delPartBtn.disabled = !hasCopySelected;
+    const fx = Number(t.flipX) === -1;
+    const fy = Number(t.flipY) === -1;
+    [flipPartHBtn, panelFlipPartH].forEach((b) => { if (b) { b.classList.toggle('active', fx); b.setAttribute('aria-pressed', fx ? 'true' : 'false'); } });
+    [flipPartVBtn, panelFlipPartV].forEach((b) => { if (b) { b.classList.toggle('active', fy); b.setAttribute('aria-pressed', fy ? 'true' : 'false'); } });
+  }
+  function flipSelectedParts(axis){
+    const keys = targetsFor(state.selected);
+    if (!keys.length) return;
+    pushUndoHistory();
+    keys.forEach((k) => {
+      const t = getPartTransform(k);
+      if (axis === 'x') t.flipX = t.flipX === -1 ? 1 : -1;
+      else t.flipY = t.flipY === -1 ? 1 : -1;
+      applyPartTransform(k);
+    });
+    syncTransformControls();
+    renderSelectionOverlay();
+    showToast(`Flipped ${formatSelectionBadge(keys)} ${axis === 'x' ? '↔' : '↕'}`);
+  }
+  function resetPartTransforms(keys){
+    const list = (keys && keys.length ? keys : targetsFor(state.selected));
+    if (!list.length) return;
+    pushUndoHistory();
+    list.forEach((k) => {
+      if (isBaseRegion(k)) state.transforms[k] = defTransform();
+      else {
+        const ex = findExtraPart(k);
+        if (ex) ex.transform = defTransform();
+      }
+      applyPartTransform(k);
+    });
+    syncTransformControls();
+    renderSelectionOverlay();
+    showToast(`Reset ${formatSelectionBadge(list)} transform`);
   }
 
   function applyOutlineWidth(sliderVal){
@@ -521,8 +1046,13 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
   function applyRegionStrokeWidth(regionKey, sliderVal){
     const v = Math.max(2, Math.min(16, Math.round(Number(sliderVal) || 6)));
-    state.wires[regionKey] = v;
-    const el = regions[regionKey];
+    if (isBaseRegion(regionKey)) {
+      state.wires[regionKey] = v;
+    } else {
+      const ex = findExtraPart(regionKey);
+      if (ex) ex.wire = v;
+    }
+    const el = getPartElement(regionKey);
     if (el) {
       el.removeAttribute('vector-effect');
       el.setAttribute('stroke-width', toSvgStrokeWidth(v));
@@ -548,29 +1078,36 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(finish==='glow')    el.setAttribute('filter','url(#gitd)');
     if(finish==='glitter') {
       el.setAttribute('filter','url(#glitterSparkle)');
-      if (regionKey && state.glitterGrads[regionKey] && window.applyGlitter) {
-        window.applyGlitter('region-' + regionKey, state.glitterGrads[regionKey], 'glitterOverlay');
+      const grad = regionKey ? getPartGlitterGrad(regionKey) : null;
+      if (regionKey && grad && window.applyGlitter) {
+        window.applyGlitter('region-' + regionKey, grad, 'glitterOverlay');
       }
     }
   }
 
   function applyPaint(region){
-    const st = state.regions[region];
-    const el = regions[region];
+    const st = getPartStyle(region);
+    const el = getPartElement(region);
+    if (!st || !el) return;
     applyFinishTo(el, st.finish, st.color, region);
   }
 
-  function applyAll(){ regionKeys.forEach(applyPaint); updateBubbleFills(); }
+  function applyAll(){
+    BASE_REGION_KEYS.forEach(applyPaint);
+    state.extraParts.forEach((p) => applyPaint(p.id));
+    updateBubbleFills();
+  }
 
   function setRegionColor(region, color){
     targetsFor(region).forEach(r=>{
-      state.regions[r].color = color;
-      if (state.regions[r].finish === 'none') {
-        state.regions[r].finish = 'solid';
-      }
+      const st = getPartStyle(r);
+      if (!st) return;
+      st.color = color;
+      if (st.finish === 'none') st.finish = 'solid';
       applyPaint(r);
     });
     updateBubbleFills();
+    renderPiecesTracker();
   }
 
   function isLightHex(hex){
@@ -593,9 +1130,14 @@ window.addEventListener('DOMContentLoaded',()=>{
   function setAllPlating(color){
     state.plating = color;
     outline.setAttribute('stroke', color);
-    regionKeys.forEach((k)=>{
+    BASE_REGION_KEYS.forEach((k)=>{
       state.strokes[k] = color;
       const g = regionGs[k];
+      if (g) g.querySelectorAll('*').forEach(el=>{ el.setAttribute('stroke', color); });
+    });
+    state.extraParts.forEach((p)=>{
+      p.stroke = color;
+      const g = getPartGroup(p.id);
       if (g) g.querySelectorAll('*').forEach(el=>{ el.setAttribute('stroke', color); });
     });
     syncPlatingSwatchSelection(color);
@@ -604,8 +1146,8 @@ window.addEventListener('DOMContentLoaded',()=>{
   function setPlating(color){
     const targets = targetsFor(state.selected);
     targets.forEach((k)=>{
-      state.strokes[k] = color;
-      const g = regionGs[k];
+      setPartStroke(k, color);
+      const g = getPartGroup(k);
       if (g) g.querySelectorAll('*').forEach(el=>{ el.setAttribute('stroke', color); });
     });
     if (state.selected === 'all' || targets.includes('body')) {
@@ -631,11 +1173,12 @@ window.addEventListener('DOMContentLoaded',()=>{
   function updateGlitterUiFor(key){
     const sec = document.getElementById('glitterStyleSection');
     const gbox = document.getElementById('glitterChips');
-    const isGlit = state.regions[key]?.finish === 'glitter';
+    const st = getPartStyle(key);
+    const isGlit = st?.finish === 'glitter';
     if (sec) sec.style.display = isGlit ? 'block' : 'none';
     if (gbox) {
       gbox.style.display = isGlit ? 'grid' : 'none';
-      const activeGrad = state.glitterGrads[key] || null;
+      const activeGrad = getPartGlitterGrad(key);
       gbox.querySelectorAll('.finish').forEach(n => {
         n.classList.toggle('active', Boolean(activeGrad && n.dataset.grad === activeGrad));
       });
@@ -644,18 +1187,426 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   function formatSelectionBadge(list){
     const vis = visibleRegionKeys();
-    if (list.length === vis.length) return `All (${list.length})`;
-    if (list.length === 1) return REGION_LABELS[list[0]] || list[0];
+    if (list.length === vis.length && vis.length > 1) return `All (${list.length})`;
+    if (list.length === 1) return getPartLabel(list[0]);
     if (list.length === 3 && ['eyeL','eyeR','mouth'].every(k => list.includes(k))) return 'Eyes + Mouth';
-    if (list.length <= 2) return list.map(k => REGION_LABELS[k] || k).join(' + ');
-    return `${list.length} regions`;
+    if (list.length <= 2) return list.map(k => getPartLabel(k)).join(' + ');
+    return `${list.length} pieces`;
+  }
+
+  function getElementBoxInSvgCoords(el){
+    if (!el || typeof el.getBBox !== 'function') return null;
+    try {
+      const b = el.getBBox();
+      if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y) || (b.width === 0 && b.height === 0)) return null;
+      const svgCtm = svgEl.getCTM && svgEl.getCTM();
+      const elCtm = el.getCTM && el.getCTM();
+      if (svgCtm && elCtm && typeof DOMMatrix !== 'undefined' && typeof svgEl.createSVGPoint === 'function') {
+        const m = svgCtm.inverse().multiply(elCtm);
+        const corners = [
+          [b.x, b.y],
+          [b.x + b.width, b.y],
+          [b.x, b.y + b.height],
+          [b.x + b.width, b.y + b.height],
+        ];
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        corners.forEach(([cx, cy]) => {
+          const pt = svgEl.createSVGPoint();
+          pt.x = cx; pt.y = cy;
+          const tp = pt.matrixTransform(m);
+          if (Number.isFinite(tp.x) && Number.isFinite(tp.y)) {
+            minX = Math.min(minX, tp.x);
+            minY = Math.min(minY, tp.y);
+            maxX = Math.max(maxX, tp.x);
+            maxY = Math.max(maxY, tp.y);
+          }
+        });
+        if (Number.isFinite(minX) && Number.isFinite(maxX)) {
+          return { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
+        }
+      }
+      return { x: b.x, y: b.y, width: Math.max(1, b.width), height: Math.max(1, b.height) };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function renderSelectionOverlay(){
+    if (!selectionOverlay) return;
+    selectionOverlay.innerHTML = '';
+    const refSpan = Math.max(vb.w, vb.h, 300);
+    const pad = refSpan * 0.008;
+    const handleR = refSpan * 0.0068;
+    const fontSize = refSpan * 0.0175;
+    const badgeH = fontSize * 1.45;
+    const badgePadX = fontSize * 0.55;
+
+    const sel = Array.isArray(state.selectedRegions) ? state.selectedRegions : [];
+
+    // Subtle hover outline for unselected part under pointer
+    if (hoveredPartKey && !sel.includes(hoveredPartKey) && isPartVisibleInMode(hoveredPartKey)) {
+      const hEl = getPartElement(hoveredPartKey);
+      const hBox = getElementBoxInSvgCoords(hEl);
+      if (hBox) {
+        const r = document.createElementNS(SVG_NS, 'rect');
+        r.setAttribute('x', String(hBox.x - pad));
+        r.setAttribute('y', String(hBox.y - pad));
+        r.setAttribute('width', String(hBox.width + pad * 2));
+        r.setAttribute('height', String(hBox.height + pad * 2));
+        r.setAttribute('rx', String(refSpan * 0.006));
+        r.setAttribute('fill', 'none');
+        r.setAttribute('stroke', 'rgba(158, 242, 255, 0.58)');
+        r.setAttribute('stroke-width', '1.5');
+        r.setAttribute('stroke-dasharray', '5 5');
+        r.setAttribute('vector-effect', 'non-scaling-stroke');
+        r.setAttribute('data-hover-box', hoveredPartKey);
+        selectionOverlay.appendChild(r);
+      }
+    }
+
+    sel.forEach((key) => {
+      if (!isPartVisibleInMode(key)) return;
+      const el = getPartElement(key);
+      const box = getElementBoxInSvgCoords(el);
+      if (!box) return;
+      const isPrimary = key === state.selected;
+      const color = isPrimary ? '#34e1ff' : '#ff5cf4';
+      const x = box.x - pad;
+      const y = box.y - pad;
+      const w = box.width + pad * 2;
+      const h = box.height + pad * 2;
+
+      const backRect = document.createElementNS(SVG_NS, 'rect');
+      backRect.setAttribute('x', String(x));
+      backRect.setAttribute('y', String(y));
+      backRect.setAttribute('width', String(w));
+      backRect.setAttribute('height', String(h));
+      backRect.setAttribute('rx', String(refSpan * 0.006));
+      backRect.setAttribute('fill', 'none');
+      backRect.setAttribute('stroke', 'rgba(5, 10, 22, 0.85)');
+      backRect.setAttribute('stroke-width', '4');
+      backRect.setAttribute('vector-effect', 'non-scaling-stroke');
+      selectionOverlay.appendChild(backRect);
+
+      const mainRect = document.createElementNS(SVG_NS, 'rect');
+      mainRect.setAttribute('x', String(x));
+      mainRect.setAttribute('y', String(y));
+      mainRect.setAttribute('width', String(w));
+      mainRect.setAttribute('height', String(h));
+      mainRect.setAttribute('rx', String(refSpan * 0.006));
+      mainRect.setAttribute('fill', 'none');
+      mainRect.setAttribute('stroke', color);
+      mainRect.setAttribute('stroke-width', '2');
+      mainRect.setAttribute('stroke-dasharray', '7 5');
+      mainRect.setAttribute('vector-effect', 'non-scaling-stroke');
+      mainRect.setAttribute('data-selection-box', key);
+      selectionOverlay.appendChild(mainRect);
+
+      [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(([hx, hy]) => {
+        const dot = document.createElementNS(SVG_NS, 'circle');
+        dot.setAttribute('cx', String(hx));
+        dot.setAttribute('cy', String(hy));
+        dot.setAttribute('r', String(handleR));
+        dot.setAttribute('fill', '#0b1222');
+        dot.setAttribute('stroke', color);
+        dot.setAttribute('stroke-width', '2');
+        dot.setAttribute('vector-effect', 'non-scaling-stroke');
+        selectionOverlay.appendChild(dot);
+      });
+
+      const label = getPartLabel(key);
+      const badgeW = Math.max(fontSize * 2.4, label.length * fontSize * 0.62 + badgePadX * 2);
+      const badgeY = (y - badgeH - refSpan * 0.004 < vb.y + refSpan * 0.005) ? y + refSpan * 0.004 : y - badgeH - refSpan * 0.004;
+      const badgeRect = document.createElementNS(SVG_NS, 'rect');
+      badgeRect.setAttribute('x', String(x));
+      badgeRect.setAttribute('y', String(badgeY));
+      badgeRect.setAttribute('width', String(badgeW));
+      badgeRect.setAttribute('height', String(badgeH));
+      badgeRect.setAttribute('rx', String(badgeH / 2));
+      badgeRect.setAttribute('fill', 'rgba(8, 14, 28, 0.92)');
+      badgeRect.setAttribute('stroke', color);
+      badgeRect.setAttribute('stroke-width', '1.4');
+      badgeRect.setAttribute('vector-effect', 'non-scaling-stroke');
+      selectionOverlay.appendChild(badgeRect);
+
+      const badgeText = document.createElementNS(SVG_NS, 'text');
+      badgeText.setAttribute('x', String(x + badgeW / 2));
+      badgeText.setAttribute('y', String(badgeY + badgeH * 0.68));
+      badgeText.setAttribute('text-anchor', 'middle');
+      badgeText.setAttribute('fill', '#f4faff');
+      badgeText.setAttribute('font-size', String(fontSize));
+      badgeText.setAttribute('font-weight', '700');
+      badgeText.setAttribute('font-family', 'Inter, system-ui, sans-serif');
+      badgeText.textContent = label;
+      selectionOverlay.appendChild(badgeText);
+    });
+  }
+
+  function renderExtraParts(){
+    if (!extrasGroup) return;
+    // Remove stale extra glitter overlays
+    document.querySelectorAll('#glitter-layer use').forEach((u) => {
+      const id = u.getAttribute('id') || '';
+      if (id.startsWith('glitter-region-copy-')) {
+        const partId = id.replace(/^glitter-region-/, '');
+        if (!state.extraParts.some((p) => p.id === partId)) u.remove();
+      }
+    });
+    extrasGroup.innerHTML = '';
+    const isFace = (typeof designerViewMode !== 'undefined' && designerViewMode === 'face');
+    state.extraParts.forEach((part) => {
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('id', `region-${part.id}`);
+      g.setAttribute('data-part-key', part.id);
+      g.setAttribute('data-source-region', part.sourceRegion || 'eyeL');
+      const hiddenByMode = isFace && part.sourceRegion === 'body';
+      if (part.visible === false || hiddenByMode) g.style.display = 'none';
+      const p = document.createElementNS(SVG_NS, 'path');
+      p.setAttribute('d', part.d || '');
+      p.setAttribute('data-part-key', part.id);
+      p.setAttribute('stroke', part.stroke || state.plating);
+      p.setAttribute('stroke-width', toSvgStrokeWidth(part.wire || 6));
+      p.setAttribute('stroke-linejoin', 'round');
+      p.setAttribute('stroke-linecap', 'round');
+      p.style.cursor = 'pointer';
+      g.appendChild(p);
+      extrasGroup.appendChild(g);
+      attachRegionInteractions(part.id, p);
+      captureBaseBBox(part.id, p);
+      applyPaint(part.id);
+      applyPartTransform(part.id);
+      const glitEl = document.getElementById(`glitter-region-${part.id}`);
+      if (glitEl) glitEl.style.display = (part.visible === false || hiddenByMode) ? 'none' : '';
+    });
+    renderSelectionOverlay();
+  }
+
+  function renderPiecesTracker(){
+    const isFace = (typeof designerViewMode !== 'undefined' && designerViewMode === 'face');
+    const extrasVisible = state.extraParts.filter((p) => !(isFace && p.sourceRegion === 'body'));
+    const bases = visibleBaseKeys();
+    const totalCount = bases.length + extrasVisible.length;
+    if (piecesCountBadge) piecesCountBadge.textContent = String(totalCount);
+
+    if (extraPartsBar && extraPartsRow && extraPartsCount) {
+      extraPartsBar.hidden = extrasVisible.length === 0;
+      extraPartsCount.textContent = String(extrasVisible.length);
+      extraPartsRow.innerHTML = '';
+      extrasVisible.forEach((p) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'extra-part-chip';
+        if ((state.selectedRegions || []).includes(p.id)) chip.classList.add('active');
+        chip.dataset.partKey = p.id;
+        chip.title = `${p.label} (Shift/⌘-click to multi-select)`;
+        const dot = document.createElement('span');
+        dot.className = 'extra-part-chip__dot';
+        dot.style.background = p.finish === 'none' ? 'transparent' : (p.color || '#7b5cff');
+        const txt = document.createElement('span');
+        txt.textContent = p.label;
+        chip.appendChild(dot);
+        chip.appendChild(txt);
+        chip.addEventListener('click', (e) => {
+          if (e.shiftKey || e.metaKey || e.ctrlKey || multiSelectMode) toggleRegionInSelection(p.id);
+          else selectRegion(p.id);
+        });
+        chip.addEventListener('pointerenter', () => { hoveredPartKey = p.id; renderSelectionOverlay(); });
+        chip.addEventListener('pointerleave', () => { if (hoveredPartKey === p.id) { hoveredPartKey = null; renderSelectionOverlay(); } });
+        extraPartsRow.appendChild(chip);
+      });
+    }
+
+    if (!piecesTrackerList) return;
+    piecesTrackerList.innerHTML = '';
+    const orderedKeys = [
+      ...extrasVisible.slice().reverse().map((p) => p.id),
+      ...bases.slice().reverse(),
+    ];
+    orderedKeys.forEach((key) => {
+      const isBase = isBaseRegion(key);
+      const ex = isBase ? null : findExtraPart(key);
+      const st = getPartStyle(key);
+      const row = document.createElement('div');
+      row.className = 'piece-row';
+      row.setAttribute('role', 'listitem');
+      row.dataset.partKey = key;
+      if ((state.selectedRegions || []).includes(key)) row.classList.add('active');
+      if (ex && ex.visible === false) row.classList.add('is-hidden');
+
+      const sw = document.createElement('span');
+      sw.className = 'piece-row__swatch';
+      sw.style.background = st && st.finish !== 'none' ? (st.color || '#7b5cff') : 'transparent';
+
+      const info = document.createElement('div');
+      info.className = 'piece-row__info';
+      const name = document.createElement('span');
+      name.className = 'piece-row__name';
+      name.textContent = getPartLabel(key);
+      const tag = document.createElement('span');
+      tag.className = `piece-row__tag${isBase ? '' : ' piece-row__tag--copy'}`;
+      tag.textContent = isBase ? 'Base' : 'Copy';
+      info.appendChild(name);
+      info.appendChild(tag);
+
+      const actions = document.createElement('div');
+      actions.className = 'piece-row__actions';
+
+      if (!isBase && ex) {
+        const idx = state.extraParts.findIndex((p) => p.id === key);
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'piece-row__btn';
+        upBtn.textContent = '↑';
+        upBtn.title = 'Bring forward';
+        upBtn.disabled = idx >= state.extraParts.length - 1;
+        upBtn.addEventListener('click', (e) => { e.stopPropagation(); moveExtraPartOrder(key, 1); });
+        actions.appendChild(upBtn);
+
+        const dnBtn = document.createElement('button');
+        dnBtn.type = 'button';
+        dnBtn.className = 'piece-row__btn';
+        dnBtn.textContent = '↓';
+        dnBtn.title = 'Send backward';
+        dnBtn.disabled = idx <= 0;
+        dnBtn.addEventListener('click', (e) => { e.stopPropagation(); moveExtraPartOrder(key, -1); });
+        actions.appendChild(dnBtn);
+
+        const visBtn = document.createElement('button');
+        visBtn.type = 'button';
+        visBtn.className = 'piece-row__btn';
+        visBtn.textContent = ex.visible === false ? '⊘' : '👁';
+        visBtn.title = ex.visible === false ? 'Show piece' : 'Hide piece';
+        visBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleExtraPartVisibility(key); });
+        actions.appendChild(visBtn);
+      }
+
+      const dupBtn = document.createElement('button');
+      dupBtn.type = 'button';
+      dupBtn.className = 'piece-row__btn';
+      dupBtn.textContent = '⧉';
+      dupBtn.title = `Duplicate ${getPartLabel(key)}`;
+      dupBtn.addEventListener('click', (e) => { e.stopPropagation(); duplicateParts([key]); });
+      actions.appendChild(dupBtn);
+
+      if (!isBase) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'piece-row__btn piece-row__btn--del';
+        delBtn.textContent = '✕';
+        delBtn.title = `Delete ${getPartLabel(key)}`;
+        delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteExtraParts([key]); });
+        actions.appendChild(delBtn);
+      }
+
+      row.appendChild(sw);
+      row.appendChild(info);
+      row.appendChild(actions);
+      row.addEventListener('click', (e) => {
+        if (e.shiftKey || e.metaKey || e.ctrlKey || multiSelectMode) toggleRegionInSelection(key);
+        else selectRegion(key);
+      });
+      row.addEventListener('pointerenter', () => { hoveredPartKey = key; renderSelectionOverlay(); });
+      row.addEventListener('pointerleave', () => { if (hoveredPartKey === key) { hoveredPartKey = null; renderSelectionOverlay(); } });
+      piecesTrackerList.appendChild(row);
+    });
+  }
+
+  function makeNextLabel(sourceRegion){
+    const baseName = REGION_LABELS[sourceRegion] || sourceRegion;
+    const existingCount = state.extraParts.filter((p) => p.sourceRegion === sourceRegion).length;
+    return `${baseName} #${existingCount + 2}`;
+  }
+
+  function duplicateParts(keysToDup){
+    const srcKeys = (Array.isArray(keysToDup) && keysToDup.length ? keysToDup : targetsFor(state.selected))
+      .filter((k) => Boolean(getPartElement(k)));
+    if (!srcKeys.length) return;
+    pushUndoHistory();
+    const createdIds = [];
+    srcKeys.forEach((key) => {
+      const el = getPartElement(key);
+      const d = el && el.getAttribute('d');
+      if (!d) return;
+      const exSrc = isBaseRegion(key) ? null : findExtraPart(key);
+      const sourceRegion = isBaseRegion(key) ? key : (exSrc.sourceRegion || 'eyeL');
+      const st = getPartStyle(key);
+      const srcT = getPartTransform(key);
+      const id = `copy-${sourceRegion}-${++copyCounter}-${Date.now().toString(36).slice(-3)}`;
+      const part = {
+        id,
+        sourceRegion,
+        label: makeNextLabel(sourceRegion),
+        d,
+        visible: true,
+        finish: st ? st.finish : 'solid',
+        color: st ? st.color : '#7b5cff',
+        stroke: getPartStroke(key),
+        wire: getPartWire(key),
+        glitterGrad: getPartGlitterGrad(key),
+        transform: {
+          x: roundNum((srcT.x || 0) + 42),
+          y: roundNum((srcT.y || 0) + 32),
+          scale: srcT.scale || 1,
+          rotate: srcT.rotate || 0,
+          flipX: srcT.flipX === -1 ? -1 : 1,
+          flipY: srcT.flipY === -1 ? -1 : 1,
+        },
+      };
+      state.extraParts.push(part);
+      createdIds.push(id);
+    });
+    if (!createdIds.length) return;
+    renderExtraParts();
+    setSelectedRegions(createdIds, createdIds[createdIds.length - 1]);
+    renderPiecesTracker();
+    showToast(`Copied ${createdIds.length === 1 ? `"${getPartLabel(createdIds[0])}"` : `${createdIds.length} pieces`} (drag or nudge to move)`);
+  }
+
+  function deleteExtraParts(keysToDel){
+    const targets = (Array.isArray(keysToDel) && keysToDel.length ? keysToDel : state.selectedRegions)
+      .filter((k) => !isBaseRegion(k) && findExtraPart(k));
+    if (!targets.length) {
+      showToast('Base parts can’t be deleted — set Finish to Metal/none to hide.');
+      return;
+    }
+    pushUndoHistory();
+    targets.forEach((id) => {
+      if (window.removeGlitter) window.removeGlitter(`region-${id}`);
+    });
+    state.extraParts = state.extraParts.filter((p) => !targets.includes(p.id));
+    renderExtraParts();
+    const remaining = (state.selectedRegions || []).filter((k) => !targets.includes(k) && (isBaseRegion(k) || findExtraPart(k)));
+    setSelectedRegions(remaining.length ? remaining : [visibleBaseKeys()[0]]);
+    renderPiecesTracker();
+    showToast(`Deleted ${targets.length === 1 ? 'copied piece' : `${targets.length} copied pieces`}`);
+  }
+
+  function moveExtraPartOrder(id, delta){
+    const idx = state.extraParts.findIndex((p) => p.id === id);
+    const nextIdx = idx + delta;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= state.extraParts.length) return;
+    pushUndoHistory();
+    const tmp = state.extraParts[idx];
+    state.extraParts[idx] = state.extraParts[nextIdx];
+    state.extraParts[nextIdx] = tmp;
+    renderExtraParts();
+    renderPiecesTracker();
+  }
+
+  function toggleExtraPartVisibility(id){
+    const ex = findExtraPart(id);
+    if (!ex) return;
+    pushUndoHistory();
+    ex.visible = ex.visible === false ? true : false;
+    renderExtraParts();
+    renderPiecesTracker();
   }
 
   function setSelectedRegions(list, primaryKey){
     const vis = visibleRegionKeys();
     const deduped = [];
     (Array.isArray(list) ? list : [list]).forEach((k) => {
-      if (vis.includes(k) && !deduped.includes(k)) deduped.push(k);
+      if ((vis.includes(k) || findExtraPart(k)) && !deduped.includes(k)) deduped.push(k);
     });
     const next = deduped.length ? deduped : [vis[0]];
     state.selectedRegions = next;
@@ -667,7 +1618,8 @@ window.addEventListener('DOMContentLoaded',()=>{
       b.classList.toggle('active', isAct);
       b.setAttribute('aria-pressed', isAct ? 'true' : 'false');
     });
-    const isAll = next.length === vis.length;
+    const baseVis = visibleBaseKeys();
+    const isAll = vis.length > 0 && vis.every(k => next.includes(k));
     const isFeatures = next.length === 3 && ['eyeL','eyeR','mouth'].every(k => next.includes(k));
     if (selectAllRegionsBtn) {
       selectAllRegionsBtn.classList.toggle('active', isAll);
@@ -679,18 +1631,22 @@ window.addEventListener('DOMContentLoaded',()=>{
     }
     if (editingRegionBadge) {
       editingRegionBadge.textContent = formatSelectionBadge(next);
-      editingRegionBadge.title = 'Editing: ' + next.map(k => REGION_LABELS[k] || k).join(', ');
+      editingRegionBadge.title = 'Editing: ' + next.map(k => getPartLabel(k)).join(', ');
     }
 
-    finishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===state.regions[key].finish));
-    ctxFinishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===state.regions[key].finish));
+    const st = getPartStyle(key) || state.regions[baseVis[0]];
+    finishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', Boolean(st && n.dataset.finish===st.finish)));
+    ctxFinishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', Boolean(st && n.dataset.finish===st.finish)));
     updateGlitterUiFor(key);
-    const nextCol = state.regions[key].color || '#7b5cff';
+    const nextCol = (st && st.color) || '#7b5cff';
     wheel.value = nextCol;
     const wh = document.getElementById('wheelHex');
     if (wh) wh.textContent = nextCol.toUpperCase();
-    wireW.value = state.wires[key] || wireW.value;
-    syncPlatingSwatchSelection(state.strokes[key] || state.plating);
+    wireW.value = getPartWire(key);
+    syncPlatingSwatchSelection(getPartStroke(key));
+    syncTransformControls();
+    renderPiecesTracker();
+    renderSelectionOverlay();
   }
 
   function selectRegion(region){
@@ -729,19 +1685,14 @@ window.addEventListener('DOMContentLoaded',()=>{
   function findPaintable(node){ return node.querySelector('path,ellipse,circle,polygon,rect') || node; }
   function attachRegionInteractions(regionKey, target){
     target.style.cursor = 'pointer';
-    target.addEventListener('click', (evt)=> {
-      if (evt.shiftKey || evt.metaKey || evt.ctrlKey || multiSelectMode) {
-        toggleRegionInSelection(regionKey);
-      } else {
-        selectRegion(regionKey);
-      }
-    });
+    target.dataset.partKey = regionKey;
     target.addEventListener('contextmenu', (evt)=>{ evt.preventDefault(); showCtx(evt.clientX, evt.clientY, regionKey); });
   }
   function placeInto(regionKey, sourceNode){
     const g = regionGs[regionKey];
     if(!g) return;
     g.innerHTML = '';
+    g.removeAttribute('transform');
     if(!sourceNode) { regions[regionKey] = null; return; }
     const clone = sourceNode.cloneNode(true);
     clone.removeAttribute('id');
@@ -764,12 +1715,18 @@ window.addEventListener('DOMContentLoaded',()=>{
       el.setAttribute('stroke-linejoin','round');
       el.setAttribute('stroke-linecap','round');
     });
+    captureBaseBBox(regionKey, target);
   }
 
   function importFromDoc(doc){
     return new Promise((resolve)=>{
       const glitterLayer = document.getElementById('glitter-layer');
       if (glitterLayer) glitterLayer.innerHTML = '';
+      state.wholeFlip = { flipX: 1, flipY: 1 };
+      state.extraParts = [];
+      BASE_REGION_KEYS.forEach((k) => { state.transforms[k] = defTransform(); });
+      if (stageRoot) stageRoot.removeAttribute('transform');
+      if (outline) outline.removeAttribute('transform');
       const outlinePath = doc.querySelector('[data-region="outline"], #outline-plating, svg > path');
       if(outlinePath && outlinePath.getAttribute('d')){
         outline.setAttribute('d', outlinePath.getAttribute('d'));
@@ -823,10 +1780,14 @@ window.addEventListener('DOMContentLoaded',()=>{
       });
       outline.setAttribute('stroke', state.plating);
       applyOutlineWidth(state.outlineW || 8);
+      renderExtraParts();
       applyAll();
+      computeWholeCenter();
+      applyWholeFlip();
       selectRegion(state.selected || 'body');
       requestAnimationFrame(()=>{
         fitView();
+        renderSelectionOverlay();
         captureInitialSnapshot();
         resolve();
       });
@@ -834,26 +1795,24 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
 
   let vb = {x:0,y:0,w:1000,h:1000};
-  function setViewBox(){ svgEl.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+  function setViewBox(){
+    svgEl.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    renderSelectionOverlay();
+  }
   function computeContentBounds(){
-    const nodes = svgEl.querySelectorAll('#outline-plating, [data-region], [id^="region-"] path, [id^="region-"] polygon, [id^="region-"] rect, [id^="region-"] circle, [id^="region-"] ellipse');
+    const nodes = svgEl.querySelectorAll('#outline-plating, #region-body path, #region-face path, #region-eyeL path, #region-eyeR path, #region-mouth path, #region-extras path');
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
     nodes.forEach((node)=>{
-      if (typeof node.getBBox !== 'function') return;
-      try{
-        const box = node.getBBox();
-        if (!box) return;
-        const x2 = box.x + box.width;
-        const y2 = box.y + box.height;
-        if (!Number.isFinite(box.x) || !Number.isFinite(box.y) || !Number.isFinite(x2) || !Number.isFinite(y2)) return;
-        minX = Math.min(minX, box.x);
-        minY = Math.min(minY, box.y);
-        maxX = Math.max(maxX, x2);
-        maxY = Math.max(maxY, y2);
-      }catch(err){}
+      if (node.closest && node.closest('[style*="display: none"]')) return;
+      const box = getElementBoxInSvgCoords(node);
+      if (!box) return;
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.width);
+      maxY = Math.max(maxY, box.y + box.height);
     });
     if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
       try{
@@ -868,6 +1827,29 @@ window.addEventListener('DOMContentLoaded',()=>{
     const height = Math.max(1, maxY - minY);
     return { x: minX, y: minY, w: width, h: height };
   }
+  function fitFaceViewTransformed(){
+    const faceNodes = svgEl.querySelectorAll('#region-face path, #region-eyeL path, #region-eyeR path, #region-mouth path, #region-extras g:not([data-source-region="body"]) path');
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    faceNodes.forEach((n) => {
+      if (n.closest && n.closest('[style*="display: none"]')) return;
+      const b = getElementBoxInSvgCoords(n);
+      if (!b) return;
+      minX = Math.min(minX, b.x);
+      minY = Math.min(minY, b.y);
+      maxX = Math.max(maxX, b.x + b.width);
+      maxY = Math.max(maxY, b.y + b.height);
+    });
+    if (Number.isFinite(minX) && Number.isFinite(maxX)) {
+      const span = Math.max(maxX - minX, maxY - minY, 200);
+      const pad = span * 0.14;
+      const size = span + pad * 2;
+      vb = { x: (minX + maxX) / 2 - size / 2, y: (minY + maxY) / 2 - size / 2, w: size, h: size };
+      setViewBox();
+    } else {
+      vb = { x: 70, y: 191, w: 983, h: 983 };
+      setViewBox();
+    }
+  }
   function clampZoom() {
     const minSize = 320;
     const maxSize = 2800;
@@ -878,8 +1860,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   function fitView(){
     try{
       if (typeof designerViewMode !== 'undefined' && designerViewMode === 'face') {
-        vb = { x: 70, y: 191, w: 983, h: 983 };
-        setViewBox();
+        fitFaceViewTransformed();
         return;
       }
       const bounds = computeContentBounds();
@@ -910,17 +1891,138 @@ window.addEventListener('DOMContentLoaded',()=>{
     setViewBox();
   }, {passive:false});
 
-  let panning=false, start={x:0,y:0}, startV={x:0,y:0};
-  svgEl.addEventListener('pointerdown', e=>{ if(e.button!==0) return; panning=true; svgEl.setPointerCapture(e.pointerId); start={x:e.clientX,y:e.clientY}; startV={...vb}; });
-  svgEl.addEventListener('pointermove', e=>{ if(!panning) return; const r=svgEl.getBoundingClientRect(); const dx=(e.clientX-start.x)/r.width*vb.w; const dy=(e.clientY-start.y)/r.height*vb.h; vb.x=startV.x-dx; vb.y=startV.y-dy; setViewBox(); });
-  svgEl.addEventListener('pointerup', ()=> panning=false);
+  function findPartKeyFromTarget(node){
+    let cur = node;
+    while (cur && cur !== svgEl) {
+      if (cur.getAttribute) {
+        const pk = cur.getAttribute('data-part-key');
+        if (pk) return pk;
+        const dr = cur.getAttribute('data-region');
+        if (dr && isBaseRegion(dr)) return dr;
+        const id = cur.getAttribute('id') || '';
+        if (id.startsWith('region-')) {
+          const rest = id.slice(7);
+          if (isBaseRegion(rest) || findExtraPart(rest)) return rest;
+        }
+      }
+      cur = cur.parentNode;
+    }
+    return null;
+  }
+  function clientToStageRootPoint(clientX, clientY){
+    const target = stageRoot || svgEl;
+    if (target.getScreenCTM && typeof svgEl.createSVGPoint === 'function') {
+      const ctm = target.getScreenCTM();
+      if (ctm) {
+        const pt = svgEl.createSVGPoint();
+        pt.x = clientX; pt.y = clientY;
+        const inv = pt.matrixTransform(ctm.inverse());
+        return { x: inv.x, y: inv.y };
+      }
+    }
+    const r = svgEl.getBoundingClientRect();
+    return {
+      x: vb.x + (clientX - r.left) / r.width * vb.w,
+      y: vb.y + (clientY - r.top) / r.height * vb.h,
+    };
+  }
+
+  let ptr = null;
+  let spaceKeyDown = false;
+  window.addEventListener('keydown', (e) => { if (e.code === 'Space') spaceKeyDown = true; });
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') spaceKeyDown = false; });
+
+  svgEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    ptr = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      hitKey: findPartKeyFromTarget(e.target),
+      mode: null,
+      startVb: { ...vb },
+      startLocal: null,
+      startTransforms: null,
+      pushedUndo: false,
+      captured: false,
+    };
+  });
+  svgEl.addEventListener('pointermove', (e) => {
+    if (!ptr) {
+      const hk = findPartKeyFromTarget(e.target);
+      if (hk !== hoveredPartKey) {
+        hoveredPartKey = hk;
+        renderSelectionOverlay();
+      }
+      return;
+    }
+    const dist = Math.hypot(e.clientX - ptr.startX, e.clientY - ptr.startY);
+    if (!ptr.mode && dist > 4) {
+      try { svgEl.setPointerCapture(ptr.id); ptr.captured = true; } catch (_) {}
+      const draggable = ptr.hitKey && ptr.hitKey !== 'body' && (state.selectedRegions || []).includes(ptr.hitKey) && !spaceKeyDown;
+      if (draggable) {
+        ptr.mode = 'drag-part';
+        ptr.startLocal = clientToStageRootPoint(ptr.startX, ptr.startY);
+        ptr.startTransforms = {};
+        (state.selectedRegions || []).filter((k) => k !== 'body').forEach((k) => {
+          const t = getPartTransform(k);
+          ptr.startTransforms[k] = { x: t.x || 0, y: t.y || 0 };
+        });
+      } else {
+        ptr.mode = 'pan';
+      }
+    }
+    if (ptr.mode === 'pan') {
+      const r = svgEl.getBoundingClientRect();
+      const dx = (e.clientX - ptr.startX) / r.width * vb.w;
+      const dy = (e.clientY - ptr.startY) / r.height * vb.h;
+      vb.x = ptr.startVb.x - dx;
+      vb.y = ptr.startVb.y - dy;
+      setViewBox();
+    } else if (ptr.mode === 'drag-part') {
+      if (!ptr.pushedUndo) { pushUndoHistory(); ptr.pushedUndo = true; }
+      const curLocal = clientToStageRootPoint(e.clientX, e.clientY);
+      const dx = curLocal.x - ptr.startLocal.x;
+      const dy = curLocal.y - ptr.startLocal.y;
+      Object.keys(ptr.startTransforms).forEach((k) => {
+        const t = getPartTransform(k);
+        t.x = roundNum(ptr.startTransforms[k].x + dx);
+        t.y = roundNum(ptr.startTransforms[k].y + dy);
+        applyPartTransform(k);
+      });
+      renderSelectionOverlay();
+    }
+  });
+  function endPointer(e){
+    if (!ptr) return;
+    const finished = ptr;
+    ptr = null;
+    if (finished.captured) {
+      try { svgEl.releasePointerCapture(finished.id); } catch (_) {}
+    }
+    if (!finished.mode && finished.hitKey) {
+      if (e.shiftKey || e.metaKey || e.ctrlKey || multiSelectMode) {
+        toggleRegionInSelection(finished.hitKey);
+      } else {
+        selectRegion(finished.hitKey);
+      }
+    }
+  }
+  svgEl.addEventListener('pointerup', endPointer);
+  svgEl.addEventListener('pointercancel', endPointer);
+  svgEl.addEventListener('pointerleave', () => {
+    if (!ptr && hoveredPartKey) {
+      hoveredPartKey = null;
+      renderSelectionOverlay();
+    }
+  });
 
   fitBtn.addEventListener('click', fitView);
   resetViewBtn.addEventListener('click', fitView);
   zoomInBtn.addEventListener('click', ()=>{ const r=svgEl.getBoundingClientRect(); const evt={clientX:r.left+r.width/2,clientY:r.top+r.height/2,deltaY:-1,preventDefault(){}}; svgEl.dispatchEvent(new WheelEvent('wheel',evt)); });
   zoomOutBtn.addEventListener('click', ()=>{ const r=svgEl.getBoundingClientRect(); const evt={clientX:r.left+r.width/2,clientY:r.top+r.height/2,deltaY:1,preventDefault(){}}; svgEl.dispatchEvent(new WheelEvent('wheel',evt)); });
 
-  ['scroll','resize'].forEach(ev=> window.addEventListener(ev, ()=> ctx.style.display='none'));
+  ['scroll','resize'].forEach(ev=> window.addEventListener(ev, ()=> { ctx.style.display='none'; renderSelectionOverlay(); }));
 
   loadBtn.addEventListener('click', ()=> fileInput.click());
   fileInput.addEventListener('change', async e=>{ const f=e.target.files[0]; if(!f) return;
@@ -934,112 +2036,114 @@ window.addEventListener('DOMContentLoaded',()=>{
     catch(err){ alert('Could not read SVG.'); }
   });
 
-  function buildStandaloneSVG(){ const clone = svgEl.cloneNode(true);
+  function buildStandaloneSVG(){
+    const clone = svgEl.cloneNode(true);
     clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    const selOv = clone.querySelector('#selection-overlay');
+    if (selOv) selOv.remove();
     normalizeCloneStrokes(clone);
     const vbStr = clone.getAttribute('viewBox')||'0 0 1000 1000';
-    const vb = vbStr.trim().split(/\s+/).map(Number);
-    const w = Math.round(vb[2]||1000), h = Math.round(vb[3]||1000);
+    const vbArr = vbStr.trim().split(/\s+/).map(Number);
+    const w = Math.round(vbArr[2]||1000), h = Math.round(vbArr[3]||1000);
     clone.setAttribute('width', w); clone.setAttribute('height', h);
     return new XMLSerializer().serializeToString(clone);
+  }
+
+  function hasCustomTransformsOrExtras(){
+    if (state.wholeFlip && (state.wholeFlip.flipX === -1 || state.wholeFlip.flipY === -1)) return true;
+    if (state.extraParts && state.extraParts.some((p) => p.visible !== false && p.sourceRegion !== 'body')) return true;
+    return ['face','eyeL','eyeR','mouth'].some((k) => !isIdentityTransform(state.transforms[k]));
   }
 
   function buildFaceOnlySVG(){
     const clone = svgEl.cloneNode(true);
     clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    const selOv = clone.querySelector('#selection-overlay');
+    if (selOv) selOv.remove();
     normalizeCloneStrokes(clone);
-    
-    // Remove body region, keep only face-related regions
+
+    // Remove body region, outline-plating, body glitter, and body-sourced extra parts
     const bodyGroup = clone.querySelector('#region-body');
-    if(bodyGroup) bodyGroup.remove();
-    
-    // Remove outline-plating (full pin outline) and any body glitter overlay
+    if (bodyGroup) bodyGroup.remove();
     const outlinePlating = clone.querySelector('#outline-plating');
-    if(outlinePlating) outlinePlating.remove();
-    clone.querySelectorAll('#glitter-region-body, #glitter-g-body').forEach((n)=> n.remove());
-    clone.querySelectorAll('#glitter-layer use').forEach((u)=>{
+    if (outlinePlating) outlinePlating.remove();
+    clone.querySelectorAll('#region-extras g[data-source-region="body"]').forEach((n) => n.remove());
+    clone.querySelectorAll('#glitter-region-body, #glitter-g-body').forEach((n) => n.remove());
+    clone.querySelectorAll('#glitter-layer use').forEach((u) => {
       const href = u.getAttribute('href') || u.getAttribute('xlink:href') || '';
-      if(/body/i.test(href)) u.remove();
+      if (/body/i.test(href)) u.remove();
     });
-    
-    // Temporarily append clone to DOM to calculate bounds (getBBox requires DOM)
+
+    // Temporarily append clone to DOM to calculate transformed bounds
     clone.style.position = 'absolute';
     clone.style.visibility = 'hidden';
-    clone.style.width = '1px';
-    clone.style.height = '1px';
+    clone.style.width = '1000px';
+    clone.style.height = '1000px';
     clone.style.top = '-9999px';
     clone.style.left = '-9999px';
     document.body.appendChild(clone);
-    
-    // Calculate bounding box for face regions only (face, eyes, mouth) - no outline
-    const faceNodes = clone.querySelectorAll('#region-face, #region-eyeL, #region-eyeR, #region-mouth');
+
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let hasBounds = false;
-    
-    faceNodes.forEach((node)=>{
-      if (typeof node.getBBox === 'function') {
-        try{
-          const box = node.getBBox();
-          if (box && Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
-            minX = Math.min(minX, box.x);
-            minY = Math.min(minY, box.y);
-            maxX = Math.max(maxX, box.x + box.width);
-            maxY = Math.max(maxY, box.y + box.height);
-            hasBounds = true;
-          }
-        }catch(err){}
-      }
-      // Also check children for paths within groups
-      const children = node.querySelectorAll('path, polygon, rect, circle, ellipse');
-      children.forEach((child)=>{
-        if (typeof child.getBBox === 'function') {
-          try{
-            const box = child.getBBox();
-            if (box && Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
-              minX = Math.min(minX, box.x);
-              minY = Math.min(minY, box.y);
-              maxX = Math.max(maxX, box.x + box.width);
-              maxY = Math.max(maxY, box.y + box.height);
+    const facePaths = clone.querySelectorAll('#region-face path, #region-eyeL path, #region-eyeR path, #region-mouth path, #region-extras path');
+    const cSvgCtm = clone.getCTM && clone.getCTM();
+    facePaths.forEach((child) => {
+      if (child.closest && child.closest('[style*="display: none"]')) return;
+      try {
+        const b = child.getBBox();
+        if (!b || b.width <= 0 || b.height <= 0) return;
+        const cElCtm = child.getCTM && child.getCTM();
+        if (cSvgCtm && cElCtm && typeof clone.createSVGPoint === 'function') {
+          const m = cSvgCtm.inverse().multiply(cElCtm);
+          [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].forEach(([px, py]) => {
+            const pt = clone.createSVGPoint();
+            pt.x = px; pt.y = py;
+            const tp = pt.matrixTransform(m);
+            if (Number.isFinite(tp.x) && Number.isFinite(tp.y)) {
+              minX = Math.min(minX, tp.x);
+              minY = Math.min(minY, tp.y);
+              maxX = Math.max(maxX, tp.x);
+              maxY = Math.max(maxY, tp.y);
               hasBounds = true;
             }
-          }catch(err){}
+          });
+        } else {
+          minX = Math.min(minX, b.x);
+          minY = Math.min(minY, b.y);
+          maxX = Math.max(maxX, b.x + b.width);
+          maxY = Math.max(maxY, b.y + b.height);
+          hasBounds = true;
         }
-      });
+      } catch (_) {}
     });
-    
-    // Remove clone from DOM
     document.body.removeChild(clone);
-    
-    // Fallback to original viewBox if no bounds found
-    if (!hasBounds || !Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
+
+    if (!hasBounds || !Number.isFinite(minX) || !Number.isFinite(maxX)) {
       const vbStr = svgEl.getAttribute('viewBox')||'0 0 1000 1000';
-      const vb = vbStr.trim().split(/\s+/).map(Number);
-      minX = vb[0] || 0;
-      minY = vb[1] || 0;
-      maxX = (vb[0] || 0) + (vb[2] || 1000);
-      maxY = (vb[1] || 0) + (vb[3] || 1000);
+      const vbArr = vbStr.trim().split(/\s+/).map(Number);
+      minX = vbArr[0] || 0;
+      minY = vbArr[1] || 0;
+      maxX = (vbArr[0] || 0) + (vbArr[2] || 1000);
+      maxY = (vbArr[1] || 0) + (vbArr[3] || 1000);
     }
-    
-    // Add padding (10% on each side)
-    const padding = Math.max((maxX - minX) * 0.1, (maxY - minY) * 0.1, 20);
-    minX -= padding;
-    minY -= padding;
-    maxX += padding;
-    maxY += padding;
-    
-    // Set viewBox to fit face content
-    const w = Math.max(maxX - minX, 100);
-    const h = Math.max(maxY - minY, 100);
-    clone.setAttribute('viewBox', `${minX} ${minY} ${w} ${h}`);
-    clone.setAttribute('width', Math.round(w));
-    clone.setAttribute('height', Math.round(h));
-    
+
+    // Pad into a square viewBox so circular avatars & PNG exports never clip
+    const rawW = Math.max(maxX - minX, 100);
+    const rawH = Math.max(maxY - minY, 100);
+    const side = Math.max(rawW, rawH);
+    const padding = Math.max(side * 0.1, 20);
+    const total = side + padding * 2;
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    clone.setAttribute('viewBox', `${cx - total / 2} ${cy - total / 2} ${total} ${total}`);
+    clone.setAttribute('width', Math.round(total));
+    clone.setAttribute('height', Math.round(total));
     return new XMLSerializer().serializeToString(clone);
   }
 
   function buildDesignSnapshot(){
     return {
-      version: 1,
+      version: 2,
       savedAt: Date.now(),
       state: JSON.parse(JSON.stringify(state)),
       outline: {
@@ -1053,23 +2157,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
 
   async function applyDesignSnapshot(snapshot){
-    if (!snapshot || snapshot.version !== 1) {
+    if (!snapshot || (snapshot.version !== 1 && snapshot.version !== 2)) {
       throw new Error('Unsupported design format');
     }
     const incomingState = snapshot.state || {};
-    if (incomingState.plating) state.plating = incomingState.plating;
-    if (incomingState.selected) state.selected = incomingState.selected;
-    if (incomingState.outlineW) state.outlineW = Number(incomingState.outlineW) || 8;
-    if (incomingState.strokes) state.strokes = Object.assign({}, state.strokes, incomingState.strokes);
-    else if (incomingState.plating) regionKeys.forEach((k)=>{ state.strokes[k] = incomingState.plating; });
-    if (incomingState.glitterGrads) state.glitterGrads = Object.assign({}, state.glitterGrads, incomingState.glitterGrads);
-    if (incomingState.wires) state.wires = Object.assign({}, state.wires, incomingState.wires);
-    if (incomingState.regions) {
-      Object.keys(incomingState.regions).forEach((key)=>{
-        const src = incomingState.regions[key];
-        if (src) state.regions[key] = { finish: src.finish, color: src.color };
-      });
-    }
     const doc = new DOMParser().parseFromString(snapshot.svg, 'image/svg+xml');
     await importFromDoc(doc);
     // Re-apply snapshot state over importFromDoc defaults
@@ -1083,6 +2174,21 @@ window.addEventListener('DOMContentLoaded',()=>{
         if (src) state.regions[key] = { finish: src.finish, color: src.color };
       });
     }
+    state.wholeFlip = incomingState.wholeFlip
+      ? { flipX: incomingState.wholeFlip.flipX === -1 ? -1 : 1, flipY: incomingState.wholeFlip.flipY === -1 ? -1 : 1 }
+      : { flipX: 1, flipY: 1 };
+    BASE_REGION_KEYS.forEach((k) => {
+      state.transforms[k] = (incomingState.transforms && incomingState.transforms[k])
+        ? { ...defTransform(), ...incomingState.transforms[k] }
+        : defTransform();
+    });
+    state.extraParts = Array.isArray(incomingState.extraParts)
+      ? incomingState.extraParts.map((p) => ({
+          ...p,
+          transform: { ...defTransform(), ...(p.transform || {}) },
+          visible: p.visible !== false,
+        }))
+      : [];
     const outlineStroke = (snapshot.outline && snapshot.outline.stroke) || outline.getAttribute('stroke') || state.plating;
     const rawOutW = (incomingState.outlineW) || (snapshot.outline && snapshot.outline.strokeWidth) || '8';
     const parsedOutW = parseFloat(rawOutW);
@@ -1091,13 +2197,20 @@ window.addEventListener('DOMContentLoaded',()=>{
       : (Number.isFinite(parsedOutW) ? parsedOutW : 8);
     outline.setAttribute('stroke', outlineStroke);
     applyOutlineWidth(outSliderVal);
-    regionKeys.forEach((key)=>{
+    BASE_REGION_KEYS.forEach((key)=>{
       const g = regionGs[key];
       if (g) g.querySelectorAll('*').forEach(el => el.setAttribute('stroke', state.strokes[key] || state.plating));
       applyRegionStrokeWidth(key, state.wires[key] || 6);
+      applyPartTransform(key);
     });
+    renderExtraParts();
     applyAll();
-    selectRegion(state.selected || 'body');
+    computeWholeCenter();
+    applyWholeFlip();
+    const nextSel = Array.isArray(incomingState.selectedRegions) && incomingState.selectedRegions.length
+      ? incomingState.selectedRegions
+      : [incomingState.selected || 'body'];
+    setSelectedRegions(nextSel, incomingState.selected || nextSel[0]);
     fitView();
     currentAssetName = (snapshot.meta && snapshot.meta.name) || currentAssetName;
     captureInitialSnapshot();
@@ -1206,12 +2319,18 @@ window.addEventListener('DOMContentLoaded',()=>{
     container.querySelectorAll('.finish').forEach(f=>{
       f.addEventListener('click',()=>{
         const val=f.dataset.finish;
-        targetsFor(state.selected).forEach(r=>{ state.regions[r].finish=val; applyPaint(r); });
+        targetsFor(state.selected).forEach(r=>{
+          const st = getPartStyle(r);
+          if (!st) return;
+          st.finish=val;
+          applyPaint(r);
+        });
         finishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===val));
         ctxFinishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===val));
         const key = (state.selected==='all') ? 'body' : state.selected;
         updateGlitterUiFor(key);
         updateBubbleFills();
+        renderPiecesTracker();
       });
     });
   }
@@ -1221,8 +2340,10 @@ window.addEventListener('DOMContentLoaded',()=>{
     chip.addEventListener('click', ()=>{
       const grad = chip.dataset.grad || 'glitterGoldPink';
       targetsFor(state.selected).forEach((r)=>{
-        state.glitterGrads[r] = grad;
-        state.regions[r].finish = 'glitter';
+        const st = getPartStyle(r);
+        if (!st) return;
+        setPartGlitterGrad(r, grad);
+        st.finish = 'glitter';
         applyPaint(r);
       });
       const key = (state.selected === 'all') ? 'body' : state.selected;
@@ -1233,13 +2354,64 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   function showCtx(x,y,region){
     selectRegion(region);
-    ctxRegionLabel.textContent = region.toUpperCase();
-    ctxColor.value = state.regions[(region==='all')?'body':region].color || '#7b5cff';
-    ctx.style.left = x+'px'; ctx.style.top = y+'px'; ctx.style.display='block';
+    ctxRegionLabel.textContent = getPartLabel(region).toUpperCase();
+    const st = getPartStyle(region) || state.regions.body;
+    ctxColor.value = (st && st.color) || '#7b5cff';
+    if (ctxDelBtn) ctxDelBtn.hidden = isBaseRegion(region);
+    ctx.style.left = Math.min(x, window.innerWidth - 200)+'px';
+    ctx.style.top = Math.min(y, window.innerHeight - 260)+'px';
+    ctx.style.display='block';
   }
   function hideCtx(){ ctx.style.display='none'; }
   document.addEventListener('click', (e)=>{ if(!ctx.contains(e.target)) hideCtx(); });
   ctxColor.addEventListener('input', ()=>{ setRegionColor(state.selected, ctxColor.value); wheel.value=ctxColor.value; const wh=document.getElementById('wheelHex'); if(wh) wh.textContent=ctxColor.value.toUpperCase(); });
+  ctxDupBtn?.addEventListener('click', ()=>{ duplicateParts([state.selected]); hideCtx(); });
+  ctxFlipHBtn?.addEventListener('click', ()=>{ flipSelectedParts('x'); hideCtx(); });
+  ctxFlipVBtn?.addEventListener('click', ()=>{ flipSelectedParts('y'); hideCtx(); });
+  ctxResetPosBtn?.addEventListener('click', ()=>{ resetPartTransforms([state.selected]); hideCtx(); });
+  ctxDelBtn?.addEventListener('click', ()=>{ deleteExtraParts([state.selected]); hideCtx(); });
+
+  dupPartBtn?.addEventListener('click', ()=> duplicateParts());
+  panelDupPart?.addEventListener('click', ()=> duplicateParts());
+  trackerDupBtn?.addEventListener('click', ()=> duplicateParts());
+  flipPartHBtn?.addEventListener('click', ()=> flipSelectedParts('x'));
+  flipPartVBtn?.addEventListener('click', ()=> flipSelectedParts('y'));
+  panelFlipPartH?.addEventListener('click', ()=> flipSelectedParts('x'));
+  panelFlipPartV?.addEventListener('click', ()=> flipSelectedParts('y'));
+  delPartBtn?.addEventListener('click', ()=> deleteExtraParts());
+  resetPartTransformBtn?.addEventListener('click', ()=> resetPartTransforms());
+
+  stageFlipH?.addEventListener('click', ()=> flipWholeErrl('x'));
+  stageFlipV?.addEventListener('click', ()=> flipWholeErrl('y'));
+  flipErrlHBtn?.addEventListener('click', ()=> flipWholeErrl('x'));
+  flipErrlVBtn?.addEventListener('click', ()=> flipWholeErrl('y'));
+  resetWholeFlipBtn?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    state.wholeFlip = { flipX: 1, flipY: 1 };
+    applyWholeFlip();
+    showToast('Reset whole Errl flip');
+  });
+
+  partScaleInput?.addEventListener('pointerdown', ()=> pushUndoHistory(), { capture: true });
+  partScaleInput?.addEventListener('input', ()=>{
+    const pct = Number(partScaleInput.value) || 100;
+    if (partScaleVal) partScaleVal.textContent = `${pct}%`;
+    targetsFor(state.selected).forEach((k) => {
+      getPartTransform(k).scale = pct / 100;
+      applyPartTransform(k);
+    });
+    renderSelectionOverlay();
+  });
+  partRotateInput?.addEventListener('pointerdown', ()=> pushUndoHistory(), { capture: true });
+  partRotateInput?.addEventListener('input', ()=>{
+    const rot = Number(partRotateInput.value) || 0;
+    if (partRotateVal) partRotateVal.textContent = `${rot}°`;
+    targetsFor(state.selected).forEach((k) => {
+      getPartTransform(k).rotate = rot;
+      applyPartTransform(k);
+    });
+    renderSelectionOverlay();
+  });
 
   wireW.addEventListener('input', ()=>{
     targetsFor(state.selected).forEach(r=>{ applyRegionStrokeWidth(r, wireW.value); });
@@ -1432,14 +2604,26 @@ window.addEventListener('DOMContentLoaded',()=>{
     outline.setAttribute('d', snapshot.outline.d);
     outline.setAttribute('stroke', snapshot.outline.stroke);
     outline.setAttribute('stroke-width', snapshot.outline.w);
-    regionKeys.forEach(k=>{
+    outline.removeAttribute('transform');
+    if (stageRoot) stageRoot.removeAttribute('transform');
+    BASE_REGION_KEYS.forEach(k=>{
       regionGs[k].innerHTML = snapshot.regions[k];
+      regionGs[k].removeAttribute('transform');
       const t = findPaintable(regionGs[k]) || regionGs[k].firstElementChild;
       regions[k] = t || null;
-      if(regions[k]){ attachRegionInteractions(k, regions[k]); }
+      if(regions[k]){ attachRegionInteractions(k, regions[k]); captureBaseBBox(k, regions[k]); }
     });
-    Object.assign(state, JSON.parse(JSON.stringify(snapshot.state)));
+    const nextState = JSON.parse(JSON.stringify(snapshot.state));
+    nextState.wholeFlip = nextState.wholeFlip || { flipX: 1, flipY: 1 };
+    nextState.extraParts = Array.isArray(nextState.extraParts) ? nextState.extraParts : [];
+    nextState.transforms = nextState.transforms || {};
+    BASE_REGION_KEYS.forEach((k) => { if (!nextState.transforms[k]) nextState.transforms[k] = defTransform(); });
+    Object.assign(state, nextState);
     if (outlineW && state.outlineW) outlineW.value = String(state.outlineW);
+    BASE_REGION_KEYS.forEach(applyPartTransform);
+    renderExtraParts();
+    computeWholeCenter();
+    applyWholeFlip();
     svgEl.setAttribute('viewBox', snapshot.viewBox);
     selectRegion(state.selected || 'body');
     updateBubbleFills();
@@ -1517,7 +2701,6 @@ window.addEventListener('DOMContentLoaded',()=>{
   wheel.addEventListener('input', ()=>{ setRegionColor(state.selected, wheel.value); const wh=document.getElementById('wheelHex'); if(wh) wh.textContent=wheel.value.toUpperCase(); });
 
   // Full Errl <-> Face / Avatar mode toggle + two-way Portal & Forum sync
-  let designerViewMode = 'full';
   let savedFullViewBox = null;
   const modeFullBtn = document.getElementById('modeFullErrl');
   const modeFaceBtn = document.getElementById('modeFaceAvatar');
@@ -1552,11 +2735,15 @@ window.addEventListener('DOMContentLoaded',()=>{
     bubbleRow.querySelectorAll('.bubble[data-region="all"], .bubble[data-region="body"]').forEach((b)=>{
       b.style.display = isFace ? 'none' : '';
     });
+    renderExtraParts();
     if(isFace){
       if(!savedFullViewBox) savedFullViewBox = { ...vb };
-      vb = { x: 70, y: 191, w: 983, h: 983 };
-      setViewBox();
-      const filtered = (state.selectedRegions || [state.selected]).filter(k => k !== 'body' && k !== 'all');
+      fitFaceViewTransformed();
+      const filtered = (state.selectedRegions || [state.selected]).filter((k) => {
+        if (k === 'body' || k === 'all') return false;
+        const ex = findExtraPart(k);
+        return !(ex && ex.sourceRegion === 'body');
+      });
       setSelectedRegions(filtered.length ? filtered : ['face']);
       if(state.regions.face && state.regions.face.finish === 'none'){
         state.regions.face.finish = 'solid';
@@ -1573,6 +2760,7 @@ window.addEventListener('DOMContentLoaded',()=>{
         fitView();
       }
     }
+    renderSelectionOverlay();
   }
   modeFullBtn?.addEventListener('click', ()=> setDesignerViewMode('full'));
   modeFaceBtn?.addEventListener('click', ()=> setDesignerViewMode('face'));
@@ -1598,6 +2786,9 @@ window.addEventListener('DOMContentLoaded',()=>{
       selected: state.selected,
       selectedRegions: [...(state.selectedRegions || [state.selected || 'body'])],
       outlineW: state.outlineW || 8,
+      wholeFlip: { flipX: state.wholeFlip?.flipX === -1 ? -1 : 1, flipY: state.wholeFlip?.flipY === -1 ? -1 : 1 },
+      transforms: JSON.parse(JSON.stringify(state.transforms)),
+      extraParts: JSON.parse(JSON.stringify(state.extraParts)),
       strokes: { ...state.strokes },
       wires: { ...state.wires },
       glitterGrads: { ...state.glitterGrads },
@@ -1626,22 +2817,25 @@ window.addEventListener('DOMContentLoaded',()=>{
     isApplyingHistory = true;
     try {
       state.plating = snap.plating;
-      if (outline) {
-        outline.setAttribute('stroke', snap.plating);
-      }
+      if (outline) outline.setAttribute('stroke', snap.plating);
       applyOutlineWidth(snap.outlineW || 8);
-      regionKeys.forEach((k) => {
+      state.wholeFlip = snap.wholeFlip ? { ...snap.wholeFlip } : { flipX: 1, flipY: 1 };
+      state.transforms = snap.transforms ? JSON.parse(JSON.stringify(snap.transforms)) : {};
+      state.extraParts = Array.isArray(snap.extraParts) ? JSON.parse(JSON.stringify(snap.extraParts)) : [];
+      BASE_REGION_KEYS.forEach((k) => {
+        if (!state.transforms[k]) state.transforms[k] = defTransform();
         if (snap.regions[k]) state.regions[k] = { ...snap.regions[k] };
         state.glitterGrads[k] = (snap.glitterGrads && snap.glitterGrads[k]) || null;
         const stCol = (snap.strokes && snap.strokes[k]) || snap.plating;
         state.strokes[k] = stCol;
         const g = regionGs[k];
         if (g) g.querySelectorAll('*').forEach(el => el.setAttribute('stroke', stCol));
-        if (snap.wires && snap.wires[k]) {
-          applyRegionStrokeWidth(k, snap.wires[k]);
-        }
+        if (snap.wires && snap.wires[k]) applyRegionStrokeWidth(k, snap.wires[k]);
         applyPaint(k);
+        applyPartTransform(k);
       });
+      renderExtraParts();
+      applyWholeFlip();
       setSelectedRegions(snap.selectedRegions || [snap.selected || 'body'], snap.selected);
       updateBubbleFills();
     } finally {
@@ -1654,24 +2848,75 @@ window.addEventListener('DOMContentLoaded',()=>{
     redoStack.push(captureStyleState());
     restoreStyleState(undoStack.pop());
     setSyncMsg('Undid last change');
+    showToast('Undid last change');
   }
   function doRedo(){
     if (!redoStack.length) return;
     undoStack.push(captureStyleState());
     restoreStyleState(redoStack.pop());
     setSyncMsg('Redid change');
+    showToast('Redid change');
   }
   undoBtn?.addEventListener('click', doUndo);
   redoBtn?.addEventListener('click', doRedo);
   window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+    const anyDialogOpen = document.querySelector('dialog[open]');
+    if (e.key === 'Escape') {
+      hideCtx();
+      return;
+    }
+    if (anyDialogOpen || isTyping) return;
     const mod = e.metaKey || e.ctrlKey;
-    if (!mod) return;
-    if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
       e.preventDefault();
       doUndo();
-    } else if ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y') {
+      return;
+    }
+    if (mod && ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y')) {
       e.preventDefault();
       doRedo();
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      duplicateParts();
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'c') {
+      partClipboard = targetsFor(state.selected).filter((k) => Boolean(getPartElement(k)));
+      if (partClipboard.length) showToast(`Copied ${formatSelectionBadge(partClipboard)} — press ⌘/Ctrl+V to paste`);
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'v' && partClipboard.length) {
+      e.preventDefault();
+      duplicateParts(partClipboard);
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      const copies = (state.selectedRegions || []).filter((k) => !isBaseRegion(k));
+      if (copies.length) {
+        e.preventDefault();
+        deleteExtraParts(copies);
+      }
+      return;
+    }
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      const step = e.shiftKey ? 24 : 8;
+      const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
+      const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
+      const keys = targetsFor(state.selected);
+      if (!keys.length) return;
+      e.preventDefault();
+      pushUndoHistory();
+      keys.forEach((k) => {
+        const t = getPartTransform(k);
+        t.x = roundNum((t.x || 0) + dx * (state.wholeFlip.flipX === -1 ? -1 : 1));
+        t.y = roundNum((t.y || 0) + dy * (state.wholeFlip.flipY === -1 ? -1 : 1));
+        applyPartTransform(k);
+      });
+      renderSelectionOverlay();
     }
   });
   // Record undo checkpoints on palette/plating/finish/preset/randomize interactions
@@ -1744,7 +2989,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       }
       const fullSvg = buildFullSvgRestoringHidden();
       const extracted = syncApi ? syncApi.extractFaceFromFullSvg(fullSvg, { source: 'errl-designer' }) : null;
-      const svgPayload = extracted ? extracted.svg : buildFaceOnlySVG();
+      const svgPayload = (hasCustomTransformsOrExtras() || !extracted) ? buildFaceOnlySVG() : extracted.svg;
       const statePayload = extracted ? extracted.avatarState : { source: 'errl-designer' };
       const res = await sessionApi.uploadForumAvatar({ svg: svgPayload, state: statePayload });
       setSyncMsg(res.ok ? 'Forum Avatar updated ✓ (previous backed up)' : (res.error || 'Upload failed.'));
@@ -1807,7 +3052,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     const fullSvg = buildFullSvgRestoringHidden();
     const syncApi = getHostSync();
     const extracted = syncApi ? syncApi.extractFaceFromFullSvg(fullSvg, { source: 'errl-designer' }) : null;
-    const faceSvg = extracted ? extracted.svg : buildFaceOnlySVG();
+    const faceSvg = (hasCustomTransformsOrExtras() || !extracted) ? buildFaceOnlySVG() : extracted.svg;
 
     const fullUrl = URL.createObjectURL(new Blob([fullSvg], { type: 'image/svg+xml' }));
     const faceUrl = URL.createObjectURL(new Blob([faceSvg], { type: 'image/svg+xml' }));
