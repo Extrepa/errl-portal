@@ -32,7 +32,7 @@ npm run portal:deploy   # build + wrangler deploy to errl.wtf
 
 ## Edit surface warnings
 
-- `src/apps/landing/scripts/portal-app.js` (~3k lines) orchestrates landing controls and orbit physics; Phone UI/state/history/debug/resets live under `src/apps/landing/scripts/phone/`, and audio/skins/zen/comfort live under `src/apps/landing/scripts/landing/`. Prefer small targeted edits, and run `npm run portal:test` after.
+- `src/apps/landing/scripts/portal-app.js` (~1.3k lines) is the thin landing orchestrator; Phone modules live under `src/apps/landing/scripts/phone/` (`state-bundle`, `history`, `phone-ui`, `presets`, `debug-harness`, `tab-resets`) and landing modules under `src/apps/landing/scripts/landing/` (`nav-orbit`, `nav-audio`, `nav-skins`, `classic-goo`, `rising-bubbles-controls`, `zen-mode`, `comfort-a11y`). Run `npm run portal:test` after changes.
 - `src/index.html` (~1k lines) is now pure landing/Phone markup (inline scripts extracted to `src/apps/landing/scripts/landing/`). Keep script ids/hooks stable for Playwright.
 - `vite.config.ts` holds the build inputs and 10 inline plugins; keep `copyIframeHtmlFilesPlugin` and Element Vault copy behavior.
 - `public/_redirects` and `public/_headers` are deployed as-is.
