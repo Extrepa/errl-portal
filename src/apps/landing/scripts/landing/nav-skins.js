@@ -41,8 +41,63 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
     orb: BUILTIN_SKIN_URLS.orb,
     sheetRainbow: BUILTIN_SKIN_URLS.sheetRainbow,
     sheetPink: BUILTIN_SKIN_URLS.sheetPink,
+    prismMint: BUILTIN_SKIN_URLS.prismMint,
+    solarDrip: BUILTIN_SKIN_URLS.solarDrip,
+    violetGoo: BUILTIN_SKIN_URLS.violetGoo,
     proc: null
   };
+  const navSkinStatusEl = $("navSkinStatus");
+  let activeSkinFileName = '';
+
+  function getActiveSkinRecordForTarget() {
+    const bundle = getBundle();
+    const nav = bundle.nav || {};
+    const targetKey = getNavApplyTargetKey();
+    if (targetKey && nav.skinMode === 'perBubble' && nav.bubbleSkins && nav.bubbleSkins[targetKey]) {
+      return nav.bubbleSkins[targetKey];
+    }
+    return nav.skin || { kind: 'proc', url: null, preset: 'proc' };
+  }
+
+  function syncSkinPackUiState() {
+    const rec = getActiveSkinRecordForTarget();
+    const activePreset = rec && rec.kind !== 'proc' ? (rec.preset || '') : '';
+    const strip = document.getElementById('navSkinPackStrip');
+    if (strip) {
+      strip.querySelectorAll('.nav-skin-pack-btn').forEach((btn) => {
+        const isAct = Boolean(activePreset) && btn.dataset.pack === activePreset;
+        btn.classList.toggle('is-active', isAct);
+        btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      });
+    }
+    if (navSkinStatusEl) {
+      if (!rec || rec.kind === 'proc' || !rec.url) {
+        navSkinStatusEl.textContent = 'Default';
+      } else if (rec.preset === 'upload') {
+        navSkinStatusEl.textContent = activeSkinFileName || 'Custom image';
+      } else {
+        const labels = {
+          orb: 'Orb',
+          sheetRainbow: 'Rainbow',
+          sheetPink: 'Pink',
+          prismMint: 'Mint',
+          solarDrip: 'Solar',
+          violetGoo: 'Violet',
+          random: 'Random',
+        };
+        navSkinStatusEl.textContent = labels[rec.preset] || 'Custom';
+      }
+    }
+    const targetBar = document.getElementById('navSkinTargetBar');
+    if (targetBar && navSkinTarget) {
+      const val = navSkinTarget.value || '__all__';
+      targetBar.querySelectorAll('[data-skin-target]').forEach((btn) => {
+        const on = btn.getAttribute('data-skin-target') === val;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+  }
 
   function resolveLandingAssetUrl(relPath){
     if (!relPath || typeof relPath !== 'string') return null;
@@ -126,7 +181,25 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
     }
   }
 
-  window.__errlRefreshNavSkins = paintNavSkins;
+  window.__errlRefreshNavSkins = () => { paintNavSkins(); syncSkinPackUiState(); };
+  window.__errlClearNavSkinsForPalette = () => {
+    const bundle = getBundle();
+    const nav = bundle.nav || {};
+    const hasCustom =
+      (nav.skin && nav.skin.kind === 'custom' && nav.skin.url) ||
+      (nav.skinMode === 'perBubble' && nav.bubbleSkins && Object.keys(nav.bubbleSkins).length > 0);
+    if (!hasCustom) return;
+    activeSkinFileName = '';
+    updateBundle((b) => {
+      b.nav = b.nav || {};
+      b.nav.skinMode = 'global';
+      b.nav.skin = { kind: 'proc', url: null, preset: 'proc' };
+      b.nav.bubbleSkins = {};
+    });
+    try { localStorage.removeItem(NAV_SKIN_KEY); } catch (_) {}
+    paintNavSkins();
+    syncSkinPackUiState();
+  };
   try {
     window.errlSetDesignNavVisibility = function(visible) {
       writeShowDesignNav(!!visible);
@@ -187,6 +260,7 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
     }
     paintNavSkins();
     persistLegacyNavJson();
+    syncSkinPackUiState();
   }
 
   function validateDecodedImageSize(dataUrl, cb){
@@ -235,11 +309,26 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
         }
       });
     }
+    activeSkinFileName = '';
     paintNavSkins();
     persistLegacyNavJson();
+    syncSkinPackUiState();
     if (navSkinPreset) navSkinPreset.value = 'proc';
     if (navSkinUpload) navSkinUpload.value = '';
   });
+
+  on(navSkinTarget, 'change', syncSkinPackUiState);
+  const skinTargetBar = document.getElementById('navSkinTargetBar');
+  if (skinTargetBar && navSkinTarget) {
+    skinTargetBar.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-skin-target]') : null;
+      if (!btn) return;
+      const val = btn.getAttribute('data-skin-target') || '__all__';
+      navSkinTarget.value = val;
+      navSkinTarget.dispatchEvent(new Event('change', { bubbles: true }));
+      syncSkinPackUiState();
+    });
+  }
 
   on(navSkinUpload, 'change', ()=>{
     const file = navSkinUpload && navSkinUpload.files && navSkinUpload.files[0];
@@ -281,8 +370,10 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
             b.nav.bubbleSkins[targetKey] = slot;
           });
         }
+        activeSkinFileName = String(file.name || '').slice(0, 18);
         paintNavSkins();
         persistLegacyNavJson();
+        syncSkinPackUiState();
         if (navSkinPreset) navSkinPreset.value = 'random';
       });
     };
@@ -299,19 +390,23 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
     const saved = readJson(NAV_SKIN_KEY);
     const bundled = nav.skin && typeof nav.skin === 'object' ? nav.skin : null;
     const src = bundled && typeof bundled === 'object' ? bundled : saved;
-    if (!src || typeof src !== 'object') {
+    if (!src || typeof src !== 'object' || (!saved && !bundled?.url)) {
       paintNavSkins();
+      syncSkinPackUiState();
       return;
     }
     const kind = src.kind === 'proc' ? 'proc' : 'custom';
     const url = (kind === 'custom' && src.url) ? src.url : null;
-    updateBundle((b)=>{
-      b.nav = b.nav || {};
-      b.nav.skinMode = 'global';
-      b.nav.bubbleSkins = {};
-      b.nav.skin = { kind, url: clampDataUrlForStorage(url), preset: src.preset || null };
-    });
+    if (saved) {
+      updateBundle((b)=>{
+        b.nav = b.nav || {};
+        b.nav.skinMode = 'global';
+        b.nav.bubbleSkins = {};
+        b.nav.skin = { kind, url: clampDataUrlForStorage(url), preset: src.preset || null };
+      });
+    }
     paintNavSkins();
+    syncSkinPackUiState();
     if (navSkinPreset && src.preset && navSkinPreset.querySelector(`option[value="${src.preset}"]`)) {
       navSkinPreset.value = src.preset;
     }
@@ -332,8 +427,10 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
           btn.className = 'nav-skin-pack-btn';
           btn.title = pack.label || pack.preset;
           btn.dataset.pack = pack.preset;
+          btn.setAttribute('aria-pressed', 'false');
+          const builtinUrl = BUILTIN_SKIN_URLS[pack.preset];
           const rel = pack.thumb && String(pack.thumb);
-          const thumbSrc = rel ? resolveLandingAssetUrl(rel) : null;
+          const thumbSrc = rel ? resolveLandingAssetUrl(rel) : (builtinUrl || null);
           if (thumbSrc) {
             const img = document.createElement('img');
             img.className = 'nav-skin-pack-thumb';
@@ -347,11 +444,18 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
           lab.textContent = pack.label || pack.preset;
           btn.appendChild(lab);
           btn.addEventListener('click', ()=>{
+            activeSkinFileName = '';
             if (navSkinPreset) navSkinPreset.value = pack.preset === 'random' ? 'random' : pack.preset;
             applyNavPresetOrRandom(pack.preset === 'random' ? 'random' : pack.preset);
+            // Make sure palette override yields to chosen custom skin
+            if (window.errlNavLab && typeof window.errlNavLab.setConfig === 'function') {
+              const nl = window.errlNavLab.getConfig();
+              if (nl && nl.styleEnabled) window.errlNavLab.setConfig({ styleEnabled: false });
+            }
           });
           strip.appendChild(btn);
         });
+        syncSkinPackUiState();
       })
       .catch(()=>{ try { strip.innerHTML = ''; } catch(_) {} });
   })();

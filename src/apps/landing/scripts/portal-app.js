@@ -40,7 +40,16 @@ import {
   syncCompactFxCookie,
   getBundle,
   setBundle,
+  setDefaultBundle,
+  hasStoredUserBundle,
 } from './phone/state-bundle.js';
+import {
+  clearPortalSiteDefault,
+  fetchPortalSiteDefault,
+  getCachedSessionSnapshot,
+  savePortalSiteDefault,
+  savePortalState,
+} from '../../../shared/scripts/errl-session.mjs';
 import { createSettingsHistory } from './phone/history.js';
 import { initPhoneUI } from './phone/phone-ui.js';
 import { initPhonePresets } from './phone/presets.js';
@@ -99,6 +108,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
       if (!el || !el.id) return;
       if (el.tagName === 'INPUT' && el.type === 'button') return;
       if (el.id.startsWith('scene')) return;
+      if (el.id.startsWith('dev')) return;
       if (el.id === 'phoneLoginId' || el.id === 'phoneLoginPw' || el.id === 'autoZenToggle') return;
       if (el.id === 'errlPhonePanelSize') {
         let hasUserScale = el.dataset.userSet === '1';
@@ -216,22 +226,83 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
 
   // Bootstrap: ensure we have a unified bundle, and keep legacy keys in sync so the rest of the code continues working.
   // This runs early (before most bindings) so existing per-feature loaders still pick up values.
+  const SITE_DEFAULT_CACHE_KEY = 'errl_site_default_cache_v1';
+  window.__errlSiteDefaultState = { active: false, updatedAt: null };
+  // Seed shipped defaults synchronously so getBundle() never returns an empty { ui: {} } shell during boot
+  if (!hasStoredUserBundle()) {
+    const syncDef = bundleFromRepoDefaults(BUILTIN_REPO_DEFAULTS);
+    if (syncDef) setDefaultBundle(syncDef);
+  }
+
+  function applyGlobalSiteDefaultIfUnused(siteDefault) {
+    if (!siteDefault || !siteDefault.payload || typeof siteDefault.payload !== 'object') return false;
+    window.__errlSiteDefaultState = { active: true, updatedAt: siteDefault.updatedAt || null };
+    try { window.dispatchEvent(new CustomEvent('errl:site-default-changed')); } catch (_) {}
+    if (hasStoredUserBundle()) return false;
+    const normalized = setDefaultBundle(siteDefault.payload);
+    const prevSkip = window.__errlHistorySkip;
+    window.__errlHistorySkip = true;
+    try {
+      applyUiSnapshot(normalized.ui || {});
+      if (normalized.rb && window.__errlApplyRbBundle) window.__errlApplyRbBundle(normalized.rb);
+      if (window.__errlApplyBubbleLabBundle) window.__errlApplyBubbleLabBundle(normalized.bubbleLab || null);
+      if (window.__errlApplyNavLabBundle) window.__errlApplyNavLabBundle(normalized.nav?.lab || null);
+      if (normalized.hue && normalized.hue.layers && window.__errlApplyHueLayers) window.__errlApplyHueLayers(normalized.hue.layers);
+      if (window.__errlRefreshNavSkins) window.__errlRefreshNavSkins();
+      if (window.__errlApplyCustomBase) window.__errlApplyCustomBase();
+      if (window.__errlSyncGlMoodFromBundle) window.__errlSyncGlMoodFromBundle();
+      if (window.__errlSyncZenFromBundle) window.__errlSyncZenFromBundle();
+    } catch (_) {} finally {
+      if (prevSkip) window.__errlHistorySkip = prevSkip;
+      else delete window.__errlHistorySkip;
+    }
+    markHistoryBaseline();
+    return true;
+  }
+
   const settingsReady = (async function bootstrapSettingsBundle(){
     try{
       let bundle = readJson(SETTINGS_KEY);
       if (!bundle) {
         bundle = buildBundleFromLegacy();
-        if (!bundle) {
+        if (bundle) {
+          setBundle(bundle);
+          // Now that we've migrated into the unified key, clear legacy keys so we don't drift.
+          [
+            'errl_hue_layers','errl_gl_overlay','errl_gl_bubbles','errl_nav_goo_cfg','errl_rb_settings',
+            'errl_goo_cfg','errl_ui_defaults','errl_a11y'
+          ].forEach((k)=>{ try{ localStorage.removeItem(k); }catch(_){} });
+        } else {
+          // Load shipped defaults in memory WITHOUT marking user as having customized localStorage
           const repo = await loadRepoDefaults();
-          bundle = bundleFromRepoDefaults(repo);
-        }
-        if (bundle) setBundle(bundle);
+          const defBundle = bundleFromRepoDefaults(repo);
+          if (defBundle) setDefaultBundle(defBundle);
 
-        // Now that we've migrated into the unified key, clear legacy keys so we don't drift.
-        [
-          'errl_hue_layers','errl_gl_overlay','errl_gl_bubbles','errl_nav_goo_cfg','errl_rb_settings',
-          'errl_goo_cfg','errl_ui_defaults','errl_a11y'
-        ].forEach((k)=>{ try{ localStorage.removeItem(k); }catch(_){} });
+          // Apply cached admin site default immediately if available
+          try {
+            const rawCache = sessionStorage.getItem(SITE_DEFAULT_CACHE_KEY);
+            const cached = rawCache ? JSON.parse(rawCache) : null;
+            if (cached && cached.payload) {
+              setDefaultBundle(cached.payload);
+              window.__errlSiteDefaultState = { active: true, updatedAt: cached.updatedAt || null };
+            }
+          } catch (_) {}
+
+          // Refresh global admin default in background (non-blocking)
+          fetchPortalSiteDefault()
+            .then((res) => {
+              if (!res || !res.ok) return;
+              if (res.siteDefault && res.siteDefault.payload) {
+                try { sessionStorage.setItem(SITE_DEFAULT_CACHE_KEY, JSON.stringify(res.siteDefault)); } catch (_) {}
+                applyGlobalSiteDefaultIfUnused(res.siteDefault);
+              } else {
+                try { sessionStorage.removeItem(SITE_DEFAULT_CACHE_KEY); } catch (_) {}
+                window.__errlSiteDefaultState = { active: false, updatedAt: null };
+                try { window.dispatchEvent(new CustomEvent('errl:site-default-changed')); } catch (_) {}
+              }
+            })
+            .catch(() => {});
+        }
       } else {
         const before = JSON.stringify(bundle);
         normalizeBundle(bundle);
@@ -771,22 +842,29 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
         try{ H.registerWebGLLayer('glOverlay', refs.overlay); }catch(e){}
         try{ H.registerWebGLLayer('bgBubbles', refs.bubbles); }catch(e){}
       }
-      // apply current UI values once on load - ensure enabled state is properly initialized
-      if (target) H.setTarget(target.value);
-      // Force initialization by toggling enabled state if needed
-      if (onEl) {
-        const wasChecked = onEl.checked;
-        // Temporarily uncheck to ensure proper initialization
-        onEl.checked = false;
-        H.setEnabled(false, target?.value||H.currentTarget);
-        // Then set to desired state
-        onEl.checked = wasChecked;
-        H.setEnabled(wasChecked, target?.value||H.currentTarget);
+      const prevSkip = window.__errlHistorySkip;
+      window.__errlHistorySkip = true;
+      try {
+        // apply current UI values once on load - ensure enabled state is properly initialized
+        if (target) H.setTarget(target.value);
+        // Force initialization by toggling enabled state if needed
+        if (onEl) {
+          const wasChecked = onEl.checked;
+          // Temporarily uncheck to ensure proper initialization
+          onEl.checked = false;
+          H.setEnabled(false, target?.value||H.currentTarget);
+          // Then set to desired state
+          onEl.checked = wasChecked;
+          H.setEnabled(wasChecked, target?.value||H.currentTarget);
+        }
+        if (h) H.setHue(+h.value, target?.value||H.currentTarget);
+        if (s) H.setSaturation(+s.value, target?.value||H.currentTarget);
+        if (i) H.setIntensity(+i.value, target?.value||H.currentTarget);
+        ensureTimelineInit(H);
+      } finally {
+        if (prevSkip) window.__errlHistorySkip = prevSkip;
+        else delete window.__errlHistorySkip;
       }
-      if (h) H.setHue(+h.value, target?.value||H.currentTarget);
-      if (s) H.setSaturation(+s.value, target?.value||H.currentTarget);
-      if (i) H.setIntensity(+i.value, target?.value||H.currentTarget);
-      ensureTimelineInit(H);
       syncPlayButton(H);
     });
 
@@ -1171,19 +1249,137 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
   if (importBtn) importBtn.addEventListener('click', requestImport);
   if (importFile) importFile.addEventListener('change', handleImportFile);
 
+  function flashBtn(btn, text, ms = 1600) {
+    if (!btn) return;
+    const prev = btn.dataset.origLabel || btn.textContent;
+    if (!btn.dataset.origLabel) btn.dataset.origLabel = prev;
+    btn.textContent = text;
+    btn.classList.add('is-flash-ok');
+    setTimeout(() => {
+      btn.textContent = prev;
+      btn.classList.remove('is-flash-ok');
+    }, ms);
+  }
+
+  function buildShareableDefaultPayload() {
+    const raw = JSON.parse(JSON.stringify(buildBundleFromCurrent()));
+    if (raw.ui && typeof raw.ui === 'object') {
+      delete raw.ui.customBaseDataUrl;
+      delete raw.ui.errlPhonePanelSize;
+      delete raw.ui.errlPhoneMobileLarge;
+      delete raw.ui.portalShowDesignNav;
+    }
+    delete raw.userCustomized;
+    if (raw.nav && raw.nav.skin && typeof raw.nav.skin.url === 'string' && raw.nav.skin.url.length > 8000) {
+      raw.nav.skin = { kind: 'proc', url: null, preset: 'proc' };
+    }
+    if (raw.nav && raw.nav.bubbleSkins && typeof raw.nav.bubbleSkins === 'object') {
+      Object.keys(raw.nav.bubbleSkins).forEach((k) => {
+        const s = raw.nav.bubbleSkins[k];
+        if (s && typeof s.url === 'string' && s.url.length > 8000) delete raw.nav.bubbleSkins[k];
+      });
+    }
+    return raw;
+  }
+
+  async function publishCurrentAsSiteDefault(triggerBtn) {
+    if (!window.confirm("Publish your current Errl Phone settings as the new global default for visitors who haven't customized their own settings?")) return;
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      const payload = buildShareableDefaultPayload();
+      const res = await savePortalSiteDefault(payload);
+      if (res.ok) {
+        const rec = { id: res.id || 'site_default', payload, updatedAt: res.updatedAt || Date.now() };
+        try { sessionStorage.setItem(SITE_DEFAULT_CACHE_KEY, JSON.stringify(rec)); } catch (_) {}
+        window.__errlSiteDefaultState = { active: true, updatedAt: rec.updatedAt };
+        try { window.dispatchEvent(new CustomEvent('errl:site-default-changed')); } catch (_) {}
+        if (defaultsStatusMsg) {
+          defaultsStatusMsg.textContent = 'Published global site default.';
+          setTimeout(() => { defaultsStatusMsg.textContent = ''; }, 3000);
+        }
+        flashBtn(triggerBtn, 'Default ✓', 1800);
+      } else {
+        const msg = res.error || 'Failed to publish site default.';
+        if (defaultsStatusMsg) defaultsStatusMsg.textContent = msg;
+        try { alert(msg); } catch (_) {}
+      }
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
   const saveDefaultsBtn = document.getElementById('saveDefaultsBtn');
   const resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
   const defaultsStatusMsg = document.getElementById('defaultsStatusMsg');
+  const phoneQuickSaveBtn = document.getElementById('phoneQuickSaveBtn');
+  const phoneAdminDefaultBtn = document.getElementById('phoneAdminDefaultBtn');
+  const devPublishSiteDefaultBtn = document.getElementById('devPublishSiteDefaultBtn');
+  const devClearSiteDefaultBtn = document.getElementById('devClearSiteDefaultBtn');
+  const devCopyDefaultsJsonBtn = document.getElementById('devCopyDefaultsJsonBtn');
+
+  async function saveCurrentSettingsWithOptionalCloud(triggerBtn) {
+    try {
+      const built = buildBundleFromCurrent();
+      built.userCustomized = true;
+      setBundle(built);
+      const snap = getCachedSessionSnapshot();
+      if (snap && snap.user && snap.user.username) {
+        savePortalState({ settings: getBundle() }).catch(() => {});
+      }
+      if (defaultsStatusMsg) {
+        defaultsStatusMsg.textContent = snap?.user?.username ? 'Saved locally & to cloud.' : 'Saved locally.';
+        setTimeout(() => { defaultsStatusMsg.textContent = ''; }, 2400);
+      }
+      flashBtn(triggerBtn, 'Saved ✓', 1400);
+      if (typeof window.__errlRefreshDevStatus === 'function') window.__errlRefreshDevStatus();
+    } catch (e) {
+      console.warn('Save settings failed', e);
+    }
+  }
+
   if (saveDefaultsBtn) {
-    saveDefaultsBtn.addEventListener('click', () => {
+    saveDefaultsBtn.addEventListener('click', () => saveCurrentSettingsWithOptionalCloud(saveDefaultsBtn));
+  }
+  if (phoneQuickSaveBtn) {
+    phoneQuickSaveBtn.addEventListener('click', () => saveCurrentSettingsWithOptionalCloud(phoneQuickSaveBtn));
+  }
+  if (phoneAdminDefaultBtn) {
+    phoneAdminDefaultBtn.addEventListener('click', () => publishCurrentAsSiteDefault(phoneAdminDefaultBtn));
+  }
+  if (devPublishSiteDefaultBtn) {
+    devPublishSiteDefaultBtn.addEventListener('click', () => publishCurrentAsSiteDefault(devPublishSiteDefaultBtn));
+  }
+  if (devClearSiteDefaultBtn) {
+    devClearSiteDefaultBtn.addEventListener('click', async () => {
+      if (!window.confirm('Clear the global admin default and revert new visitors to shipped defaults?')) return;
+      devClearSiteDefaultBtn.disabled = true;
       try {
-        setBundle(buildBundleFromCurrent());
-        if (defaultsStatusMsg) {
-          defaultsStatusMsg.textContent = 'Saved.';
-          setTimeout(() => { defaultsStatusMsg.textContent = ''; }, 2400);
+        const res = await clearPortalSiteDefault();
+        if (res.ok) {
+          try { sessionStorage.removeItem(SITE_DEFAULT_CACHE_KEY); } catch (_) {}
+          window.__errlSiteDefaultState = { active: false, updatedAt: null };
+          try { window.dispatchEvent(new CustomEvent('errl:site-default-changed')); } catch (_) {}
+          if (defaultsStatusMsg) {
+            defaultsStatusMsg.textContent = 'Reverted global default to shipped.';
+            setTimeout(() => { defaultsStatusMsg.textContent = ''; }, 3000);
+          }
+          flashBtn(devClearSiteDefaultBtn, 'Cleared ✓', 1600);
+        } else if (defaultsStatusMsg) {
+          defaultsStatusMsg.textContent = res.error || 'Could not clear global default.';
         }
-      } catch (e) {
-        console.warn('Save defaults failed', e);
+      } finally {
+        devClearSiteDefaultBtn.disabled = false;
+      }
+    });
+  }
+  if (devCopyDefaultsJsonBtn) {
+    devCopyDefaultsJsonBtn.addEventListener('click', async () => {
+      try {
+        const txt = JSON.stringify(buildShareableDefaultPayload(), null, 2);
+        await navigator.clipboard.writeText(txt);
+        flashBtn(devCopyDefaultsJsonBtn, 'Copied ✓', 1500);
+      } catch (_) {
+        if (defaultsStatusMsg) defaultsStatusMsg.textContent = 'Clipboard unavailable.';
       }
     });
   }
@@ -1281,6 +1477,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
       // File inputs and non-setting view selectors do not push UI snapshot history directly.
       if (ev && ev.target && ev.target.type === 'file') return;
       if (targetId.startsWith('scene')) return;
+      if (targetId.startsWith('dev')) return;
       const isUserEvent = !!(ev && ev.isTrusted);
       const shouldRecord = !IGNORED_HISTORY_IDS.has(targetId) && (isHistoryReady() || isUserEvent);
       if (shouldRecord && !isHistoryReady()) {
@@ -1344,7 +1541,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
     } catch (_) {}
   }).catch(() => {});
   initDebugHarness({ on, clamp });
-  initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBundle, updateBundle, on, clamp });
+  initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBundle, updateBundle, on, clamp, loadRepoDefaults });
 
   (function errlIdleStreakLayer(){
     const el = document.getElementById('errlIdleStreak');

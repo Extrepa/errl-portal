@@ -58,18 +58,33 @@ function colorWithShift(hex, hueOffsetDeg, alpha) {
   return `hsla(${shifted.toFixed(1)}, ${info[4].toFixed(1)}%, ${info[5].toFixed(1)}%, ${alpha.toFixed(3)})`;
 }
 
-function createBubble(width, height, scatter = true, isRain = false) {
+function createBubble(width, height, scatter = true, isRain = false, errlObs = null) {
   const depth = 0.36 + Math.random() * 0.64;
   const baseRadius = 18 + Math.random() * 14;
   const varianceFactor = 0.32 + Math.pow(Math.random(), 1.55) * 2.15;
+  let x = Math.random() * Math.max(width, 200);
+  const y = scatter
+    ? Math.random() * Math.max(height, 200)
+    : isRain
+      ? -baseRadius * 3 - Math.random() * 140
+      : height + baseRadius * 3 + Math.random() * 140;
+  if (scatter && errlObs) {
+    const padRx = errlObs.rx + baseRadius * 1.4 + 26;
+    const padRy = errlObs.ry + baseRadius * 1.4 + 22;
+    const dx = x - errlObs.cx;
+    const dy = y - errlObs.cy;
+    const ellSq = (dx * dx) / (padRx * padRx) + (dy * dy) / (padRy * padRy);
+    if (ellSq < 1.15) {
+      const side = dx === 0 ? (nextBubbleId % 2 === 0 ? 1 : -1) : (dx > 0 ? 1 : -1);
+      const yTerm = Math.max(0, 1.15 - (dy * dy) / (padRy * padRy));
+      const pushX = errlObs.cx + side * (Math.sqrt(yTerm) * padRx + 14);
+      x = Math.max(24, Math.min(Math.max(width, 200) - 24, pushX));
+    }
+  }
   return {
     id: nextBubbleId++,
-    x: Math.random() * Math.max(width, 200),
-    y: scatter
-      ? Math.random() * Math.max(height, 200)
-      : isRain
-        ? -baseRadius * 3 - Math.random() * 140
-        : height + baseRadius * 3 + Math.random() * 140,
+    x,
+    y,
     vx: (Math.random() - 0.5) * 0.45,
     vy: (0.4 + Math.random() * 0.85) * depth,
     baseRadius,
@@ -89,6 +104,11 @@ function createBubble(width, height, scatter = true, isRain = false) {
     overrideForm: 'inherit',
     pinned: false,
     fillSlot: Math.floor(Math.random() * 1000),
+    paletteSlot: Math.floor(Math.random() * 1000),
+    formSlot: Math.floor(Math.random() * 1000),
+    finishSlot: Math.floor(Math.random() * 1000),
+    baseSizeNorm: Math.random(),
+    jumboRoll: Math.random(),
     avatarRoll: Math.random(),
   };
 }
@@ -106,10 +126,42 @@ function serializeBubble(b) {
   };
 }
 
-function getEffectiveRadius(b, cfg) {
+function getEffectiveRadius(b, cfg, t = 0, motionReduced = false) {
+  const minR = Math.max(4, (cfg.minSize || 14) * 0.5);
+  const maxR = Math.max(minR + 2, (cfg.maxSize || 36) * 0.5);
+  const sizedR = minR + (b.baseSizeNorm ?? 0.5) * (maxR - minR);
   const mix = Math.min(1.5, Math.max(0, cfg.sizeVariance));
   const scaledVar = 1 + (b.varianceFactor - 1) * mix;
-  return Math.max(4, b.baseRadius * scaledVar * (0.62 + b.depth * 0.48) * cfg.scale * b.overrideSize);
+  const isJumbo = (cfg.jumboPct || 0) > 0.005 && (b.jumboRoll ?? 1) < cfg.jumboPct;
+  const jumboMult = isJumbo ? Math.max(1, cfg.jumboScale || 1.85) : 1;
+  const pulseHz = cfg.sizePulseHz || 0;
+  const pulseMult = (pulseHz > 0.01 && !motionReduced)
+    ? 1 + Math.sin(t * pulseHz * Math.PI * 2 + b.phase) * 0.14
+    : 1;
+  return Math.max(4, sizedR * scaledVar * jumboMult * pulseMult * (0.62 + b.depth * 0.48) * cfg.scale * b.overrideSize);
+}
+
+function getBubblePalette(b, cfg) {
+  const pool = cfg.mixPalettes && Array.isArray(cfg.activePalettes) && cfg.activePalettes.length > 0
+    ? cfg.activePalettes
+    : [cfg.palette];
+  const pid = pool[(b.paletteSlot || 0) % pool.length];
+  return PALETTES[pid] || PALETTES[cfg.palette] || PALETTES['soap-pearl'];
+}
+
+function getBubbleForm(b, cfg) {
+  if (b.overrideForm !== 'inherit') return b.overrideForm;
+  const pool = cfg.mixForms && Array.isArray(cfg.activeForms) && cfg.activeForms.length > 0
+    ? cfg.activeForms
+    : [cfg.form];
+  return pool[(b.formSlot || 0) % pool.length] || cfg.form;
+}
+
+function getBubbleFinish(b, cfg) {
+  const pool = cfg.mixFinishes && Array.isArray(cfg.activeFinishes) && cfg.activeFinishes.length > 0
+    ? cfg.activeFinishes
+    : [cfg.finish];
+  return pool[(b.finishSlot || 0) % pool.length] || cfg.finish;
 }
 
 function traceOrganicBlob(ctx, r, t, phase, wobble, stretchY) {
@@ -420,6 +472,32 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
   let stars = [];
   const pointer = { x: 0, y: 0, vx: 0, vy: 0, active: false };
   let backdropEl = null;
+  let errlBounds = null;
+  let lastErrlMeasureTs = 0;
+
+  function measureErrlObstacle(now, force = false) {
+    if (!force && errlBounds && (now - lastErrlMeasureTs) < 250) {
+      return errlBounds;
+    }
+    lastErrlMeasureTs = now;
+    const el = document.getElementById('errlCenter') || document.getElementById('errl');
+    if (!el) {
+      errlBounds = null;
+      return null;
+    }
+    const r = el.getBoundingClientRect();
+    if (!r || r.width <= 0 || r.height <= 0) {
+      errlBounds = null;
+      return null;
+    }
+    errlBounds = {
+      cx: r.left + r.width * 0.5,
+      cy: r.top + r.height * 0.5,
+      rx: r.width * 0.44,
+      ry: r.height * 0.46,
+    };
+    return errlBounds;
+  }
 
   function syncBackdropLayer() {
     const meta = BACKDROPS.find((b) => b.id === cfg.backdrop);
@@ -457,7 +535,10 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
       frontCanvas.width = Math.floor(width * dpr);
       frontCanvas.height = Math.floor(height * dpr);
       frontCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      frontCtx.clearRect(0, 0, width, height);
+      frontCanvas.hidden = true;
     }
+    measureErrlObstacle(performance.now(), true);
     const starCount = Math.min(110, Math.floor((width * height) / 10000));
     stars = Array.from({ length: starCount }, () => ({
       x: Math.random() * width,
@@ -499,11 +580,12 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     if (!running || !canvas) return;
     const mx = e.clientX;
     const my = e.clientY;
-    const palette = PALETTES[cfg.palette] || PALETTES['soap-pearl'];
+    const tNow = performance.now() * 0.001;
+    const motionRed = isMotionReduced();
 
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i];
-      const drawR = getEffectiveRadius(b, cfg);
+      const drawR = getEffectiveRadius(b, cfg, tNow, motionRed);
       const dx = mx - b.x;
       const dy = my - b.y;
       if (dx * dx + dy * dy <= (drawR + 12) * (drawR + 12)) {
@@ -512,7 +594,8 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
           if (typeof onSelectBubble === 'function') onSelectBubble(serializeBubble(b));
           return;
         }
-        const burstColor = palette.colors[b.colorIndex];
+        const bPalette = getBubblePalette(b, cfg);
+        const burstColor = bPalette.colors[b.colorIndex];
         for (let k = 0; k < 9; k++) {
           const ang = (k / 9) * Math.PI * 2 + Math.random() * 0.3;
           const spd = 1.6 + Math.random() * 2.8;
@@ -527,8 +610,8 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
             color: burstColor,
           });
         }
-        bubbles[i] = createBubble(width, height, false, cfg.interaction === 'rain');
-        if (typeof onBubblePop === 'function') onBubblePop();
+        bubbles[i] = createBubble(width, height, false, cfg.interaction === 'rain', measureErrlObstacle(performance.now()));
+        if (typeof onBubblePop === 'function') onBubblePop({ clientX: mx, clientY: my });
         return;
       }
     }
@@ -539,28 +622,37 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
       return;
     }
 
-    triggerRipple(mx, my);
-    for (const b of bubbles) {
-      if (b.pinned) continue;
-      const dx = b.x - mx;
-      const dy = b.y - my;
-      const dist = Math.hypot(dx, dy) || 1;
-      if (dist < 170) {
-        const push = ((170 - dist) / 170) * 3.4;
-        b.vx += (dx / dist) * push;
-        b.vy += (dy / dist) * push;
+    if (cfg.ripples !== false && (cfg.rippleIntensity ?? 1) > 0.01) {
+      const rPower = cfg.rippleIntensity ?? 1;
+      triggerRipple(mx, my);
+      const reach = 140 + rPower * 50;
+      for (const b of bubbles) {
+        if (b.pinned) continue;
+        const dx = b.x - mx;
+        const dy = b.y - my;
+        const dist = Math.hypot(dx, dy) || 1;
+        if (dist < reach) {
+          const push = ((reach - dist) / reach) * 3.4 * rPower;
+          b.vx += (dx / dist) * push;
+          b.vy += (dy / dist) * push;
+        }
       }
     }
   }
 
   function triggerRipple(x, y) {
-    const palette = PALETTES[cfg.palette] || PALETTES['soap-pearl'];
+    const pool = cfg.mixPalettes && Array.isArray(cfg.activePalettes) && cfg.activePalettes.length > 0
+      ? cfg.activePalettes
+      : [cfg.palette];
+    const pid = pool[Math.floor(Math.random() * pool.length)];
+    const palette = PALETTES[pid] || PALETTES[cfg.palette] || PALETTES['soap-pearl'];
+    const rPower = Math.max(0.2, cfg.rippleIntensity ?? 1);
     ripples.push({
       x,
       y,
       r: 8,
-      maxR: 150,
-      alpha: 0.72,
+      maxR: 150 * (0.7 + 0.55 * rPower),
+      alpha: Math.min(0.95, 0.55 + 0.25 * rPower),
       color: palette.colors[Math.floor(Math.random() * palette.colors.length)],
     });
   }
@@ -579,9 +671,10 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     const scrollNudgeY = scrollDriftOffset * motionMult;
     scrollDriftOffset *= 0.85;
 
+    const errlObs = measureErrlObstacle(now);
     const targetCount = Math.round(cfg.count);
     while (bubbles.length < targetCount) {
-      bubbles.push(createBubble(width, height, true, cfg.interaction === 'rain'));
+      bubbles.push(createBubble(width, height, true, cfg.interaction === 'rain', errlObs));
     }
     if (bubbles.length > targetCount) {
       bubbles = bubbles
@@ -590,7 +683,10 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     }
 
     ctx.clearRect(0, 0, width, height);
-    if (frontCtx) frontCtx.clearRect(0, 0, width, height);
+    if (frontCtx) {
+      frontCtx.clearRect(0, 0, width, height);
+      if (frontCanvas && !frontCanvas.hidden) frontCanvas.hidden = true;
+    }
 
     if (backdropMeta?.stars) {
       ctx.save();
@@ -628,16 +724,14 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     ctx.save();
     ctx.globalCompositeOperation = blendMode;
     if (filterCss !== 'none') ctx.filter = filterCss;
-    if (frontCtx) {
-      frontCtx.save();
-      frontCtx.globalCompositeOperation = blendMode;
-      if (filterCss !== 'none') frontCtx.filter = filterCss;
-    }
 
+    const motionReduced = isMotionReduced();
     for (let i = 0; i < bubbles.length; i++) {
       const b = bubbles[i];
-      const drawR = getEffectiveRadius(b, cfg);
-      const form = b.overrideForm === 'inherit' ? cfg.form : b.overrideForm;
+      const drawR = getEffectiveRadius(b, cfg, t, motionReduced);
+      const bPalette = getBubblePalette(b, cfg);
+      const form = getBubbleForm(b, cfg);
+      const finish = getBubbleFinish(b, cfg);
       const fillStack = getBubbleFillStack(b, cfg);
       const hasCustomFill = fillStack.length > 0;
       const avatarAlpha =
@@ -659,7 +753,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         if (Math.abs(scrollNudgeY) > 0.01) {
           b.y += scrollNudgeY * (0.5 + b.depth * 0.7);
         }
-        b.x += Math.sin(t * b.wobbleFreq + b.phase) * 0.38 * cfg.wobble * b.depth * motionMult;
+        b.x += Math.sin(t * b.wobbleFreq * (cfg.wobbleFreq ?? 1.0) + b.phase) * 0.38 * cfg.wobble * b.depth * motionMult;
 
         if (pointer.active) {
           const dx = b.x - pointer.x;
@@ -674,9 +768,10 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
             } else if (cfg.interaction === 'fling') {
               b.vx += pointer.vx * strength * 0.14;
               b.vy += pointer.vy * strength * 0.14;
-            } else {
-              b.vx -= (dx / dist) * strength * 0.09;
-              b.vy -= (dy / dist) * strength * 0.06;
+            } else if (cfg.attract !== false && (cfg.attractIntensity ?? 0.6) > 0.01) {
+              const aPow = (cfg.attractIntensity ?? 0.6) / 0.6;
+              b.vx -= (dx / dist) * strength * 0.09 * aPow;
+              b.vy -= (dy / dist) * strength * 0.06 * aPow;
             }
           }
         }
@@ -684,6 +779,37 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         b.y += b.vy * motionMult;
         b.vx *= 0.94;
         b.vy *= 0.94;
+
+        // Smoothly steer rising bubbles around Errl's central silhouette so they never cross over him
+        if (errlObs) {
+          const padRx = errlObs.rx + drawR + 26;
+          const padRy = errlObs.ry + drawR + 22;
+          const dx = b.x - errlObs.cx;
+          const dy = b.y - errlObs.cy;
+          const nx = dx / padRx;
+          const ny = dy / padRy;
+          const ellDist = Math.hypot(nx, ny);
+          if (ellDist < 1.65) {
+            const sideSign = Math.abs(dx) < 6 ? (b.id % 2 === 0 ? 1 : -1) : (dx >= 0 ? 1 : -1);
+            const rawProx = (1.65 - ellDist) / 1.65;
+            const prox = rawProx * rawProx;
+            b.vx += sideSign * (0.28 + 0.62 * prox) * prox * motionMult;
+            if (ellDist > 0.001) {
+              b.vx += (nx / ellDist) * 0.22 * prox * motionMult;
+              b.vy += (ny / ellDist) * 0.14 * prox * motionMult;
+            }
+            if (ellDist < 1.0) {
+              if (ellDist < 0.001) {
+                b.x = errlObs.cx + sideSign * padRx * 1.02;
+              } else {
+                const scale = 1.02 / ellDist;
+                b.x = errlObs.cx + dx * scale;
+                b.y = errlObs.cy + dy * scale;
+              }
+              b.vx += sideSign * 0.55 * motionMult;
+            }
+          }
+        }
       }
 
       b.spin += b.spinSpeed * (1 + cfg.wobble * 0.4) * motionMult;
@@ -698,11 +824,11 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
       const pad = drawR * 2.2 + 30;
       if (!b.pinned && b.id !== selectedId) {
         if (cfg.interaction === 'rain' && b.y > height + pad) {
-          bubbles[i] = createBubble(width, height, false, true);
+          bubbles[i] = createBubble(width, height, false, true, errlObs);
           continue;
         }
         if (cfg.interaction !== 'rain' && cfg.interaction !== 'zero-g' && b.y < -pad) {
-          bubbles[i] = createBubble(width, height, false, false);
+          bubbles[i] = createBubble(width, height, false, false, errlObs);
           continue;
         }
         if (b.x < -pad) { b.x = width + pad * 0.6; b.trail = []; }
@@ -713,16 +839,17 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         }
       }
 
-      const colorA = palette.colors[b.colorIndex];
-      const colorB = palette.colors[(b.colorIndex + 1) % 4];
-      const colorC = palette.colors[(b.colorIndex + 2) % 4];
+      const colorA = bPalette.colors[b.colorIndex];
+      const colorB = bPalette.colors[(b.colorIndex + 1) % 4];
+      const colorC = bPalette.colors[(b.colorIndex + 2) % 4];
       const hueShift =
         b.overrideHue +
         (cfg.colorShift > 0.001 ? Math.sin(colorPhaseAcc + b.phase) * 90 * Math.min(1.6, cfg.colorShift) : 0);
       const speedStretch = 1 + Math.min(0.28, Math.abs(b.vy) * 0.08 + cfg.wobble * 0.05);
       const baseAlpha = Math.max(0.08, Math.min(1, cfg.opacity * b.overrideOpacity * (0.34 + b.depth * 0.66)));
 
-      const bCtx = (frontCtx && b.depth >= 0.68) ? frontCtx : ctx;
+      // Always render rising bubbles strictly on #riseBubbles (behind Errl in .scene-layer)
+      const bCtx = ctx;
 
       if (b.trail.length > 1) {
         for (let ti = 1; ti < b.trail.length; ti++) {
@@ -752,22 +879,22 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         bCtx.scale(1 + Math.sin(t * 1.6 + b.phase) * 0.08 * cfg.wobble, 1 + Math.cos(t * 1.3 + b.phase) * 0.08 * cfg.wobble);
         traceForm();
         if (hasCustomFill) { renderStack(drawR); traceForm(); }
-        applyFinish(bCtx, drawR, colorA, colorB, hueShift, palette, cfg.finish, cfg.sheen, cfg.rimThickness, true, false);
+        applyFinish(bCtx, drawR, colorA, colorB, hueShift, bPalette, finish, cfg.sheen, cfg.rimThickness, true, false);
       } else if (form === 'double-ring') {
         const traceForm = () => { bCtx.beginPath(); bCtx.arc(0, 0, drawR, 0, Math.PI * 2); };
         bCtx.rotate(b.spin);
         traceForm();
         if (hasCustomFill) { renderStack(drawR); traceForm(); }
-        applyFinish(bCtx, drawR, colorA, colorB, hueShift, palette, cfg.finish, cfg.sheen, cfg.rimThickness, true, false);
+        applyFinish(bCtx, drawR, colorA, colorB, hueShift, bPalette, finish, cfg.sheen, cfg.rimThickness, true, false);
         bCtx.scale(0.62 + Math.sin(t * 1.8 + b.phase) * 0.06, 0.62 + Math.cos(t * 1.5 + b.phase) * 0.06);
         traceForm();
-        applyFinish(bCtx, drawR * 0.72, colorB, colorA, hueShift + 35, palette, cfg.finish, cfg.sheen * 0.85, cfg.rimThickness * 0.85, true, false);
+        applyFinish(bCtx, drawR * 0.72, colorB, colorA, hueShift + 35, bPalette, finish, cfg.sheen * 0.85, cfg.rimThickness * 0.85, true, false);
       } else if (form === 'spheres') {
         const traceForm = () => { bCtx.beginPath(); bCtx.arc(0, 0, drawR, 0, Math.PI * 2); };
         traceForm();
         if (hasCustomFill) { renderStack(drawR); traceForm(); }
-        applyFinish(bCtx, drawR, colorA, colorB, hueShift, palette, cfg.finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
-        bCtx.fillStyle = palette.rimHighlight;
+        applyFinish(bCtx, drawR, colorA, colorB, hueShift, bPalette, finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
+        bCtx.fillStyle = bPalette.rimHighlight;
         bCtx.globalAlpha *= 0.65;
         bCtx.beginPath();
         bCtx.ellipse(-drawR * 0.34, -drawR * 0.34, drawR * 0.24, drawR * 0.13, -0.7, 0, Math.PI * 2);
@@ -776,7 +903,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         const traceForm = () => traceOrganicBlob(bCtx, drawR, t, b.phase, cfg.wobble, speedStretch);
         traceForm();
         if (hasCustomFill) { renderStack(drawR * 1.15); traceForm(); }
-        applyFinish(bCtx, drawR, colorA, colorB, hueShift, palette, cfg.finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
+        applyFinish(bCtx, drawR, colorA, colorB, hueShift, bPalette, finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
         bCtx.fillStyle = 'rgba(255,255,255,0.45)';
         bCtx.beginPath();
         bCtx.ellipse(-drawR * 0.28, -drawR * 0.32, drawR * 0.2, drawR * 0.1, -0.5, 0, Math.PI * 2);
@@ -786,7 +913,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         bCtx.rotate(Math.sin(t * 1.5 + b.phase) * 0.18 * cfg.wobble);
         traceForm();
         if (hasCustomFill) { renderStack(drawR * 1.18); traceForm(); }
-        applyFinish(bCtx, drawR, colorA, colorB, hueShift, palette, cfg.finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
+        applyFinish(bCtx, drawR, colorA, colorB, hueShift, bPalette, finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
         bCtx.fillStyle = 'rgba(255,255,255,0.52)';
         bCtx.beginPath();
         bCtx.ellipse(-drawR * 0.22, -drawR * 0.12, drawR * 0.12, drawR * 0.22, 0.25, 0, Math.PI * 2);
@@ -796,7 +923,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         bCtx.rotate(b.spin * 1.4);
         traceForm();
         if (hasCustomFill) { renderStack(drawR); traceForm(); }
-        applyFinish(bCtx, drawR, colorA, colorB, hueShift, palette, cfg.finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
+        applyFinish(bCtx, drawR, colorA, colorB, hueShift, bPalette, finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
         bCtx.strokeStyle = colorWithShift('#ffffff', 0, 0.32 * cfg.sheen);
         bCtx.lineWidth = Math.max(0.8, cfg.rimThickness * 0.85);
         traceHex(bCtx, drawR * 0.56);
@@ -806,7 +933,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         bCtx.rotate(Math.sin(t * 1.4 + b.phase) * 0.25 * cfg.wobble);
         traceForm();
         if (hasCustomFill) { renderStack(drawR * 1.15); traceForm(); }
-        applyFinish(bCtx, drawR * 0.8, colorA, colorB, hueShift, palette, cfg.finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
+        applyFinish(bCtx, drawR * 0.8, colorA, colorB, hueShift, bPalette, finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
         bCtx.beginPath();
         bCtx.arc(Math.sin(t * 3 + b.phase) * 4, drawR * 1.38, drawR * 0.18, 0, Math.PI * 2);
         bCtx.fillStyle = colorWithShift(colorB, hueShift, 0.62);
@@ -817,7 +944,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         bCtx.scale(pulse, 1 / pulse);
         traceForm();
         if (hasCustomFill) { renderStack(drawR * 1.05); traceForm(); }
-        applyFinish(bCtx, drawR, colorA, colorB, hueShift, palette, cfg.finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
+        applyFinish(bCtx, drawR, colorA, colorB, hueShift, bPalette, finish, cfg.sheen, cfg.rimThickness, false, hasCustomFill);
         bCtx.strokeStyle = colorWithShift(colorA, hueShift, 0.48);
         bCtx.lineWidth = Math.max(1, 1.2 * cfg.rimThickness);
         for (let j = -1; j <= 1; j++) {
@@ -848,12 +975,8 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
 
     ctx.filter = 'none';
     ctx.restore();
-    if (frontCtx) {
-      frontCtx.filter = 'none';
-      frontCtx.restore();
-    }
 
-    const ptCtx = frontCtx || ctx;
+    const ptCtx = ctx;
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.x += pt.vx;
@@ -883,10 +1006,11 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     if (!canvas || !ctx || running) return;
     running = true;
     canvas.hidden = false;
-    if (frontCanvas) frontCanvas.hidden = false;
+    if (frontCanvas) frontCanvas.hidden = true;
     resize();
     if (bubbles.length === 0) {
-      bubbles = Array.from({ length: cfg.count }, () => createBubble(width, height, true, cfg.interaction === 'rain'));
+      const obs = measureErrlObstacle(performance.now(), true);
+      bubbles = Array.from({ length: cfg.count }, () => createBubble(width, height, true, cfg.interaction === 'rain', obs));
     }
     syncBackdropLayer();
     window.addEventListener('resize', resize);

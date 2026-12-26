@@ -24,43 +24,49 @@ body {
   z-index: 6;
 }
 .nav-skin-pack-strip {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
-  flex: 1;
-  justify-content: flex-end;
+  padding: 2px;
+  width: 100%;
 }
 button.nav-skin-pack-btn {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-size: 8px;
-  padding: 3px 5px 4px;
-  border-radius: 4px;
+  font-size: 10px;
+  padding: 4px 2px;
+  border-radius: 6px;
   cursor: pointer;
-  border: 1px solid rgba(var(--errl-neon-cyan-rgb), 0.35);
-  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(var(--errl-neon-cyan-rgb), 0.24);
+  background: rgba(4, 16, 26, 0.65);
   color: var(--errl-text);
-  max-width: 52px;
+  width: 100%;
+  min-width: 0;
   line-height: 1.1;
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+button.nav-skin-pack-btn.is-active {
+  border-color: rgba(52, 225, 255, 0.85);
+  background: rgba(52, 225, 255, 0.16);
 }
 button.nav-skin-pack-btn .nav-skin-pack-thumb {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   object-fit: cover;
-  border-radius: 3px;
+  border-radius: 50%;
   display: block;
 }
 /* CSS preview tiles when no image asset (manifest optional `thumb` URL still wins if set). */
 button.nav-skin-pack-btn[data-pack]::before {
   content: '';
-  width: 28px;
-  height: 28px;
-  border-radius: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   display: block;
   flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 button.nav-skin-pack-btn:has(.nav-skin-pack-thumb)::before {
   display: none;
@@ -74,16 +80,34 @@ button.nav-skin-pack-btn[data-pack="sheetRainbow"]::before {
 button.nav-skin-pack-btn[data-pack="sheetPink"]::before {
   background: linear-gradient(145deg, #ffd6e8, #ff9ec8 40%, #c86bdc);
 }
+button.nav-skin-pack-btn[data-pack="prismMint"]::before {
+  background: linear-gradient(145deg, #00ff9d, #00f5ff 55%, #a855f7);
+}
+button.nav-skin-pack-btn[data-pack="solarDrip"]::before {
+  background: linear-gradient(145deg, #fbbf24, #ff4d94 60%, #1f0b2e);
+}
+button.nav-skin-pack-btn[data-pack="violetGoo"]::before {
+  background: linear-gradient(145deg, #a855f7, #6366f1 60%, #090d24);
+}
 button.nav-skin-pack-btn[data-pack="random"]::before {
   background: conic-gradient(from 210deg, #444, #bbb, #666, #ddd, #444);
 }
 button.nav-skin-pack-btn .nav-skin-pack-label {
   display: block;
   text-align: center;
-  word-break: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 button.nav-skin-pack-btn:hover {
   border-color: rgba(var(--errl-neon-cyan-rgb), 0.75);
+  transform: scale(1.02);
+  position: relative;
+  z-index: 2;
+}
+body.reduced-motion button.nav-skin-pack-btn:hover {
+  transform: none;
 }
 .pin-tour-banner {
   display: flex;
@@ -95,7 +119,7 @@ button.nav-skin-pack-btn:hover {
   border-radius: 6px;
   border: 1px solid rgba(var(--errl-neon-purple-rgb), 0.45);
   background: rgba(20, 12, 40, 0.55);
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.35;
 }
 .pin-tour-banner[hidden] {
@@ -109,7 +133,7 @@ button.nav-skin-pack-btn:hover {
 }
 .pin-tour-banner__dismiss {
   flex-shrink: 0;
-  font-size: 8px;
+  font-size: 10px;
   padding: 3px 8px;
 }
 .pin-tour-banner__list {

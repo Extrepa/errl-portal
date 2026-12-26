@@ -23,6 +23,7 @@ const DEFAULT_LAYER_STATE = { hue: 0, saturation: 1.0, intensity: 1.0, enabled: 
   }
   function writeBundle(bundle: any) {
     try {
+      if ((window as any).__errlHistorySkip && !readBundle()) return;
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
       if (typeof document !== 'undefined' && bundle && typeof bundle === 'object') {
         const bgHue = bundle.hue?.layers?.background || null;

@@ -249,35 +249,159 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
 
     function refreshDevEcosystemStatus() {
       const el = document.getElementById('devEcosystemStatus');
-      if (!el) return;
       const modeNames = { '0': 'Rainbow', '1': 'Mono', '2': 'Neon' };
       const colorMode = document.documentElement.getAttribute('data-ui-color-mode') || '0';
       const invertOn = document.documentElement.getAttribute('data-ui-invert') === 'true';
       const autoZenOn = !!document.getElementById('autoZenToggle')?.checked;
       const glLoaded = !!window.errlGLLoaded;
       let sessionLabel = 'Guest';
+      let isAdmin = false;
       try {
         const cached = sessionStorage.getItem('errl_forum_session_cache_v1');
         const parsed = cached ? JSON.parse(cached) : null;
         if (parsed && parsed.user && parsed.user.username) {
-          sessionLabel = '@' + parsed.user.username + ' (' + (parsed.user.role || 'member') + ')';
+          const role = String(parsed.user.role || 'member');
+          isAdmin = role.toLowerCase() === 'admin';
+          sessionLabel = '@' + parsed.user.username + ' (' + role + ')';
         }
       } catch (_) {}
+
+      const navCfg = window.errlNavLab && typeof window.errlNavLab.getConfig === 'function'
+        ? window.errlNavLab.getConfig()
+        : null;
+      const bubbleCfg = window.errlBubbleLab && typeof window.errlBubbleLab.getConfig === 'function'
+        ? window.errlBubbleLab.getConfig()
+        : null;
+      const siteDefState = window.__errlSiteDefaultState || null;
       const hasLocalBundle = !!localStorage.getItem(SETTINGS_KEY);
-      const rows = [
-        ['Account', sessionLabel],
-        ['Site style', (modeNames[colorMode] || 'Rainbow') + (invertOn ? ' · Inverted' : '')],
-        ['WebGL layer', glLoaded ? 'Active' : 'Dormant (DOM)'],
-        ['Auto Zen', autoZenOn ? 'On (~60s idle)' : 'Off'],
-        ['Local bundle', hasLocalBundle ? ('v' + PORTAL_LAYOUT_VERSION + ' saved') : 'Shipped default'],
-      ];
-      el.innerHTML = rows
-        .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;"><span style="opacity:.7">${k}</span><span>${String(v).replace(/</g, '&lt;')}</span></div>`)
-        .join('');
+      const defaultSource = hasLocalBundle
+        ? `Local v${PORTAL_LAYOUT_VERSION}`
+        : (siteDefState && siteDefState.active ? 'Admin Global' : 'Shipped default');
+      const vw = window.innerWidth || 0;
+      const vh = window.innerHeight || 0;
+      const dpr = (window.devicePixelRatio || 1).toFixed(2);
+      const dbg = window.errlDebug && typeof window.errlDebug.config === 'function'
+        ? window.errlDebug.config()
+        : null;
+
+      if (el) {
+        const rows = [
+          ['Account', sessionLabel],
+          ['Nav Mode', navCfg ? `${navCfg.mode} · gap ${Number(navCfg.spacing || 1).toFixed(2)}x` : 'orbital'],
+          ['Bubbles', bubbleCfg ? `${bubbleCfg.form} · ${bubbleCfg.palette} · ${bubbleCfg.count}` : 'default'],
+          ['Defaults', defaultSource],
+          ['Site style', (modeNames[colorMode] || 'Rainbow') + (invertOn ? ' · Inverted' : '')],
+          ['WebGL', glLoaded ? 'Active' : 'Dormant (DOM)'],
+          ['Auto Zen', autoZenOn ? 'On (~60s)' : 'Off'],
+          ['Viewport', `${vw}×${vh} @ ${dpr}x${dbg?.perfSafe ? ' · Perf-Safe' : ''}`],
+        ];
+        el.innerHTML = rows
+          .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;"><span style="opacity:.7">${k}</span><span>${String(v).replace(/</g, '&lt;')}</span></div>`)
+          .join('');
+      }
+
+      const adminBox = document.getElementById('devAdminDefaultControls');
+      if (adminBox) adminBox.hidden = !isAdmin;
+      const adminBtn = document.getElementById('phoneAdminDefaultBtn');
+      if (adminBtn) adminBtn.hidden = !isAdmin;
+      const defBadge = document.getElementById('devSiteDefaultBadge');
+      if (defBadge) {
+        defBadge.textContent = siteDefState && siteDefState.active
+          ? 'Custom Admin Default'
+          : 'Shipped default';
+      }
+
+      const inspCb = document.getElementById('devUiInspectorToggle');
+      if (inspCb && window.errlUiInspector) {
+        inspCb.checked = !!window.errlUiInspector.isActive();
+      }
+      const perfCb = document.getElementById('devPerfSafeToggle');
+      if (perfCb && dbg) perfCb.checked = !!dbg.perfSafe;
+      const pairCb = document.getElementById('devShowNavPairToggle');
+      if (pairCb) {
+        try { pairCb.checked = localStorage.getItem('errl_dev_show_nav_pair_v1') === '1'; } catch (_) {}
+      }
+      const bCb = document.getElementById('devDbgBubblesToggle');
+      if (bCb && dbg) bCb.checked = dbg.risingBubbles !== false;
+      const vCb = document.getElementById('devDbgVignetteToggle');
+      if (vCb && dbg) vCb.checked = dbg.vignette !== false;
+      const oCb = document.getElementById('devDbgOverlayToggle');
+      if (oCb && dbg) oCb.checked = !!dbg.overlay;
+      const gCb = document.getElementById('devDbgOrbsToggle');
+      if (gCb && dbg) gCb.checked = !!dbg.orbs;
+      const dprSel = document.getElementById('devDprCapSelect');
+      if (dprSel && dbg) dprSel.value = dbg.dprCap != null ? String(dbg.dprCap) : '';
     }
+    window.__errlRefreshDevStatus = refreshDevEcosystemStatus;
     window.addEventListener('errl:session-changed', refreshDevEcosystemStatus);
     window.addEventListener('errl:ui-prefs-changed', refreshDevEcosystemStatus);
+    window.addEventListener('errl:site-default-changed', refreshDevEcosystemStatus);
+    window.addEventListener('resize', () => {
+      if (document.getElementById('errlPanel')?.getAttribute('data-active-tab') === 'dev') {
+        refreshDevEcosystemStatus();
+      }
+    });
     refreshDevEcosystemStatus();
+
+    // Bind Dev tab diagnostic & debug toggles
+    const devInspCb = document.getElementById('devUiInspectorToggle');
+    if (devInspCb) {
+      devInspCb.addEventListener('change', () => {
+        if (window.errlUiInspector) window.errlUiInspector.toggle(devInspCb.checked);
+      });
+    }
+    const devPerfCb = document.getElementById('devPerfSafeToggle');
+    if (devPerfCb) {
+      devPerfCb.addEventListener('change', () => {
+        if (window.errlDebug) window.errlDebug.set('perfSafe', devPerfCb.checked);
+        refreshDevEcosystemStatus();
+      });
+    }
+    const devPairCb = document.getElementById('devShowNavPairToggle');
+    if (devPairCb) {
+      devPairCb.addEventListener('change', () => {
+        try {
+          if (devPairCb.checked) localStorage.setItem('errl_dev_show_nav_pair_v1', '1');
+          else localStorage.removeItem('errl_dev_show_nav_pair_v1');
+        } catch (_) {}
+        if (typeof window.__errlRefreshNavModePairUi === 'function') {
+          window.__errlRefreshNavModePairUi();
+        }
+      });
+    }
+    const devPairNowBtn = document.getElementById('devPairNavNowBtn');
+    if (devPairNowBtn) {
+      devPairNowBtn.addEventListener('click', () => {
+        if (typeof window.__errlPairActiveNavMode === 'function') {
+          window.__errlPairActiveNavMode();
+          const prev = devPairNowBtn.textContent;
+          devPairNowBtn.textContent = 'Paired ✓';
+          setTimeout(() => { devPairNowBtn.textContent = prev || 'Pair Style'; }, 1200);
+        }
+      });
+    }
+    const devLayerMap = [
+      ['devDbgBubblesToggle', 'risingBubbles'],
+      ['devDbgVignetteToggle', 'vignette'],
+      ['devDbgOverlayToggle', 'overlay'],
+      ['devDbgOrbsToggle', 'orbs'],
+    ];
+    devLayerMap.forEach(([id, flag]) => {
+      const cb = document.getElementById(id);
+      if (!cb) return;
+      cb.addEventListener('change', () => {
+        if (window.errlDebug) window.errlDebug.set(flag, cb.checked);
+        refreshDevEcosystemStatus();
+      });
+    });
+    const devDprSel = document.getElementById('devDprCapSelect');
+    if (devDprSel) {
+      devDprSel.addEventListener('change', () => {
+        const val = devDprSel.value ? Number(devDprSel.value) : null;
+        if (window.errlDebug) window.errlDebug.setDprCap(val);
+        refreshDevEcosystemStatus();
+      });
+    }
 
     const moreTabsToggle = document.getElementById('panelTabsMoreToggle');
     const moreTabsDrawer = document.getElementById('panelTabsMore');
@@ -583,11 +707,20 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         if (activeTab) tabSections[0].setAttribute('aria-labelledby', activeTab.id);
       }
       try { panel.setAttribute('data-active-tab', key); } catch (_) {}
+      const sharedResetBtn = document.getElementById('phoneTabResetBtn');
+      if (sharedResetBtn) {
+        const resetLabel = TAB_DISPLAY_LABELS[key] || key.toUpperCase();
+        sharedResetBtn.title = key === 'home' ? 'Reset all controls to default' : `Reset ${resetLabel} tab to default`;
+        sharedResetBtn.setAttribute('aria-label', sharedResetBtn.title);
+      }
       if (key === 'dev') refreshDevEcosystemStatus();
       if (contentWrapper) {
         contentWrapper.scrollTop = 0;
         try { contentWrapper.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { contentWrapper.scrollTop = 0; }
-        if (toTop) toTop.style.display = 'none';
+        if (toTop) {
+          toTop.disabled = true;
+          toTop.classList.remove('is-scrollable');
+        }
       }
     }
 
@@ -636,22 +769,6 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         `;
 
         host.insertBefore(wrapper, host.firstChild);
-        const tabTail = lastSectionByTab.get(key) || host;
-        const tabLabel = TAB_DISPLAY_LABELS[key] || key.toUpperCase();
-        if (tabTail && !tabTail.querySelector('[data-tab-reset]')) {
-          const resetWrap = document.createElement('div');
-          resetWrap.className = 'sliderRow';
-          resetWrap.innerHTML = `
-            <button
-              type="button"
-              class="tab-reset-inline"
-              data-tab-reset="${key}"
-              title="Reset ${tabLabel} controls to default"
-              aria-label="Reset ${tabLabel} tab"
-            >Reset ${tabLabel} tab</button>
-          `;
-          tabTail.appendChild(resetWrap);
-        }
         const helpBtn = wrapper.querySelector('.panel-tab-help__btn');
         const helpDetails = wrapper.querySelector('.panel-tab-help__details');
         if (helpBtn && helpDetails) {
@@ -1018,7 +1135,10 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       try { panel.style.removeProperty('--phone-user-scale'); } catch (_) {}
       clearMinimizedInlineStyles();
       lockPanelToBottomRight();
-      if (toTop) toTop.style.display = 'none';
+      if (toTop) {
+        toTop.disabled = true;
+        toTop.classList.remove('is-scrollable');
+      }
       try { localStorage.setItem('errl_phone_min', '1'); } catch(_) {}
       try { window.dispatchEvent(new CustomEvent('errl:score-hud-sync')); } catch (_) {}
     }
@@ -1253,14 +1373,19 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     isolatePanelScroll(contentWrapper);
 
     if (contentWrapper) {
-      contentWrapper.addEventListener('scroll', ()=>{
+      const syncScrollTopBtn = () => {
         if (!toTop) return;
-        toTop.style.display = contentWrapper.scrollTop > 40 ? 'block' : 'none';
-      });
+        const canScrollUp = contentWrapper.scrollTop > 40;
+        toTop.disabled = !canScrollUp;
+        toTop.classList.toggle('is-scrollable', canScrollUp);
+      };
+      contentWrapper.addEventListener('scroll', syncScrollTopBtn);
+      syncScrollTopBtn();
       if (toTop){
-        toTop.addEventListener('click', (e)=>{ 
-          e.stopPropagation(); 
-          contentWrapper.scrollTo({ top: 0, behavior: 'smooth' }); 
+        toTop.addEventListener('click', (e)=>{
+          e.stopPropagation();
+          if (toTop.disabled) return;
+          contentWrapper.scrollTo({ top: 0, behavior: 'smooth' });
         });
       }
     }

@@ -394,7 +394,7 @@ export async function savePortalState(payload) {
 }
 
 export async function fetchPortalPresets() {
-  if (!shouldConnectForum()) return { ok: false, presets: [], isAdmin: false };
+  if (!shouldConnectForum()) return { ok: false, presets: [], isAdmin: false, siteDefault: null };
   const origin = getForumOrigin();
   const { ok, data } = await fetchJsonWithTimeout(
     `${origin}/api/portal/presets`,
@@ -402,8 +402,49 @@ export async function fetchPortalPresets() {
     5000
   );
   return ok && data?.ok
-    ? { ok: true, presets: Array.isArray(data.presets) ? data.presets : [], isAdmin: Boolean(data.isAdmin) }
-    : { ok: false, presets: [], isAdmin: false };
+    ? {
+        ok: true,
+        presets: Array.isArray(data.presets) ? data.presets : [],
+        isAdmin: Boolean(data.isAdmin),
+        siteDefault: data.siteDefault || null,
+      }
+    : { ok: false, presets: [], isAdmin: false, siteDefault: null };
+}
+
+export async function fetchPortalSiteDefault() {
+  const res = await fetchPortalPresets();
+  return {
+    ok: res.ok,
+    siteDefault: res.siteDefault || null,
+    isAdmin: Boolean(res.isAdmin),
+  };
+}
+
+export async function savePortalSiteDefault(payload) {
+  if (!shouldConnectForum()) return { ok: false, error: 'Not connected.' };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/portal/presets`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'site_default', payload }),
+    },
+    6000
+  );
+  return ok && data?.ok ? { ok: true, ...data } : { ok: false, error: data?.error || 'Unable to publish site default.' };
+}
+
+export async function clearPortalSiteDefault() {
+  if (!shouldConnectForum()) return { ok: false, error: 'Not connected.' };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/portal/presets?kind=site_default`,
+    { method: 'DELETE', credentials: 'include' },
+    5000
+  );
+  return ok && data?.ok ? { ok: true, cleared: true } : { ok: false, error: data?.error || 'Unable to clear site default.' };
 }
 
 export async function savePortalPreset({ name, blurb = '', scope = 'user', payload }) {

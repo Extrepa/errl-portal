@@ -2,5 +2,8 @@
   { "label": "Orb", "preset": "orb" },
   { "label": "Rainbow", "preset": "sheetRainbow" },
   { "label": "Pink", "preset": "sheetPink" },
+  { "label": "Mint", "preset": "prismMint" },
+  { "label": "Solar", "preset": "solarDrip" },
+  { "label": "Violet", "preset": "violetGoo" },
   { "label": "Random", "preset": "random" }
 ]

@@ -57,6 +57,8 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
   let legacyInteractionMode = 'ambient';
   let legacyDensity = 1;
   let tuneAccRef = null;
+  let spawnAccRef = null;
+  let ptrAccRef = null;
   let motionDisposers = [];
   let styleDisposers = [];
   let pickDisposers = [];
@@ -68,6 +70,8 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     }
   }
 
+  let popCount = 0;
+  let motionOpen = { mode: false, pointer: false, spawn: false };
   const avatarPool = createBubbleAvatarPool();
   const labCanvas = createBubbleLabCanvas({
     canvas,
@@ -76,6 +80,14 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     onSelectBubble: (b) => {
       selectedBubble = b;
       renderPickPane();
+    },
+    onBubblePop: (detail) => {
+      popCount += 1;
+      try {
+        window.dispatchEvent(new CustomEvent('errl:rb-pop', {
+          detail: { clientX: detail?.clientX, clientY: detail?.clientY, popCount },
+        }));
+      } catch (_) {}
     },
   });
 
@@ -104,16 +116,16 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     setScale: (v) => applyShimPatch({ scale: clampNum(v, 0.5, 1.85, config.scale) }),
     setAlpha: (v) => applyShimPatch({ opacity: clampNum(v, 0.2, 1.0, config.opacity) }),
     setWobble: (v) => applyShimPatch({ wobble: clampNum(v, 0, 2.0, config.wobble) }),
-    setFreq: () => {},
-    setMinSize: () => {},
-    setMaxSize: () => {},
-    setSizeHz: () => {},
-    setJumboPct: () => {},
-    setJumboScale: () => {},
-    setAttract: () => {},
-    setAttractIntensity: () => {},
-    setRipples: () => {},
-    setRippleIntensity: () => {},
+    setFreq: (v) => applyShimPatch({ wobbleFreq: clampNum(v, 0.1, 2.5, config.wobbleFreq) }),
+    setMinSize: (v) => applyShimPatch({ minSize: Math.round(clampNum(v, 8, 48, config.minSize)) }),
+    setMaxSize: (v) => applyShimPatch({ maxSize: Math.round(clampNum(v, 16, 72, config.maxSize)) }),
+    setSizeHz: (v) => applyShimPatch({ sizePulseHz: clampNum(v, 0, 1.5, config.sizePulseHz) }),
+    setJumboPct: (v) => applyShimPatch({ jumboPct: clampNum(v, 0, 0.5, config.jumboPct) }),
+    setJumboScale: (v) => applyShimPatch({ jumboScale: clampNum(v, 1.0, 2.4, config.jumboScale) }),
+    setAttract: (v) => applyShimPatch({ attract: Boolean(v) }),
+    setAttractIntensity: (v) => applyShimPatch({ attractIntensity: clampNum(v, 0, 1.8, config.attractIntensity) }),
+    setRipples: (v) => applyShimPatch({ ripples: Boolean(v) }),
+    setRippleIntensity: (v) => applyShimPatch({ rippleIntensity: clampNum(v, 0, 1.8, config.rippleIntensity) }),
     setInteractionMode: (m) => {
       const norm = m === 'pop' ? 'pop' : (m === 'classic' ? 'classic' : 'ambient');
       legacyInteractionMode = norm;
@@ -155,6 +167,16 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       if (tuneAccRef) {
         tuneAccRef.setSummary(
           `Rim ${config.rimThickness.toFixed(2)}x · Blur ${config.blur.toFixed(1)}px · Trail ${config.trail.toFixed(2)}`
+        );
+      }
+      if (spawnAccRef) {
+        spawnAccRef.setSummary(
+          `${config.minSize}–${config.maxSize}px · Jumbo ${Math.round(config.jumboPct * 100)}%`
+        );
+      }
+      if (ptrAccRef) {
+        ptrAccRef.setSummary(
+          `Attract ${config.attract ? 'On' : 'Off'} · Ripples ${config.ripples ? 'On' : 'Off'}`
         );
       }
       return;
@@ -323,8 +345,9 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     const modeAcc = createSummaryAccordion({
       title: 'Lab Interaction Mode',
       summary: curMode.name,
-      open: false,
+      open: motionOpen.mode,
       leadingHtml: renderInteractionSwatch(curMode.id, palette.colors, 26),
+      onToggle: (open) => { motionOpen.mode = open; },
     });
     const modeList = el('div', 'phone-swatch-grid phone-swatch-grid--1col');
     LAB_INTERACTION_MODES.forEach((m) => {
@@ -332,8 +355,8 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       btn.type = 'button';
       btn.innerHTML = `${renderInteractionSwatch(m.id, palette.colors, 26)}<span class="phone-swatch-meta"><strong>${m.name}</strong><span>${m.description}</span></span>`;
       btn.addEventListener('click', () => {
+        motionOpen.mode = false;
         persist({ interaction: m.id }, { enable: true });
-        modeAcc.setOpen(false);
       });
       modeList.appendChild(btn);
     });
@@ -369,7 +392,105 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       card.appendChild(ctrl.el);
     });
 
-    motionExtra.append(modeAcc.el, card);
+    // Restored: Pointer & Ripples accordion
+    const ptrAcc = createSummaryAccordion({
+      title: 'Pointer & Ripples',
+      summary: `Attract ${config.attract ? 'On' : 'Off'} · Ripples ${config.ripples ? 'On' : 'Off'}`,
+      open: motionOpen.pointer,
+      onToggle: (open) => { motionOpen.pointer = open; },
+    });
+    ptrAccRef = ptrAcc;
+    const attractCbRow = el('label', 'phone-check-row');
+    attractCbRow.appendChild(el('span', '', 'Pointer Attract (Ambient)'));
+    const attractCb = document.createElement('input');
+    attractCb.type = 'checkbox';
+    attractCb.checked = config.attract;
+    attractCb.addEventListener('change', () => persist({ attract: attractCb.checked }));
+    attractCbRow.appendChild(attractCb);
+
+    const attractPowCtrl = createAnimatableSliderRow({
+      label: 'Attract Power',
+      value: config.attractIntensity,
+      min: 0,
+      max: 1.8,
+      step: 0.05,
+      unit: 'x',
+      animKey: 'rbLab:attractIntensity',
+      animator,
+      onChange: (val, meta) => persist({ attractIntensity: val }, { fromAnim: meta?.fromAnim, rebuild: false }),
+    });
+    motionDisposers.push(attractPowCtrl.dispose);
+    motionSliders.push({ key: 'attractIntensity', ctrl: attractPowCtrl });
+
+    const ripCbRow = el('label', 'phone-check-row');
+    ripCbRow.appendChild(el('span', '', 'Tap Ripples & Push'));
+    const ripCb = document.createElement('input');
+    ripCb.type = 'checkbox';
+    ripCb.checked = config.ripples;
+    ripCb.addEventListener('change', () => persist({ ripples: ripCb.checked }));
+    ripCbRow.appendChild(ripCb);
+
+    const ripPowCtrl = createAnimatableSliderRow({
+      label: 'Ripple Power',
+      value: config.rippleIntensity,
+      min: 0,
+      max: 1.8,
+      step: 0.05,
+      unit: 'x',
+      animKey: 'rbLab:rippleIntensity',
+      animator,
+      onChange: (val, meta) => persist({ rippleIntensity: val }, { fromAnim: meta?.fromAnim, rebuild: false }),
+    });
+    motionDisposers.push(ripPowCtrl.dispose);
+    motionSliders.push({ key: 'rippleIntensity', ctrl: ripPowCtrl });
+    ptrAcc.bodyEl.append(attractCbRow, attractPowCtrl.el, ripCbRow, ripPowCtrl.el);
+
+    // Restored: Spawn Shaping & Jumbo Bubbles accordion
+    const spawnAcc = createSummaryAccordion({
+      title: 'Spawn Shaping & Jumbo',
+      summary: `${config.minSize}–${config.maxSize}px · Jumbo ${Math.round(config.jumboPct * 100)}%`,
+      open: motionOpen.spawn,
+      onToggle: (open) => { motionOpen.spawn = open; },
+    });
+    spawnAccRef = spawnAcc;
+    const spawnSpecs = [
+      ['wobbleFreq', 'Wobble Frequency', 0.1, 2.5, 0.05, 'x', 'rbLab:wobbleFreq'],
+      ['minSize', 'Min Size', 8, 48, 1, 'px', ''],
+      ['maxSize', 'Max Size', 16, 72, 1, 'px', ''],
+      ['sizePulseHz', 'Size Pulse', 0, 1.5, 0.05, 'Hz', 'rbLab:sizePulseHz'],
+      ['jumboScale', 'Jumbo Scale', 1.0, 2.4, 0.05, 'x', 'rbLab:jumboScale'],
+    ];
+    spawnSpecs.forEach(([key, label, min, max, step, unit, animKey]) => {
+      const ctrl = createAnimatableSliderRow({
+        label,
+        value: config[key],
+        min,
+        max,
+        step,
+        unit,
+        animKey,
+        animator: animKey ? animator : null,
+        onChange: (val, meta) => persist({ [key]: val }, { fromAnim: meta?.fromAnim, rebuild: false }),
+      });
+      motionDisposers.push(ctrl.dispose);
+      motionSliders.push({ key, ctrl });
+      spawnAcc.bodyEl.appendChild(ctrl.el);
+    });
+    const jumboPctCtrl = createAnimatableSliderRow({
+      label: 'Jumbo Chance',
+      value: Math.round(config.jumboPct * 100),
+      min: 0,
+      max: 50,
+      step: 2,
+      unit: '%',
+      animKey: 'rbLab:jumboPct',
+      animator,
+      onChange: (pct, meta) => persist({ jumboPct: pct / 100 }, { fromAnim: meta?.fromAnim, rebuild: false }),
+    });
+    motionDisposers.push(jumboPctCtrl.dispose);
+    spawnAcc.bodyEl.appendChild(jumboPctCtrl.el);
+
+    motionExtra.append(modeAcc.el, card, ptrAcc.el, spawnAcc.el);
   }
 
   // ---- Style Pane (5 Single-Open Summary Accordions) ----
@@ -380,6 +501,29 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     finish: false,
     tuning: false,
   };
+
+  function createSectionMixBar({ mixing, singleHint = 'Pick one', mixHint = 'Pick multiple to mix', onToggleMix, onShuffle }) {
+    const bar = el('div', 'phone-section-mixbar');
+    bar.appendChild(el('span', 'phone-section-mixbar__hint', mixing ? mixHint : singleHint));
+    const btns = el('div', 'phone-section-mixbar__btns');
+    const mixBtn = el('button', `phone-lab-chip${mixing ? ' is-active' : ''}`, mixing ? 'Mix: On' : 'Mix');
+    mixBtn.type = 'button';
+    mixBtn.setAttribute('aria-pressed', mixing ? 'true' : 'false');
+    mixBtn.addEventListener('click', onToggleMix);
+    const shufBtn = el('button', 'phone-lab-chip', 'Shuffle');
+    shufBtn.type = 'button';
+    shufBtn.title = mixing ? 'Pick a random mix for this section' : 'Pick a random option for this section';
+    shufBtn.addEventListener('click', onShuffle);
+    btns.append(mixBtn, shufBtn);
+    bar.appendChild(btns);
+    return bar;
+  }
+
+  function pickRandomSubset(ids, min = 2, max = 3) {
+    const shuffled = [...ids].sort(() => Math.random() - 0.5);
+    const count = Math.min(ids.length, min + Math.floor(Math.random() * (max - min + 1)));
+    return shuffled.slice(0, count);
+  }
 
   function renderStylePane() {
     disposeList(styleDisposers);
@@ -396,27 +540,66 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     };
 
     // 1. Palettes, Backdrops & Curated Mixes
+    const palSummary = config.mixPalettes && config.activePalettes.length > 1
+      ? `${config.activePalettes.length} mixed palettes`
+      : palette.name;
+    const palDotColors = config.mixPalettes && config.activePalettes.length > 1
+      ? config.activePalettes.map((pid) => (PALETTES[pid] || palette).colors[0])
+      : palette.colors;
     const palAcc = createSummaryAccordion({
       title: 'Palettes & Mixes',
-      summary: `${palette.name} · ${BACKDROPS.find((b) => b.id === config.backdrop)?.name || 'Portal Default'}`,
+      summary: `${palSummary} · ${BACKDROPS.find((b) => b.id === config.backdrop)?.name || 'Portal Default'}`,
       open: styleOpen.palette,
-      leadingHtml: `<span class="phone-palette-dot" style="background:linear-gradient(135deg,${palette.colors.join(',')})"></span>`,
+      leadingHtml: `<span class="phone-palette-dot" style="background:linear-gradient(135deg,${palDotColors.join(',')})"></span>`,
       groupName: 'rb-style',
       onToggle: recordOpen('palette'),
     });
 
+    palAcc.bodyEl.appendChild(createSectionMixBar({
+      mixing: config.mixPalettes,
+      onToggleMix: () => persist({ mixPalettes: !config.mixPalettes }),
+      onShuffle: () => {
+        if (config.mixPalettes) {
+          const chosen = pickRandomSubset(PALETTE_IDS, 2, 3);
+          persist({ mixPalettes: true, activePalettes: chosen, palette: chosen[0] });
+        } else {
+          const p = PALETTE_IDS[Math.floor(Math.random() * PALETTE_IDS.length)];
+          persist({ activePalettes: [p], palette: p });
+        }
+      },
+    }));
+
     const palGrid = el('div', 'phone-palette-grid');
     PALETTE_IDS.forEach((pid) => {
       const p = PALETTES[pid];
-      const btn = el('button', `phone-palette-card${config.palette === pid ? ' is-active' : ''}`);
+      const isAct = config.mixPalettes ? config.activePalettes.includes(pid) : config.palette === pid;
+      const btn = el('button', `phone-palette-card${isAct ? ' is-active' : ''}`);
       btn.type = 'button';
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       btn.innerHTML = `<span class="phone-palette-card__bar" style="background:linear-gradient(90deg,${p.colors.join(',')})"></span><span class="phone-palette-card__name">${p.name}</span>`;
-      btn.addEventListener('click', () => persist({ palette: pid }, { enable: true }));
+      btn.addEventListener('click', () => {
+        if (config.mixPalettes) {
+          const exists = config.activePalettes.includes(pid);
+          let next = exists ? config.activePalettes.filter((id) => id !== pid) : [...config.activePalettes, pid];
+          if (next.length === 0) next = [pid];
+          persist({ activePalettes: next, palette: next[0] });
+        } else {
+          persist({ activePalettes: [pid], palette: pid });
+        }
+      });
       palGrid.appendChild(btn);
     });
     palAcc.bodyEl.appendChild(palGrid);
 
-    const bgLabel = el('div', 'phone-lab-subhead', 'Backdrop Void');
+    const bgHead = el('div', 'phone-section-mixbar');
+    bgHead.appendChild(el('span', 'phone-lab-subhead', 'Backdrop Void'));
+    const bgShuf = el('button', 'phone-lab-chip', 'Shuffle');
+    bgShuf.type = 'button';
+    bgShuf.addEventListener('click', () => {
+      const b = BACKDROPS[Math.floor(Math.random() * BACKDROPS.length)];
+      persist({ backdrop: b.id });
+    });
+    bgHead.appendChild(bgShuf);
     const bgRow = el('div', 'phone-chip-row');
     BACKDROPS.forEach((bg) => {
       const b = el('button', `phone-lab-chip${config.backdrop === bg.id ? ' is-active' : ''}`, bg.name);
@@ -424,7 +607,7 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       b.addEventListener('click', () => persist({ backdrop: bg.id }, { enable: true }));
       bgRow.appendChild(b);
     });
-    palAcc.bodyEl.append(bgLabel, bgRow);
+    palAcc.bodyEl.append(bgHead, bgRow);
 
     const mixLabel = el('div', 'phone-lab-subhead', 'Curated Mixes');
     const mixList = el('div', 'phone-mix-list');
@@ -437,7 +620,7 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     });
     palAcc.bodyEl.append(mixLabel, mixList);
 
-    // 2. Interior Fill (with blend toggle + real Errl SVG avatar controls)
+    // 2. Interior Fill (with unified Mix + Shuffle + real Errl SVG avatar controls)
     const fillSummary = config.blendFills && config.activeFills.length > 1
       ? `${config.activeFills.length} blended fills`
       : curFill.name;
@@ -450,25 +633,28 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       onToggle: recordOpen('fill'),
     });
 
-    const fillTools = el('div', 'phone-fill-tools');
-    const blendBtn = el('button', `phone-lab-chip${config.blendFills ? ' is-active' : ''}`, config.blendFills ? 'Blend: On' : 'Blend');
-    blendBtn.type = 'button';
-    blendBtn.addEventListener('click', () => persist({ blendFills: !config.blendFills }, { enable: true }));
-    const mixFillBtn = el('button', 'phone-lab-chip', 'Mix Fills');
-    mixFillBtn.type = 'button';
-    mixFillBtn.addEventListener('click', () => {
-      const pool = FILL_STYLES.filter((f) => f.id !== 'hollow').map((f) => f.id);
-      const chosen = [...pool].sort(() => Math.random() - 0.5).slice(0, 2 + Math.floor(Math.random() * 2));
-      persist({ blendFills: true, activeFills: chosen, fillStyle: chosen[0] }, { enable: true });
-    });
-    fillTools.append(blendBtn, mixFillBtn);
-    fillAcc.bodyEl.appendChild(fillTools);
+    fillAcc.bodyEl.appendChild(createSectionMixBar({
+      mixing: config.blendFills,
+      mixHint: 'Pick multiple to layer',
+      onToggleMix: () => persist({ blendFills: !config.blendFills }),
+      onShuffle: () => {
+        const pool = FILL_STYLES.filter((f) => f.id !== 'hollow').map((f) => f.id);
+        if (config.blendFills) {
+          const chosen = pickRandomSubset(pool, 2, 3);
+          persist({ blendFills: true, activeFills: chosen, fillStyle: chosen[0] });
+        } else {
+          const f = FILL_STYLES[Math.floor(Math.random() * FILL_STYLES.length)].id;
+          persist({ activeFills: [f], fillStyle: f });
+        }
+      },
+    }));
 
     const fillGrid = el('div', 'phone-swatch-grid');
     FILL_STYLES.forEach((f) => {
-      const isAct = config.activeFills.includes(f.id);
+      const isAct = config.blendFills ? config.activeFills.includes(f.id) : config.fillStyle === f.id;
       const btn = el('button', `phone-swatch-card${isAct ? ' is-active' : ''}`);
       btn.type = 'button';
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       btn.innerHTML = `${renderFillSwatch(f.id, palette.colors, 24)}<span class="phone-swatch-meta"><strong>${f.name}</strong><span>${f.description}</span></span>`;
       btn.addEventListener('click', () => {
         if (config.blendFills) {
@@ -544,43 +730,107 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       fillAcc.bodyEl.appendChild(avBox);
     }
 
-    // 3. Bubble Shape
+    // 3. Bubble Shape (with Mix + Shuffle)
+    const formSummary = config.mixForms && config.activeForms.length > 1
+      ? `${config.activeForms.length} mixed shapes`
+      : curForm.name;
     const formAcc = createSummaryAccordion({
       title: 'Bubble Shape',
-      summary: curForm.name,
+      summary: formSummary,
       open: styleOpen.form,
       leadingHtml: renderFormSwatch(config.form, palette.colors, 26),
       groupName: 'rb-style',
       onToggle: recordOpen('form'),
     });
+    formAcc.bodyEl.appendChild(createSectionMixBar({
+      mixing: config.mixForms,
+      onToggleMix: () => persist({ mixForms: !config.mixForms }),
+      onShuffle: () => {
+        const allIds = BUBBLE_FORMS.map((f) => f.id);
+        if (config.mixForms) {
+          const chosen = pickRandomSubset(allIds, 2, 3);
+          persist({ mixForms: true, activeForms: chosen, form: chosen[0] });
+        } else {
+          const f = allIds[Math.floor(Math.random() * allIds.length)];
+          persist({ activeForms: [f], form: f });
+        }
+      },
+    }));
     const formGrid = el('div', 'phone-swatch-grid');
     BUBBLE_FORMS.forEach((f) => {
-      const btn = el('button', `phone-swatch-card${config.form === f.id ? ' is-active' : ''}`);
+      const isAct = config.mixForms ? config.activeForms.includes(f.id) : config.form === f.id;
+      const btn = el('button', `phone-swatch-card${isAct ? ' is-active' : ''}`);
       btn.type = 'button';
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       btn.innerHTML = `${renderFormSwatch(f.id, palette.colors, 24)}<span class="phone-swatch-meta"><strong>${f.name}</strong><span>${f.description}</span></span>`;
-      btn.addEventListener('click', () => persist({ form: f.id }, { enable: true }));
+      btn.addEventListener('click', () => {
+        if (config.mixForms) {
+          const exists = config.activeForms.includes(f.id);
+          let next = exists ? config.activeForms.filter((id) => id !== f.id) : [...config.activeForms, f.id];
+          if (next.length === 0) next = [f.id];
+          persist({ activeForms: next, form: next[0] });
+        } else {
+          persist({ activeForms: [f.id], form: f.id });
+        }
+      });
       formGrid.appendChild(btn);
     });
     formAcc.bodyEl.appendChild(formGrid);
 
-    // 4. Optical Finish & Layer Blend
+    // 4. Optical Finish & Layer Blend (with Mix + Shuffle)
+    const finSummary = config.mixFinishes && config.activeFinishes.length > 1
+      ? `${config.activeFinishes.length} mixed finishes`
+      : curFinish.name;
     const finishAcc = createSummaryAccordion({
       title: 'Finish & Layer Blend',
-      summary: `${curFinish.name} · ${curBlend.name}`,
+      summary: `${finSummary} · ${curBlend.name}`,
       open: styleOpen.finish,
       leadingHtml: renderFinishSwatch(config.finish, palette.colors, 24),
       groupName: 'rb-style',
       onToggle: recordOpen('finish'),
     });
+    finishAcc.bodyEl.appendChild(createSectionMixBar({
+      mixing: config.mixFinishes,
+      onToggleMix: () => persist({ mixFinishes: !config.mixFinishes }),
+      onShuffle: () => {
+        const allIds = BUBBLE_FINISHES.map((f) => f.id);
+        if (config.mixFinishes) {
+          const chosen = pickRandomSubset(allIds, 2, 3);
+          persist({ mixFinishes: true, activeFinishes: chosen, finish: chosen[0] });
+        } else {
+          const f = allIds[Math.floor(Math.random() * allIds.length)];
+          persist({ activeFinishes: [f], finish: f });
+        }
+      },
+    }));
     const finGrid = el('div', 'phone-swatch-grid');
     BUBBLE_FINISHES.forEach((fin) => {
-      const btn = el('button', `phone-swatch-card${config.finish === fin.id ? ' is-active' : ''}`);
+      const isAct = config.mixFinishes ? config.activeFinishes.includes(fin.id) : config.finish === fin.id;
+      const btn = el('button', `phone-swatch-card${isAct ? ' is-active' : ''}`);
       btn.type = 'button';
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       btn.innerHTML = `${renderFinishSwatch(fin.id, palette.colors, 22)}<span class="phone-swatch-meta"><strong>${fin.name}</strong><span>${fin.description}</span></span>`;
-      btn.addEventListener('click', () => persist({ finish: fin.id }, { enable: true }));
+      btn.addEventListener('click', () => {
+        if (config.mixFinishes) {
+          const exists = config.activeFinishes.includes(fin.id);
+          let next = exists ? config.activeFinishes.filter((id) => id !== fin.id) : [...config.activeFinishes, fin.id];
+          if (next.length === 0) next = [fin.id];
+          persist({ activeFinishes: next, finish: next[0] });
+        } else {
+          persist({ activeFinishes: [fin.id], finish: fin.id });
+        }
+      });
       finGrid.appendChild(btn);
     });
-    const blendLabel = el('div', 'phone-lab-subhead', 'Layer Blending');
+    const blendHead = el('div', 'phone-section-mixbar');
+    blendHead.appendChild(el('span', 'phone-lab-subhead', 'Layer Blending'));
+    const blendShuf = el('button', 'phone-lab-chip', 'Shuffle');
+    blendShuf.type = 'button';
+    blendShuf.addEventListener('click', () => {
+      const bm = BLEND_MODES[Math.floor(Math.random() * BLEND_MODES.length)];
+      persist({ blendMode: bm.id });
+    });
+    blendHead.appendChild(blendShuf);
     const blendGrid = el('div', 'phone-swatch-grid');
     BLEND_MODES.forEach((bm) => {
       const btn = el('button', `phone-swatch-card${config.blendMode === bm.id ? ' is-active' : ''}`);
@@ -589,9 +839,9 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       btn.addEventListener('click', () => persist({ blendMode: bm.id }, { enable: true }));
       blendGrid.appendChild(btn);
     });
-    finishAcc.bodyEl.append(finGrid, blendLabel, blendGrid);
+    finishAcc.bodyEl.append(finGrid, blendHead, blendGrid);
 
-    // 5. Fine Tuning
+    // 5. Fine Tuning (with Shuffle Tuning)
     const tuneAcc = createSummaryAccordion({
       title: 'Fine Tuning',
       summary: `Rim ${config.rimThickness.toFixed(2)}x · Blur ${config.blur.toFixed(1)}px · Trail ${config.trail.toFixed(2)}`,
@@ -600,6 +850,21 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       onToggle: recordOpen('tuning'),
     });
     tuneAccRef = tuneAcc;
+    const tuneBar = el('div', 'phone-section-mixbar');
+    tuneBar.appendChild(el('span', 'phone-section-mixbar__hint', 'Press play to animate'));
+    const tuneShuf = el('button', 'phone-lab-chip', 'Shuffle');
+    tuneShuf.type = 'button';
+    tuneShuf.addEventListener('click', () => {
+      persist({
+        sizeVariance: Number((0.2 + Math.random() * 1.25).toFixed(2)),
+        rimThickness: Number((0.7 + Math.random() * 1.8).toFixed(2)),
+        blur: [0, 0, 0.5, 1.5, 3][Math.floor(Math.random() * 5)],
+        colorShift: Number((Math.random() * 1.6).toFixed(2)),
+        trail: Number((Math.random() * 0.85).toFixed(2)),
+      });
+    });
+    tuneBar.appendChild(tuneShuf);
+    tuneAcc.bodyEl.appendChild(tuneBar);
     const tuneSpecs = [
       ['sizeVariance', 'Size Mix', 0, 1.5, 0.05, ''],
       ['rimThickness', 'Rim Thickness', 0.5, 3.0, 0.05, 'x'],

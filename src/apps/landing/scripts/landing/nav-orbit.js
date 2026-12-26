@@ -454,7 +454,12 @@ export function initNavOrbit({
     const maxX = window.innerWidth - pad - bubbleRadiusPx;
     const maxY = window.innerHeight - pad - bubbleRadiusPx;
     const playfulBounce = !reducedMotion;
-    const pairGap = window.innerWidth <= 480 ? 8 : 12;
+    const spacingMult = clamp(navLabCfg.spacing ?? 1, 0.5, 2.2);
+    const basePairGap = window.innerWidth <= 480 ? 8 : 12;
+    const pairGap = Math.max(
+      2,
+      basePairGap * spacingMult + Math.max(0, spacingMult - 1) * (window.innerWidth <= 480 ? 28 : 56)
+    );
     const minPairDist = bubbleRadiusPx * 2 + pairGap;
     const springK = playfulBounce ? 9.0 : 18.0;
     const damping = Math.exp((playfulBounce ? -3.4 : -8.5) * dt);
@@ -482,18 +487,25 @@ export function initNavOrbit({
       let forceFront = false;
 
       if (isOrbital) {
-        const baseAngleDeg = parseFloat((el.dataset && el.dataset.angle) || '');
+        const rawBaseAngle = parseFloat((el.dataset && el.dataset.angle) || '');
+        const evenAngle = (i * (360 / Math.max(1, active.length))) + 45;
+        let baseAngleDeg = Number.isFinite(rawBaseAngle) ? rawBaseAngle : evenAngle;
+        if (Math.abs(spacingMult - 1) > 0.01) {
+          const blend = clamp((spacingMult - 0.85) / 0.8, 0, 1);
+          const diff = (((evenAngle - baseAngleDeg + 540) % 360) - 180);
+          baseAngleDeg += diff * blend;
+        }
         const baseDist = parseFloat((el.dataset && el.dataset.dist) || '160');
         const scrollAngle = scrollNav ? scrollNav.angleOffsetDeg : 0;
         const scrollRadius = scrollNav ? scrollNav.radiusOffset : 0;
         const orbSpd = ov ? ov.speed : 1;
         const orbWob = ov ? ov.wobble : 1;
-        const angleDeg = (Number.isFinite(baseAngleDeg) ? baseAngleDeg : ((i / Math.max(1, active.length)) * 360))
+        const angleDeg = baseAngleDeg
           + (tSec * speedDegPerSec * orbSpd)
           + Math.sin(tSec * 0.65 + i * 1.7) * wobbleAmpDeg * orbWob
           + scrollAngle;
         const rad = angleDeg * Math.PI / 180;
-        let dist = (Number.isFinite(baseDist) ? baseDist : 160) * navRadius * viewportScale * orbitDistScale
+        let dist = (Number.isFinite(baseDist) ? baseDist : 160) * navRadius * viewportScale * orbitDistScale * (0.9 + spacingMult * 0.14)
           + Math.sin(tSec * 0.9 + i * 1.3) * radiusWobble * orbWob
           + scrollRadius;
         dist = Math.max(dist, minOrbitDist);
@@ -511,6 +523,7 @@ export function initNavOrbit({
           tSec,
           speedMult: modeSpeedMult,
           wobbleMult: modeWobbleMult,
+          spacingMult,
           ov,
           vortexReversed,
         });

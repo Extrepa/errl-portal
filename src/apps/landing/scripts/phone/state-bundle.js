@@ -114,12 +114,48 @@ export function syncCompactFxCookie(bundle){
   }
 
 
+let memDefaultBundle = null;
+
+function cloneBundleObj(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  try {
+    return JSON.parse(JSON.stringify(obj));
+  } catch (_) {
+    return { ...obj };
+  }
+}
+
+export function hasStoredUserBundle(){
+    return Boolean(readJson(SETTINGS_KEY));
+  }
+
+export function setDefaultBundle(bundle){
+    const normalized = normalizeBundle(cloneBundleObj(bundle));
+    memDefaultBundle = normalized;
+    if (!hasStoredUserBundle()) {
+      syncCompactFxCookie(normalized);
+    }
+    return normalized;
+  }
+
 export function getBundle(){
-    return normalizeBundle(readJson(SETTINGS_KEY));
+    const stored = readJson(SETTINGS_KEY);
+    if (stored && typeof stored === 'object') {
+      return normalizeBundle(stored);
+    }
+    if (memDefaultBundle) {
+      return normalizeBundle(cloneBundleObj(memDefaultBundle));
+    }
+    return normalizeBundle(null);
   }
 
 export function setBundle(bundle){
     const normalized = normalizeBundle(bundle);
+    memDefaultBundle = cloneBundleObj(normalized);
+    if (typeof window !== 'undefined' && window.__errlHistorySkip && !hasStoredUserBundle()) {
+      syncCompactFxCookie(normalized);
+      return true;
+    }
     const ok = writeJson(SETTINGS_KEY, normalized);
     syncCompactFxCookie(normalized);
     try {

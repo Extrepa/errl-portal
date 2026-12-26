@@ -595,7 +595,7 @@ body.reduced-motion .errl-panel.minimized::after {
 }
 
 .phone-profile__chev {
-  font-size: calc(8px * var(--panel-scale));
+  font-size: 10px;
   opacity: 0.75;
   margin-left: auto;
 }

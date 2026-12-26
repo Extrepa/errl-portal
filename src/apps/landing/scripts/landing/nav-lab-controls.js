@@ -19,6 +19,53 @@ import {
   createSummaryAccordion,
 } from '../phone/phone-reveal-ui.js';
 
+const NAV_MODE_LAYOUT_COPY = {
+  orbital: {
+    title: 'Orbit & Spacing',
+    blurb: 'Speed, radius, bubble spacing, and base size for the orbiting orbs.',
+    speedLabel: 'Orbit',
+    radiusLabel: 'Radius',
+    spacingLabel: 'Spacing',
+    sizeLabel: 'Size',
+  },
+  lava: {
+    title: 'Thermal Lanes & Spacing',
+    blurb: 'Buoyancy pace, vertical drift, lane spread, and orb size.',
+    speedLabel: 'Buoyancy',
+    radiusLabel: 'Lane Span',
+    spacingLabel: 'Spacing',
+    sizeLabel: 'Blob Size',
+  },
+  mercury: {
+    title: 'Tide Pool & Spacing',
+    blurb: 'Tide speed, cluster radius, droplet gap (closer = bridges), and size.',
+    speedLabel: 'Tide',
+    radiusLabel: 'Spread',
+    spacingLabel: 'Gap',
+    sizeLabel: 'Drop Size',
+  },
+  constellation: {
+    title: 'Tethers & Spacing',
+    blurb: 'Drift sway, tether arm length, orb separation, and node size.',
+    speedLabel: 'Sway',
+    radiusLabel: 'Arm Reach',
+    spacingLabel: 'Spacing',
+    sizeLabel: 'Node Size',
+  },
+  vortex: {
+    title: 'Currents & Spacing',
+    blurb: 'Swirl speed, spiral width, ring gap, and orb size.',
+    speedLabel: 'Swirl',
+    radiusLabel: 'Width',
+    spacingLabel: 'Ring Gap',
+    sizeLabel: 'Orb Size',
+  },
+};
+
+function isNavPairBtnEnabled() {
+  try { return localStorage.getItem('errl_dev_show_nav_pair_v1') === '1'; } catch (_) { return false; }
+}
+
 function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -44,6 +91,65 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
   let orbsDisposers = [];
   let lookClassicBtnRef = null;
   let lookStyledBtnRef = null;
+  let spacingRowRef = null;
+
+  const spacingSlot = document.getElementById('navLabSpacingSlot');
+  if (spacingSlot) {
+    spacingSlot.innerHTML = '';
+    spacingRowRef = createAnimatableSliderRow({
+      label: 'Spacing',
+      value: cfg.spacing,
+      min: 0.5,
+      max: 2.2,
+      step: 0.05,
+      unit: 'x',
+      animKey: 'navLab:spacing',
+      animator,
+      onChange: (val, meta) => persist({ spacing: val }, { fromAnim: meta?.fromAnim, rebuild: false }),
+    });
+    spacingSlot.appendChild(spacingRowRef.el);
+  }
+
+  function syncModeLayoutCopy() {
+    const meta = NAV_MODE_LAYOUT_COPY[cfg.mode] || NAV_MODE_LAYOUT_COPY.orbital;
+    const titleEl = document.getElementById('navClassicLayoutTitle');
+    const blurbEl = document.getElementById('navClassicLayoutBlurb');
+    const speedLbl = document.querySelector('label[for="navOrbitSpeed"]');
+    const radiusLbl = document.querySelector('label[for="navRadius"]');
+    const sizeLbl = document.querySelector('label[for="navOrbSize"]');
+    if (titleEl) titleEl.textContent = meta.title;
+    if (blurbEl) blurbEl.textContent = meta.blurb;
+    if (speedLbl) speedLbl.textContent = meta.speedLabel;
+    if (radiusLbl) radiusLbl.textContent = meta.radiusLabel;
+    if (sizeLbl) sizeLbl.textContent = meta.sizeLabel;
+    if (spacingRowRef) {
+      const lbl = spacingRowRef.el.querySelector('.phone-anim-row__label');
+      if (lbl) lbl.textContent = meta.spacingLabel;
+      spacingRowRef.setValue(cfg.spacing);
+    }
+  }
+
+  function applyPairForMode(modeId) {
+    const m = NAV_MODES.find((item) => item.id === modeId) || NAV_MODES[0];
+    if (!m) return;
+    if (window.__errlClearNavSkinsForPalette) window.__errlClearNavSkinsForPalette();
+    persist({
+      styleEnabled: true,
+      palette: m.bestPairedWith.palette,
+      finish: m.bestPairedWith.finish,
+    });
+    if (window.errlBubbleLab && typeof window.errlBubbleLab.setConfig === 'function') {
+      window.errlBubbleLab.setConfig({
+        enabled: true,
+        form: m.bestPairedWith.form,
+        palette: m.bestPairedWith.palette,
+        finish: m.bestPairedWith.finish,
+        fillStyle: m.bestPairedWith.fillStyle,
+        activeFills: [m.bestPairedWith.fillStyle],
+        blendFills: false,
+      });
+    }
+  }
 
   function disposeList(list) {
     while (list.length) {
@@ -133,29 +239,12 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
       head.addEventListener('click', () => persist({ mode: m.id }));
       card.appendChild(head);
 
-      if (active) {
+      if (active && isNavPairBtnEnabled()) {
         const foot = el('div', 'phone-nav-mode-card__foot');
         const pairedPal = PALETTES[m.bestPairedWith.palette] || PALETTES['soap-pearl'];
         const pairBtn = el('button', 'phone-nav-mode-pair', `Pair with ${pairedPal.name} style`);
         pairBtn.type = 'button';
-        pairBtn.addEventListener('click', () => {
-          persist({
-            styleEnabled: true,
-            palette: m.bestPairedWith.palette,
-            finish: m.bestPairedWith.finish,
-          });
-          if (window.errlBubbleLab && typeof window.errlBubbleLab.setConfig === 'function') {
-            window.errlBubbleLab.setConfig({
-              enabled: true,
-              form: m.bestPairedWith.form,
-              palette: m.bestPairedWith.palette,
-              finish: m.bestPairedWith.finish,
-              fillStyle: m.bestPairedWith.fillStyle,
-              activeFills: [m.bestPairedWith.fillStyle],
-              blendFills: false,
-            });
-          }
-        });
+        pairBtn.addEventListener('click', () => applyPairForMode(m.id));
         foot.appendChild(pairBtn);
         card.appendChild(foot);
       }
@@ -180,7 +269,10 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
     classicBtn.addEventListener('click', () => persist({ styleEnabled: false }));
     const styledBtn = el('button', `phone-engine-btn${cfg.styleEnabled ? ' is-active' : ''}`, 'Palette Style');
     styledBtn.type = 'button';
-    styledBtn.addEventListener('click', () => persist({ styleEnabled: true }));
+    styledBtn.addEventListener('click', () => {
+      if (window.__errlClearNavSkinsForPalette) window.__errlClearNavSkinsForPalette();
+      persist({ styleEnabled: true });
+    });
     lookClassicBtnRef = classicBtn;
     lookStyledBtnRef = styledBtn;
     pills.append(classicBtn, styledBtn);
@@ -191,50 +283,141 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
       Object.keys(lookOpen).forEach((k) => { lookOpen[k] = k === id ? isOpen : false; });
     };
 
+    const pickRandomSubset = (ids, min = 2, max = 3) => {
+      const shuffled = [...ids].sort(() => Math.random() - 0.5);
+      const count = Math.min(ids.length, min + Math.floor(Math.random() * (max - min + 1)));
+      return shuffled.slice(0, count);
+    };
+
+    const makeMixBar = ({ mixing, onToggleMix, onShuffle, extraBtn = null }) => {
+      const bar = el('div', 'phone-section-mixbar');
+      bar.appendChild(el('span', 'phone-section-mixbar__hint', mixing ? 'Pick multiple across orbs' : 'Pick one style'));
+      const btns = el('div', 'phone-section-mixbar__btns');
+      const mixBtn = el('button', `phone-lab-chip${mixing ? ' is-active' : ''}`, mixing ? 'Mix: On' : 'Mix');
+      mixBtn.type = 'button';
+      mixBtn.setAttribute('aria-pressed', mixing ? 'true' : 'false');
+      mixBtn.addEventListener('click', onToggleMix);
+      const shufBtn = el('button', 'phone-lab-chip', 'Shuffle');
+      shufBtn.type = 'button';
+      shufBtn.addEventListener('click', onShuffle);
+      if (extraBtn) btns.append(extraBtn);
+      btns.append(mixBtn, shufBtn);
+      bar.appendChild(btns);
+      return bar;
+    };
+
+    const palSummary = cfg.mixPalettes && cfg.activePalettes.length > 1
+      ? `${cfg.activePalettes.length} mixed palettes`
+      : palette.name;
+    const palDotColors = cfg.mixPalettes && cfg.activePalettes.length > 1
+      ? cfg.activePalettes.map((pid) => (PALETTES[pid] || palette).colors[0])
+      : palette.colors;
     const palAcc = createSummaryAccordion({
       title: 'Orb Palette (12)',
-      summary: palette.name,
+      summary: palSummary,
       open: lookOpen.palette,
-      leadingHtml: `<span class="phone-palette-dot" style="background:linear-gradient(135deg,${palette.colors.join(',')})"></span>`,
+      leadingHtml: `<span class="phone-palette-dot" style="background:linear-gradient(135deg,${palDotColors.join(',')})"></span>`,
       groupName: 'nav-look',
       onToggle: recordOpen('palette'),
     });
 
-    const matchBtn = el('button', 'phone-lab-chip', 'Match Bubbles palette');
+    const matchBtn = el('button', 'phone-lab-chip', 'Match Bubbles');
     matchBtn.type = 'button';
     matchBtn.addEventListener('click', () => {
       const bLab = window.errlBubbleLab && window.errlBubbleLab.getConfig ? window.errlBubbleLab.getConfig() : null;
-      const targetPal = bLab && PALETTES[bLab.palette] ? bLab.palette : cfg.palette;
-      persist({ styleEnabled: true, palette: targetPal });
+      if (window.__errlClearNavSkinsForPalette) window.__errlClearNavSkinsForPalette();
+      if (bLab && bLab.mixPalettes && Array.isArray(bLab.activePalettes) && bLab.activePalettes.length > 1) {
+        persist({ styleEnabled: true, mixPalettes: true, activePalettes: [...bLab.activePalettes], palette: bLab.activePalettes[0] });
+      } else {
+        const targetPal = bLab && PALETTES[bLab.palette] ? bLab.palette : cfg.palette;
+        persist({ styleEnabled: true, mixPalettes: false, activePalettes: [targetPal], palette: targetPal });
+      }
     });
-    palAcc.bodyEl.appendChild(matchBtn);
+    palAcc.bodyEl.appendChild(makeMixBar({
+      mixing: cfg.mixPalettes,
+      extraBtn: matchBtn,
+      onToggleMix: () => persist({ styleEnabled: true, mixPalettes: !cfg.mixPalettes }),
+      onShuffle: () => {
+        if (window.__errlClearNavSkinsForPalette) window.__errlClearNavSkinsForPalette();
+        if (cfg.mixPalettes) {
+          const chosen = pickRandomSubset(PALETTE_IDS, 2, 4);
+          persist({ styleEnabled: true, mixPalettes: true, activePalettes: chosen, palette: chosen[0] });
+        } else {
+          const pid = PALETTE_IDS[Math.floor(Math.random() * PALETTE_IDS.length)];
+          persist({ styleEnabled: true, activePalettes: [pid], palette: pid });
+        }
+      },
+    }));
 
     const palGrid = el('div', 'phone-palette-grid');
     PALETTE_IDS.forEach((pid) => {
       const p = PALETTES[pid];
-      const b = el('button', `phone-palette-card${cfg.palette === pid ? ' is-active' : ''}`);
+      const isAct = cfg.mixPalettes ? cfg.activePalettes.includes(pid) : cfg.palette === pid;
+      const b = el('button', `phone-palette-card${isAct ? ' is-active' : ''}`);
       b.type = 'button';
+      b.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       b.innerHTML = `<span class="phone-palette-card__bar" style="background:linear-gradient(90deg,${p.colors.join(',')})"></span><span class="phone-palette-card__name">${p.name}</span>`;
-      b.addEventListener('click', () => persist({ styleEnabled: true, palette: pid }));
+      b.addEventListener('click', () => {
+        if (window.__errlClearNavSkinsForPalette) window.__errlClearNavSkinsForPalette();
+        if (cfg.mixPalettes) {
+          const exists = cfg.activePalettes.includes(pid);
+          let next = exists ? cfg.activePalettes.filter((id) => id !== pid) : [...cfg.activePalettes, pid];
+          if (next.length === 0) next = [pid];
+          persist({ styleEnabled: true, activePalettes: next, palette: next[0] });
+        } else {
+          persist({ styleEnabled: true, activePalettes: [pid], palette: pid });
+        }
+      });
       palGrid.appendChild(b);
     });
     palAcc.bodyEl.appendChild(palGrid);
 
+    const finSummary = cfg.mixFinishes && cfg.activeFinishes.length > 1
+      ? `${cfg.activeFinishes.length} mixed finishes`
+      : curFinish.name;
     const finAcc = createSummaryAccordion({
       title: 'Optical Finish & Labels',
-      summary: `${curFinish.name} · Labels: ${cfg.alwaysShowLabels ? 'Always' : 'Pulse'}`,
+      summary: `${finSummary} · Text: ${cfg.labelContrast} · ${cfg.alwaysShowLabels ? 'Always' : 'Pulse'}`,
       open: lookOpen.finish,
       leadingHtml: renderFinishSwatch(cfg.finish, palette.colors, 24),
       groupName: 'nav-look',
       onToggle: recordOpen('finish'),
     });
 
+    finAcc.bodyEl.appendChild(makeMixBar({
+      mixing: cfg.mixFinishes,
+      onToggleMix: () => persist({ styleEnabled: true, mixFinishes: !cfg.mixFinishes }),
+      onShuffle: () => {
+        if (window.__errlClearNavSkinsForPalette) window.__errlClearNavSkinsForPalette();
+        const allIds = BUBBLE_FINISHES.map((f) => f.id);
+        if (cfg.mixFinishes) {
+          const chosen = pickRandomSubset(allIds, 2, 4);
+          persist({ styleEnabled: true, mixFinishes: true, activeFinishes: chosen, finish: chosen[0] });
+        } else {
+          const fid = allIds[Math.floor(Math.random() * allIds.length)];
+          persist({ styleEnabled: true, activeFinishes: [fid], finish: fid });
+        }
+      },
+    }));
+
     const finGrid = el('div', 'phone-swatch-grid');
     BUBBLE_FINISHES.forEach((fin) => {
-      const b = el('button', `phone-swatch-card${cfg.finish === fin.id ? ' is-active' : ''}`);
+      const isAct = cfg.mixFinishes ? cfg.activeFinishes.includes(fin.id) : cfg.finish === fin.id;
+      const b = el('button', `phone-swatch-card${isAct ? ' is-active' : ''}`);
       b.type = 'button';
+      b.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       b.innerHTML = `${renderFinishSwatch(fin.id, palette.colors, 22)}<span class="phone-swatch-meta"><strong>${fin.name}</strong><span>${fin.description}</span></span>`;
-      b.addEventListener('click', () => persist({ styleEnabled: true, finish: fin.id }));
+      b.addEventListener('click', () => {
+        if (window.__errlClearNavSkinsForPalette) window.__errlClearNavSkinsForPalette();
+        if (cfg.mixFinishes) {
+          const exists = cfg.activeFinishes.includes(fin.id);
+          let next = exists ? cfg.activeFinishes.filter((id) => id !== fin.id) : [...cfg.activeFinishes, fin.id];
+          if (next.length === 0) next = [fin.id];
+          persist({ styleEnabled: true, activeFinishes: next, finish: next[0] });
+        } else {
+          persist({ styleEnabled: true, activeFinishes: [fin.id], finish: fin.id });
+        }
+      });
       finGrid.appendChild(b);
     });
     finAcc.bodyEl.appendChild(finGrid);
@@ -261,6 +444,20 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
       onChange: (val, meta) => persist({ wobble: val }, { fromAnim: meta?.fromAnim, rebuild: false }),
     });
     lookDisposers.push(wobRow.dispose);
+    const contrastRow = el('div', 'phone-label-contrast-row');
+    contrastRow.appendChild(el('span', 'phone-label-contrast-row__label', 'Label Text'));
+    const contrastSeg = el('div', 'phone-label-contrast-seg');
+    contrastSeg.setAttribute('role', 'group');
+    contrastSeg.setAttribute('aria-label', 'Nav orb label text color');
+    [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].forEach(([val, text]) => {
+      const btn = el('button', `phone-lab-chip${cfg.labelContrast === val ? ' is-active' : ''}`, text);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', cfg.labelContrast === val ? 'true' : 'false');
+      btn.addEventListener('click', () => persist({ labelContrast: val }));
+      contrastSeg.appendChild(btn);
+    });
+    contrastRow.appendChild(contrastSeg);
+
     const lblCheck = el('label', 'phone-check-row');
     lblCheck.appendChild(el('span', '', 'Always show all orb labels'));
     const cb = document.createElement('input');
@@ -269,7 +466,7 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
     cb.addEventListener('change', () => persist({ alwaysShowLabels: cb.checked }));
     lblCheck.appendChild(cb);
 
-    finAcc.bodyEl.append(sheenRow.el, wobRow.el, lblCheck);
+    finAcc.bodyEl.append(sheenRow.el, wobRow.el, contrastRow, lblCheck);
     lookPane.append(palAcc.el, finAcc.el);
   }
 
@@ -295,6 +492,21 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
     const head = el('div', 'phone-card__head');
     head.appendChild(el('span', 'phone-card__title', `${NAV_ORB_LABELS[activeOrbKey]} Orb`));
     card.appendChild(head);
+
+    // Restored: custom orb label text (no id so snapshotUiControls stays clean)
+    const labelWrap = el('label', 'phone-pick-sel-wrap');
+    labelWrap.appendChild(el('span', '', 'Label text'));
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.className = 'phone-orb-label-input';
+    labelInput.maxLength = 14;
+    labelInput.placeholder = NAV_ORB_LABELS[activeOrbKey];
+    labelInput.value = ov.label || '';
+    labelInput.addEventListener('input', () => {
+      updateOrbOverride(activeOrbKey, { label: labelInput.value }, { rebuild: false });
+    });
+    labelWrap.appendChild(labelInput);
+    card.appendChild(labelWrap);
 
     const specs = [
       ['size', 'Orb Size', 0.65, 1.55, 0.05, 'x'],
@@ -324,6 +536,26 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
       open: moreOrbOptsOpen,
       onToggle: (open) => { moreOrbOptsOpen = open; },
     });
+
+    const palSelWrap = el('label', 'phone-pick-sel-wrap');
+    palSelWrap.appendChild(el('span', '', 'Palette override'));
+    const palSel = document.createElement('select');
+    const optPalGlobal = document.createElement('option');
+    optPalGlobal.value = 'inherit';
+    optPalGlobal.textContent = `Match global (${PALETTES[cfg.palette]?.name || cfg.palette})`;
+    palSel.appendChild(optPalGlobal);
+    PALETTE_IDS.forEach((pid) => {
+      const o = document.createElement('option');
+      o.value = pid;
+      o.textContent = PALETTES[pid].name;
+      palSel.appendChild(o);
+    });
+    palSel.value = ov.palette || 'inherit';
+    palSel.addEventListener('change', () => {
+      if (window.__errlClearNavSkinsForPalette) window.__errlClearNavSkinsForPalette();
+      updateOrbOverride(activeOrbKey, { palette: palSel.value });
+    });
+    palSelWrap.appendChild(palSel);
 
     const selWrap = el('label', 'phone-pick-sel-wrap');
     selWrap.appendChild(el('span', '', 'Finish override'));
@@ -361,13 +593,14 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
       persist({ overrides: DEFAULT_NAV_ORB_OVERRIDES });
     });
     actions.append(hideBtn, resetBtn);
-    moreAcc.bodyEl.append(selWrap, actions);
+    moreAcc.bodyEl.append(palSelWrap, selWrap, actions);
     card.appendChild(moreAcc.el);
     orbsPane.appendChild(card);
   }
 
   function refreshUi() {
     syncSubtabVisibility();
+    syncModeLayoutCopy();
     renderModePane();
     renderLookPane();
     renderOrbsPane();
@@ -383,6 +616,8 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
   pushToOrbit();
 
   window.__errlApplyNavLabBundle = applyBundle;
+  window.__errlPairActiveNavMode = () => applyPairForMode(cfg.mode);
+  window.__errlRefreshNavModePairUi = () => renderModePane();
   window.errlNavLab = {
     getConfig: () => ({ ...cfg }),
     setConfig: (patch) => persist(patch),
@@ -390,6 +625,7 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
       if (animator) {
         animator.pause('navLab:sheen');
         animator.pause('navLab:wobble');
+        animator.pause('navLab:spacing');
         NAV_ORB_KEYS.forEach((k) => {
           ['size', 'speed', 'wobble', 'hueShift'].forEach((f) => animator.pause(`navOrb:${k}:${f}`));
         });

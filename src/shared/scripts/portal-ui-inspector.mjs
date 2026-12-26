@@ -4,15 +4,23 @@
  * Draws labeled bounding boxes over every `[data-ui-part]` element on screen;
  * clicking a badge copies its part name so you can reference it directly in chat.
  */
-export function maybeMountUiInspector() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  let enabled = false;
-  try {
-    enabled = new URLSearchParams(window.location.search).get('inspect') === '1';
-  } catch (_) {
-    return;
+let inspectorCleanup = null;
+
+export function isUiInspectorMounted() {
+  return Boolean(typeof document !== 'undefined' && document.getElementById('errlUiInspectorLayer'));
+}
+
+export function unmountUiInspector() {
+  if (typeof inspectorCleanup === 'function') {
+    inspectorCleanup();
+    inspectorCleanup = null;
   }
-  if (!enabled) return;
+  const existing = typeof document !== 'undefined' ? document.getElementById('errlUiInspectorLayer') : null;
+  if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+}
+
+export function mountUiInspector() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (document.getElementById('errlUiInspectorLayer')) return;
 
   const layer = document.createElement('div');
@@ -129,6 +137,38 @@ export function maybeMountUiInspector() {
   window.addEventListener('scroll', schedule, { passive: true, capture: true });
   const mo = new MutationObserver(schedule);
   mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'open'] });
+
+  inspectorCleanup = () => {
+    if (raf) window.cancelAnimationFrame(raf);
+    window.removeEventListener('resize', schedule);
+    window.removeEventListener('scroll', schedule, true);
+    mo.disconnect();
+  };
+}
+
+export function maybeMountUiInspector() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  let enabled = false;
+  try {
+    enabled = new URLSearchParams(window.location.search).get('inspect') === '1';
+  } catch (_) {
+    return;
+  }
+  if (enabled) mountUiInspector();
+}
+
+if (typeof window !== 'undefined') {
+  window.errlUiInspector = {
+    mount: mountUiInspector,
+    unmount: unmountUiInspector,
+    isActive: isUiInspectorMounted,
+    toggle: (force) => {
+      const next = typeof force === 'boolean' ? force : !isUiInspectorMounted();
+      if (next) mountUiInspector();
+      else unmountUiInspector();
+      return next;
+    },
+  };
 }
 
 if (typeof document !== 'undefined') {

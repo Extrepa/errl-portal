@@ -66,7 +66,7 @@ const VALID_MODES = new Set(NAV_MODES.map((m) => m.id));
 const VALID_FINISHES = new Set(BUBBLE_FINISHES.map((f) => f.id));
 
 function makeDefaultOverride() {
-  return { size: 1, speed: 1, wobble: 1, hueShift: 0, finish: 'inherit', visible: true };
+  return { label: '', size: 1, speed: 1, wobble: 1, hueShift: 0, palette: 'inherit', finish: 'inherit', visible: true };
 }
 
 export const DEFAULT_NAV_ORB_OVERRIDES = Object.freeze({
@@ -80,12 +80,20 @@ export const DEFAULT_NAV_LAB_CONFIG = Object.freeze({
   mode: 'orbital',
   styleEnabled: false,
   palette: 'soap-pearl',
+  activePalettes: ['soap-pearl'],
+  mixPalettes: false,
   finish: 'frosted-pearl',
+  activeFinishes: ['frosted-pearl'],
+  mixFinishes: false,
   sheen: 1.1,
   wobble: 1.0,
+  spacing: 1.0,
+  labelContrast: 'auto',
   alwaysShowLabels: false,
   overrides: DEFAULT_NAV_ORB_OVERRIDES,
 });
+
+const VALID_LABEL_CONTRASTS = new Set(['auto', 'light', 'dark']);
 
 function numIn(raw, fallback, min, max) {
   const n = Number(raw);
@@ -103,13 +111,17 @@ export function normalizeNavLabConfig(raw) {
   NAV_ORB_KEYS.forEach((key) => {
     const o = rawOverrides[key] && typeof rawOverrides[key] === 'object' ? rawOverrides[key] : {};
     const fin = o.finish === 'inherit' || VALID_FINISHES.has(o.finish) ? o.finish : 'inherit';
+    const pal = o.palette === 'inherit' || Boolean(PALETTES[o.palette]) ? o.palette : 'inherit';
+    const label = typeof o.label === 'string' ? o.label.slice(0, 14) : '';
     const visible = o.visible !== false;
     if (visible) visibleCount += 1;
     overrides[key] = {
+      label,
       size: numIn(o.size, 1, 0.65, 1.55),
       speed: numIn(o.speed, 1, 0.25, 2.2),
       wobble: numIn(o.wobble, 1, 0, 2.0),
       hueShift: numIn(o.hueShift, 0, -180, 180),
+      palette: pal,
       finish: fin,
       visible,
     };
@@ -120,13 +132,31 @@ export function normalizeNavLabConfig(raw) {
     overrides.forum.visible = true;
   }
 
+  const activePalettes = Array.isArray(src.activePalettes)
+    ? src.activePalettes.filter((p) => Boolean(PALETTES[p]))
+    : [];
+  const palette = PALETTES[src.palette] ? src.palette : (activePalettes[0] || d.palette);
+  const finalPalettes = activePalettes.length > 0 ? activePalettes : [palette];
+
+  const activeFinishes = Array.isArray(src.activeFinishes)
+    ? src.activeFinishes.filter((f) => VALID_FINISHES.has(f))
+    : [];
+  const finish = VALID_FINISHES.has(src.finish) ? src.finish : (activeFinishes[0] || d.finish);
+  const finalFinishes = activeFinishes.length > 0 ? activeFinishes : [finish];
+
   return {
     mode: VALID_MODES.has(src.mode) ? src.mode : d.mode,
     styleEnabled: Boolean(src.styleEnabled),
-    palette: PALETTES[src.palette] ? src.palette : d.palette,
-    finish: VALID_FINISHES.has(src.finish) ? src.finish : d.finish,
+    palette,
+    activePalettes: finalPalettes,
+    mixPalettes: Boolean(src.mixPalettes),
+    finish,
+    activeFinishes: finalFinishes,
+    mixFinishes: Boolean(src.mixFinishes),
     sheen: numIn(src.sheen, d.sheen, 0.25, 1.6),
     wobble: numIn(src.wobble, d.wobble, 0, 2.0),
+    spacing: numIn(src.spacing, d.spacing, 0.5, 2.2),
+    labelContrast: VALID_LABEL_CONTRASTS.has(src.labelContrast) ? src.labelContrast : d.labelContrast,
     alwaysShowLabels: Boolean(src.alwaysShowLabels),
     overrides,
   };
@@ -173,17 +203,25 @@ export function computeNavModeTarget({
   tSec,
   speedMult,
   wobbleMult,
+  spacingMult = 1,
   ov,
   vortexReversed,
 }) {
   const orbSpd = ov?.speed ?? 1;
   const orbWob = wobbleMult * (ov?.wobble ?? 1);
+  const sp = Math.max(0.5, Math.min(2.2, Number(spacingMult) || 1));
   const clock = tSec * speedMult * orbSpd;
   const baseAngle = (idx / Math.max(1, total)) * Math.PI * 2 - Math.PI / 4;
 
   if (mode === 'lava') {
-    const laneOffsets = [-rxBase * 0.94, -rxBase * 0.44, rxBase * 0.46, rxBase * 0.96];
-    const laneX = laneOffsets[idx] ?? ((idx / Math.max(1, total - 1) - 0.5) * rxBase * 1.9);
+    const laneSpread = 0.7 + sp * 0.3;
+    const laneOffsets = [
+      -rxBase * 0.94 * laneSpread,
+      -rxBase * 0.44 * laneSpread,
+      rxBase * 0.46 * laneSpread,
+      rxBase * 0.96 * laneSpread,
+    ];
+    const laneX = laneOffsets[idx] ?? ((idx / Math.max(1, total - 1) - 0.5) * rxBase * 1.9 * laneSpread);
     const phase = clock * (0.42 + idx * 0.06) + idx * 1.65;
     const wave = Math.sin(phase);
     const r1 = Math.round(46 + Math.sin(clock * 1.8 + idx) * 14 * orbWob);
@@ -192,32 +230,34 @@ export function computeNavModeTarget({
     const r4 = Math.round(56 + Math.cos(clock * 1.6 + idx) * 14 * orbWob);
     return {
       targetX: cx + laneX + Math.sin(phase * 1.3 + idx) * 26 * orbWob,
-      targetY: cy - wave * (ryBase * 0.88),
+      targetY: cy - wave * (ryBase * (0.82 + sp * 0.12)),
       morph: `${r1}% ${100 - r1}% ${r3}% ${100 - r3}% / ${r2}% ${r4}% ${100 - r4}% ${100 - r2}%`,
       forceFront: true,
     };
   }
 
   if (mode === 'mercury') {
-    const tightR = Math.min(rxBase * 0.78, 220);
+    const tightR = Math.min(rxBase * 0.78, 220) * (0.66 + sp * 0.36);
     const pulse = 1 + Math.sin(clock * 1.35 + idx * 1.1) * 0.22;
     const ang = baseAngle + clock * 0.34 + Math.sin(clock * 0.8 + idx) * 0.24;
     const m1 = Math.round(48 + Math.sin(clock * 2.2 + idx) * 8 * orbWob);
     const m2 = Math.round(52 + Math.cos(clock * 1.9 + idx) * 8 * orbWob);
     return {
       targetX: cx + Math.cos(ang) * tightR * pulse,
-      targetY: cy + Math.sin(ang) * (ryBase * 0.78) * (0.95 + Math.cos(clock * 1.2 + idx) * 0.16),
+      targetY: cy + Math.sin(ang) * (ryBase * 0.78 * (0.68 + sp * 0.34)) * (0.95 + Math.cos(clock * 1.2 + idx) * 0.16),
       morph: `${m1}% ${100 - m1}% ${m2}% ${100 - m2}% / ${m2}% ${m1}% ${100 - m1}% ${100 - m2}%`,
       forceFront: true,
     };
   }
 
   if (mode === 'constellation') {
-    const anchorAngles = [-2.35, -0.78, 2.38, 0.8];
-    const armLengths = [rxBase * 0.96, rxBase * 0.92, rxBase * 0.98, rxBase * 0.92];
+    const angleFan = (sp - 1) * 0.08;
+    const anchorAngles = [-2.35 - angleFan, -0.78 + angleFan, 2.38 + angleFan, 0.8 - angleFan];
+    const armScale = 0.76 + sp * 0.26;
+    const armLengths = [rxBase * 0.96 * armScale, rxBase * 0.92 * armScale, rxBase * 0.98 * armScale, rxBase * 0.92 * armScale];
     const sway = Math.sin(clock * 0.95 + idx * 1.4) * 0.14 * orbWob;
     const a = (anchorAngles[idx] ?? baseAngle) + sway;
-    const len = (armLengths[idx] ?? rxBase * 0.94) + Math.cos(clock * 1.25 + idx) * 16 * orbWob;
+    const len = (armLengths[idx] ?? rxBase * 0.94 * armScale) + Math.cos(clock * 1.25 + idx) * 16 * orbWob;
     return {
       targetX: cx + Math.cos(a) * len,
       targetY: cy + Math.sin(a) * (len * 0.74),
@@ -229,7 +269,9 @@ export function computeNavModeTarget({
   // vortex
   const dir = vortexReversed ? -1 : 1;
   const spiralAngle = baseAngle + clock * 0.78 * dir;
-  const ringScale = 0.72 + (idx % 2) * 0.34 + Math.sin(clock * 0.9 + idx) * 0.1;
+  const inner = 0.64 + (sp - 1) * 0.08;
+  const band = 0.34 * (0.7 + sp * 0.35);
+  const ringScale = inner + (idx % 2) * band + Math.sin(clock * 0.9 + idx) * 0.1;
   return {
     targetX: cx + Math.cos(spiralAngle) * rxBase * ringScale,
     targetY: cy + Math.sin(spiralAngle) * ryBase * ringScale * 0.88,
@@ -486,6 +528,75 @@ export function renderNavModeOverlay({
   }
 }
 
+function hexToRelativeLuminance(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 0.5;
+  const toLinear = (c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const r = toLinear(parseInt(clean.slice(0, 2), 16));
+  const g = toLinear(parseInt(clean.slice(2, 4), 16));
+  const b = toLinear(parseInt(clean.slice(4, 6), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Picks high-contrast label ink & matching halo shadow for a given orb palette and finish.
+ */
+export function computeNavOrbLabelStyle(palette, finish, labelContrast = 'auto', sheen = 1.1) {
+  if (labelContrast === 'light') {
+    return {
+      color: '#f8fafc',
+      shadow: '0 1px 6px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.75)',
+    };
+  }
+  if (labelContrast === 'dark') {
+    return {
+      color: '#0f172a',
+      shadow: '0 1px 6px rgba(255, 255, 255, 0.85), 0 0 12px rgba(255, 255, 255, 0.6)',
+    };
+  }
+
+  const c0 = palette?.colors?.[0] || '#ffffff';
+  const c1 = palette?.colors?.[1] || c0;
+  const darkInk = palette?.textColor && hexToRelativeLuminance(palette.textColor) < 0.28
+    ? palette.textColor
+    : '#0f172a';
+  const lightStyle = {
+    color: '#f8fafc',
+    shadow: '0 1px 7px rgba(0, 0, 0, 0.92), 0 0 12px rgba(0, 0, 0, 0.7)',
+  };
+  const darkStyle = {
+    color: darkInk,
+    shadow: '0 1px 6px rgba(255, 255, 255, 0.82), 0 0 12px rgba(255, 255, 255, 0.52)',
+  };
+
+  if (finish === 'frosted-pearl') {
+    const centerLum = 0.36 * 1.0 + 0.34 * hexToRelativeLuminance(c0) + 0.30 * hexToRelativeLuminance(c1);
+    return centerLum > 0.42 ? darkStyle : lightStyle;
+  }
+  if (finish === 'chrome-mercury') {
+    return {
+      color: '#f8fafc',
+      shadow: '0 1px 8px rgba(0, 0, 0, 0.96), 0 0 10px rgba(0, 0, 0, 0.75)',
+    };
+  }
+  if (finish === 'thin-film') {
+    const avgLum = (hexToRelativeLuminance(c0) + hexToRelativeLuminance(c1)) * 0.5;
+    if (sheen > 1.25 && avgLum > 0.72) return darkStyle;
+    return {
+      color: '#f8fafc',
+      shadow: '0 1px 8px rgba(0, 0, 0, 0.94), 0 0 12px rgba(0, 0, 0, 0.72)',
+    };
+  }
+  // outline-ink
+  return {
+    color: '#f8fafc',
+    shadow: '0 1px 8px rgba(0, 0, 0, 0.95)',
+  };
+}
+
 /**
  * Applies per-orb size multiplier, visibility, hue shift, and optional optical finish/palette.
  * Preserves user-uploaded skins (.has-custom-media) intact.
@@ -498,10 +609,18 @@ export function applyNavOrbStyle(el, idx, navLabCfg, isHovered) {
   el.style.setProperty('--orbSizeMult', String(ov.size));
   el.classList.toggle('bubble--lab-hidden', ov.visible === false);
 
+  const lbl = el.querySelector('.label');
+  const defaultLbl = NAV_ORB_LABELS[key] || '';
+  const nextText = (ov.label && ov.label.trim()) ? ov.label.trim() : defaultLbl;
+  if (lbl && nextText && lbl.textContent !== nextText) {
+    lbl.textContent = nextText;
+  }
+
   const hueFilter = Math.abs(ov.hueShift) > 1 ? `hue-rotate(${Math.round(ov.hueShift)}deg)` : '';
   const hasCustomMedia = el.classList.contains('has-custom-media');
   const finishOverride = ov.finish && ov.finish !== 'inherit' ? ov.finish : null;
-  const shouldStyle = !hasCustomMedia && (navLabCfg.styleEnabled || Boolean(finishOverride));
+  const paletteOverride = ov.palette && ov.palette !== 'inherit' && PALETTES[ov.palette] ? ov.palette : null;
+  const shouldStyle = !hasCustomMedia && (navLabCfg.styleEnabled || Boolean(finishOverride) || Boolean(paletteOverride));
 
   if (!shouldStyle) {
     el.classList.remove('bubble--lab-styled');
@@ -509,7 +628,6 @@ export function applyNavOrbStyle(el, idx, navLabCfg, isHovered) {
     el.style.removeProperty('border');
     el.style.removeProperty('backdrop-filter');
     el.style.removeProperty('-webkit-backdrop-filter');
-    const lbl = el.querySelector('.label');
     if (lbl) {
       lbl.style.removeProperty('color');
       lbl.style.removeProperty('text-shadow');
@@ -519,18 +637,22 @@ export function applyNavOrbStyle(el, idx, navLabCfg, isHovered) {
     return;
   }
 
-  const palette = PALETTES[navLabCfg.palette] || PALETTES['soap-pearl'];
+  const palPool = navLabCfg.mixPalettes && Array.isArray(navLabCfg.activePalettes) && navLabCfg.activePalettes.length
+    ? navLabCfg.activePalettes
+    : [navLabCfg.palette];
+  const resolvedPalId = paletteOverride || palPool[idx % palPool.length] || navLabCfg.palette;
+  const palette = PALETTES[resolvedPalId] || PALETTES['soap-pearl'];
   const [c0, c1, c2, c3] = palette.colors;
   const pick = (off) => palette.colors[(idx + off) % 4];
   const sheen = Math.min(1.5, Math.max(0.3, navLabCfg.sheen || 1.1));
-  const finish = finishOverride || navLabCfg.finish || 'frosted-pearl';
+  const finPool = navLabCfg.mixFinishes && Array.isArray(navLabCfg.activeFinishes) && navLabCfg.activeFinishes.length
+    ? navLabCfg.activeFinishes
+    : [navLabCfg.finish];
+  const finish = finishOverride || finPool[idx % finPool.length] || navLabCfg.finish || 'frosted-pearl';
 
   el.classList.add('bubble--lab-styled');
   el.style.removeProperty('backdrop-filter');
   el.style.removeProperty('-webkit-backdrop-filter');
-
-  let textColor = '#f8fafc';
-  let textShadow = '0 2px 12px rgba(0, 0, 0, 0.92)';
 
   if (finish === 'thin-film') {
     el.style.background = `radial-gradient(circle at 28% 26%, rgba(255,255,255,${(0.38 * sheen).toFixed(2)}) 0%, rgba(255,255,255,0.08) 44%, ${pick(0)}5e 78%, ${pick(1)}a3 100%)`;
@@ -548,16 +670,15 @@ export function applyNavOrbStyle(el, idx, navLabCfg, isHovered) {
     el.style.background = `radial-gradient(circle at 26% 24%, rgba(255,255,255,0.96) 0%, ${c0} 26%, ${c1} 54%, ${c2} 78%, ${c3} 100%)`;
     el.style.border = '1px solid rgba(255,255,255,0.42)';
     el.style.boxShadow = `inset -14px -18px 34px rgba(15, 16, 36, 0.22), inset 10px 10px 24px rgba(255, 255, 255, 0.65), 0 0 ${isHovered ? 52 : Math.round(34 * sheen)}px ${palette.glow}`;
-    textColor = palette.textColor || '#1b1d2e';
-    textShadow = '0 1px 10px rgba(255, 255, 255, 0.72)';
   }
+
+  const labelStyle = computeNavOrbLabelStyle(palette, finish, navLabCfg.labelContrast || 'auto', sheen);
 
   if (hueFilter) el.style.filter = hueFilter;
   else el.style.removeProperty('filter');
 
-  const lbl = el.querySelector('.label');
   if (lbl) {
-    lbl.style.color = textColor;
-    lbl.style.textShadow = textShadow;
+    lbl.style.color = labelStyle.color;
+    lbl.style.textShadow = labelStyle.shadow;
   }
 }

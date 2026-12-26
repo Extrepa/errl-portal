@@ -50,7 +50,7 @@ export const PALETTES = {
     colors: ['#f8fafc', '#cbd5e1', '#94a3b8', '#e2e8f0'],
     glow: 'rgba(226, 232, 240, 0.42)',
     rimHighlight: 'rgba(255, 255, 255, 0.98)',
-    textColor: '#f8fafc',
+    textColor: '#141b29',
   },
   'aurora-borealis': {
     id: 'aurora-borealis',
@@ -188,11 +188,17 @@ export const QUICK_COMBOS = [
     summary: 'Pastel soap pearl with subtle oil halos',
     config: {
       form: 'rings',
+      activeForms: ['rings'],
+      mixForms: false,
       fillStyle: 'hollow',
       activeFills: ['hollow'],
       blendFills: false,
       finish: 'frosted-pearl',
+      activeFinishes: ['frosted-pearl'],
+      mixFinishes: false,
       palette: 'soap-pearl',
+      activePalettes: ['soap-pearl'],
+      mixPalettes: false,
       interaction: 'ambient',
       backdrop: 'portal-default',
       blendMode: 'screen',
@@ -215,11 +221,17 @@ export const QUICK_COMBOS = [
     summary: 'Swirling oil blobs over twilight plum',
     config: {
       form: 'blobs',
+      activeForms: ['blobs'],
+      mixForms: false,
       fillStyle: 'swirl',
       activeFills: ['swirl'],
       blendFills: false,
       finish: 'frosted-pearl',
+      activeFinishes: ['frosted-pearl'],
+      mixFinishes: false,
       palette: 'amber-lava',
+      activePalettes: ['amber-lava'],
+      mixPalettes: false,
       interaction: 'ambient',
       backdrop: 'twilight-plum',
       blendMode: 'screen',
@@ -242,11 +254,17 @@ export const QUICK_COMBOS = [
     summary: 'Stardust spheres with polar shimmer',
     config: {
       form: 'spheres',
+      activeForms: ['spheres'],
+      mixForms: false,
       fillStyle: 'stipple',
       activeFills: ['stipple'],
       blendFills: false,
       finish: 'thin-film',
+      activeFinishes: ['thin-film'],
+      mixFinishes: false,
       palette: 'aurora-borealis',
+      activePalettes: ['aurora-borealis'],
+      mixPalettes: false,
       interaction: 'zero-g',
       backdrop: 'deep-abyss',
       blendMode: 'lighter',
@@ -269,11 +287,17 @@ export const QUICK_COMBOS = [
     summary: 'Prism-striped hex crystals on pure ink',
     config: {
       form: 'hex',
+      activeForms: ['hex'],
+      mixForms: false,
       fillStyle: 'stripe',
       activeFills: ['stripe'],
       blendFills: false,
       finish: 'outline-ink',
+      activeFinishes: ['outline-ink'],
+      mixFinishes: false,
       palette: 'acid-rave',
+      activePalettes: ['acid-rave'],
+      mixPalettes: false,
       interaction: 'repel',
       backdrop: 'pure-ink',
       blendMode: 'screen',
@@ -296,11 +320,17 @@ export const QUICK_COMBOS = [
     summary: 'Concentric ripples inside peach drops',
     config: {
       form: 'droplet',
+      activeForms: ['droplet'],
+      mixForms: false,
       fillStyle: 'rings-inside',
       activeFills: ['rings-inside'],
       blendFills: false,
       finish: 'thin-film',
+      activeFinishes: ['thin-film'],
+      mixFinishes: false,
       palette: 'sunset-sherbet',
+      activePalettes: ['sunset-sherbet'],
+      mixPalettes: false,
       interaction: 'ambient',
       backdrop: 'twilight-plum',
       blendMode: 'screen',
@@ -323,11 +353,17 @@ export const QUICK_COMBOS = [
     summary: 'Softened underwater light webs',
     config: {
       form: 'spheres',
+      activeForms: ['spheres'],
+      mixForms: false,
       fillStyle: 'caustic',
       activeFills: ['caustic'],
       blendFills: false,
       finish: 'thin-film',
+      activeFinishes: ['thin-film'],
+      mixFinishes: false,
       palette: 'abyss-jade',
+      activePalettes: ['abyss-jade'],
+      mixPalettes: false,
       interaction: 'zero-g',
       backdrop: 'deep-abyss',
       blendMode: 'lighter',
@@ -356,6 +392,8 @@ const VALID_BACKDROPS = new Set(BACKDROPS.map((b) => b.id));
 export const DEFAULT_BUBBLE_LAB_CONFIG = Object.freeze({
   enabled: true,
   form: 'spheres',
+  activeForms: ['spheres'],
+  mixForms: false,
   fillStyle: 'hollow',
   activeFills: ['hollow'],
   blendFills: false,
@@ -363,7 +401,11 @@ export const DEFAULT_BUBBLE_LAB_CONFIG = Object.freeze({
   avatarSource: 'user',
   includeCommunityAvatars: false,
   finish: 'thin-film',
+  activeFinishes: ['thin-film'],
+  mixFinishes: false,
   palette: 'soap-pearl',
+  activePalettes: ['soap-pearl'],
+  mixPalettes: false,
   interaction: 'ambient',
   backdrop: 'portal-default',
   blendMode: 'screen',
@@ -371,6 +413,16 @@ export const DEFAULT_BUBBLE_LAB_CONFIG = Object.freeze({
   count: 26,
   scale: 1.0,
   wobble: 0.35,
+  wobbleFreq: 1.0,
+  minSize: 14,
+  maxSize: 36,
+  sizePulseHz: 0,
+  jumboPct: 0,
+  jumboScale: 1.85,
+  attract: true,
+  attractIntensity: 0.6,
+  ripples: true,
+  rippleIntensity: 1.0,
   sheen: 1.05,
   opacity: 0.52,
   sizeVariance: 0.85,
@@ -389,23 +441,51 @@ function numIn(raw, fallback, min, max) {
 export function normalizeBubbleLabConfig(raw) {
   const d = DEFAULT_BUBBLE_LAB_CONFIG;
   const src = raw && typeof raw === 'object' ? raw : {};
+
   const activeFills = Array.isArray(src.activeFills)
     ? src.activeFills.filter((f) => VALID_FILLS.has(f))
     : [];
   const fillStyle = VALID_FILLS.has(src.fillStyle) ? src.fillStyle : (activeFills[0] || d.fillStyle);
   const finalFills = activeFills.length > 0 ? activeFills : [fillStyle];
 
+  const activeForms = Array.isArray(src.activeForms)
+    ? src.activeForms.filter((f) => VALID_FORMS.has(f))
+    : [];
+  const form = VALID_FORMS.has(src.form) ? src.form : (activeForms[0] || d.form);
+  const finalForms = activeForms.length > 0 ? activeForms : [form];
+
+  const activeFinishes = Array.isArray(src.activeFinishes)
+    ? src.activeFinishes.filter((f) => VALID_FINISHES.has(f))
+    : [];
+  const finish = VALID_FINISHES.has(src.finish) ? src.finish : (activeFinishes[0] || d.finish);
+  const finalFinishes = activeFinishes.length > 0 ? activeFinishes : [finish];
+
+  const activePalettes = Array.isArray(src.activePalettes)
+    ? src.activePalettes.filter((p) => Boolean(PALETTES[p]))
+    : [];
+  const palette = PALETTES[src.palette] ? src.palette : (activePalettes[0] || d.palette);
+  const finalPalettes = activePalettes.length > 0 ? activePalettes : [palette];
+
+  const minSize = Math.round(numIn(src.minSize, d.minSize, 8, 48));
+  const maxSize = Math.round(Math.max(minSize + 4, numIn(src.maxSize, d.maxSize, 16, 72)));
+
   return {
     enabled: true,
-    form: VALID_FORMS.has(src.form) ? src.form : d.form,
+    form,
+    activeForms: finalForms,
+    mixForms: Boolean(src.mixForms),
     fillStyle,
     activeFills: finalFills,
     blendFills: src.blendFills !== undefined ? Boolean(src.blendFills) : d.blendFills,
     avatarFrequency: numIn(src.avatarFrequency, d.avatarFrequency, 0, 1),
     avatarSource: src.avatarSource === 'canonical' ? 'canonical' : 'user',
     includeCommunityAvatars: Boolean(src.includeCommunityAvatars),
-    finish: VALID_FINISHES.has(src.finish) ? src.finish : d.finish,
-    palette: PALETTES[src.palette] ? src.palette : d.palette,
+    finish,
+    activeFinishes: finalFinishes,
+    mixFinishes: Boolean(src.mixFinishes),
+    palette,
+    activePalettes: finalPalettes,
+    mixPalettes: Boolean(src.mixPalettes),
     interaction: VALID_INTERACTIONS.has(src.interaction) ? src.interaction : d.interaction,
     backdrop: VALID_BACKDROPS.has(src.backdrop) ? src.backdrop : d.backdrop,
     blendMode: VALID_BLENDS.has(src.blendMode) ? src.blendMode : d.blendMode,
@@ -413,6 +493,16 @@ export function normalizeBubbleLabConfig(raw) {
     count: Math.round(numIn(src.count, d.count, 8, 86)),
     scale: numIn(src.scale, d.scale, 0.5, 1.85),
     wobble: numIn(src.wobble, d.wobble, 0, 2.0),
+    wobbleFreq: numIn(src.wobbleFreq, d.wobbleFreq, 0.1, 2.5),
+    minSize,
+    maxSize,
+    sizePulseHz: numIn(src.sizePulseHz, d.sizePulseHz, 0, 1.5),
+    jumboPct: numIn(src.jumboPct, d.jumboPct, 0, 0.5),
+    jumboScale: numIn(src.jumboScale, d.jumboScale, 1.0, 2.4),
+    attract: src.attract !== undefined ? Boolean(src.attract) : d.attract,
+    attractIntensity: numIn(src.attractIntensity, d.attractIntensity, 0, 1.8),
+    ripples: src.ripples !== undefined ? Boolean(src.ripples) : d.ripples,
+    rippleIntensity: numIn(src.rippleIntensity, d.rippleIntensity, 0, 1.8),
     sheen: numIn(src.sheen, d.sheen, 0.25, 1.6),
     opacity: numIn(src.opacity, d.opacity, 0.2, 1.0),
     sizeVariance: numIn(src.sizeVariance, d.sizeVariance, 0, 1.5),

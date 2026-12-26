@@ -109,15 +109,19 @@ Defined in `src/apps/landing/scene/scroll/scrollBridge.ts`, mounted by `ScrollNa
 
 ## Rising Bubbles — `window.errlRisingBubblesThree` (Compatibility Shim) & `window.errlBubbleLab`
 
-The Three.js `rise-bubbles-three.js` engine was retired; **Bubble Lab 2D** now renders directly on `#riseBubbles` as the sole rising bubbles engine with a calm **Atmospheric Fresnel** default. `window.errlRisingBubblesThree` remains as a lightweight compatibility shim backed by Bubble Lab 2D.
+The Three.js `rise-bubbles-three.js` engine was retired; **Bubble Lab 2D** now renders directly on `#riseBubbles` behind Errl with silhouette avoidance (`#riseBubblesFront` is kept cleared/hidden so rising bubbles never cross over Errl) and a calm **Atmospheric Fresnel** default. `window.errlRisingBubblesThree` remains as a lightweight compatibility shim backed by Bubble Lab 2D.
 
 | Member | Purpose |
 |--------|---------|
-| `setSpeed`, `setDensity`, `setScale`, `setAlpha`, `setWobble` | Slider setters mapped to Bubble Lab 2D config |
+| `setSpeed`, `setDensity`, `setScale`, `setAlpha`, `setWobble` | Core motion/appearance setters mapped to Bubble Lab 2D config |
+| `setFreq`, `setMinSize`, `setMaxSize`, `setSizeHz`, `setJumboPct`, `setJumboScale` | Restored spawn-shaping, wobble frequency, size pulse, and jumbo bubble setters |
+| `setAttract`, `setAttractIntensity`, `setRipples`, `setRippleIntensity` | Restored pointer attract & tap ripple intensity setters |
 | `setScrollDrift(progress)` | Ambient-mode scroll drift |
 | `setInteractionMode(mode)` | `'ambient' \| 'classic' \| 'pop'` mode switch used by presets/legacy bridge (`classic` → `fling`) |
 | `setSuspended(flag)` / `isSuspended()` | Pause/resume Bubble Lab 2D render loop |
 | `getControls()` | Returns `{ interactionMode, speed, density, scale, alpha, wobble }` |
+
+- **Event:** `errl:rb-pop` (`detail: { clientX, clientY }`) dispatched when a bubble pops so pop audio and shard bursts fire.
 
 ---
 
@@ -127,7 +131,10 @@ The Three.js `rise-bubbles-three.js` engine was retired; **Bubble Lab 2D** now r
 |--------|-----------|---------|
 | `window.errlDevPhoneUnlock` | `dev-phone-unlock.js` | `{ isUnlocked(), unlock() }`; dispatches `errl:dev-phone-unlocked` |
 | `window.errlNavControls` | `landing/nav-orbit.js` | Phone nav-tab control hooks (`setSpeed`, `setRadius`, `setOrbScale`, `setNavLabConfig`, `getNavLabConfig`) |
-| `window.errlNavLab` | `landing/nav-lab-controls.js` | `{ getConfig(), setConfig(patch), resetToDefault() }` for the 5 Nav modes, palette/finish styling, and per-orb overrides (`bundle.nav.lab`) |
+| `window.errlNavLab` | `landing/nav-lab-controls.js` | `{ getConfig(), setConfig(patch), resetToDefault() }` for the 5 Nav modes, spacing, contrast, palette/finish mixing, and per-orb overrides (`bundle.nav.lab`) |
+| `window.__errlPairActiveNavMode` / `window.__errlRefreshNavModePairUi` | `landing/nav-lab-controls.js` | Apply active Nav Mode's recommended Bubble Lab pairing / refresh Dev-gated `Pair with …` card buttons (`errl_dev_show_nav_pair_v1`) |
+| `window.__errlClearNavSkinsForPalette` | `landing/nav-skins.js` | Auto-clears active skin pack overlays when switching to an Orb Palette |
+| `window.errlUiInspector` | `portal-ui-inspector.mjs` | `{ enable(), disable(), toggle(force?), isEnabled() }` live `[data-ui-part]` overlay toggled from Dev tab or `?inspect=1` |
 | `window.errlBubbleLab` | `landing/bubble-lab-controls.js` | `{ getConfig(), setConfig(patch), setEnabled(bool), resetToDefault(), triggerBoop() }` for Canvas 2D Bubble Lab Rising Bubbles (`bundle.bubbleLab`) |
 | `window.errlSliderAnimator` | `phone/slider-anim.js` | Smooth waveform animator (`register`, `toggle`, `pause`, `pauseAll`, `update`, `getActiveCount`, `subscribe`); wraps applies in `window.__errlAutoTick` |
 | `window.errlSetZenMode(enabled)` | `portal-app.js` | Toggle Zen Mode |
@@ -135,7 +142,7 @@ The Three.js `rise-bubbles-three.js` engine was retired; **Bubble Lab 2D** now r
 | `window.errlDebug` | `portal-app.js` | Perf/debug flags (`perfSafe`, `overlay`, `orbs`, `risingBubbles`, `vignette`, `dprCap`) persisted in `errl_debug_flags_v1` / `errl_debug_dpr` |
 | `window.errlOpenBrowseDrawer` / `window.errlOpenAccountPopover` | `portal-browse-drawer.mjs` | Shared mega-drawer / account popover openers |
 | `window.errlShowUserCard` | `portal-live-pulse.mjs` | User card popover |
-| `window.errlSession` | `errl-session.mjs` | Shared cross-subdomain session helpers |
+| `window.errlSession` | `errl-session.mjs` | Shared cross-subdomain session helpers; `errl-session.mjs` also exports `fetchPortalSiteDefault`, `savePortalSiteDefault`, and `clearPortalSiteDefault` (backed by `/api/portal/presets` `kind: 'site_default'`) |
 | `window.ErrlDesignSync` | `errl-design-sync.mjs` | Two-way Errl/avatar sync helpers (`parseSvgMarkup`, `serializeSvg`, `extractFaceFromFullSvg`, `mergeFaceIntoFullSvg`, `saveHomeErrlSvg`, …) |
 | `window.ErrlHueController` | `fx/hue-controller.ts` | Layer tinting bus (`hueUpdate` event) |
 | `window.errlWarpNav` | `scene/nav/warpNav.ts` | `{ startWarpNav, getWarpNavState, resetWarpNav, prefetchWarpRoute }` |
@@ -172,6 +179,8 @@ PixiJS is self-hosted at `/vendor/pixi.min.js`; WebGL is strictly opt-in and lay
 | `errl:ui-prefs-changed` / `errl:session-changed` | Session/theme/UI preference updates |
 | `errl:scene-preset-reset` | Phone scene preset reset |
 | `errl:dev-phone-unlocked` | Phone unlocked via gesture |
+| `errl:rb-pop` | Rising bubble popped (`{ clientX, clientY }`) for audio/shard burst |
+| `errl:site-default-changed` | Admin Global Site Default published or reverted |
 
 Hue bus: `window.ErrlHueController`; event `hueUpdate` → `{ detail: { layer, state } }`.
 

@@ -7,7 +7,7 @@ import { PORTAL_LAYOUT_VERSION, STORAGE_KEYS } from '../portal-constants.js';
 const SETTINGS_KEY = STORAGE_KEYS.SETTINGS;
 const $ = (id) => document.getElementById(id);
 
-export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBundle, updateBundle, on, clamp }) {
+export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBundle, updateBundle, on, clamp, loadRepoDefaults }) {
     /* Score HUD / reducer removed — ambient RB default (see cinematic redesign) */
     function applyCustomBaseFromBundle() {
       const u = (getBundle().ui) || {};
@@ -44,11 +44,17 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
       hud: 'Prefs', bg: 'BG & FX', hue: 'Color', nav: 'Nav Bubbles', glb: 'GL Particles', dev: 'Dev',
     };
     async function applyRepoTabReset(tab) {
-      const repo = await loadRepoDefaults();
+      const t = String(tab).toLowerCase();
+      if (t === 'home') {
+        if (typeof window.__errlResetAllToAtmospheric === 'function') {
+          window.__errlResetAllToAtmospheric();
+        }
+        return;
+      }
+      const repo = typeof loadRepoDefaults === 'function' ? await loadRepoDefaults() : null;
       if (!repo) { try { alert('Defaults not available.'); } catch (_) {} return; }
       const confirmLabel = RESET_TAB_LABELS[tab] || String(tab).toUpperCase();
       if (!window.confirm('Reset ' + confirmLabel + ' controls to Atmospheric default in this browser?')) return;
-      const t = String(tab).toLowerCase();
       const withDormantSkip = (fn) => {
         const prevSkip = window.__errlHistorySkip;
         window.__errlHistorySkip = true;
@@ -261,6 +267,7 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
         return;
       }
     }
+    window.__errlResetTab = (tab) => applyRepoTabReset(tab);
     let repoTabResetInFlight = false;
     function bindRepoTabResetButtons() {
       const buttons = Array.from(document.querySelectorAll('[data-tab-reset]'));
@@ -279,6 +286,23 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
           }
         });
       });
+      const sharedResetBtn = document.getElementById('phoneTabResetBtn');
+      if (sharedResetBtn) {
+        sharedResetBtn.addEventListener('click', async () => {
+          if (repoTabResetInFlight) return;
+          const panel = document.getElementById('errlPanel');
+          const tab = (panel && panel.getAttribute('data-active-tab')) || 'home';
+          repoTabResetInFlight = true;
+          sharedResetBtn.disabled = true;
+          try {
+            await applyRepoTabReset(tab);
+            if (typeof window.__errlSyncHomeControls === 'function') window.__errlSyncHomeControls();
+          } finally {
+            sharedResetBtn.disabled = false;
+            repoTabResetInFlight = false;
+          }
+        });
+      }
     }
     bindRepoTabResetButtons();
     const up = document.getElementById('errlCustomBaseUpload');
