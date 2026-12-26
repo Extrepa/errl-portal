@@ -300,6 +300,12 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         ? window.errlDebug.config()
         : null;
 
+      const hiddenDebugLayers = [];
+      if (dbg) {
+        if (dbg.bgParticles === false) hiddenDebugLayers.push('Particles');
+        if (dbg.risingBubbles === false) hiddenDebugLayers.push('Bubbles');
+        if (dbg.vignette === false) hiddenDebugLayers.push('Vignette');
+      }
       if (el) {
         const rows = [
           ['Account', sessionLabel],
@@ -311,6 +317,9 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
           ['Auto Zen', autoZenOn ? 'On (~60s)' : 'Off'],
           ['Viewport', `${vw}×${vh} @ ${dpr}x${dbg?.perfSafe ? ' · Perf-Safe' : ''}`],
         ];
+        if (hiddenDebugLayers.length) {
+          rows.push(['Hidden layers', hiddenDebugLayers.join(', ')]);
+        }
         el.innerHTML = rows
           .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;"><span style="opacity:.7">${k}</span><span>${String(v).replace(/</g, '&lt;')}</span></div>`)
           .join('');
@@ -393,12 +402,13 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     }
     const devPairNowBtn = document.getElementById('devPairNavNowBtn');
     if (devPairNowBtn) {
+      devPairNowBtn.title = 'Updates Bubbles form, palette, finish & fill to match the active Nav mode';
       devPairNowBtn.addEventListener('click', () => {
         if (typeof window.__errlPairActiveNavMode === 'function') {
           window.__errlPairActiveNavMode();
           const prev = devPairNowBtn.textContent;
-          devPairNowBtn.textContent = 'Paired ✓';
-          setTimeout(() => { devPairNowBtn.textContent = prev || 'Pair Style'; }, 1200);
+          devPairNowBtn.textContent = 'Bubbles paired ✓';
+          setTimeout(() => { devPairNowBtn.textContent = prev || 'Pair Style'; }, 1400);
         }
       });
     }
@@ -1060,13 +1070,13 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         return btn;
       };
       homePresetRow.appendChild(
-        makeBtn('atmospheric', 'Atmospheric', 'Calm drift and deep cosmic glow', () => {
+        makeBtn('atmospheric', 'Atmospheric', 'Current look: Lava Lamp nav & Soap Pearl spheres', () => {
           sceneAtmoBtn?.click();
           syncHomePresets('atmospheric', 'Atmospheric');
         })
       );
       homePresetRow.appendChild(
-        makeBtn('portal', 'Portal Classic', 'Brighter bubbles and livelier orbit', () => {
+        makeBtn('portal', 'Portal Classic', 'Classic look: Orbital nav & Soap Pearl halos', () => {
           scenePortalBtn?.click();
           syncHomePresets('portal', 'Portal Classic');
         })

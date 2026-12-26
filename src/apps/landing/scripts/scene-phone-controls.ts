@@ -79,6 +79,47 @@ function setPresetStatus(text: string) {
   if (el) el.textContent = text;
 }
 
+function refreshPresetDebugWarning(scopeText?: string) {
+  const warnEl = document.getElementById('scenePresetWarning');
+  if (!warnEl) return;
+  const dbgApi = (window as unknown as {
+    errlDebug?: {
+      config?: () => { risingBubbles?: boolean; bgParticles?: boolean; vignette?: boolean };
+      set?: (k: string, v: boolean) => void;
+    };
+  }).errlDebug;
+  const cfg = dbgApi?.config?.();
+  const hidden: Array<{ key: string; label: string }> = [];
+  if (cfg) {
+    if (cfg.risingBubbles === false) hidden.push({ key: 'risingBubbles', label: 'Bubbles Layer' });
+    if (cfg.bgParticles === false) hidden.push({ key: 'bgParticles', label: 'BG Particles' });
+  }
+  warnEl.innerHTML = '';
+  if (!hidden.length && !scopeText) {
+    warnEl.hidden = true;
+    return;
+  }
+  warnEl.hidden = false;
+  const msg = document.createElement('span');
+  if (hidden.length) {
+    msg.textContent = `Dev tab is hiding: ${hidden.map((h) => h.label).join(', ')}. `;
+    warnEl.appendChild(msg);
+    const fixBtn = document.createElement('button');
+    fixBtn.type = 'button';
+    fixBtn.className = 'mini-reset';
+    fixBtn.textContent = 'Show layers';
+    fixBtn.addEventListener('click', () => {
+      hidden.forEach((h) => dbgApi?.set?.(h.key, true));
+      (window as unknown as { __errlRefreshDevStatus?: () => void }).__errlRefreshDevStatus?.();
+      refreshPresetDebugWarning();
+    });
+    warnEl.appendChild(fixBtn);
+  } else if (scopeText) {
+    msg.textContent = scopeText;
+    warnEl.appendChild(msg);
+  }
+}
+
 function syncActivePresetUi(activeId: ScenePresetId | null) {
   document.querySelectorAll('[data-scene-preset]').forEach((node) => {
     node.classList.toggle('active', activeId !== null && node.getAttribute('data-scene-preset') === activeId);
@@ -97,7 +138,8 @@ function bindScenePresets() {
       activePresetKey = id;
       activePresetLabel = id === 'portal' ? 'Portal Classic' : 'Atmospheric';
       syncActivePresetUi(id);
-      setPresetStatus(`Previewing: ${def.label} — ${def.blurb} (Click Save to keep.)`);
+      setPresetStatus(`Previewing: ${def.label} — ${def.blurb} Use Undo below to revert or Save to keep.`);
+      refreshPresetDebugWarning('Replaced Bubbles, Nav, Backdrop & Scroll settings.');
       hydrateFromBus();
     });
   });
@@ -107,7 +149,12 @@ function bindScenePresets() {
   activePresetKey = valid;
   activePresetLabel = valid === 'portal' ? 'Portal Classic' : 'Atmospheric';
   syncActivePresetUi(valid);
-  setPresetStatus(valid === 'portal' ? 'Active: Portal Classic.' : 'Default: Atmospheric.');
+  setPresetStatus(
+    valid === 'portal'
+      ? 'Active: Portal Classic (Orbital Nav + Soap Pearl Halos).'
+      : 'Default: Atmospheric (Lava Nav + Soap Pearl Spheres).'
+  );
+  refreshPresetDebugWarning();
 }
 
 function bindCopySceneLink() {

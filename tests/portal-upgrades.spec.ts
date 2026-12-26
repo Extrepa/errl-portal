@@ -277,8 +277,10 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
       if (panel?.classList.contains('minimized')) panel.click();
     });
 
-    // Home Explore grid + Paint tab
-    await expect(page.locator('.phone-home__explore-card')).toHaveCount(4);
+    // Home tab ordered: Explanation first -> Quick Play -> Go Deeper (no duplicate Explore cards) + Paint tab
+    await expect(page.locator('.phone-home__explore-card')).toHaveCount(0);
+    await expect(page.locator('.phone-home__intro')).toBeVisible();
+    await expect(page.locator('.phone-home__deeper')).toBeVisible();
     await expect(page.locator('#panelTabs button[data-tab="paint"]')).toContainText('Paint');
     await page.locator('#panelTabs button[data-tab="paint"]').click();
     await expect(page.locator('#errlPanel')).toHaveAttribute('data-active-tab', 'paint');

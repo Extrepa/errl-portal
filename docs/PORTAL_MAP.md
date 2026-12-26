@@ -33,7 +33,7 @@ Use the `data-ui-part` names below (or open any page with `?inspect=1` to see li
 | **Sliders, Toggles, Swatches & Tab Resets** | `.phone-card`, `.sliderRow`, `[data-tab]`, `.phone-reveal-acc` | `src/index.html` | `src/apps/landing/styles/landing/phone-controls.css`, `landing/phone-reveal.css` | `src/apps/landing/scripts/phone/tab-resets.js`, `phone/state-bundle.js`, `phone/bubble-swatches.js`, `phone/phone-reveal-ui.js`, `config/errl-defaults.json` |
 | **Scene Tab Controls & Presets** | `#sceneCustomPresetsCard`, `#sceneCustomPresetList` | `src/index.html` | `src/apps/landing/styles/landing/phone-controls.css` | `src/apps/landing/scripts/phone/presets.js`, `scene-phone-controls.ts`, `scene/bridge/scene-presets.ts` |
 | **Phone Border FX (HUD Tab)** | `#phoneBorderFxControls` | `src/index.html` | `src/apps/landing/styles/landing/phone-shell.css` | `src/apps/landing/scripts/phone-border-fx.mjs`, `errl_phone_border_fx_v2` |
-| **Paint Tab (Live Errl Editor)** | `.phone-paint-section`, `.phone-pin__head`, `#pinTourBanner` | `src/index.html` | `src/apps/landing/styles/landing/phone-controls.css` | `src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html` |
+| **Paint Tab (Live Errl Editor)** | `.phone-paint-section`, `.phone-pin__head`, `#pinTourBanner` | `src/index.html` (`?compact=1` iframe) | `src/apps/landing/styles/landing/phone-controls.css`, `landing/phone-modern-and-zen.css` | `src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html` |
 | **Dev Tab & Diagnostics** | `#devEcosystemStatus`, `#devAdminDefaultControls`, `#devLogViewer` | `src/index.html` | `src/apps/landing/styles/landing/phone-reveal.css`, `landing/phone-controls.css` | `src/apps/landing/scripts/landing/dev-log-viewer.js`, `phone/debug-harness.js`, `phone/phone-ui.js`, `shared/scripts/portal-ui-inspector.mjs` (`window.errlUiInspector`) |
 
 ---
@@ -61,7 +61,7 @@ Use the `data-ui-part` names below (or open any page with `?inspect=1` to see li
 | **Gallery (`/gallery/`)** | Grid / Orbit / Circles / Lightbox / Floating Hall | `src/apps/static/pages/gallery/index.html` | `src/apps/gallery/gallery.css` | `src/apps/static/pages/gallery/main.tsx`, `src/apps/gallery/*.tsx` |
 | **About (`/about/`)** | 7-Band Lore + Lenis Scroll | `src/apps/static/pages/about/index.html` | `src/shared/styles/errlStaticPage.css` | `src/apps/static/content/about-content.mjs`, `about-scroll.mjs` |
 | **Studio Hub (`/studio/`)** | Interactive Tools & Toys + Vault Cards | `src/apps/static/pages/studio/index.html` | `src/shared/styles/errlStaticPage.css` | `src/apps/static/content/studio-projects-content.mjs` |
-| **Element Vault (`/assets/`)** | Reusable Loaders & Forum Elements | `src/apps/static/pages/assets/index.html` | `src/shared/styles/errlStaticPage.css` | `src/apps/static/pages/assets/manifest.json` |
+| **Element Vault (`/assets/`)** | Reusable Loaders & Forum Elements (`#vaultCatTrigger`, `#vaultCatMenu`) | `src/apps/static/pages/assets/index.html` | Inline responsive CSS + `src/shared/styles/errlStaticPage.css` | `src/apps/static/pages/assets/manifest.json` |
 
 ---
 

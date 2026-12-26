@@ -72,6 +72,7 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
 
   let popCount = 0;
   let motionOpen = { mode: false, pointer: false, spawn: false };
+  let lastMixNotice = null;
   const avatarPool = createBubbleAvatarPool();
   const labCanvas = createBubbleLabCanvas({
     canvas,
@@ -655,15 +656,76 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     palAcc.bodyEl.append(bgHead, bgRow);
 
     const mixLabel = el('div', 'phone-lab-subhead', 'Curated Mixes');
+    const mixNotice = el('div', 'phone-mix-notice');
+    const renderMixNotice = () => {
+      if (!lastMixNotice) {
+        mixNotice.hidden = true;
+        mixNotice.innerHTML = '';
+        return;
+      }
+      mixNotice.hidden = false;
+      mixNotice.innerHTML = '';
+      mixNotice.appendChild(el('span', '', lastMixNotice.text));
+      if (lastMixNotice.prevBackdrop) {
+        const keepBtn = el('button', 'mini-reset', 'Keep prev backdrop');
+        keepBtn.type = 'button';
+        keepBtn.addEventListener('click', () => {
+          const prevBg = lastMixNotice.prevBackdrop;
+          lastMixNotice = null;
+          persist({ backdrop: prevBg });
+        });
+        mixNotice.appendChild(keepBtn);
+      }
+      const dismissBtn = el('button', 'mini-reset', '×');
+      dismissBtn.type = 'button';
+      dismissBtn.setAttribute('aria-label', 'Dismiss notice');
+      dismissBtn.addEventListener('click', () => {
+        lastMixNotice = null;
+        renderMixNotice();
+      });
+      mixNotice.appendChild(dismissBtn);
+    };
+    renderMixNotice();
+
     const mixList = el('div', 'phone-mix-list');
     QUICK_COMBOS.forEach((combo) => {
       const b = el('button', 'phone-mix-btn');
       b.type = 'button';
-      b.innerHTML = `<strong>${combo.name}</strong><span>${combo.summary}</span>`;
-      b.addEventListener('click', () => persist({ ...combo.config }, { enable: true }));
+      const tags = [];
+      if (combo.config.backdrop && combo.config.backdrop !== 'portal-default') {
+        const bgName = BACKDROPS.find((bg) => bg.id === combo.config.backdrop)?.name || combo.config.backdrop;
+        tags.push(`Backdrop: ${bgName}`);
+      }
+      if (combo.config.interaction && combo.config.interaction !== 'ambient') {
+        tags.push(`Mode: ${combo.config.interaction}`);
+      }
+      const tagHtml = tags.length
+        ? `<span class="phone-mix-btn__tags">${tags.map((t) => `<span class="phone-mix-tag">Also sets ${t}</span>`).join('')}</span>`
+        : '';
+      b.innerHTML = `<strong>${combo.name}</strong><span>${combo.summary}</span>${tagHtml}`;
+      b.addEventListener('click', () => {
+        const prevBackdrop = config.backdrop;
+        const prevMode = config.interaction;
+        const changes = [];
+        const changedBackdrop = Boolean(combo.config.backdrop && combo.config.backdrop !== prevBackdrop);
+        if (changedBackdrop) {
+          const nextName = BACKDROPS.find((bg) => bg.id === combo.config.backdrop)?.name || combo.config.backdrop;
+          changes.push(`Backdrop → ${nextName}`);
+        }
+        if (combo.config.interaction && combo.config.interaction !== prevMode) {
+          changes.push(`Mode → ${combo.config.interaction}`);
+        }
+        lastMixNotice = {
+          text: changes.length
+            ? `Applied ${combo.name} (${changes.join(' · ')}).`
+            : `Applied ${combo.name}.`,
+          prevBackdrop: changedBackdrop ? prevBackdrop : null,
+        };
+        persist({ ...combo.config }, { enable: true });
+      });
       mixList.appendChild(b);
     });
-    palAcc.bodyEl.append(mixLabel, mixList);
+    palAcc.bodyEl.append(mixLabel, mixList, mixNotice);
 
     // 2. Interior Fill (with unified Mix + Shuffle + real Errl SVG avatar controls)
     const fillSummary = config.blendFills && config.activeFills.length > 1

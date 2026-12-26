@@ -226,13 +226,16 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
     const totalCards = await page.locator('#vaultGrid .vault-card').count();
     expect(totalCards).toBe(16);
 
-    await page.locator('#vaultTabs button[data-cat="Loaders & Badges"]').click();
+    await page.locator('#vaultCatTrigger').click();
+    await page.locator('#vaultCatMenu button[data-cat="Loaders & Badges"]').click();
     expect(await page.locator('#vaultGrid .vault-card').count()).toBe(4);
 
-    await page.locator('#vaultTabs button[data-cat="Errl UI Components"]').click();
+    await page.locator('#vaultCatTrigger').click();
+    await page.locator('#vaultCatMenu button[data-cat="Errl UI Components"]').click();
     expect(await page.locator('#vaultGrid .vault-card').count()).toBe(4);
 
-    await page.locator('#vaultTabs button[data-cat="Forum Elements"]').click();
+    await page.locator('#vaultCatTrigger').click();
+    await page.locator('#vaultCatMenu button[data-cat="Forum Elements"]').click();
     expect(await page.locator('#vaultGrid .vault-card').count()).toBe(8);
   });
 

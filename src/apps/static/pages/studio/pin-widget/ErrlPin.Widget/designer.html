@@ -252,9 +252,138 @@ svg{max-width:100%;max-height:100%;display:block;touch-action:none;overflow:hidd
   .card.is-split{grid-template-columns:1fr; grid-template-rows:auto minmax(180px, 42dvh) auto auto}
   .card.is-split .ctx{grid-column:1; grid-row:4; border-left:none; border-top:1px solid var(--line)}
 }
+
+/* Embedded compact layout (?compact=1 inside Errl Phone Paint tab) */
+body.is-compact .card{
+  height:100%;
+  min-height:0;
+  padding-bottom:4px !important;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+body.is-compact .pin-topbar{
+  padding:5px 6px 2px;
+  gap:4px;
+}
+body.is-compact #loadBtn,
+body.is-compact #splitBtn,
+body.is-compact #randomBtn{
+  height:24px;
+  padding:0 8px;
+  font-size:11px;
+  border-radius:8px;
+}
+body.is-compact .stage{
+  flex:1 1 auto;
+  min-height:150px;
+  padding:2px 4px;
+  width:100%;
+}
+body.is-compact .stage svg{
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+}
+body.is-compact .pin-region-dock{
+  flex-wrap:nowrap;
+  justify-content:center;
+  overflow-x:auto;
+  scrollbar-width:none;
+  gap:4px;
+  padding:4px 5px 5px;
+}
+body.is-compact .pin-region-dock::-webkit-scrollbar{display:none}
+body.is-compact .pin-region-chip{
+  height:24px;
+  padding:0 8px;
+  font-size:10.5px;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+body.is-compact #tip{
+  display:none !important;
+}
+@media (max-width:380px){
+  body.is-compact #splitBtn{display:none}
+}
+body.is-compact .ctx{
+  top:auto;
+  bottom:0;
+  left:0;
+  right:0;
+  width:100%;
+  max-width:100%;
+  height:auto;
+  max-height:62%;
+  border-left:none;
+  border-top:1px solid var(--line);
+  border-radius:12px 12px 0 0;
+  transform:translateY(100%);
+  box-shadow:0 -8px 24px rgba(0,0,0,0.55);
+}
+body.is-compact .ctx.open{
+  transform:translateY(0);
+}
+body.is-compact .ctx-header{
+  padding:8px 10px;
+}
+body.is-compact .ctx-header h3{
+  font-size:13px;
+}
+body.is-compact .ctx .ctx-close{
+  width:26px;
+  height:26px;
+  flex:0 0 26px;
+  font-size:16px;
+}
+body.is-compact .ctx-content{
+  padding:8px 10px 10px;
+  gap:8px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+}
+body.is-compact .ctx-content > #glitterRow,
+body.is-compact .ctx-content > .btns{
+  grid-column:1 / -1;
+}
+body.is-compact .ctx label{
+  font-size:11px;
+  margin-bottom:3px;
+}
+body.is-compact .ctx input[type="color"]{
+  height:32px;
+}
+body.is-compact .ctx select{
+  height:32px;
+  font-size:12px;
+  padding:0 24px 0 8px;
+}
+body.is-compact .ctx button{
+  height:32px;
+  padding:0 12px;
+  font-size:12px;
+}
+body.is-compact .chips{
+  gap:5px;
+  margin-top:4px;
+}
+body.is-compact .chip{
+  padding:4px 8px;
+  min-height:28px;
+  font-size:11px;
+}
 </style>
 </head>
 <body>
+  <script>
+    try {
+      if (new URLSearchParams(window.location.search).get('compact') === '1') {
+        document.body.classList.add('is-compact');
+      }
+    } catch (_) {}
+  </script>
   <a id="backLink" href="/studio/" style="position:fixed; left:10px; top:10px; z-index:2000; padding:6px 10px; border-radius:999px; border:1px solid #ffffff22; background:rgba(15,22,32,.7); color:#dbe2ea; text-decoration:none; font-weight:600; backdrop-filter:saturate(110%) blur(2px); display:none;">← Back to Studio</a>
   <div class="card" id="pinCard">
     <div class="pin-topbar">
