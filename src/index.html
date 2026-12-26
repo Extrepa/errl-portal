@@ -172,13 +172,15 @@
           <span class="phone-home__vibe-badge" id="phoneHomeVibeBadge">Atmospheric</span>
         </div>
 
-        <div class="phone-home__seg-row" role="group" aria-label="Bubble interaction mode">
-          <button type="button" class="phone-home__seg-btn is-active" data-home-rb-mode="ambient" aria-pressed="true" title="Gentle floating bubbles">Ambient</button>
-          <button type="button" class="phone-home__seg-btn" data-home-rb-mode="classic" aria-pressed="false" title="Grab and fling bubbles around the screen">Fling</button>
-          <button type="button" class="phone-home__seg-btn" data-home-rb-mode="pop" aria-pressed="false" title="Tap or click bubbles to pop them">Pop</button>
+        <div class="phone-home__mode-grid" role="group" aria-label="Bubble interaction mode">
+          <button type="button" class="phone-home__seg-btn is-active" data-home-bubble-mode="ambient" aria-pressed="true" title="Gentle drift, pointer pull &amp; tap ripples">Ambient</button>
+          <button type="button" class="phone-home__seg-btn" data-home-bubble-mode="fling" aria-pressed="false" title="Sweep to sling bubbles; tap to pop">Fling &amp; Pop</button>
+          <button type="button" class="phone-home__seg-btn" data-home-bubble-mode="repel" aria-pressed="false" title="Cursor parts rising bubbles smoothly">Repel</button>
+          <button type="button" class="phone-home__seg-btn" data-home-bubble-mode="zero-g" aria-pressed="false" title="Suspend and lazily drift in space">Zero-G</button>
+          <button type="button" class="phone-home__seg-btn" data-home-bubble-mode="rain" aria-pressed="false" title="Slow downward cascade past Errl">Oil Rain</button>
         </div>
 
-        <div class="phone-home__seg-row phone-home__seg-row--2" role="group" aria-label="Portal scene preset">
+        <div class="phone-home__preset-row" id="phoneHomePresetRow" role="group" aria-label="Portal scene preset">
           <button type="button" class="phone-home__seg-btn is-active" data-home-preset="atmospheric" aria-pressed="true" title="Calm drift and deep cosmic glow">Atmospheric</button>
           <button type="button" class="phone-home__seg-btn" data-home-preset="portal" aria-pressed="false" title="Brighter bubbles and livelier orbit">Portal Classic</button>
         </div>
@@ -192,13 +194,13 @@
             <div class="phone-home__bubble-mode-row" role="group" aria-label="Choose what the Bubbles slider adjusts">
               <span class="phone-home__bubble-label">Bubbles</span>
               <div class="phone-home__bubble-pills">
-                <button type="button" class="phone-home__bubble-pill is-active" data-home-bubble-target="rbSpeed" aria-pressed="true">Speed</button>
-                <button type="button" class="phone-home__bubble-pill" data-home-bubble-target="rbDensity" aria-pressed="false">Count</button>
-                <button type="button" class="phone-home__bubble-pill" data-home-bubble-target="rbScale" aria-pressed="false">Size</button>
+                <button type="button" class="phone-home__bubble-pill is-active" data-home-bubble-target="riseSpeed" aria-pressed="true">Speed</button>
+                <button type="button" class="phone-home__bubble-pill" data-home-bubble-target="count" aria-pressed="false">Count</button>
+                <button type="button" class="phone-home__bubble-pill" data-home-bubble-target="scale" aria-pressed="false">Size</button>
               </div>
-              <span class="phone-home__bubble-readout" id="phoneHomeBubbleReadout">1.0×</span>
+              <span class="phone-home__bubble-readout" id="phoneHomeBubbleReadout">0.45×</span>
             </div>
-            <input type="range" id="phoneHomeBubbleSlider" min="0" max="2.2" step="0.01" value="1.03" data-home-proxy="rbSpeed" aria-label="Bubble rise speed" />
+            <input type="range" id="phoneHomeBubbleSlider" min="0" max="2.6" step="0.05" value="0.45" data-home-proxy="rbSpeed" aria-label="Bubble rise speed" />
           </div>
         </div>
 
@@ -215,20 +217,37 @@
       </div>
 
       <div class="phone-home__help-row">
-        <p class="phone-helper-copy phone-home__hint">Try any tab or slider below &mdash; you can&rsquo;t break anything. <strong>Undo</strong> and tab <strong>Resets</strong> always bring you back.</p>
+        <p class="phone-helper-copy phone-home__hint">Tweak freely &mdash; unsaved changes revert when you leave. Hit <strong>Save</strong> below to keep your look.</p>
         <button type="button" id="phoneHomeHelpBtn" class="pin-tour-show-btn phone-home__help-btn" aria-expanded="false" aria-controls="phoneHomeGuide" title="How the Errl Phone works" aria-label="How the Errl Phone works">?</button>
       </div>
       <div id="phoneHomeGuide" class="phone-home__guide" role="region" aria-label="Errl Phone quick guide" hidden>
         <ul class="phone-home__guide-list">
-          <li><strong>Move &amp; Stretch:</strong> Drag the top rainbow bar to move anywhere (double-click to dock). Drag the top-left <strong>↖↘</strong> corner to stretch.</li>
-          <li><strong>Play &amp; More:</strong> Switch layers along the bottom bar, or tap <strong>More</strong> for Scene presets, BG &amp; FX, Prefs &amp; Dev.</li>
-          <li><strong>No-stress resets:</strong> Use <strong>Undo / Redo</strong> or each tab&rsquo;s <strong>Reset</strong> button anytime.</li>
+          <li><strong>Draft vs Save:</strong> Any slider or preset previews live. Click <strong>Save</strong> in the bottom bar to keep changes; leave without saving to revert to defaults.</li>
+          <li><strong>Move &amp; Stretch:</strong> Drag the top rainbow bar to move (double-click to dock). Drag the top-left <strong>↖↘</strong> corner to stretch.</li>
+          <li><strong>Tabs &amp; Paint:</strong> Use <strong>Bubbles</strong>, <strong>Nav</strong>, <strong>Errl</strong>, and <strong>Paint</strong> below, or tap <strong>More</strong> for Scene presets, BG &amp; FX, Prefs &amp; Dev.</li>
         </ul>
       </div>
 
-      <div class="phone-home__footer-links">
-        <a href="/errl-designer/" class="phone-home__ext-link" title="Customize your Errl in Full Errl Designer">Errl Designer ↗</a>
-        <a href="/studio/" class="phone-home__ext-link" title="Open interactive tools and retro toys">Studio Hub ↗</a>
+      <div class="phone-home__explore">
+        <div class="phone-home__group-label">Explore Errl Portal</div>
+        <div class="phone-home__explore-grid">
+          <a href="/errl-designer/" class="phone-home__explore-card">
+            <span class="phone-home__explore-title">Errl Designer ↗</span>
+            <span class="phone-home__explore-desc">Full-body paint studio &amp; Forum face sync</span>
+          </a>
+          <a href="/studio/" class="phone-home__explore-card">
+            <span class="phone-home__explore-title">Studio Hub ↗</span>
+            <span class="phone-home__explore-desc">Bubble Blitz, LimeWire toy &amp; creative labs</span>
+          </a>
+          <a href="/gallery/" class="phone-home__explore-card">
+            <span class="phone-home__explore-title">Gallery ↗</span>
+            <span class="phone-home__explore-desc">315 works across 8 cosmic collections</span>
+          </a>
+          <a href="https://forum.errl.wtf/feed" class="phone-home__explore-card">
+            <span class="phone-home__explore-title">Forum ↗</span>
+            <span class="phone-home__explore-desc">Live feed, rooms, events &amp; community lore</span>
+          </a>
+        </div>
       </div>
     </div>
 
@@ -350,30 +369,25 @@
           </div>
         </div>
       </div>
-
-      <div class="phone-tab-bridge" aria-label="Related tabs">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="scene" title="Switch overall scene presets">← Scene</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hud" title="Adjust Zen, Style, Audio &amp; Accessibility">Prefs →</button>
-      </div>
     </div>
 
-    <div class="panel-section phone-pin-section" data-tab="pin">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Mini Errl Designer (Pin)</strong> &mdash; recolor the home Errl SVG, inject live, save, or open the full Designer.</p>
+    <div class="panel-section phone-paint-section phone-pin-section" data-tab="paint">
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Paint</strong> &mdash; recolor the home Errl SVG, inject live, save, or open the full Designer.</p>
       <div class="phone-pin__head">
-        <span class="phone-card__title">Mini Errl Designer</span>
+        <span class="phone-card__title">Paint Errl</span>
         <div class="phone-pin__head-actions">
-          <button type="button" id="pinTourShow" class="pin-tour-show-btn" title="Show quick start steps" aria-label="Show Mini Designer quick start">?</button>
+          <button type="button" id="pinTourShow" class="pin-tour-show-btn" title="Show quick start steps" aria-label="Show Paint Errl quick start">?</button>
           <a class="phone-bridge-btn phone-bridge-btn--accent" href="/errl-designer/" title="Open the full-screen Errl Designer studio">Full ↗</a>
         </div>
       </div>
-      <div id="pinTourBanner" class="pin-tour-banner" role="region" aria-label="Mini Designer quick start" hidden>
+      <div id="pinTourBanner" class="pin-tour-banner" role="region" aria-label="Paint Errl quick start" hidden>
         <div class="pin-tour-banner__steps">
           <strong>What you can do</strong>
           <ul class="pin-tour-banner__list">
-            <li><strong>Inject to Home</strong> swaps the main Errl SVG to match what the mini editor is showing.</li>
-            <li><strong>Save SVG</strong> keeps your look in this browser so it loads next time you return.</li>
-            <li><strong>Reset Default</strong> restores the built-in Errl art.</li>
-            <li><strong>Larger View</strong> expands the mini editor in a modal.</li>
+            <li><strong>Inject</strong> swaps the main Errl SVG to match what you painted.</li>
+            <li><strong>Save</strong> keeps your look in this browser so it loads next time you return.</li>
+            <li><strong>Reset</strong> restores the built-in Errl art.</li>
+            <li><strong>Larger</strong> expands the Paint editor in a modal.</li>
           </ul>
         </div>
         <button type="button" id="pinTourDismiss" class="pin-tour-banner__dismiss" title="Dismiss">Got it</button>
@@ -388,19 +402,19 @@
         class="pin-widget-frame"
         id="pinWidgetFrame"
         src="/studio/pin-widget/ErrlPin.Widget/designer.html"
-        title="Mini Errl Designer (Pin Widget)"
+        title="Errl Paint Editor"
         loading="lazy"
       ></iframe>
     </div>
 
     <!-- Rising Bubbles (Canvas 2D) -->
     <div class="panel-section" data-tab="rb">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Bubbles</strong> &mdash; Bubble Lab 2D iridescent bubbles floating across the foreground. Separate from GL Particles.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Bubbles</strong> &mdash; shapes, fills, palettes, physics, and avatars floating across the portal. Separate from GL Particles.</p>
       <div class="phone-preview-strip">
         <img class="phone-preview-strip__img" src="/phone-previews/rb.jpg" alt="" loading="lazy" />
         <div class="phone-preview-strip__copy">
-          <strong>Rising Bubbles</strong>
-          <span>Bubble Lab 2D shapes, fills, palettes &amp; avatars.</span>
+          <strong>Bubbles</strong>
+          <span>Shapes, fills, palettes, physics &amp; avatars.</span>
         </div>
       </div>
       <div id="rbLabSubtabHost"></div>
@@ -414,7 +428,7 @@
             <option value="pop">Pop</option>
           </select>
           <p id="rbModeLegend"></p>
-          <input type="range" min="0" max="2.2" step="0.01" value="1.03" id="rbSpeed">
+          <input type="range" min="0" max="2.2" step="0.01" value="0.45" id="rbSpeed">
           <input type="range" min="0" max="1.8" step="0.01" value="1.2" id="rbDensity">
           <input type="range" min="0.6" max="1.5" step="0.01" value="1" id="rbScale">
           <input type="range" min="0" max="1" step="0.01" value="0.52" id="rbAlpha">
@@ -423,10 +437,6 @@
       </div>
       <div id="rbLabStylePane" hidden></div>
       <div id="rbLabPickPane" hidden></div>
-      <div class="phone-tab-bridge" aria-label="Related tabs">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="nav" title="Switch Nav bubble modes &amp; styles">Nav Modes →</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint rising bubbles in BG &amp; FX Color">Tint (BG &amp; FX) →</button>
-      </div>
     </div>
 
     <div class="panel-section" data-tab="errl">
@@ -444,9 +454,8 @@
         <div class="sliderRow"><label for="errlOutlineThickness" title="Thickness of face, eyes, and mouth outlines">Outlines</label><input id="errlOutlineThickness" type="range" min="1" max="5" step="0.25" value="2.5" title="Drag to adjust outlines"></div>
       </div>
       <div class="phone-tab-bridge" aria-label="Customize Errl appearance">
-        <button type="button" class="phone-bridge-btn phone-bridge-btn--accent" data-jump-tab="pin" title="Open the Mini Errl Designer right inside this phone">Paint Errl →</button>
+        <button type="button" class="phone-bridge-btn phone-bridge-btn--accent" data-jump-tab="paint" title="Open the Paint tab right inside this phone">Paint Errl</button>
         <a class="phone-bridge-btn" href="/errl-designer/" title="Open the full-screen Errl Designer studio">Full Designer ↗</a>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Shift colors in BG &amp; FX">Color (BG &amp; FX) →</button>
       </div>
       <details class="phone-accordion">
         <summary>Classic Goo (SVG Wobble)</summary>
@@ -579,56 +588,73 @@
       </details>
       </div>
       <div id="navLabOrbsPane" hidden></div>
-      <div class="phone-tab-bridge" aria-label="Related tabs">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="scene" title="Back to Scene presets and scroll orbit">← Scene</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint navigation bubbles in BG &amp; FX">Tint (BG &amp; FX) →</button>
-      </div>
       </div>
     </div>
 
     <div class="panel-section" data-tab="scene">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; presets and scroll-driven orbit physics. Atmospheric is the shipped default.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; full-scene presets, saved &amp; global presets, admin defaults, and scroll-driven orbit physics.</p>
       <div class="phone-preview-strip">
         <img class="phone-preview-strip__img" src="/phone-previews/scene.jpg" alt="" loading="lazy" />
         <div class="phone-preview-strip__copy">
           <strong>Scene &amp; Presets</strong>
-          <span>Overall portal vibe &amp; scroll orbit.</span>
+          <span>Full portal vibe, custom saves &amp; scroll orbit.</span>
         </div>
       </div>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Portal Presets</span></div>
         <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
           <button type="button" id="scenePresetAtmospheric" class="mini-reset active" data-scene-preset="atmospheric" title="Default: slow drift, deep vignette, calm orbit">Atmospheric</button>
-          <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="Brighter bubbles and livelier orbit">Portal Classic</button>
+          <button type="button" id="scenePresetPortal" class="mini-reset" data-scene-preset="portal" title="Brighter bubbles, styled orbs, and livelier orbit">Portal Classic</button>
+          <button type="button" id="sceneCopyLink" class="mini-reset" style="margin-left:auto;" title="Copy URL with current scene preset">Copy Link</button>
         </div>
         <div class="sliderRow" style="opacity:.82; font-size:10px; line-height:1.3;">
           <span id="scenePresetStatus">Default: Atmospheric.</span>
         </div>
-        <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
-          <button type="button" id="sceneCopyLink" class="mini-reset" title="Copy URL with current scene preset">Copy Link</button>
-        </div>
       </div>
       <div class="phone-card" id="sceneCustomPresetsCard">
-        <div class="phone-card__head"><span class="phone-card__title">Saved &amp; Community Presets</span></div>
-        <div id="sceneCustomPresetList" class="sliderRow" style="flex-wrap:wrap; gap:5px; min-height:22px;">
+        <div class="phone-card__head">
+          <span class="phone-card__title">Saved &amp; Global Presets</span>
+          <span class="phone-helper-copy" id="scenePresetCountLabel"></span>
+        </div>
+        <div id="sceneCustomPresetList" class="scene-preset-list">
           <span class="phone-helper-copy">Save your current setup as a reusable preset.</span>
+        </div>
+        <div class="scene-scope-wrap">
+          <span class="phone-helper-copy" style="margin:0;">Include:</span>
+          <div class="scene-scope-chips" id="scenePresetScopeChips" role="group" aria-label="Preset sections to include">
+            <button type="button" class="phone-lab-chip is-active" data-preset-scope="bubbles" aria-pressed="true">Bubbles</button>
+            <button type="button" class="phone-lab-chip is-active" data-preset-scope="nav" aria-pressed="true">Nav</button>
+            <button type="button" class="phone-lab-chip is-active" data-preset-scope="errl" aria-pressed="true">Errl</button>
+            <button type="button" class="phone-lab-chip is-active" data-preset-scope="bg" aria-pressed="true">BG &amp; FX</button>
+          </div>
         </div>
         <div class="sliderRow" style="gap:5px; align-items:center;">
           <input type="text" id="scenePresetNameInput" maxlength="40" placeholder="Preset name…" aria-label="New preset name" style="flex:1 1 auto; min-width:0; height:24px; padding:2px 7px; border-radius:7px; border:1px solid rgba(52,225,255,0.28); background:rgba(3,12,18,0.8); color:#e8f6ff; font-size:10px;" />
-          <button type="button" id="scenePresetSaveBtn" class="mini-reset" title="Save current portal controls as a preset">Save</button>
+          <button type="button" id="scenePresetSaveBtn" class="mini-reset" title="Save current portal setup as a preset">Save</button>
         </div>
+        <input type="text" id="scenePresetBlurbInput" maxlength="100" placeholder="Short description (optional)…" aria-label="Preset description" style="width:100%; box-sizing:border-box; height:22px; padding:2px 7px; border-radius:7px; border:1px solid rgba(52,225,255,0.18); background:rgba(3,12,18,0.68); color:#cfeaf6; font-size:9.5px;" />
         <label id="scenePresetGlobalWrap" class="phone-check-row" style="display:none; font-size:10px; color:#ffc2fb;">
           <span>Publish as Global Admin Preset</span>
           <input type="checkbox" id="scenePresetGlobalCheck" />
         </label>
+        <div id="sceneAdminDefaultWrap" class="dev-admin-box" hidden>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;color:#ffc2fb;">
+            <strong>Admin Site Default</strong>
+            <span id="sceneSiteDefaultBadge" style="opacity:.85;">Shipped default</span>
+          </div>
+          <div class="dev-action-row">
+            <button type="button" id="scenePublishSiteDefaultBtn" class="mini-reset" title="Set current live setup as default for new visitors">Set Site Default</button>
+            <button type="button" id="sceneClearSiteDefaultBtn" class="mini-reset" title="Revert new visitors to shipped Atmospheric default">Revert Shipped</button>
+          </div>
+        </div>
       </div>
       <div class="phone-card">
-        <div class="phone-card__head"><span class="phone-card__title">Scroll Orbit</span></div>
-        <div class="sliderRow"><label for="sceneSculptureScroll" title="Wheel / touch scroll shifts nav orbit">Scroll pull</label><input type="range" id="sceneSculptureScroll" min="0" max="1.5" step="0.01" value="0.85"></div>
-      </div>
-      <div class="phone-tab-bridge" aria-label="Related tabs">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="nav" title="Customize menu bubble orbit, size, and skins">Orbit &amp; Skins →</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hud" title="Adjust Zen Mode, comfort, and site style">Prefs &amp; Zen →</button>
+        <div class="phone-card__head">
+          <span class="phone-card__title">Scroll Orbit</span>
+          <span class="phone-home__bubble-readout" id="sceneScrollReadout">0.85×</span>
+        </div>
+        <div class="sliderRow"><label for="sceneSculptureScroll" title="Wheel / touch scroll shifts nav orbs across all modes">Scroll pull</label><input type="range" id="sceneSculptureScroll" min="0" max="1.5" step="0.01" value="0.85"></div>
+        <p class="phone-helper-copy" style="margin:0;">Scroll mouse wheel or swipe the background to spin &amp; drift nav orbs across all 5 modes.</p>
       </div>
     </div>
 
@@ -765,7 +791,7 @@
             <label title="Toggle live [data-ui-part] inspector overlay"><span>UI Inspector</span><input type="checkbox" id="devUiInspectorToggle" /></label>
             <label title="Enable perf-safe frame throttle mode"><span>Perf-Safe</span><input type="checkbox" id="devPerfSafeToggle" /></label>
             <label title="Show Pair with Style buttons on Nav Mode cards"><span>Nav Pair Btns</span><input type="checkbox" id="devShowNavPairToggle" /></label>
-            <label for="portalShowDesignNav" title="Show Design in portal navigation (local only)"><span>Design Nav</span><input type="checkbox" id="portalShowDesignNav" /></label>
+            <label title="Toggle background star particles canvas"><span>BG Particles</span><input type="checkbox" id="devDbgParticlesToggle" checked /></label>
             <label title="Toggle Rising Bubbles canvas"><span>Bubbles Layer</span><input type="checkbox" id="devDbgBubblesToggle" checked /></label>
             <label title="Toggle Vignette frame"><span>Vignette</span><input type="checkbox" id="devDbgVignetteToggle" checked /></label>
             <label title="Toggle WebGL Overlay layer"><span>GL Overlay</span><input type="checkbox" id="devDbgOverlayToggle" /></label>
@@ -825,7 +851,7 @@
           <button data-tab="rb" class="tab tab-icon" style="--tab-color:#ff4fd8" title="Bubbles: Bubble Lab 2D shapes, fills, palettes, and avatars" aria-label="Bubbles tab" role="tab" type="button"><span class="label">Bubbles</span></button>
           <button data-tab="nav" class="tab tab-icon" style="--tab-color:#fb7185" title="Nav: 5 layout modes, palettes, finishes, and per-orb overrides" aria-label="Nav tab" role="tab" type="button"><span class="label">Nav</span></button>
           <button data-tab="errl" class="tab tab-icon" style="--tab-color:#a855ff" title="Errl: size, outlines, and goo effects" aria-label="Errl tab" role="tab" type="button"><span class="label">Errl</span></button>
-          <button data-tab="pin" class="tab tab-icon" style="--tab-color:#00f5a0" title="Pin: Mini Errl Designer and inject tools" aria-label="Pin tab" role="tab" type="button"><span class="label">Pin</span></button>
+          <button data-tab="paint" class="tab tab-icon" style="--tab-color:#00f5a0" title="Paint: Recolor Errl live, inject, save, or open Full Designer" aria-label="Paint tab" role="tab" type="button"><span class="label">Paint</span></button>
           <button id="panelTabsMoreToggle" class="tab-more-toggle" style="--tab-color:#ff9f43" type="button" aria-expanded="false" aria-controls="panelTabsMore" title="Expand or collapse More settings row"><span class="label">More ▴</span></button>
         </div>
       </div>
@@ -910,7 +936,7 @@
   <!-- Secondary phone overlay: Colorizer -->
   <div id="colorizerPhone" class="errl-panel" style="display:none; position:fixed; z-index:3000; background:#0b0f18; box-shadow:-4px 0 24px rgba(0,0,0,.6); box-sizing:border-box; overflow:hidden; border:1px solid rgba(255,255,255,.12); border-radius:12px;">
     <div class="panel-header" style="cursor:move;">
-      <div class="panel-title">ERRL PIN</div>
+      <div class="panel-title">PAINT ERRL</div>
       <div class="panel-mode"><button id="colorizerClose" title="Close">×</button></div>
     </div>
     <div id="colorizerContent" style="flex:1; background:#0b0f18; position:relative; overflow-y:auto; overflow-x:hidden; display:flex; flex-direction:column; min-height:0; width:100%; max-width:100%; box-sizing:border-box;">

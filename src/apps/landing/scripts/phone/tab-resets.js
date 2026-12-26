@@ -40,7 +40,7 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
       if (h2) h2.style.display = on2 ? 'block' : 'none';
     }
     const RESET_TAB_LABELS = {
-      home: 'Home', errl: 'Errl', rb: 'Bubbles', scene: 'Scene', pin: 'Pin',
+      home: 'Home', errl: 'Errl', rb: 'Bubbles', scene: 'Scene', paint: 'Paint', pin: 'Paint',
       hud: 'Prefs', bg: 'BG & FX', hue: 'Color', nav: 'Nav Bubbles', glb: 'GL Particles', dev: 'Dev',
     };
     async function applyRepoTabReset(tab) {
@@ -211,7 +211,7 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
         try { window.dispatchEvent(new CustomEvent('errl:scene-preset-reset')); } catch (_) {}
         return;
       }
-      if (t === 'pin') {
+      if (t === 'paint' || t === 'pin') {
         const resetBtn = document.querySelector('[data-colorizer-action="reset"]');
         if (resetBtn) resetBtn.click();
         return;

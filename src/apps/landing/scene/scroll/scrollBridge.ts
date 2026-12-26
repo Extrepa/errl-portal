@@ -25,11 +25,15 @@ const state: ScrollNavState = {
   centerOffsetY: 0,
 };
 
+let turns = 0;
 let influence = 1;
 let enabled = true;
 let mounted = false;
 let rafId = 0;
 let lastTs = 0;
+let lastEmittedAngle = NaN;
+let lastEmittedRadius = NaN;
+let lastEmittedY = NaN;
 
 const listeners = new Set<(s: ScrollNavState) => void>();
 
@@ -57,7 +61,18 @@ function readScrollNavEnabledFromUrl(): boolean {
   return true;
 }
 
-function emit() {
+function emit(force = false) {
+  if (
+    !force &&
+    Math.abs(state.angleOffsetDeg - lastEmittedAngle) < 0.01 &&
+    Math.abs(state.radiusOffset - lastEmittedRadius) < 0.01 &&
+    Math.abs(state.centerOffsetY - lastEmittedY) < 0.01
+  ) {
+    return;
+  }
+  lastEmittedAngle = state.angleOffsetDeg;
+  lastEmittedRadius = state.radiusOffset;
+  lastEmittedY = state.centerOffsetY;
   try {
     window.dispatchEvent(new CustomEvent(SCROLL_NAV_EVENT, { detail: { ...state } }));
   } catch (_) {}
@@ -65,35 +80,39 @@ function emit() {
   try {
     const rb = (window as Window & { errlRisingBubblesThree?: { setScrollDrift?: (v: number) => void } })
       .errlRisingBubblesThree;
-    const modeEl = document.getElementById('rbInteractionMode') as HTMLSelectElement | null;
-    const activeMode = modeEl ? modeEl.value : 'ambient';
-    if (rb && typeof rb.setScrollDrift === 'function' && activeMode === 'ambient') {
+    if (rb && typeof rb.setScrollDrift === 'function') {
       rb.setScrollDrift(state.progress);
     }
   } catch (_) {}
 }
 
-/** Lenis runway (or other drivers) can set wrapped scroll progress directly. */
+/** Direct driver setter (keeps unwrapped turns continuous). */
 export function setScrollProgress(progress: number, velocity = 0) {
   if (!enabled && velocity === 0) return;
-  state.progress = ((progress % 1) + 1) % 1;
+  turns = progress;
+  state.progress = ((turns % 1) + 1) % 1;
   state.velocity = velocity;
   recomputeOffsets();
-  emit();
+  emit(true);
 }
 
 function recomputeOffsets() {
-  const t = state.progress * Math.PI * 2;
+  if (influence <= 0.001) {
+    state.angleOffsetDeg = 0;
+    state.radiusOffset = 0;
+    state.centerOffsetY = 0;
+    return;
+  }
+  const t = turns * Math.PI * 2;
   const inf = influence;
-  state.angleOffsetDeg = state.progress * 360 * inf;
+  state.angleOffsetDeg = turns * 360 * inf;
   state.radiusOffset = Math.sin(t) * 28 * inf;
   state.centerOffsetY = Math.cos(t * 0.5) * 18 * inf;
 }
 
 function ingestDelta(deltaY: number) {
-  if (!enabled || prefersReducedMotion()) return;
-  const inf = Math.max(0.15, influence);
-  state.velocity += deltaY * 0.00035 * inf;
+  if (!enabled || influence <= 0.001 || prefersReducedMotion()) return;
+  state.velocity += deltaY * 0.00038 * influence;
 }
 
 function tick(ts: number) {
@@ -101,14 +120,15 @@ function tick(ts: number) {
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
   lastTs = ts;
 
-  if (enabled && !prefersReducedMotion()) {
-    state.progress = (state.progress + state.velocity * dt * 2.2) % 1;
-    if (state.progress < 0) state.progress += 1;
+  if (enabled && influence > 0.001 && !prefersReducedMotion() && Math.abs(state.velocity) > 0.00001) {
+    turns += state.velocity * dt * 2.2;
+    state.progress = ((turns % 1) + 1) % 1;
     state.velocity *= 0.9;
+    if (Math.abs(state.velocity) <= 0.00001) state.velocity = 0;
+    recomputeOffsets();
+    emit();
   }
 
-  recomputeOffsets();
-  emit();
   rafId = requestAnimationFrame(tick);
 }
 
@@ -145,8 +165,9 @@ export function getScrollNavState(): ScrollNavState {
 
 export function setScrollNavInfluence(value: number) {
   influence = clamp(value, 0, 2);
+  if (influence <= 0.001) state.velocity = 0;
   recomputeOffsets();
-  emit();
+  emit(true);
 }
 
 export function setScrollNavEnabled(on: boolean) {
@@ -154,7 +175,7 @@ export function setScrollNavEnabled(on: boolean) {
   if (!on) {
     state.velocity = 0;
     recomputeOffsets();
-    emit();
+    emit(true);
   }
 }
 

@@ -78,6 +78,7 @@ export function initRisingBubblesControls({ clamp, on, updateBundle }) {
     }
 
     function persistRB(){
+      if (window.__errlHistorySkip) return;
       try{
         const obj = {
           speed: parseFloat(speed?.value || '1'),
@@ -179,9 +180,12 @@ export function initRisingBubblesControls({ clamp, on, updateBundle }) {
       applyInteractionMode(mode.value, { persist: true });
     });
 
-    // Sync interaction mode legend and slider locks on boot without overwriting saved Bubble Lab settings
+    // Sync interaction mode legend and slider locks on boot without overwriting Bubble Lab mode
     setTimeout(()=> {
-      applyInteractionMode(mode?.value || 'ambient', { persist: false });
+      const m = mode?.value || 'ambient';
+      if (m === 'pop') setModeStatus('Pop mode active.');
+      else if (m === 'classic') setModeStatus('Drag & Fling active.');
+      else setModeStatus('Atmospheric ambient drift.');
       syncInteractionLocks();
     }, 500);
 

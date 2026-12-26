@@ -87,6 +87,26 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     await expect(page.locator('#navOrbitSpeed')).toHaveValue('0.55');
     await expect(page.locator('#navRadius')).toHaveValue('1.05');
 
+    // Verify slower 0.45 default riseSpeed & gentle Avoid Errl toggle + conditional strength slider
+    const initLab = await page.evaluate(() => (window as unknown as { errlBubbleLab?: { getConfig?: () => { riseSpeed?: number; avoidErrl?: boolean; avoidErrlStrength?: number } } }).errlBubbleLab?.getConfig?.());
+    expect(initLab?.riseSpeed).toBe(0.45);
+    expect(initLab?.avoidErrl).toBe(true);
+    expect(initLab?.avoidErrlStrength).toBe(0.35);
+
+    await page.locator('#panelTabs button[data-tab="rb"]').click();
+    const ptrSummary = page.locator('#rbLabMotionExtra button.phone-reveal-acc__head').filter({ hasText: 'Pointer, Ripples & Errl' });
+    await expect(ptrSummary).toBeVisible();
+    await ptrSummary.click();
+    const avoidRow = page.locator('#rbLabMotionExtra label').filter({ hasText: 'Avoid Errl' });
+    const avoidCb = avoidRow.locator('input[type="checkbox"]');
+    await expect(avoidCb).toBeChecked();
+    await expect(page.locator('#rbLabMotionExtra .phone-anim-row__label').filter({ hasText: 'Avoid Strength' })).toBeVisible();
+    await avoidCb.uncheck();
+    expect(await page.evaluate(() => (window as unknown as { errlBubbleLab?: { getConfig?: () => { avoidErrl?: boolean } } }).errlBubbleLab?.getConfig?.()?.avoidErrl)).toBe(false);
+    await expect(page.locator('#rbLabMotionExtra .phone-anim-row__label').filter({ hasText: 'Avoid Strength' })).toHaveCount(0);
+    await avoidCb.check();
+    await expect(page.locator('#rbLabMotionExtra .phone-anim-row__label').filter({ hasText: 'Avoid Strength' })).toBeVisible();
+
     await page.locator('#panelTabsMoreToggle').click();
     await page.locator('#panelTabs button[data-tab="bg"]').click();
     await expect(page.locator('#vignetteToggle')).toBeChecked();
@@ -168,5 +188,139 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     const faceFrame = page.frameLocator('iframe[src*="errl-designer.html"]');
     await expect(faceFrame.locator('#modeFaceAvatar')).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
     await expectSquareFaceViewBox(faceFrame.locator('#pinSVG'));
+  });
+
+  test('Draft-until-Save reverts unsaved tweaks on reload and persists after clicking Save', async ({ page }) => {
+    await page.addInitScript(() => {
+      sessionStorage.clear();
+    });
+    await page.goto('/?dev=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-phone-unlocked'), { timeout: 15000 });
+    await page.evaluate(() => {
+      localStorage.removeItem('errl_portal_settings_v1');
+      const panel = document.getElementById('errlPanel');
+      if (panel?.classList.contains('minimized')) panel.click();
+    });
+    await page.waitForTimeout(750);
+    await expect(page.locator('#phoneQuickSaveBtn')).not.toHaveClass(/is-dirty/);
+
+    // Pick Oil Rain in Quick Play without clicking Save
+    await page.locator('[data-home-bubble-mode="rain"]').click();
+    await expect(page.locator('#phoneQuickSaveBtn')).toHaveClass(/is-dirty/);
+    const liveMode = await page.evaluate(() => (window as unknown as { errlBubbleLab?: { getConfig?: () => { interaction?: string } } }).errlBubbleLab?.getConfig?.()?.interaction);
+    expect(liveMode).toBe('rain');
+    const storedBeforeSave = await page.evaluate(() => localStorage.getItem('errl_portal_settings_v1'));
+    expect(storedBeforeSave).toBeNull();
+
+    // Reload without saving → reverts to default 'ambient' and Save is clean
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-phone-unlocked'), { timeout: 15000 });
+    await page.waitForTimeout(750);
+    await expect(page.locator('#phoneQuickSaveBtn')).not.toHaveClass(/is-dirty/);
+    const revertedMode = await page.evaluate(() => (window as unknown as { errlBubbleLab?: { getConfig?: () => { interaction?: string } } }).errlBubbleLab?.getConfig?.()?.interaction);
+    expect(revertedMode).toBe('ambient');
+
+    // Now pick Zero-G AND click Save → persists across reload
+    await page.evaluate(() => {
+      const panel = document.getElementById('errlPanel');
+      if (panel?.classList.contains('minimized')) panel.click();
+    });
+    await page.locator('[data-home-bubble-mode="zero-g"]').click();
+    await page.locator('#phoneQuickSaveBtn').click();
+    await page.waitForTimeout(250);
+    await expect(page.locator('#phoneQuickSaveBtn')).not.toHaveClass(/is-dirty/);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-phone-unlocked'), { timeout: 15000 });
+    await page.waitForTimeout(500);
+    const savedMode = await page.evaluate(() => (window as unknown as { errlBubbleLab?: { getConfig?: () => { interaction?: string } } }).errlBubbleLab?.getConfig?.()?.interaction);
+    expect(savedMode).toBe('zero-g');
+  });
+
+  test('Paint tab rename, Home Explore cards, Scroll Orbit across modes, Profile tray Alerts/Updates/Docs & Dev tools work', async ({ page }) => {
+    await page.route('https://forum.errl.wtf/api/auth/me', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: {
+            id: 'u-admin',
+            username: 'DripGoblin',
+            role: 'admin',
+            avatarUrl: 'https://forum.errl.wtf/api/avatar/u-admin.svg',
+            uiColorMode: 0,
+            uiBorderColor: '#34e1ff',
+            uiInvertColors: false,
+            usernameColorIndex: 0,
+            unreadNotifications: 1,
+          },
+        }),
+      }),
+    );
+    await page.route('https://forum.errl.wtf/api/notifications', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unreadCount: 1,
+          items: [
+            { id: 'n1', type: 'like', actor_username: 'NeonFox', target_type: 'post', target_id: 'p1', target_post_category: 'art', read_at: null, created_at: Date.now() - 60000 },
+          ],
+        }),
+      }),
+    );
+
+    await page.goto('/?dev=1&pulse=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.classList.contains('errl-phone-unlocked'), { timeout: 15000 });
+    await page.evaluate(() => {
+      const panel = document.getElementById('errlPanel');
+      if (panel?.classList.contains('minimized')) panel.click();
+    });
+
+    // Home Explore grid + Paint tab
+    await expect(page.locator('.phone-home__explore-card')).toHaveCount(4);
+    await expect(page.locator('#panelTabs button[data-tab="paint"]')).toContainText('Paint');
+    await page.locator('#panelTabs button[data-tab="paint"]').click();
+    await expect(page.locator('#errlPanel')).toHaveAttribute('data-active-tab', 'paint');
+
+    // Legacy 'pin' alias opens Paint tab
+    await page.evaluate(() => (window as unknown as { __errlPhoneActivateTab?: (k: string) => void }).__errlPhoneActivateTab?.('pin'));
+    await expect(page.locator('#errlPanel')).toHaveAttribute('data-active-tab', 'paint');
+
+    // Profile tray shows Drip Warden badge, Alerts, Updates, Docs & Admin default box
+    await page.locator('#phoneProfileToggle').click();
+    const tray = page.locator('#phoneProfileTray');
+    await expect(tray).toContainText('Drip Warden');
+    await expect(tray.locator('#phoneProfileAdminBox')).toBeVisible();
+    await tray.locator('#phoneProfileAlertsToggle').click();
+    await expect(tray.locator('#phoneProfileAlerts')).toContainText('NeonFox liked your post');
+    await tray.locator('#phoneProfileUpdatesToggle').click();
+    await expect(tray.locator('#phoneProfileUpdates')).toBeVisible();
+    await tray.locator('#phoneProfileInfoToggle').click();
+    await expect(tray.locator('#phoneProfileInfo')).toContainText('Draft vs Save');
+    await page.locator('#phoneProfileToggle').click();
+
+    // Scroll Orbit responds to wheel events outside #errlPanel and stops at 0
+    await page.mouse.move(120, 120);
+    await page.mouse.wheel(0, 240);
+    await page.waitForTimeout(250);
+    const angleAfter = await page.evaluate(() => (window as unknown as { errlSceneScroll?: { getState?: () => { angleOffsetDeg?: number } } }).errlSceneScroll?.getState?.()?.angleOffsetDeg ?? 0);
+    expect(Math.abs(angleAfter)).toBeGreaterThan(0.5);
+
+    // Dev tab detects Drip Warden admin session, unhides admin box, and toggles layers cleanly
+    await page.locator('#panelTabsMoreToggle').click();
+    await page.locator('#panelTabs button[data-tab="dev"]').click();
+    await expect(page.locator('#devEcosystemStatus')).toContainText('Drip Warden');
+    await expect(page.locator('#devAdminDefaultControls')).toBeVisible();
+    await page.locator('#devDbgParticlesToggle').uncheck();
+    await expect(page.locator('#bgParticles')).toBeHidden();
+    await page.locator('#devDbgParticlesToggle').check();
+    await expect(page.locator('#bgParticles')).toBeVisible();
+    await page.locator('#devDbgBubblesToggle').uncheck();
+    await expect(page.locator('#riseBubbles')).toBeHidden();
+    await page.locator('#devDbgBubblesToggle').check();
+    await expect(page.locator('#riseBubbles')).toBeVisible();
+    await page.locator('#devDprCapSelect').selectOption('1');
+    expect(await page.evaluate(() => (window as unknown as { errlDebug?: { config?: () => { dprCap?: number } } }).errlDebug?.config?.()?.dprCap)).toBe(1);
   });
 });

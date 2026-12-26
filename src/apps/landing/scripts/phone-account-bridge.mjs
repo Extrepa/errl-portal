@@ -4,6 +4,9 @@
  */
 
 import {
+  clearNotifications,
+  deleteNotification,
+  fetchNotifications,
   fetchPortalState,
   getCachedSessionSnapshot,
   getForumGoogleAuthUrl,
@@ -12,6 +15,7 @@ import {
   getSession,
   loginWithPassword,
   logout,
+  markNotificationRead,
   readStoredUiPrefs,
   sanitizeForumUrl,
   savePortalState,
@@ -25,13 +29,89 @@ import {
   mergeFaceIntoFullSvg,
   saveHomeErrlSvg,
 } from '../../../shared/scripts/errl-design-sync.mjs';
+import { PORTAL_CHANGELOG } from '../../../shared/content/portal-changelog.mjs';
 
 const SETTINGS_KEY = 'errl_portal_settings_v1';
 const RB_SCORES_KEY = 'errl_rb_score_state_v3';
 
 let trayOpen = false;
-let infoOpen = false;
+let activeSubDrawer = null; // null | 'alerts' | 'updates' | 'docs'
 let syncMessage = '';
+let phoneNotifState = { loading: false, loaded: false, items: [], unreadCount: 0 };
+
+function formatNotifTimeAgo(timestamp) {
+  const diff = Math.max(0, Date.now() - Number(timestamp || 0));
+  const mins = Math.floor(diff / 60000);
+  const hrs = Math.floor(mins / 60);
+  const days = Math.floor(hrs / 24);
+  if (days > 0) return `${days}d`;
+  if (hrs > 0) return `${hrs}h`;
+  if (mins > 0) return `${mins}m`;
+  return 'now';
+}
+
+function formatPhoneNotif(n, forumOrigin) {
+  const actor = n.actor_username || 'Someone';
+  const cat = n.target_post_category || 'post';
+  const postPath = (c) => {
+    if (c === 'art' || c === 'nostalgia') return '/art-nostalgia';
+    if (c === 'bugs' || c === 'rant') return '/bugs-rant';
+    if (c === 'lore' || c === 'memories') return '/lore-memories';
+    return `/${c}`;
+  };
+  let path = '';
+  let label = 'Forum alert';
+  if (n.type === 'welcome' && n.target_type === 'account') { path = '/account'; label = 'Account setup'; }
+  else if (n.type === 'broadcast' && n.target_type === 'system') label = String(n.target_id || 'Forum update');
+  else if (n.type === 'admin_signup') { path = `/profile/${n.target_id}`; label = `New user: ${actor}`; }
+  else if (n.type === 'new_visitor') { path = '/admin?tab=system%20log'; label = n.actor_username ? `${actor} exploring` : 'New visitor'; }
+  else if (n.type === 'admin_post' || n.type === 'new_content') { path = `${postPath(cat)}/${n.target_id}`; label = `${actor} posted in ${cat}`; }
+  else if (n.type === 'new_forum_thread') { path = `/lobby/${n.target_id}`; label = `${actor} started a thread`; }
+  else if (n.type === 'reply') { path = n.target_type === 'project' ? `/projects/${n.target_id}` : `/lobby/${n.target_id}`; label = `${actor} replied`; }
+  else if (n.type === 'comment') { path = `/${n.target_type === 'music_post' ? 'music' : n.target_type === 'dev_log' ? 'devlog' : n.target_type === 'timeline_update' ? 'announcements' : n.target_type === 'project' ? 'projects' : n.target_type === 'event' ? 'events' : n.target_type}/${n.target_id}`; label = `${actor} commented`; }
+  else if (n.type === 'rsvp') { path = `/events/${n.target_id}`; label = `${actor} RSVP'd`; }
+  else if (n.type === 'event_invite') { path = `/events/${n.target_id}`; label = `${actor} invited you`; }
+  else if (n.type === 'like') { path = n.target_type === 'post' ? `${postPath(cat)}/${n.target_id}` : '/feed'; label = `${actor} liked your post`; }
+  else if (n.type === 'mention') { path = n.target_type === 'post' ? `${postPath(cat)}/${n.target_id}` : '/feed'; label = `${actor} mentioned you`; }
+  else if (n.type === 'private_message') { path = `/messages?conversation=${encodeURIComponent(n.target_id)}`; label = `${actor} sent a message`; }
+  return { label, href: path ? `${forumOrigin}${path}` : '', timeAgo: formatNotifTimeAgo(n.created_at) };
+}
+
+function buildDocsHtml() {
+  return `
+    <div class="phone-profile__info-box" id="phoneProfileInfo">
+      <strong>Errl Phone Quick Docs</strong>
+      <ul class="phone-profile__docs-list">
+        <li><strong>Draft vs Save:</strong> Tweaks preview live. Hit <strong>Save</strong> in the bottom bar to keep them; leaving without saving reverts to defaults.</li>
+        <li><strong>☁↑ / ☁↓ Cloud:</strong> Back up your saved presets &amp; scores to your Errl account, or restore them on another device.</li>
+        <li><strong>Face Sync:</strong> <em>Face → Errl</em> copies your Forum avatar onto Home Errl. <em>Errl → Forum</em> uploads this Errl's face.</li>
+        <li><strong>Paint &amp; Scene:</strong> Use <strong>Paint</strong> to recolor Errl live; use <strong>Scene</strong> to save/share full-scene presets.</li>
+        <li><strong>Move &amp; Resize:</strong> Drag the top rainbow bar to float (double-click to dock). Drag the top-left <strong>↖↘</strong> corner to stretch.</li>
+      </ul>
+    </div>
+  `;
+}
+
+function buildUpdatesHtml(forumOrigin) {
+  const rows = PORTAL_CHANGELOG.slice(0, 5)
+    .map((u) => {
+      const scope = String(u.scope || 'Portal');
+      return `<li class="phone-profile__update-item">
+        <span class="phone-profile__update-meta"><span class="phone-profile__update-date">${escapeHtml(u.date)}</span><span class="phone-profile__scope phone-profile__scope--${escapeHtml(scope.toLowerCase())}">${escapeHtml(scope)}</span></span>
+        <span class="phone-profile__update-title">${escapeHtml(u.title)}</span>
+      </li>`;
+    })
+    .join('');
+  return `
+    <div class="phone-profile__subdrawer" id="phoneProfileUpdates" role="region" aria-label="Latest portal and forum updates">
+      <div class="phone-profile__subdrawer-head">
+        <strong>What's New</strong>
+        <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/devlog">Devlog ↗</a>
+      </div>
+      <ul class="phone-profile__update-list">${rows}</ul>
+    </div>
+  `;
+}
 
 const CLOUD_UP_SVG =
   '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
@@ -86,13 +166,74 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       user.usernameColorIndex ?? user.preferredUsernameColorIndex ?? null,
     );
     const roleMeta = getRoleMeta(user.role);
+    const isAdmin = String(user.role || '').toLowerCase() === 'admin';
     const moodTheme = getMoodTheme(user.profileMoodText || '');
     const avatarSrc = sanitizeForumUrl(user.avatarUrl, '');
     const initial = String(user.username).charAt(0).toUpperCase() || 'E';
-    const unread = Number(user.unreadNotifications || 0);
+    const unread = phoneNotifState.loaded
+      ? phoneNotifState.unreadCount
+      : Number(user.unreadNotifications || 0);
     const profileHref = `${forumOrigin}/profile/${encodeURIComponent(user.username)}`;
+    const messagesHref = `${forumOrigin}/messages`;
+    const siteDefState = window.__errlSiteDefaultState || null;
+    const defaultLabel = siteDefState && siteDefState.active
+      ? `Custom${siteDefState.updatedAt ? ' · ' + new Date(siteDefState.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}`
+      : 'Shipped Default';
     const moodChip = user.profileMoodEmoji || user.profileMoodText
       ? `<span class="phone-profile__mood" style="color:${escapeHtml(moodTheme.accent)}">${escapeHtml(user.profileMoodEmoji || '✨')}</span>`
+      : '';
+
+    const buildAlertsHtml = () => {
+      let body = '';
+      if (phoneNotifState.loading && !phoneNotifState.loaded) {
+        body = '<div class="phone-profile__empty">Loading alerts…</div>';
+      } else if (!phoneNotifState.items.length) {
+        body = '<div class="phone-profile__empty">All caught up — no notifications.</div>';
+      } else {
+        body = `<ul class="phone-profile__alerts-list">${phoneNotifState.items.slice(0, 12).map((n) => {
+          const { label, href, timeAgo } = formatPhoneNotif(n, forumOrigin);
+          const unreadCls = !n.read_at ? ' is-unread' : '';
+          return `<li class="phone-profile__alert-item${unreadCls}">
+            ${href
+              ? `<a class="phone-profile__alert-link" href="${escapeHtml(href)}" data-phone-notif-id="${escapeHtml(n.id)}"><span class="phone-profile__alert-text">${escapeHtml(label)}</span><span class="phone-profile__alert-time">${escapeHtml(timeAgo)}</span></a>`
+              : `<div class="phone-profile__alert-link"><span class="phone-profile__alert-text">${escapeHtml(label)}</span><span class="phone-profile__alert-time">${escapeHtml(timeAgo)}</span></div>`}
+            <button type="button" class="phone-profile__alert-del" data-phone-notif-del="${escapeHtml(n.id)}" title="Delete alert" aria-label="Delete alert">✕</button>
+          </li>`;
+        }).join('')}</ul>`;
+      }
+      return `<div class="phone-profile__subdrawer" id="phoneProfileAlerts" role="region" aria-label="Forum notifications">
+        <div class="phone-profile__subdrawer-head">
+          <strong>Alerts${unread > 0 ? ` (${unread})` : ''}</strong>
+          <span class="phone-profile__subdrawer-btns">
+            <button type="button" class="phone-profile__mini-btn" id="phoneAlertsRefresh" title="Refresh alerts">↻</button>
+            <button type="button" class="phone-profile__mini-btn" id="phoneAlertsMarkRead"${unread > 0 ? '' : ' disabled'}>Read all</button>
+            <button type="button" class="phone-profile__mini-btn" id="phoneAlertsClear"${phoneNotifState.items.length ? '' : ' disabled'}>Clear</button>
+          </span>
+        </div>
+        ${body}
+      </div>`;
+    };
+
+    const subDrawerHtml = activeSubDrawer === 'alerts'
+      ? buildAlertsHtml()
+      : activeSubDrawer === 'updates'
+        ? buildUpdatesHtml(forumOrigin)
+        : activeSubDrawer === 'docs'
+          ? buildDocsHtml()
+          : '';
+
+    const adminBoxHtml = isAdmin
+      ? `<div class="phone-profile__admin-box" id="phoneProfileAdminBox">
+          <div class="phone-profile__admin-head">
+            <strong>Admin Site Default</strong>
+            <span class="phone-profile__admin-status">${escapeHtml(defaultLabel)}</span>
+          </div>
+          <div class="phone-profile__actions">
+            <button type="button" class="phone-profile__chip" id="phoneProfilePublishDefault" title="Publish current setup as default for new visitors">Publish Default</button>
+            <button type="button" class="phone-profile__chip" id="phoneProfileClearDefault" title="Revert new visitors to shipped default">Revert Shipped</button>
+            <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/admin" style="margin-left:auto;">Admin ↗</a>
+          </div>
+        </div>`
       : '';
 
     container.innerHTML = `
@@ -109,25 +250,30 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       </button>
       <div class="phone-profile__tray" id="phoneProfileTray"${trayOpen ? '' : ' hidden'}>
         <div class="phone-profile__meta-row">
-          <span class="phone-profile__role" style="color:${escapeHtml(roleMeta.color)};border-color:${escapeHtml(roleMeta.color)}55">${escapeHtml(roleMeta.label)}</span>
+          <span class="phone-profile__role" style="color:${escapeHtml(roleMeta.color)};border-color:${escapeHtml(roleMeta.color)}66;background:${escapeHtml(roleMeta.color)}18">${escapeHtml(roleMeta.label)}</span>
           <a class="phone-profile__link" href="${escapeHtml(profileHref)}">Profile ↗</a>
           <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/feed">Forum ↗</a>
-          <button type="button" class="phone-profile__link" id="phoneProfileSignout">Sign out</button>
+          <a class="phone-profile__link" href="${escapeHtml(messagesHref)}">Messages ↗</a>
+          <button type="button" class="phone-profile__link" id="phoneProfileSignout" style="margin-left:auto;">Sign out</button>
+        </div>
+        <div class="phone-profile__meta-row phone-profile__toolbar">
+          <button type="button" class="phone-profile__chip${activeSubDrawer === 'alerts' ? ' is-active' : ''}" id="phoneProfileAlertsToggle" aria-expanded="${activeSubDrawer === 'alerts' ? 'true' : 'false'}" title="View Forum notifications">Alerts${unread > 0 ? ` <span class="phone-profile__chip-badge">${unread > 99 ? '99+' : unread}</span>` : ''}</button>
+          <button type="button" class="phone-profile__chip${activeSubDrawer === 'updates' ? ' is-active' : ''}" id="phoneProfileUpdatesToggle" aria-expanded="${activeSubDrawer === 'updates' ? 'true' : 'false'}" title="View recent Portal &amp; Forum updates">Updates</button>
+          <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--info${activeSubDrawer === 'docs' ? ' is-active' : ''}" id="phoneProfileInfoToggle" aria-expanded="${activeSubDrawer === 'docs' ? 'true' : 'false'}" aria-controls="phoneProfileInfo" aria-label="Errl Phone quick docs" title="Docs &amp; help">?</button>
           <span class="phone-profile__cloud-tools" role="group" aria-label="Cloud backup">
-            <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--primary" id="phoneSyncPush" aria-label="Back up settings to cloud" title="Back up: This browser → your Errl account (saves phone settings &amp; Rising Bubbles scores)">${CLOUD_UP_SVG}</button>
-            <button type="button" class="phone-profile__icon-btn" id="phoneSyncPull" aria-label="Restore settings from cloud" title="Restore: Your Errl account → this browser (replaces current phone settings &amp; reloads)">${CLOUD_DOWN_SVG}</button>
-            <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--info${infoOpen ? ' is-active' : ''}" id="phoneProfileInfoToggle" aria-expanded="${infoOpen ? 'true' : 'false'}" aria-controls="phoneProfileInfo" aria-label="About cloud backup and avatar sync" title="What do these icons do?">?</button>
+            <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--primary" id="phoneSyncPush" aria-label="Back up settings to cloud" title="Back up: Saves locally &amp; uploads settings + scores to your account">${CLOUD_UP_SVG}</button>
+            <button type="button" class="phone-profile__icon-btn" id="phoneSyncPull" aria-label="Restore settings from cloud" title="Restore: Your Errl account → this browser (replaces settings &amp; reloads)">${CLOUD_DOWN_SVG}</button>
           </span>
         </div>
         <div class="phone-profile__actions" role="group" aria-label="Edit &amp; sync your looks">
-          <a class="phone-profile__chip" href="/errl-designer/" title="Open Errl Designer for your full-body Errl and face avatar">Edit Errl</a>
-          <a class="phone-profile__chip" href="${escapeHtml(forumOrigin)}/account?tab=profile&amp;subtab=avatar" title="Open the Forum avatar editor (the face shown next to your posts)">Forum Avatar ↗</a>
-          <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Copy your Forum avatar face onto the big Errl on this page (body colors stay the same)">Face → Errl</button>
-          <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Copy this Errl's face up to the Forum as your avatar">Errl → Forum</button>
+          <button type="button" class="phone-profile__chip" id="phonePaintJump" title="Open the Paint tab inside Errl Phone">Paint Errl</button>
+          <a class="phone-profile__chip" href="/errl-designer/" title="Open full Errl Designer studio">Designer ↗</a>
+          <a class="phone-profile__chip" href="${escapeHtml(forumOrigin)}/account?tab=profile&amp;subtab=avatar" title="Open Forum avatar editor">Forum Avatar ↗</a>
+          <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Copy your Forum avatar face onto Home Errl">Face → Errl</button>
+          <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Copy Home Errl's face up to the Forum as your avatar">Errl → Forum</button>
         </div>
-        <div class="phone-profile__info-box" id="phoneProfileInfo"${infoOpen ? '' : ' hidden'}>
-          <span><strong>☁↑ Back up</strong> saves this browser's Phone presets &amp; scores to your account. <strong>☁↓ Restore</strong> loads them onto a new device. <strong>Face → Errl</strong> / <strong>Errl → Forum</strong> copies just the face between your Home Errl and Forum avatar.</span>
-        </div>
+        ${subDrawerHtml}
+        ${adminBoxHtml}
         <p class="phone-profile__status" id="phoneProfileStatus" role="status"${syncMessage ? '' : ' hidden'}>${escapeHtml(syncMessage)}</p>
       </div>
     `;
@@ -141,19 +287,96 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       }
     };
 
+    const refreshAlerts = async () => {
+      phoneNotifState.loading = true;
+      renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+      const res = await fetchNotifications();
+      phoneNotifState = {
+        loading: false,
+        loaded: true,
+        items: res.items || [],
+        unreadCount: res.unreadCount || 0,
+      };
+      renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+    };
+
     container.querySelector('#phoneProfileSignout')?.addEventListener('click', async () => {
       setStatus('Signing out…');
+      activeSubDrawer = null;
+      phoneNotifState = { loading: false, loaded: false, items: [], unreadCount: 0 };
       await logout();
     });
 
+    container.querySelector('#phoneProfileAlertsToggle')?.addEventListener('click', () => {
+      activeSubDrawer = activeSubDrawer === 'alerts' ? null : 'alerts';
+      if (activeSubDrawer === 'alerts') refreshAlerts();
+      else renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+    });
+
+    container.querySelector('#phoneProfileUpdatesToggle')?.addEventListener('click', () => {
+      activeSubDrawer = activeSubDrawer === 'updates' ? null : 'updates';
+      renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+    });
+
     container.querySelector('#phoneProfileInfoToggle')?.addEventListener('click', () => {
-      infoOpen = !infoOpen;
-      const box = container.querySelector('#phoneProfileInfo');
-      const btn = container.querySelector('#phoneProfileInfoToggle');
-      if (box) box.hidden = !infoOpen;
-      if (btn) {
-        btn.classList.toggle('is-active', infoOpen);
-        btn.setAttribute('aria-expanded', infoOpen ? 'true' : 'false');
+      activeSubDrawer = activeSubDrawer === 'docs' ? null : 'docs';
+      renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+    });
+
+    container.querySelector('#phonePaintJump')?.addEventListener('click', () => {
+      if (typeof window.__errlPhoneActivateTab === 'function') {
+        window.__errlPhoneActivateTab('paint');
+      } else {
+        window.location.href = '/errl-designer/';
+      }
+    });
+
+    container.querySelector('#phoneAlertsRefresh')?.addEventListener('click', refreshAlerts);
+    container.querySelector('#phoneAlertsMarkRead')?.addEventListener('click', async () => {
+      const res = await markNotificationRead({ all: true });
+      if (res.ok) {
+        phoneNotifState.unreadCount = 0;
+        phoneNotifState.items = phoneNotifState.items.map((n) => ({ ...n, read_at: Date.now() }));
+        renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+      }
+    });
+    container.querySelector('#phoneAlertsClear')?.addEventListener('click', async () => {
+      if (!window.confirm('Clear all notifications?')) return;
+      const res = await clearNotifications();
+      if (res.ok) {
+        phoneNotifState.unreadCount = 0;
+        phoneNotifState.items = [];
+        renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+      }
+    });
+    container.querySelectorAll('[data-phone-notif-id]').forEach((link) => {
+      link.addEventListener('click', () => {
+        const id = link.getAttribute('data-phone-notif-id');
+        if (id) markNotificationRead({ id });
+      });
+    });
+    container.querySelectorAll('[data-phone-notif-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-phone-notif-del');
+        if (!id) return;
+        btn.disabled = true;
+        const res = await deleteNotification(id);
+        if (res.ok) {
+          phoneNotifState.items = phoneNotifState.items.filter((n) => String(n.id) !== String(id));
+          phoneNotifState.unreadCount = res.unreadCount;
+          renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+        }
+      });
+    });
+
+    container.querySelector('#phoneProfilePublishDefault')?.addEventListener('click', (ev) => {
+      if (typeof window.__errlPublishSiteDefault === 'function') {
+        window.__errlPublishSiteDefault(ev.currentTarget);
+      }
+    });
+    container.querySelector('#phoneProfileClearDefault')?.addEventListener('click', (ev) => {
+      if (typeof window.__errlClearSiteDefault === 'function') {
+        window.__errlClearSiteDefault(ev.currentTarget);
       }
     });
 
@@ -161,7 +384,13 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       const btn = ev.currentTarget;
       btn.disabled = true;
       setStatus('Backing up presets & scores…');
-      const settings = safeReadJsonStorage(SETTINGS_KEY);
+      const liveBundle = typeof window.__errlGetCurrentBundle === 'function'
+        ? window.__errlGetCurrentBundle()
+        : safeReadJsonStorage(SETTINGS_KEY);
+      if (liveBundle && typeof window.__errlCommitBundle === 'function') {
+        window.__errlCommitBundle(liveBundle);
+      }
+      const settings = liveBundle || safeReadJsonStorage(SETTINGS_KEY);
       const rbScores = safeReadJsonStorage(RB_SCORES_KEY);
       const res = await savePortalState({ settings, rbScores });
       btn.disabled = false;
@@ -283,8 +512,22 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
           </div>
           <p class="phone-profile__status" id="phoneLoginStatus" role="alert" hidden></p>
         </form>
+        <div class="phone-profile__meta-row phone-profile__guest-utils">
+          <button type="button" class="phone-profile__chip${activeSubDrawer === 'updates' ? ' is-active' : ''}" id="phoneProfileUpdatesToggle" aria-expanded="${activeSubDrawer === 'updates' ? 'true' : 'false'}">Updates</button>
+          <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--info${activeSubDrawer === 'docs' ? ' is-active' : ''}" id="phoneProfileInfoToggle" aria-expanded="${activeSubDrawer === 'docs' ? 'true' : 'false'}" title="Docs &amp; help">?</button>
+        </div>
+        ${activeSubDrawer === 'updates' ? buildUpdatesHtml(forumOrigin) : (activeSubDrawer === 'docs' ? buildDocsHtml() : '')}
       </div>
     `;
+
+    container.querySelector('#phoneProfileUpdatesToggle')?.addEventListener('click', () => {
+      activeSubDrawer = activeSubDrawer === 'updates' ? null : 'updates';
+      renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+    });
+    container.querySelector('#phoneProfileInfoToggle')?.addEventListener('click', () => {
+      activeSubDrawer = activeSubDrawer === 'docs' ? null : 'docs';
+      renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+    });
 
     const form = container.querySelector('#phoneLoginForm');
     const idInput = container.querySelector('#phoneLoginId');
@@ -373,6 +616,9 @@ function initPhoneAccountBridge() {
 
   window.addEventListener('errl:session-changed', (ev) => {
     renderPhoneProfileStrip(container, ev.detail || getCachedSessionSnapshot());
+  });
+  window.addEventListener('errl:site-default-changed', () => {
+    renderPhoneProfileStrip(container, getCachedSessionSnapshot());
   });
 
   getSession();

@@ -206,12 +206,15 @@ export function computeNavModeTarget({
   spacingMult = 1,
   ov,
   vortexReversed,
+  scrollNav = null,
 }) {
   const orbSpd = ov?.speed ?? 1;
   const orbWob = wobbleMult * (ov?.wobble ?? 1);
   const sp = Math.max(0.5, Math.min(2.2, Number(spacingMult) || 1));
   const clock = tSec * speedMult * orbSpd;
   const baseAngle = (idx / Math.max(1, total)) * Math.PI * 2 - Math.PI / 4;
+  const scrollRad = scrollNav ? (scrollNav.angleOffsetDeg || 0) * (Math.PI / 180) : 0;
+  const scrollROff = scrollNav ? (scrollNav.radiusOffset || 0) : 0;
 
   if (mode === 'lava') {
     const laneSpread = 0.7 + sp * 0.3;
@@ -222,7 +225,7 @@ export function computeNavModeTarget({
       rxBase * 0.96 * laneSpread,
     ];
     const laneX = laneOffsets[idx] ?? ((idx / Math.max(1, total - 1) - 0.5) * rxBase * 1.9 * laneSpread);
-    const phase = clock * (0.42 + idx * 0.06) + idx * 1.65;
+    const phase = clock * (0.42 + idx * 0.06) + idx * 1.65 + scrollRad;
     const wave = Math.sin(phase);
     const r1 = Math.round(46 + Math.sin(clock * 1.8 + idx) * 14 * orbWob);
     const r2 = Math.round(54 + Math.cos(clock * 1.4 + idx * 2) * 14 * orbWob);
@@ -237,14 +240,14 @@ export function computeNavModeTarget({
   }
 
   if (mode === 'mercury') {
-    const tightR = Math.min(rxBase * 0.78, 220) * (0.66 + sp * 0.36);
+    const tightR = Math.min(rxBase * 0.78, 220) * (0.66 + sp * 0.36) + scrollROff * 0.8;
     const pulse = 1 + Math.sin(clock * 1.35 + idx * 1.1) * 0.22;
-    const ang = baseAngle + clock * 0.34 + Math.sin(clock * 0.8 + idx) * 0.24;
+    const ang = baseAngle + clock * 0.34 + Math.sin(clock * 0.8 + idx) * 0.24 + scrollRad * 0.65;
     const m1 = Math.round(48 + Math.sin(clock * 2.2 + idx) * 8 * orbWob);
     const m2 = Math.round(52 + Math.cos(clock * 1.9 + idx) * 8 * orbWob);
     return {
       targetX: cx + Math.cos(ang) * tightR * pulse,
-      targetY: cy + Math.sin(ang) * (ryBase * 0.78 * (0.68 + sp * 0.34)) * (0.95 + Math.cos(clock * 1.2 + idx) * 0.16),
+      targetY: cy + Math.sin(ang) * (ryBase * 0.78 * (0.68 + sp * 0.34) + scrollROff * 0.6) * (0.95 + Math.cos(clock * 1.2 + idx) * 0.16),
       morph: `${m1}% ${100 - m1}% ${m2}% ${100 - m2}% / ${m2}% ${m1}% ${100 - m1}% ${100 - m2}%`,
       forceFront: true,
     };
@@ -255,9 +258,9 @@ export function computeNavModeTarget({
     const anchorAngles = [-2.35 - angleFan, -0.78 + angleFan, 2.38 + angleFan, 0.8 - angleFan];
     const armScale = 0.76 + sp * 0.26;
     const armLengths = [rxBase * 0.96 * armScale, rxBase * 0.92 * armScale, rxBase * 0.98 * armScale, rxBase * 0.92 * armScale];
-    const sway = Math.sin(clock * 0.95 + idx * 1.4) * 0.14 * orbWob;
+    const sway = Math.sin(clock * 0.95 + idx * 1.4) * 0.14 * orbWob + Math.sin(scrollRad) * 0.35;
     const a = (anchorAngles[idx] ?? baseAngle) + sway;
-    const len = (armLengths[idx] ?? rxBase * 0.94 * armScale) + Math.cos(clock * 1.25 + idx) * 16 * orbWob;
+    const len = (armLengths[idx] ?? rxBase * 0.94 * armScale) + Math.cos(clock * 1.25 + idx) * 16 * orbWob + scrollROff;
     return {
       targetX: cx + Math.cos(a) * len,
       targetY: cy + Math.sin(a) * (len * 0.74),
@@ -268,13 +271,13 @@ export function computeNavModeTarget({
 
   // vortex
   const dir = vortexReversed ? -1 : 1;
-  const spiralAngle = baseAngle + clock * 0.78 * dir;
+  const spiralAngle = baseAngle + clock * 0.78 * dir + scrollRad;
   const inner = 0.64 + (sp - 1) * 0.08;
   const band = 0.34 * (0.7 + sp * 0.35);
   const ringScale = inner + (idx % 2) * band + Math.sin(clock * 0.9 + idx) * 0.1;
   return {
-    targetX: cx + Math.cos(spiralAngle) * rxBase * ringScale,
-    targetY: cy + Math.sin(spiralAngle) * ryBase * ringScale * 0.88,
+    targetX: cx + Math.cos(spiralAngle) * (rxBase * ringScale + scrollROff * 0.7),
+    targetY: cy + Math.sin(spiralAngle) * (ryBase * ringScale * 0.88 + scrollROff * 0.5),
     morph: '',
     forceFront: false,
   };

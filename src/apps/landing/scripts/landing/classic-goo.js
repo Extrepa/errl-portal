@@ -221,6 +221,7 @@ export function initClassicGoo({
     }
 
     function saveAutoConfig(){
+      if (window.__errlHistorySkip) return;
       // Persistence is handled by the unified bundle auto-sync (and Save Defaults).
       // Keep this function for wiring, but only update the bundle's semantic goo section best-effort.
       try{

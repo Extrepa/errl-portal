@@ -5,6 +5,8 @@
  */
 import { PORTAL_LAYOUT_VERSION, STORAGE_KEYS } from '../portal-constants.js';
 import { createSubTabBar } from './phone-reveal-ui.js';
+import { getRoleMeta } from '../../../../shared/scripts/errl-mood-themes.mjs';
+import { isBundleDirty } from './state-bundle.js';
 
 const SETTINGS_KEY = STORAGE_KEYS.SETTINGS;
 const $ = (id) => document.getElementById(id);
@@ -38,7 +40,8 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       home: 'Home',
       hud: 'Prefs',
       errl: 'Errl',
-      pin: 'Pin',
+      paint: 'Paint',
+      pin: 'Paint',
       nav: 'Navigation',
       scene: 'Scene',
       rb: 'Bubbles',
@@ -51,10 +54,11 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       home: 'Welcome guide and quick portal controls.',
       hud: 'Zen mode, panel size, audio, accessibility, and site style.',
       errl: 'Character scale, goo wobble, and WebGL body effects.',
-      pin: 'Pin widget editor and home SVG tools.',
+      paint: 'Recolor Errl live, inject to home, save, or open Full Designer.',
+      pin: 'Recolor Errl live, inject to home, save, or open Full Designer.',
       nav: 'Orbiting menu bubbles, spacing, and bubble skins.',
-      scene: 'One-click presets, intro preview, and scroll orbit.',
-      rb: 'Floating bubbles, interaction modes, and motion.',
+      scene: 'Full-scene presets, saved & global presets, and scroll orbit.',
+      rb: 'Floating bubbles, shapes, fills, palettes, and motion.',
       glb: 'Background WebGL particle layer behind the scene.',
       bg: 'Starfield, shimmer, vignette, and custom backdrop.',
       dev: 'Admin tools, saved defaults, and session logs.',
@@ -257,12 +261,21 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       let sessionLabel = 'Guest';
       let isAdmin = false;
       try {
-        const cached = sessionStorage.getItem('errl_forum_session_cache_v1');
-        const parsed = cached ? JSON.parse(cached) : null;
-        if (parsed && parsed.user && parsed.user.username) {
-          const role = String(parsed.user.role || 'member');
-          isAdmin = role.toLowerCase() === 'admin';
-          sessionLabel = '@' + parsed.user.username + ' (' + role + ')';
+        let user = null;
+        if (window.errlSession && typeof window.errlSession.getCachedSessionSnapshot === 'function') {
+          const snap = window.errlSession.getCachedSessionSnapshot();
+          if (snap && snap.user && snap.user.username) user = snap.user;
+        }
+        if (!user) {
+          const raw = localStorage.getItem('errl_session_cache_v1') || sessionStorage.getItem('errl_session_cache_v1');
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && parsed.user && parsed.user.username) user = parsed.user;
+        }
+        if (user && user.username) {
+          const roleStr = String(user.role || 'user').toLowerCase();
+          isAdmin = roleStr === 'admin';
+          const roleMeta = getRoleMeta(roleStr);
+          sessionLabel = '@' + user.username + ' (' + roleMeta.label + ')';
         }
       } catch (_) {}
 
@@ -274,9 +287,12 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         : null;
       const siteDefState = window.__errlSiteDefaultState || null;
       const hasLocalBundle = !!localStorage.getItem(SETTINGS_KEY);
-      const defaultSource = hasLocalBundle
-        ? `Local v${PORTAL_LAYOUT_VERSION}`
-        : (siteDefState && siteDefState.active ? 'Admin Global' : 'Shipped default');
+      const dirty = isBundleDirty();
+      const defaultSource = dirty
+        ? 'Unsaved draft'
+        : (hasLocalBundle
+            ? `Saved local v${PORTAL_LAYOUT_VERSION}`
+            : (siteDefState && siteDefState.active ? 'Admin Global' : 'Shipped default'));
       const vw = window.innerWidth || 0;
       const vh = window.innerHeight || 0;
       const dpr = (window.devicePixelRatio || 1).toFixed(2);
@@ -321,6 +337,8 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       if (pairCb) {
         try { pairCb.checked = localStorage.getItem('errl_dev_show_nav_pair_v1') === '1'; } catch (_) {}
       }
+      const pCb = document.getElementById('devDbgParticlesToggle');
+      if (pCb && dbg) pCb.checked = dbg.bgParticles !== false;
       const bCb = document.getElementById('devDbgBubblesToggle');
       if (bCb && dbg) bCb.checked = dbg.risingBubbles !== false;
       const vCb = document.getElementById('devDbgVignetteToggle');
@@ -336,6 +354,10 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     window.addEventListener('errl:session-changed', refreshDevEcosystemStatus);
     window.addEventListener('errl:ui-prefs-changed', refreshDevEcosystemStatus);
     window.addEventListener('errl:site-default-changed', refreshDevEcosystemStatus);
+    window.addEventListener('errl:draft-dirty-changed', refreshDevEcosystemStatus);
+    window.addEventListener('errl:settings-saved', refreshDevEcosystemStatus);
+    window.addEventListener('errl:bubble-lab-changed', refreshDevEcosystemStatus);
+    window.addEventListener('errl:nav-lab-changed', refreshDevEcosystemStatus);
     window.addEventListener('resize', () => {
       if (document.getElementById('errlPanel')?.getAttribute('data-active-tab') === 'dev') {
         refreshDevEcosystemStatus();
@@ -381,6 +403,7 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       });
     }
     const devLayerMap = [
+      ['devDbgParticlesToggle', 'bgParticles'],
       ['devDbgBubblesToggle', 'risingBubbles'],
       ['devDbgVignetteToggle', 'vignette'],
       ['devDbgOverlayToggle', 'overlay'],
@@ -394,6 +417,20 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         refreshDevEcosystemStatus();
       });
     });
+    const navGlOrbsCb = document.getElementById('glOrbsToggle');
+    if (navGlOrbsCb) {
+      navGlOrbsCb.addEventListener('change', () => {
+        const dCb = document.getElementById('devDbgOrbsToggle');
+        if (dCb && dCb.checked !== navGlOrbsCb.checked) dCb.checked = navGlOrbsCb.checked;
+      });
+    }
+    const bgVigCb = document.getElementById('vignetteToggle');
+    if (bgVigCb) {
+      bgVigCb.addEventListener('change', () => {
+        const dCb = document.getElementById('devDbgVignetteToggle');
+        if (dCb && dCb.checked !== bgVigCb.checked) dCb.checked = bgVigCb.checked;
+      });
+    }
     const devDprSel = document.getElementById('devDprCapSelect');
     if (devDprSel) {
       devDprSel.addEventListener('change', () => {
@@ -416,6 +453,7 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       rb: '#ff4fd8',
       nav: '#fb7185',
       errl: '#a855ff',
+      paint: '#00f5a0',
       pin: '#00f5a0',
       adv: '#ff9f43',
       scene: '#ffe95c',
@@ -659,7 +697,9 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
 
     function activateTab(rawKey){
       let key = rawKey;
-      if (rawKey === 'hue') {
+      if (rawKey === 'pin') {
+        key = 'paint';
+      } else if (rawKey === 'hue') {
         key = 'bg';
         if (setBgFxSubtab) setBgFxSubtab('color');
       } else if (rawKey === 'glb') {
@@ -823,6 +863,9 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     activateTab('home');
     applySavedCustomRect();
 
+    // Expose tab jump helper for Profile tray & external buttons
+    window.__errlPhoneActivateTab = activateTab;
+
     // Wire Home tab guided jump cards & quick action shortcuts
     panel.querySelectorAll('[data-jump-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -925,31 +968,38 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       });
     }
 
-    // Wire Home & Bubbles tab segmented mode pills <-> #rbInteractionMode
+    // Wire Home tab 5 real Bubble Lab mode pills <-> window.errlBubbleLab & #rbInteractionMode
     const rbModeSelect = document.getElementById('rbInteractionMode');
-    const homeRbBtns = Array.from(panel.querySelectorAll('[data-home-rb-mode], [data-rb-mode-pill]'));
-    const syncHomeRbMode = () => {
-      if (!rbModeSelect) return;
-      const val = String(rbModeSelect.value || 'ambient');
-      homeRbBtns.forEach((b) => {
-        const key = b.getAttribute('data-home-rb-mode') || b.getAttribute('data-rb-mode-pill');
-        const on = key === val;
+    const homeBubbleModeBtns = Array.from(panel.querySelectorAll('[data-home-bubble-mode]'));
+    const syncHomeBubbleModes = () => {
+      const cfg = window.errlBubbleLab && typeof window.errlBubbleLab.getConfig === 'function'
+        ? window.errlBubbleLab.getConfig()
+        : null;
+      const modeVal = (cfg && cfg.interaction) || (rbModeSelect && rbModeSelect.value === 'classic' ? 'fling' : 'ambient');
+      homeBubbleModeBtns.forEach((b) => {
+        const key = b.getAttribute('data-home-bubble-mode');
+        const on = key === modeVal;
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
     };
-    if (rbModeSelect && homeRbBtns.length) {
-      syncHomeRbMode();
-      rbModeSelect.addEventListener('change', syncHomeRbMode);
-      homeRbBtns.forEach((b) => {
+    if (homeBubbleModeBtns.length) {
+      homeBubbleModeBtns.forEach((b) => {
         b.addEventListener('click', () => {
-          const next = b.getAttribute('data-home-rb-mode') || b.getAttribute('data-rb-mode-pill');
+          const next = b.getAttribute('data-home-bubble-mode');
           if (!next) return;
-          rbModeSelect.value = next;
-          rbModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
-          syncHomeRbMode();
+          if (rbModeSelect) {
+            rbModeSelect.value = next === 'fling' ? 'classic' : 'ambient';
+          }
+          if (window.errlBubbleLab && typeof window.errlBubbleLab.setConfig === 'function') {
+            window.errlBubbleLab.setConfig({ interaction: next });
+          }
+          syncHomeBubbleModes();
         });
       });
+      if (rbModeSelect) rbModeSelect.addEventListener('change', syncHomeBubbleModes);
+      window.addEventListener('errl:bubble-lab-changed', syncHomeBubbleModes);
+      setTimeout(syncHomeBubbleModes, 120);
     }
 
     // Wire Colors (Hue) quick layer chips <-> #hueTarget
@@ -978,61 +1028,106 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       });
     }
 
-    // Wire Home tab Portal Vibe buttons <-> #scenePresetAtmospheric / #scenePresetPortal
-    const homePresetBtns = Array.from(panel.querySelectorAll('[data-home-preset]'));
+    // Wire Home tab Portal Vibe buttons + dynamic Global Admin Presets <-> Scene tab
+    const homePresetRow = document.getElementById('phoneHomePresetRow');
     const homeVibeBadge = document.getElementById('phoneHomeVibeBadge');
     const sceneAtmoBtn = document.getElementById('scenePresetAtmospheric');
     const scenePortalBtn = document.getElementById('scenePresetPortal');
-    const syncHomePresets = (activeKey) => {
+    let latestSceneGlobalPresets = [];
+    const syncHomePresets = (activeKey, activeLabel) => {
       if (homeVibeBadge) {
-        homeVibeBadge.textContent = activeKey === 'portal' ? 'Portal Classic' : 'Atmospheric';
+        homeVibeBadge.textContent = activeLabel
+          || (activeKey === 'portal' ? 'Portal Classic' : (activeKey === 'atmospheric' ? 'Atmospheric' : 'Custom'));
       }
-      homePresetBtns.forEach((b) => {
-        const on = b.getAttribute('data-home-preset') === activeKey;
+      panel.querySelectorAll('[data-home-preset]').forEach((b) => {
+        const on = activeKey != null && b.getAttribute('data-home-preset') === activeKey;
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
     };
-    if (homePresetBtns.length) {
-      sceneAtmoBtn?.addEventListener('click', () => syncHomePresets('atmospheric'));
-      scenePortalBtn?.addEventListener('click', () => syncHomePresets('portal'));
-      homePresetBtns.forEach((b) => {
-        b.addEventListener('click', () => {
-          const target = b.getAttribute('data-home-preset');
-          if (target === 'atmospheric') sceneAtmoBtn?.click();
-          if (target === 'portal') scenePortalBtn?.click();
-          if (target) syncHomePresets(target);
-        });
+    const renderHomePresetRow = (activeKey = 'atmospheric', activeLabel = null) => {
+      if (!homePresetRow) return;
+      homePresetRow.innerHTML = '';
+      const makeBtn = (key, label, title, onClick) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `phone-home__seg-btn${key === activeKey ? ' is-active' : ''}`;
+        btn.setAttribute('data-home-preset', key);
+        btn.setAttribute('aria-pressed', key === activeKey ? 'true' : 'false');
+        btn.title = title;
+        btn.textContent = label;
+        btn.addEventListener('click', onClick);
+        return btn;
+      };
+      homePresetRow.appendChild(
+        makeBtn('atmospheric', 'Atmospheric', 'Calm drift and deep cosmic glow', () => {
+          sceneAtmoBtn?.click();
+          syncHomePresets('atmospheric', 'Atmospheric');
+        })
+      );
+      homePresetRow.appendChild(
+        makeBtn('portal', 'Portal Classic', 'Brighter bubbles and livelier orbit', () => {
+          scenePortalBtn?.click();
+          syncHomePresets('portal', 'Portal Classic');
+        })
+      );
+      latestSceneGlobalPresets.slice(0, 3).forEach((p) => {
+        homePresetRow.appendChild(
+          makeBtn(`global:${p.id}`, `★ ${p.name}`, p.blurb || `Global preset: ${p.name}`, () => {
+            if (typeof window.__errlApplySavedPresetById === 'function') {
+              window.__errlApplySavedPresetById(p.id);
+            }
+            syncHomePresets(`global:${p.id}`, p.name);
+          })
+        );
       });
-    }
+      syncHomePresets(activeKey, activeLabel);
+    };
+    renderHomePresetRow('atmospheric', 'Atmospheric');
+    window.addEventListener('errl:scene-preset-applied', (ev) => {
+      const id = ev?.detail?.id || null;
+      const label = ev?.detail?.label || null;
+      syncHomePresets(id, label);
+    });
+    window.addEventListener('errl:presets-updated', (ev) => {
+      const list = Array.isArray(ev?.detail?.presets) ? ev.detail.presets : [];
+      latestSceneGlobalPresets = list.filter((p) => p.scope === 'global');
+      renderHomePresetRow(ev?.detail?.activeId ?? 'atmospheric', ev?.detail?.activeLabel ?? null);
+    });
 
-    // Wire Home tab proxy sliders <-> real controls (#errlSize, #rbSpeed/#rbDensity/#rbScale) without adding duplicate IDs
+    // Wire Home tab Bubbles slider directly to window.errlBubbleLab (riseSpeed | count | scale) + legacy sync
     const bubbleSliderEl = document.getElementById('phoneHomeBubbleSlider');
     const bubbleReadoutEl = document.getElementById('phoneHomeBubbleReadout');
     const bubbleModePills = Array.from(panel.querySelectorAll('[data-home-bubble-target]'));
     const bubbleTargets = {
-      rbSpeed: { label: 'Bubble rise speed', min: '0', max: '2.2', step: '0.01', fmt: (v) => `${Number(v).toFixed(1)}×` },
-      rbDensity: { label: 'Bubble count multiplier', min: '0', max: '1.8', step: '0.01', fmt: (v) => `${Math.round(Number(v) * 100)}%` },
-      rbScale: { label: 'Bubble size scale', min: '0.6', max: '1.5', step: '0.01', fmt: (v) => `${Number(v).toFixed(2)}×` },
+      riseSpeed: { label: 'Bubble rise speed', min: '0', max: '2.6', step: '0.05', fallback: 0.45, fmt: (v) => `${Number(v).toFixed(2)}×` },
+      count: { label: 'Bubble count', min: '8', max: '86', step: '1', fallback: 26, fmt: (v) => `${Math.round(Number(v))}` },
+      scale: { label: 'Bubble size scale', min: '0.5', max: '1.85', step: '0.05', fallback: 1.0, fmt: (v) => `${Number(v).toFixed(2)}×` },
     };
-    let activeBubbleTargetId = 'rbSpeed';
+    let activeBubbleTargetId = 'riseSpeed';
     const syncBubbleProxy = () => {
       if (!bubbleSliderEl) return;
-      const meta = bubbleTargets[activeBubbleTargetId] || bubbleTargets.rbSpeed;
-      const real = document.getElementById(activeBubbleTargetId);
+      const meta = bubbleTargets[activeBubbleTargetId] || bubbleTargets.riseSpeed;
+      const cfg = window.errlBubbleLab && typeof window.errlBubbleLab.getConfig === 'function'
+        ? window.errlBubbleLab.getConfig()
+        : null;
+      const rawVal = cfg && cfg[activeBubbleTargetId] !== undefined ? Number(cfg[activeBubbleTargetId]) : meta.fallback;
       bubbleSliderEl.min = meta.min;
       bubbleSliderEl.max = meta.max;
       bubbleSliderEl.step = meta.step;
       bubbleSliderEl.setAttribute('aria-label', meta.label);
-      if (real) {
-        bubbleSliderEl.value = real.value;
-        if (bubbleReadoutEl) bubbleReadoutEl.textContent = meta.fmt(real.value);
-      }
+      bubbleSliderEl.value = String(rawVal);
+      if (bubbleReadoutEl) bubbleReadoutEl.textContent = meta.fmt(rawVal);
       bubbleModePills.forEach((pill) => {
         const on = pill.getAttribute('data-home-bubble-target') === activeBubbleTargetId;
         pill.classList.toggle('is-active', on);
         pill.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+    };
+    window.__errlSyncHomeControls = () => {
+      syncHomeBubbleModes();
+      syncBubbleProxy();
+      syncHomeZenBtn();
     };
     if (bubbleSliderEl && bubbleModePills.length) {
       bubbleModePills.forEach((pill) => {
@@ -1040,30 +1135,32 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
           const next = pill.getAttribute('data-home-bubble-target');
           if (!next || !bubbleTargets[next]) return;
           activeBubbleTargetId = next;
-          bubbleSliderEl.setAttribute('data-home-proxy', next);
           syncBubbleProxy();
         });
       });
       ['input', 'change'].forEach((evt) => {
         bubbleSliderEl.addEventListener(evt, () => {
-          const real = document.getElementById(activeBubbleTargetId);
-          if (!real) return;
-          real.value = bubbleSliderEl.value;
-          real.dispatchEvent(new Event(evt, { bubbles: true }));
+          const numVal = Number(bubbleSliderEl.value);
           const meta = bubbleTargets[activeBubbleTargetId];
-          if (bubbleReadoutEl && meta) bubbleReadoutEl.textContent = meta.fmt(bubbleSliderEl.value);
+          if (bubbleReadoutEl && meta) bubbleReadoutEl.textContent = meta.fmt(numVal);
+          if (window.errlBubbleLab && typeof window.errlBubbleLab.setConfig === 'function') {
+            window.errlBubbleLab.setConfig({ [activeBubbleTargetId]: numVal });
+          }
+          // Mirror legacy hidden IDs for reset/preset compatibility
+          if (activeBubbleTargetId === 'riseSpeed') {
+            const el = document.getElementById('rbSpeed');
+            if (el) el.value = String(Math.min(2.2, Math.max(0, numVal)));
+          } else if (activeBubbleTargetId === 'scale') {
+            const el = document.getElementById('rbScale');
+            if (el) el.value = String(Math.min(1.5, Math.max(0.6, numVal)));
+          } else if (activeBubbleTargetId === 'count') {
+            const el = document.getElementById('rbDensity');
+            if (el) el.value = String(Math.min(1.8, Math.max(0, numVal / 26)).toFixed(2));
+          }
         });
       });
-      Object.keys(bubbleTargets).forEach((id) => {
-        const real = document.getElementById(id);
-        if (!real) return;
-        ['input', 'change'].forEach((evt) => {
-          real.addEventListener(evt, () => {
-            if (activeBubbleTargetId === id) syncBubbleProxy();
-          });
-        });
-      });
-      syncBubbleProxy();
+      window.addEventListener('errl:bubble-lab-changed', syncBubbleProxy);
+      setTimeout(syncBubbleProxy, 120);
     }
 
     panel.querySelectorAll('[data-home-proxy]').forEach((proxy) => {

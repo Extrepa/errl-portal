@@ -526,6 +526,7 @@ export function initNavOrbit({
           spacingMult,
           ov,
           vortexReversed,
+          scrollNav,
         });
         targetX = tInfo.targetX;
         targetY = tInfo.targetY;

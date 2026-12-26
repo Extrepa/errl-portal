@@ -88,9 +88,20 @@ function loadState() {
   }
 }
 
-function saveState(state) {
+function saveState(state, { forcePersist = false } = {}) {
+  // Border FX edits stay in memory until the user explicitly saves Phone settings.
+  if (!forcePersist) {
+    try {
+      window.dispatchEvent(new CustomEvent('errl:draft-dirty-changed', { detail: { dirty: true } }));
+    } catch {}
+    return;
+  }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!state || state.mode === 'off') {
+      localStorage.removeItem(STORAGE_KEY);
+    } else {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
   } catch {
     // ignore quota / privacy mode errors
   }
@@ -330,11 +341,14 @@ class PhoneBorderFxController {
       this.resetBtn.addEventListener('click', () => {
         this.stopMic();
         this.state = { ...DEFAULT_STATE };
-        saveState(this.state);
+        saveState(this.state, { forcePersist: true });
         if (this.modeSelect) this.modeSelect.value = 'off';
         this.applyMode();
       });
     }
+    window.addEventListener('errl:settings-saved', () => {
+      saveState(this.state, { forcePersist: true });
+    });
   }
 
   bindEnvObservers() {

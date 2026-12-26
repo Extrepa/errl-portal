@@ -40,6 +40,10 @@ import {
   syncCompactFxCookie,
   getBundle,
   setBundle,
+  commitBundleToStorage,
+  clearStoredUserBundle,
+  isBundleDirty,
+  markBundleClean,
   setDefaultBundle,
   hasStoredUserBundle,
 } from './phone/state-bundle.js';
@@ -109,6 +113,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
       if (el.tagName === 'INPUT' && el.type === 'button') return;
       if (el.id.startsWith('scene')) return;
       if (el.id.startsWith('dev')) return;
+      if (el.id.startsWith('phoneProfile') || el.id.startsWith('phoneHome')) return;
       if (el.id === 'phoneLoginId' || el.id === 'phoneLoginPw' || el.id === 'autoZenToggle') return;
       if (el.id === 'errlPhonePanelSize') {
         let hasUserScale = el.dataset.userSet === '1';
@@ -238,7 +243,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
     if (!siteDefault || !siteDefault.payload || typeof siteDefault.payload !== 'object') return false;
     window.__errlSiteDefaultState = { active: true, updatedAt: siteDefault.updatedAt || null };
     try { window.dispatchEvent(new CustomEvent('errl:site-default-changed')); } catch (_) {}
-    if (hasStoredUserBundle()) return false;
+    if (hasStoredUserBundle() || isBundleDirty()) return false;
     const normalized = setDefaultBundle(siteDefault.payload);
     const prevSkip = window.__errlHistorySkip;
     window.__errlHistorySkip = true;
@@ -256,17 +261,26 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
       if (prevSkip) window.__errlHistorySkip = prevSkip;
       else delete window.__errlHistorySkip;
     }
+    markBundleClean();
     markHistoryBaseline();
     return true;
   }
 
+  // Wire sceneControls draft patcher so unsaved Scene edits never leak to localStorage
+  window.__errlPatchSceneDraft = (sceneSettings) => {
+    updateBundle((b) => {
+      b.scene = JSON.parse(JSON.stringify(sceneSettings));
+    });
+  };
+
+  // Update bundle in memory on load (no automatic persistence until Save is clicked)
   const settingsReady = (async function bootstrapSettingsBundle(){
     try{
       let bundle = readJson(SETTINGS_KEY);
       if (!bundle) {
         bundle = buildBundleFromLegacy();
         if (bundle) {
-          setBundle(bundle);
+          commitBundleToStorage(bundle);
           // Now that we've migrated into the unified key, clear legacy keys so we don't drift.
           [
             'errl_hue_layers','errl_gl_overlay','errl_gl_bubbles','errl_nav_goo_cfg','errl_rb_settings',
@@ -307,7 +321,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
         const before = JSON.stringify(bundle);
         normalizeBundle(bundle);
         if (JSON.stringify(bundle) !== before) {
-          setBundle(bundle);
+          commitBundleToStorage(bundle);
         }
       }
     }catch(_){}
@@ -781,7 +795,10 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
         if (prevSkip) window.__errlHistorySkip = prevSkip;
         else delete window.__errlHistorySkip;
       }
-      if (!isHistoryReady()) markHistoryBaseline();
+      if (!isHistoryReady()) {
+        markBundleClean();
+        markHistoryBaseline();
+      }
     }).catch(()=>{});
   }
 
@@ -805,8 +822,12 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
       } finally {
         delete window.__errlHistorySkip;
       }
+      if (!isHistoryReady()) markBundleClean();
       setTimeout(() => {
-        if (!isHistoryReady()) markHistoryBaseline();
+        if (!isHistoryReady()) {
+          markBundleClean();
+          markHistoryBaseline();
+        }
       }, 650);
     };
     settingsReady.then(finishBoot).catch(finishBoot);
@@ -992,6 +1013,88 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
     return html2CanvasLoader;
   }
 
+  async function renderLocalPortalPngDataUrl() {
+    const w = Math.max(320, Math.round(window.innerWidth || 1280));
+    const h = Math.max(240, Math.round(window.innerHeight || 720));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const out = document.createElement('canvas');
+    out.width = Math.round(w * dpr);
+    out.height = Math.round(h * dpr);
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+    ctx.scale(dpr, dpr);
+
+    // 1. Base backdrop gradient
+    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    bgGrad.addColorStop(0, '#0a1628');
+    bgGrad.addColorStop(0.55, '#050a14');
+    bgGrad.addColorStop(1, '#020409');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Helper to draw a visible canvas element at its viewport rect
+    const drawCanvasLayer = (id) => {
+      const c = document.getElementById(id);
+      if (!c || !(c instanceof HTMLCanvasElement) || c.width === 0 || c.height === 0) return;
+      const cs = window.getComputedStyle(c);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') <= 0.01) return;
+      const r = c.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, parseFloat(cs.opacity || '1')));
+      try { ctx.drawImage(c, r.left, r.top, r.width, r.height); } catch (_) {}
+      ctx.restore();
+    };
+
+    drawCanvasLayer('bgParticles');
+    drawCanvasLayer('riseBubbles');
+    if (window.errlGLLoaded) drawCanvasLayer('errlWebGL');
+
+    // 3. Draw Errl center image
+    const errlImg = document.getElementById('errlCenter');
+    if (errlImg && errlImg instanceof HTMLImageElement && errlImg.complete && errlImg.naturalWidth > 0) {
+      const r = errlImg.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        try { ctx.drawImage(errlImg, r.left, r.top, r.width, r.height); } catch (_) {}
+      }
+    }
+
+    // 4. Draw orbiting nav bubbles & labels
+    const bubbles = Array.from(document.querySelectorAll('#navOrbitBehind .bubble, #navOrbit .bubble'));
+    bubbles.forEach((b) => {
+      const cs = window.getComputedStyle(b);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') <= 0.01) return;
+      const r = b.getBoundingClientRect();
+      if (r.width <= 4 || r.height <= 4) return;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const rad = Math.min(r.width, r.height) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      const og = ctx.createRadialGradient(cx - rad * 0.28, cy - rad * 0.28, rad * 0.08, cx, cy, rad);
+      og.addColorStop(0, 'rgba(255,255,255,0.42)');
+      og.addColorStop(0.55, cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : 'rgba(52,225,255,0.22)');
+      og.addColorStop(1, 'rgba(255,52,245,0.22)');
+      ctx.fillStyle = og;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = cs.borderColor && cs.borderColor !== 'rgba(0, 0, 0, 0)' ? cs.borderColor : 'rgba(52,225,255,0.65)';
+      ctx.stroke();
+      const label = (b.querySelector('.label')?.textContent || b.textContent || '').trim();
+      if (label) {
+        ctx.font = '600 13px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#ecf9ff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, cx, cy);
+      }
+      ctx.restore();
+    });
+
+    return out.toDataURL('image/png', 0.96);
+  }
+
   on($("snapshotPngBtn"), 'click', async ()=>{
     const btn = $("snapshotPngBtn");
     if (!btn) return;
@@ -999,11 +1102,16 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
     btn.disabled = true;
     btn.textContent = 'Rendering…';
     try {
-      window.enableErrlGL && window.enableErrlGL();
-      let dataUrl = window.errlGLScreenshot ? window.errlGLScreenshot() : null;
-      if (!dataUrl){
+      let dataUrl = null;
+      if (window.errlGLLoaded && window.errlGLScreenshot) {
+        try { dataUrl = window.errlGLScreenshot(); } catch (_) {}
+      }
+      if (!dataUrl) {
+        dataUrl = await renderLocalPortalPngDataUrl();
+      }
+      if (!dataUrl) {
         const html2canvas = await ensureHtml2Canvas();
-        if (!html2canvas) throw new Error('html2canvas unavailable (offline?)');
+        if (!html2canvas) throw new Error('Unable to capture screenshot in this browser');
         const phone = document.querySelector('.errl-panel');
         const prevDisplay = phone?.style.display;
         if (phone) phone.style.display = 'none';
@@ -1071,7 +1179,11 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
           errl_auto_zen_v1: localStorage.getItem('errl_auto_zen_v1'),
           errl_rb_score_state_v3: localStorage.getItem('errl_rb_score_state_v3'),
         };
-        settings.bundle = getBundle();
+        const snapBundle = buildBundleFromCurrent();
+        settings.bundle = snapBundle;
+        settings.bubbleLab = snapBundle.bubbleLab || null;
+        settings.navLab = (snapBundle.nav && snapBundle.nav.lab) || null;
+        settings.scene = snapBundle.scene || null;
       } catch(e) {}
       
       const html = `<!doctype html>
@@ -1144,15 +1256,29 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
     existing.goo = existing.goo || {};
     existing.nav = existing.nav || {};
     existing.nav.goo = existing.nav.goo || {};
+    if (window.errlBubbleLab && typeof window.errlBubbleLab.getConfig === 'function') {
+      existing.bubbleLab = window.errlBubbleLab.getConfig();
+    }
+    if (window.errlNavLab && typeof window.errlNavLab.getConfig === 'function') {
+      existing.nav.lab = window.errlNavLab.getConfig();
+    }
+    if (window.errlSceneControls && typeof window.errlSceneControls.getSceneSettings === 'function') {
+      existing.scene = window.errlSceneControls.getSceneSettings();
+    }
     return existing;
   }
 
   function applyBundle(bundle){
     if (!bundle || typeof bundle !== 'object') return;
-    // Persist unified bundle
-    setBundle(bundle);
+    // Persist imported bundle explicitly as the user's saved state
+    commitBundleToStorage(bundle);
+    const b = getBundle();
     // Apply UI immediately
-    if (bundle.ui) applyUiSnapshot(bundle.ui);
+    if (b.ui) applyUiSnapshot(b.ui);
+    if (b.rb && window.__errlApplyRbBundle) window.__errlApplyRbBundle(b.rb);
+    if (window.__errlApplyBubbleLabBundle) window.__errlApplyBubbleLabBundle(b.bubbleLab || null);
+    if (window.__errlApplyNavLabBundle) window.__errlApplyNavLabBundle((b.nav && b.nav.lab) || null);
+    if (b.hue && b.hue.layers && window.__errlApplyHueLayers) window.__errlApplyHueLayers(b.hue.layers);
     // Re-apply derived effects from current inputs (import/undo can set many sliders; kicks sync WebGL + nav layout)
     const kick = (id) => { const el = document.getElementById(id); if (el) el.dispatchEvent(new Event('input')); };
     const kickCh = (id) => { const el = document.getElementById(id); if (el) el.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -1163,6 +1289,12 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
     kick('errlSize');
     kickCh('glOrbsToggle');
     if (window.__errlRefreshNavSkins) window.__errlRefreshNavSkins();
+    if (window.__errlApplyCustomBase) window.__errlApplyCustomBase();
+    if (window.__errlSyncGlMoodFromBundle) window.__errlSyncGlMoodFromBundle();
+    if (window.__errlSyncZenFromBundle) window.__errlSyncZenFromBundle();
+    if (window.errlSceneControls && typeof window.errlSceneControls.reloadFromStorage === 'function') {
+      window.errlSceneControls.reloadFromStorage();
+    }
   }
 
   function exportSettings(){
@@ -1214,6 +1346,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
         gl: (obj.gl && typeof obj.gl === 'object') ? obj.gl : { overlay: {}, bubbles: {} },
         nav: (obj.nav && typeof obj.nav === 'object') ? deepMerge({ goo: {} }, obj.nav) : { goo: {} },
         rb: (obj.rb && typeof obj.rb === 'object') ? obj.rb : {},
+        bubbleLab: (obj.bubbleLab && typeof obj.bubbleLab === 'object') ? obj.bubbleLab : undefined,
         goo: (obj.goo && typeof obj.goo === 'object') ? obj.goo : {},
         scene: (obj.scene && typeof obj.scene === 'object') ? obj.scene : undefined,
         customPresets: rawSlots
@@ -1317,11 +1450,35 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
   const devClearSiteDefaultBtn = document.getElementById('devClearSiteDefaultBtn');
   const devCopyDefaultsJsonBtn = document.getElementById('devCopyDefaultsJsonBtn');
 
+  async function clearGlobalSiteDefault(triggerBtn) {
+    if (!window.confirm('Clear the global admin default and revert new visitors to shipped defaults?')) return;
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      const res = await clearPortalSiteDefault();
+      if (res.ok) {
+        try { sessionStorage.removeItem(SITE_DEFAULT_CACHE_KEY); } catch (_) {}
+        window.__errlSiteDefaultState = { active: false, updatedAt: null };
+        try { window.dispatchEvent(new CustomEvent('errl:site-default-changed')); } catch (_) {}
+        if (defaultsStatusMsg) {
+          defaultsStatusMsg.textContent = 'Reverted global default to shipped.';
+          setTimeout(() => { defaultsStatusMsg.textContent = ''; }, 3000);
+        }
+        flashBtn(triggerBtn, 'Cleared ✓', 1600);
+      } else if (defaultsStatusMsg) {
+        defaultsStatusMsg.textContent = res.error || 'Could not clear global default.';
+      }
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+  window.__errlPublishSiteDefault = publishCurrentAsSiteDefault;
+  window.__errlClearSiteDefault = clearGlobalSiteDefault;
+
   async function saveCurrentSettingsWithOptionalCloud(triggerBtn) {
     try {
       const built = buildBundleFromCurrent();
       built.userCustomized = true;
-      setBundle(built);
+      commitBundleToStorage(built);
       const snap = getCachedSessionSnapshot();
       if (snap && snap.user && snap.user.username) {
         savePortalState({ settings: getBundle() }).catch(() => {});
@@ -1337,6 +1494,19 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
     }
   }
 
+  function syncQuickSaveDirtyUi(dirty) {
+    if (!phoneQuickSaveBtn) return;
+    const isDirty = Boolean(dirty);
+    phoneQuickSaveBtn.classList.toggle('is-dirty', isDirty);
+    phoneQuickSaveBtn.title = isDirty
+      ? 'Unsaved changes — click Save to keep, or leave page to revert'
+      : 'Save settings';
+  }
+  window.addEventListener('errl:draft-dirty-changed', (ev) => {
+    syncQuickSaveDirtyUi(Boolean(ev?.detail?.dirty));
+  });
+  syncQuickSaveDirtyUi(isBundleDirty());
+
   if (saveDefaultsBtn) {
     saveDefaultsBtn.addEventListener('click', () => saveCurrentSettingsWithOptionalCloud(saveDefaultsBtn));
   }
@@ -1350,27 +1520,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
     devPublishSiteDefaultBtn.addEventListener('click', () => publishCurrentAsSiteDefault(devPublishSiteDefaultBtn));
   }
   if (devClearSiteDefaultBtn) {
-    devClearSiteDefaultBtn.addEventListener('click', async () => {
-      if (!window.confirm('Clear the global admin default and revert new visitors to shipped defaults?')) return;
-      devClearSiteDefaultBtn.disabled = true;
-      try {
-        const res = await clearPortalSiteDefault();
-        if (res.ok) {
-          try { sessionStorage.removeItem(SITE_DEFAULT_CACHE_KEY); } catch (_) {}
-          window.__errlSiteDefaultState = { active: false, updatedAt: null };
-          try { window.dispatchEvent(new CustomEvent('errl:site-default-changed')); } catch (_) {}
-          if (defaultsStatusMsg) {
-            defaultsStatusMsg.textContent = 'Reverted global default to shipped.';
-            setTimeout(() => { defaultsStatusMsg.textContent = ''; }, 3000);
-          }
-          flashBtn(devClearSiteDefaultBtn, 'Cleared ✓', 1600);
-        } else if (defaultsStatusMsg) {
-          defaultsStatusMsg.textContent = res.error || 'Could not clear global default.';
-        }
-      } finally {
-        devClearSiteDefaultBtn.disabled = false;
-      }
-    });
+    devClearSiteDefaultBtn.addEventListener('click', () => clearGlobalSiteDefault(devClearSiteDefaultBtn));
   }
   if (devCopyDefaultsJsonBtn) {
     devCopyDefaultsJsonBtn.addEventListener('click', async () => {
@@ -1405,7 +1555,9 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
         'errl_debug_dpr',
         'errl_devpanel_snapshot',
         'errl_devpanel_auto',
+        'errl_phone_border_fx_v2',
       ].forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
+      clearStoredUserBundle();
     } catch (_) {}
     try {
       const url = new URL(window.location.href);

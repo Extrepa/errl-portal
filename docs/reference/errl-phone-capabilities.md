@@ -1,6 +1,6 @@
 # Errl Phone: capabilities and extension guide
 
-**Status:** Current as of 2026-12-25
+**Status:** Current as of 2026-12-26
 **Audience:** Implementers extending the landing “Errl Phone” control panel, WebGL layer, or related tests.
 
 This is the durable reference for the Phone UI, layer model, WebGL contract, storage keys, and tests. Session-by-session history lives in local-only `05-Logs/` (untracked).
@@ -11,9 +11,9 @@ This is the durable reference for the Phone UI, layer model, WebGL contract, sto
 
 - **UI:** `aside#errlPanel` — compact floating control surface (default `~338×540` on desktop via `250×400 × 1.35`, compact `min(92vw, 300px) × min(68dvh, 450px)` on mobile; user-scalable/stretchable up to `720×880`).
 - **Navigation:** single `.phone-tabs-pill` bottom switcher with gliding concentric `#phoneDockIndicator`:
-  - **Play (6 equal slots):** `Home | Bubbles | Nav | Errl | Pin | More ▴`
+  - **Play (6 equal slots):** `Home | Bubbles | Nav | Errl | Paint | More ▴`
   - **More (4 equal slots, expands the pill):** `Scene | BG & FX | Prefs | Dev`
-  - Active slider animation strip (`#phoneAnimBar`) and a compact 1-line bottom action bar (`Undo | Redo | Reset | Save | ★ Default (admin) | ↑` tucked under the scrollbar) sit pinned above the switcher; buttons are flattened for clarity, tab labels stay color-coded neon, visible Phone text enforces a `>= 10px` floor, and swatch/skin hovers use clipped-safe micro-lift (`reduced-motion` aware).
+  - Active slider animation strip (`#phoneAnimBar`) and a compact 1-line bottom action bar (`Undo | Redo | Reset | Save | ★ Default (admin) | ↑` tucked under the scrollbar) sit pinned above the switcher; **Draft-until-Save** keeps edits in memory until **Save** is clicked (`.is-dirty` glow indicates unsaved changes that revert on leave/reload). Tab labels stay color-coded neon, visible Phone text enforces a `>= 10px` floor, and swatch/skin hovers use clipped-safe micro-lift (`reduced-motion` aware).
 - **Chrome:** top corner `Stretch (↖↘)` and `Close (×)` buttons, `#phone-vibe-bar` (drag handle) centered above `#phone-profile-strip`.
 - **Code:** markup in `src/index.html`, thin orchestrator in `src/apps/landing/scripts/portal-app.js` (~1.3k lines), Phone modules in `src/apps/landing/scripts/phone/` (`state-bundle.js`, `history.js`, `phone-ui.js`, `presets.js`, `debug-harness.js`, `tab-resets.js`, `slider-anim.js`, `bubble-swatches.js`, `phone-reveal-ui.js`), landing helpers in `src/apps/landing/scripts/landing/` (incl. `bubble-lab-*.js`, `nav-modes.js`, `nav-lab-controls.js`), constants/defaults in `portal-constants.js`, styles in `src/apps/landing/styles/landing/` (`phone-shell.css`, `phone-controls.css`, `phone-modern-and-zen.css`, `phone-reveal.css`), extras in `phone-account-bridge.mjs` and `phone-border-fx.mjs`.
 - The phone starts **hidden** until unlocked (gesture or `?dev=1`).
@@ -24,7 +24,7 @@ This is the durable reference for the Phone UI, layer model, WebGL contract, sto
 
 | Layer / tab | Canvas / system | Role |
 |-------------|-----------------|------|
-| **Rising Bubbles (RB)** | `#riseBubbles` (Bubble Lab Canvas 2D; `window.errlRisingBubblesThree` shim; `#riseBubblesFront` kept cleared/hidden) | Background-to-foreground ambient bubble field rendered strictly **behind** Errl with silhouette avoidance/deflection: 12 palettes, 8 shapes, 8 blendable fills incl. face-only `errl-face-2.svg` avatars, multi-select `Mix` + `Shuffle`, Pick/Pin/Clone/Delete |
+| **Rising Bubbles (RB)** | `#riseBubbles` (Bubble Lab Canvas 2D; `window.errlRisingBubblesThree` shim; `#riseBubblesFront` kept cleared/hidden) | Background-to-foreground ambient bubble field rendered strictly **behind** Errl with calm **`0.45×`** default rise speed and gentle toggleable Errl avoidance (`avoidErrl: true`, `avoidErrlStrength: 0.35`): 12 palettes, 8 shapes, 8 blendable fills incl. face-only `errl-face-2.svg` avatars, multi-select `Mix` + `Shuffle`, Pick/Pin/Clone/Delete |
 | **GL Particles (BG & FX → GL)** | WebGL (Pixi / Errl FX, `webgl.js`) | **Background** GPU bubble layers behind the scene; sliders `bgSpeed`, `bgDensity`, `glAlpha` |
 | **Backdrop (BG & FX → Backdrop)** | ErrlBG DOM + optional shimmer/vignette | Static page background system; toggles mount ErrlBG when needed. Shimmer/vignette are not GL particle sliders. |
 | **GL overlay (BG & FX → Backdrop)** | WebGL gradient overlay in `webgl.js` | Screen-space gradient; **Alpha / DX / DY** — wobble/ripple; pointer-driven when active |
@@ -40,15 +40,15 @@ When adding features, name the layer in UI copy to avoid “nothing happens” r
 
 | Row | Tab | Contents |
 |-----|-----|----------|
-| **Play** | **Home** | Quick Play controls (`Ambient / Fling / Pop`, presets, Errl Size, Bubble proxy slider, `Burst / Zen / Reset`), `?` guide |
-| **Play** | **Bubbles (`rb`)** | **Bubble Lab 2D** (`Motion | Style | Pick` sub-tabs): 5 interaction modes, core motion sliders, restored **Pointer & Ripples** and **Spawn Shaping & Jumbo** accordions, 12 palettes, 8 shapes, 8 blendable fills incl. face-only Errl avatar sprites, multi-select `Mix` + per-section `Shuffle`, Pick/Pin/Clone/Delete |
+| **Play** | **Home** | Quick Play controls (all 5 real modes: `Ambient`, `Fling & Pop`, `Repel`, `Zero-G`, `Oil Rain`, dynamic global presets, Errl Size, Bubbles slider wired directly to `window.errlBubbleLab`, `Burst / Zen / Reset`), `?` guide (Draft vs Save), and 2×2 **Explore Errl Portal** card grid |
+| **Play** | **Bubbles (`rb`)** | Live summary (`Form · Palette`) + `Shuffle` (`Motion | Style | Pick` sub-tabs): 5 interaction modes, core motion sliders (`0.45×` default rise speed), **Pointer, Ripples & Errl** (with **Avoid Errl** toggle + conditional **Avoid Strength** slider at `0.35×` default) and **Spawn Shaping & Jumbo** accordions, 12 palettes, 8 shapes, 8 blendable fills incl. face-only Errl avatar sprites, multi-select `Mix` + per-section `Shuffle`, Pick/Pin/Clone/Delete |
 | **Play** | **Nav (`nav`)** | `Mode | Look | Orbs` sub-tabs: 5 Nav Bubble layout modes (mode-aware labels + **Spacing** slider, lines behind Errl, Dev-gated `Pair with …`), grab-and-hold drag physics, Palette/Finish `Mix` + `Shuffle`, luminance-aware **Label Text** (`Auto | Light | Dark`), streamlined 7-swatch **Bubble Skins & Custom Upload** grid (auto-clears on palette pick), and per-orb overrides (incl. custom **Label text** & **Palette override**) |
-| **Play** | **Errl (`errl`)** | Character scale, outline thickness, Classic SVG Goo, and opt-in WebGL Goo |
-| **Play** | **Pin (`pin`)** | Mini Pin Designer iframe (`#pinWidgetFrame`), tour banner (`#pinTourBanner` → `?` toggle) |
-| **More** | **Scene (`scene`)** | Presets (**Atmospheric** default, **Portal Classic**), Saved & Community Presets, copy link, scroll influence *(retired Arrival `?intro=1` removed)* |
+| **Play** | **Errl (`errl`)** | Character scale, outline thickness, Classic SVG Goo, opt-in WebGL Goo, and clean `Paint Errl` / `Full Designer ↗` actions |
+| **Play** | **Paint (`paint`)** | Live Errl paint editor iframe (`#pinWidgetFrame`, `pin` alias preserved for compatibility), tour banner (`#pinTourBanner` → `?` toggle) |
+| **More** | **Scene (`scene`)** | Built-in presets (**Atmospheric** default, **Portal Classic**), v2 Saved & Global Presets with per-section scope chips (`Bubbles`, `Nav`, `Errl`, `BG & FX`), optional descriptions, update/delete, Admin Site Default box, `?scenePreset=<slug>` link copy, and **Scroll Orbit** with live readout across all 5 Nav modes |
 | **More** | **BG & FX (`bg`)** | `Backdrop | Color | GL` sub-tabs merging background atmosphere/underlay/GL wave overlay, per-layer Hue/Sat/Intensity/Timeline, and GL background particles |
 | **More** | **Prefs (`hud`)** | Zen Mode, Auto Zen, Phone Size, Forum-matched Site Style swatches, WebGL Scene Tint, Border FX accordion, Audio accordion, and Accessibility accordion |
-| **More** | **Dev (`dev`)** | Live diagnostics (`Account`, `Nav Mode`, `Bubbles`, `Defaults`, `Site style`, `WebGL`, `Auto Zen`, live-updating `Viewport`), UI Inspector toggle (`window.errlUiInspector`), Perf-Safe / DPR Cap / layer debug toggles, Nav Pair Btns toggle (`errl_dev_show_nav_pair_v1`), Admin Global Site Default publish/revert, export/import settings, snapshot/export, and session logs |
+| **More** | **Dev (`dev`)** | Live diagnostics (`Account` with Forum role labels, `Nav Mode`, `Bubbles`, `Defaults` showing `Unsaved draft` / `Saved local v3` / `Admin Global` / `Shipped default`, `Site style`, `WebGL`, `Auto Zen`, live-updating `Viewport`), UI Inspector toggle (`window.errlUiInspector`), Perf-Safe / DPR Cap (incl. `#riseBubbles`) / `BG Particles` / layer debug toggles, Nav Pair Btns toggle (`errl_dev_show_nav_pair_v1`), Admin Global Site Default publish/revert, offline local `<canvas>` PNG capture, export/import settings (incl. `bubbleLab`/`nav.lab`/`scene`), snapshot, and session logs |
 
 **Tab resets:** every tab has a reset button; `applyRepoTabReset` (`src/apps/landing/scripts/phone/tab-resets.js`) restores defaults from `src/apps/landing/config/errl-defaults.json` with shared fallback constants in `src/apps/landing/scripts/portal-constants.js`.
 
@@ -75,7 +75,7 @@ Implementation: `src/apps/landing/scripts/scene-phone-controls.ts`, `src/apps/la
 | **Auto Zen** | Idle Auto Zen (~60s default, `errl_auto_zen_v1`) fades nav; wakes on mouse/key input. |
 | **`window.errlSceneControls`** | Read/write `bundle.scene`; changes record into Phone Undo/Redo history. Event: `errl:scene-controls-changed`. |
 | **Shareable query** | `buildSceneQuery()` emits `scenePreset=` when set. |
-| **Scroll → nav motion** | Wheel/touch on the landing page drives `window.errlSceneScroll` (orbit angle, radius wobble). Tune **Scroll pull** on the Scene tab; disable with `?scrollNav=0`. Respects reduced motion. |
+| **Scroll → nav motion** | Wheel/touch on the landing page drives `window.errlSceneScroll` (continuous unwrapped turns across all 5 Nav modes; no `.errl-scroll-runway` blocker). Tune **Scroll pull** on the Scene tab; disable with `?scrollNav=0` or pull `0`. Respects reduced motion. |
 
 **Metaball lab** `/fx/metaball-lab/` is retired and redirects to `/studio/`. Historical shader code lives only in the local archive + git history.
 

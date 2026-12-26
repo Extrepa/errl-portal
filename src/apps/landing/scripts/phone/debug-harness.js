@@ -14,6 +14,7 @@ export function initDebugHarness({ on, clamp }) {
       overlay: false,
       orbs: false,
       risingBubbles: true,
+      bgParticles: true,
       vignette: true,
       dprCap: null,
       perfSafe: false,
@@ -57,25 +58,36 @@ export function initDebugHarness({ on, clamp }) {
 
     function setOverlayEnabled(enabled) {
       if (enabled) {
+        if (window.enableErrlGL) window.enableErrlGL();
         withGL(() => {
-          if (overlayCache && typeof overlayCache === 'object' && typeof overlayCache.alpha === 'number' && window.errlGLSetOverlay) {
-            window.errlGLSetOverlay(overlayCache);
-          }
+          const alphaInput = parseFloat(document.getElementById('glOverlayAlpha')?.value || '0.24');
+          const dxInput = parseFloat(document.getElementById('glOverlayDX')?.value || '24');
+          const dyInput = parseFloat(document.getElementById('glOverlayDY')?.value || '18');
+          const next = (overlayCache && typeof overlayCache === 'object' && overlayCache.alpha > 0.01)
+            ? overlayCache
+            : { alpha: alphaInput > 0.01 ? alphaInput : 0.24, dx: dxInput, dy: dyInput };
+          window.errlGLSetOverlay && window.errlGLSetOverlay(next);
         });
         return;
       }
       // Do NOT initialize WebGL just to disable overlay; apply lazily if GL exists
+      if (!window.errlGLLoaded) return;
       withGL(() => {
         if (!overlayCache && typeof window.errlGLGetOverlay === 'function') {
           overlayCache = window.errlGLGetOverlay();
         }
-        if (!overlayCache) overlayCache = { alpha: 0.28 };
+        if (!overlayCache) overlayCache = { alpha: 0.24 };
         window.errlGLSetOverlay && window.errlGLSetOverlay({ alpha: 0 });
       });
     }
 
     function setOrbsEnabled(enabled) {
+      const navToggle = document.getElementById('glOrbsToggle');
+      if (navToggle && navToggle.checked !== !!enabled) {
+        navToggle.checked = !!enabled;
+      }
       if (!enabled) {
+        if (!window.errlGLLoaded) return;
         withGL(() => window.errlGLShowOrbs && window.errlGLShowOrbs(false));
         return;
       }
@@ -84,13 +96,33 @@ export function initDebugHarness({ on, clamp }) {
     }
 
     function setRisingBubblesEnabled(enabled) {
+      const on = !!enabled;
       const canvas = document.getElementById('riseBubbles');
-      if (canvas) canvas.style.display = enabled ? '' : 'none';
+      if (canvas) canvas.style.display = on ? '' : 'none';
+      const front = document.getElementById('riseBubblesFront');
+      if (front) front.style.display = on ? '' : 'none';
+      if (window.errlRisingBubblesThree && typeof window.errlRisingBubblesThree.setSuspended === 'function') {
+        window.errlRisingBubblesThree.setSuspended(!on);
+      }
+    }
+
+    function setBgParticlesEnabled(enabled) {
+      const on = !!enabled;
+      const canvas = document.getElementById('bgParticles');
+      if (canvas) canvas.style.display = on ? '' : 'none';
     }
 
     function setVignetteEnabled(enabled) {
+      const on = !!enabled;
+      const bgVigCb = document.getElementById('vignetteToggle');
+      if (bgVigCb && bgVigCb.checked !== on) {
+        bgVigCb.checked = on;
+        bgVigCb.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      const bgVig = document.querySelector('.errl-bg .vignette');
+      if (bgVig) bgVig.style.display = on ? '' : 'none';
       document.querySelectorAll('.vignette-frame').forEach((el) => {
-        el.style.display = enabled ? '' : 'none';
+        el.style.display = on ? '' : 'none';
       });
     }
 
@@ -112,6 +144,9 @@ export function initDebugHarness({ on, clamp }) {
       if (typeof window.errlGLSetDprCap === 'function') {
         window.errlGLSetDprCap(numeric);
       }
+      if (window.errlBubbleLab && typeof window.errlBubbleLab.setDprCap === 'function') {
+        window.errlBubbleLab.setDprCap(numeric);
+      }
     }
 
     function setPerfSafeEnabled(enabled) {
@@ -124,6 +159,7 @@ export function initDebugHarness({ on, clamp }) {
       setOverlayEnabled(flags.overlay);
       setOrbsEnabled(flags.orbs);
       setRisingBubblesEnabled(flags.risingBubbles);
+      setBgParticlesEnabled(flags.bgParticles);
       setVignetteEnabled(flags.vignette);
       applyDprCap(flags.dprCap, { persist: false });
     }
@@ -138,6 +174,9 @@ export function initDebugHarness({ on, clamp }) {
           break;
         case 'risingBubbles':
           setRisingBubblesEnabled(value);
+          break;
+        case 'bgParticles':
+          setBgParticlesEnabled(value);
           break;
         case 'vignette':
           setVignetteEnabled(value);
@@ -221,6 +260,7 @@ export function initDebugHarness({ on, clamp }) {
       if (storedOverrides.overlay === false) setOverlayEnabled(false);
       if (storedOverrides.orbs === false) setOrbsEnabled(false);
       if (storedOverrides.risingBubbles === false) setRisingBubblesEnabled(false);
+      if (storedOverrides.bgParticles === false) setBgParticlesEnabled(false);
       if (storedOverrides.vignette === false) setVignetteEnabled(false);
       if (storedOverrides.dprCap !== undefined && storedOverrides.dprCap !== null) {
         applyDprCap(flags.dprCap, { persist: false });

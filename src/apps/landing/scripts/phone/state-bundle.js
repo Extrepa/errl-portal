@@ -115,6 +115,8 @@ export function syncCompactFxCookie(bundle){
 
 
 let memDefaultBundle = null;
+let memSavedBaseline = null;
+let memWorkingBundle = null;
 
 function cloneBundleObj(obj) {
   if (!obj || typeof obj !== 'object') return null;
@@ -125,42 +127,132 @@ function cloneBundleObj(obj) {
   }
 }
 
+function canonicalizeForCompare(val) {
+  if (Array.isArray(val)) return val.map(canonicalizeForCompare);
+  if (val && typeof val === 'object') {
+    const out = {};
+    Object.keys(val).sort().forEach((k) => {
+      if (val[k] !== undefined) out[k] = canonicalizeForCompare(val[k]);
+    });
+    return out;
+  }
+  return val;
+}
+
+function comparableBundleJson(bundle) {
+  const c = cloneBundleObj(normalizeBundle(bundle)) || {};
+  delete c.userCustomized;
+  return JSON.stringify(canonicalizeForCompare(c));
+}
+
+function emitDraftDirty() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent('errl:draft-dirty-changed', {
+        detail: { dirty: isBundleDirty() },
+      })
+    );
+  } catch (_) {}
+}
+
 export function hasStoredUserBundle(){
-    return Boolean(readJson(SETTINGS_KEY));
+    const stored = readJson(SETTINGS_KEY);
+    return Boolean(stored && typeof stored === 'object' && stored.userCustomized !== false);
+  }
+
+export function isBundleDirty(){
+    if (!memWorkingBundle || !memSavedBaseline) return false;
+    return comparableBundleJson(memWorkingBundle) !== comparableBundleJson(memSavedBaseline);
   }
 
 export function setDefaultBundle(bundle){
     const normalized = normalizeBundle(cloneBundleObj(bundle));
     memDefaultBundle = normalized;
     if (!hasStoredUserBundle()) {
+      const wasDirty = isBundleDirty();
+      memSavedBaseline = cloneBundleObj(normalized);
+      if (!memWorkingBundle || !wasDirty) {
+        memWorkingBundle = cloneBundleObj(normalized);
+      }
       syncCompactFxCookie(normalized);
     }
+    emitDraftDirty();
     return normalized;
   }
 
 export function getBundle(){
+    if (memWorkingBundle) {
+      return normalizeBundle(cloneBundleObj(memWorkingBundle));
+    }
     const stored = readJson(SETTINGS_KEY);
     if (stored && typeof stored === 'object') {
-      return normalizeBundle(stored);
+      const norm = normalizeBundle(stored);
+      memSavedBaseline = cloneBundleObj(norm);
+      memWorkingBundle = cloneBundleObj(norm);
+      return normalizeBundle(cloneBundleObj(norm));
     }
     if (memDefaultBundle) {
-      return normalizeBundle(cloneBundleObj(memDefaultBundle));
+      const norm = normalizeBundle(cloneBundleObj(memDefaultBundle));
+      memSavedBaseline = cloneBundleObj(norm);
+      memWorkingBundle = cloneBundleObj(norm);
+      return normalizeBundle(cloneBundleObj(norm));
     }
-    return normalizeBundle(null);
+    const empty = normalizeBundle(null);
+    memSavedBaseline = cloneBundleObj(empty);
+    memWorkingBundle = cloneBundleObj(empty);
+    return normalizeBundle(cloneBundleObj(empty));
   }
 
-export function setBundle(bundle){
-    const normalized = normalizeBundle(bundle);
-    memDefaultBundle = cloneBundleObj(normalized);
-    if (typeof window !== 'undefined' && window.__errlHistorySkip && !hasStoredUserBundle()) {
+export function setBundle(bundle, { persist = false } = {}){
+    const normalized = normalizeBundle(cloneBundleObj(bundle));
+    memWorkingBundle = cloneBundleObj(normalized);
+    let ok = true;
+    if (persist) {
+      normalized.userCustomized = true;
+      memSavedBaseline = cloneBundleObj(normalized);
+      memWorkingBundle = cloneBundleObj(normalized);
+      ok = writeJson(SETTINGS_KEY, normalized);
       syncCompactFxCookie(normalized);
-      return true;
+      try {
+        const api = window.errlSceneControls;
+        if (api && typeof api.reloadFromStorage === 'function') api.reloadFromStorage();
+      } catch (_) {}
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new CustomEvent('errl:settings-saved', { detail: { bundle: cloneBundleObj(normalized) } }));
+        } catch (_) {}
+      }
     }
-    const ok = writeJson(SETTINGS_KEY, normalized);
-    syncCompactFxCookie(normalized);
-    try {
-      const api = window.errlSceneControls;
-      if (api && typeof api.reloadFromStorage === 'function') api.reloadFromStorage();
-    } catch (_) {}
+    emitDraftDirty();
     return ok;
   }
+
+export function commitBundleToStorage(bundle){
+    return setBundle(bundle || getBundle(), { persist: true });
+  }
+
+export function markBundleClean(){
+    if (!memWorkingBundle) {
+      getBundle();
+    }
+    memSavedBaseline = cloneBundleObj(memWorkingBundle);
+    emitDraftDirty();
+  }
+
+export function clearStoredUserBundle(){
+    try { localStorage.removeItem(SETTINGS_KEY); } catch (_) {}
+    const base = memDefaultBundle ? normalizeBundle(cloneBundleObj(memDefaultBundle)) : normalizeBundle(null);
+    memSavedBaseline = cloneBundleObj(base);
+    memWorkingBundle = cloneBundleObj(base);
+    syncCompactFxCookie(base);
+    emitDraftDirty();
+    return base;
+  }
+
+if (typeof window !== 'undefined') {
+  window.__errlGetCurrentBundle = getBundle;
+  window.__errlIsBundleDirty = isBundleDirty;
+  window.__errlCommitBundle = commitBundleToStorage;
+  window.__errlMarkBundleClean = markBundleClean;
+}

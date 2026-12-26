@@ -49,10 +49,10 @@ export function getUsernameColorHex(username, preferredIndex = null) {
 
 export function getRoleMeta(role) {
   const r = String(role || 'user').toLowerCase();
-  if (r === 'admin') return { label: 'Admin', color: ROLE_COLORS.admin };
-  if (r === 'mod') return { label: 'Mod', color: ROLE_COLORS.mod };
-  if (r === 'drip_nomad') return { label: 'Drip Nomad', color: ROLE_COLORS.drip_nomad };
-  return { label: 'Member', color: ROLE_COLORS.user };
+  if (r === 'admin') return { label: 'Drip Warden', short: 'Warden', color: ROLE_COLORS.admin };
+  if (r === 'mod') return { label: 'Drip Guardian', short: 'Guardian', color: ROLE_COLORS.mod };
+  if (r === 'drip_nomad') return { label: 'Drip Nomad', short: 'Nomad', color: ROLE_COLORS.drip_nomad };
+  return { label: 'Driplet', short: 'Driplet', color: ROLE_COLORS.user };
 }
 
 const MOOD_GRADIENTS = {

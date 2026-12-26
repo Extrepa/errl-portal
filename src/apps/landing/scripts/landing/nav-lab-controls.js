@@ -170,6 +170,12 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
     if (lookStyledBtnRef) lookStyledBtnRef.classList.toggle('is-active', cfg.styleEnabled);
   }
 
+  function emitNavLabChanged() {
+    try {
+      window.dispatchEvent(new CustomEvent('errl:nav-lab-changed', { detail: { config: { ...cfg } } }));
+    } catch (_) {}
+  }
+
   function persist(patch, { fromAnim = false, rebuild = true } = {}) {
     cfg = normalizeNavLabConfig({ ...cfg, ...patch });
     pushToOrbit();
@@ -179,6 +185,7 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
         b.nav.lab = { ...cfg };
       });
     }
+    emitNavLabChanged();
     if (fromAnim || !rebuild) {
       syncLookToggleBtns();
       return;
@@ -610,6 +617,7 @@ export function initNavLabControls({ getBundle, updateBundle, animator }) {
     cfg = normalizeNavLabConfig(raw || DEFAULT_NAV_LAB_CONFIG);
     pushToOrbit();
     refreshUi();
+    emitNavLabChanged();
   };
 
   refreshUi();

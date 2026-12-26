@@ -196,7 +196,6 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
       b.nav.skin = { kind: 'proc', url: null, preset: 'proc' };
       b.nav.bubbleSkins = {};
     });
-    try { localStorage.removeItem(NAV_SKIN_KEY); } catch (_) {}
     paintNavSkins();
     syncSkinPackUiState();
   };
@@ -210,10 +209,20 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
   } catch (_) {}
 
   function persistLegacyNavJson(){
+    // Skin edits stay in the in-memory draft bundle until the user clicks Save.
+  }
+
+  window.addEventListener('errl:settings-saved', () => {
     const nav = getBundle().nav || {};
     if (nav.skinMode === 'perBubble') return;
-    try { writeJson(NAV_SKIN_KEY, nav.skin || { kind: 'proc', url: null, preset: 'proc' }); } catch(_) {}
-  }
+    try {
+      if (!nav.skin || nav.skin.kind === 'proc' || !nav.skin.url) {
+        localStorage.removeItem(NAV_SKIN_KEY);
+      } else {
+        writeJson(NAV_SKIN_KEY, nav.skin);
+      }
+    } catch (_) {}
+  });
 
   function getNavApplyTargetKey(){
     const v = navSkinTarget && navSkinTarget.value;
@@ -295,7 +304,6 @@ export function initNavSkins({ on, updateBundle, syncDesignNavFromStorage, write
         b.nav.skin = { kind: 'proc', url: null, preset: 'proc' };
         b.nav.bubbleSkins = {};
       });
-      try { localStorage.removeItem(NAV_SKIN_KEY); } catch(_) {}
     } else {
       updateBundle((b)=>{
         b.nav = b.nav || {};

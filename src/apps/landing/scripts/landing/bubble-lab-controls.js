@@ -126,6 +126,8 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     setAttractIntensity: (v) => applyShimPatch({ attractIntensity: clampNum(v, 0, 1.8, config.attractIntensity) }),
     setRipples: (v) => applyShimPatch({ ripples: Boolean(v) }),
     setRippleIntensity: (v) => applyShimPatch({ rippleIntensity: clampNum(v, 0, 1.8, config.rippleIntensity) }),
+    setAvoidErrl: (v) => applyShimPatch({ avoidErrl: Boolean(v) }),
+    setAvoidErrlStrength: (v) => applyShimPatch({ avoidErrlStrength: clampNum(v, 0.1, 1.5, config.avoidErrlStrength) }),
     setInteractionMode: (m) => {
       const norm = m === 'pop' ? 'pop' : (m === 'classic' ? 'classic' : 'ambient');
       legacyInteractionMode = norm;
@@ -150,6 +152,19 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     }),
   };
 
+  function emitBubbleLabChanged() {
+    try {
+      window.dispatchEvent(new CustomEvent('errl:bubble-lab-changed', { detail: { config: { ...config } } }));
+    } catch (_) {}
+  }
+
+  function updateSummaryLabel() {
+    if (!engineBadge) return;
+    const formName = BUBBLE_FORMS.find((f) => f.id === config.form)?.name || 'Spheres';
+    const palName = PALETTES[config.palette]?.name || 'Soap Pearl';
+    engineBadge.textContent = `${formName} · ${palName}`;
+  }
+
   function persist(patch, { fromAnim = false, rebuild = true } = {}) {
     config = normalizeBubbleLabConfig({
       ...config,
@@ -163,6 +178,8 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       });
     }
     syncClassicSlidersFromConfig();
+    updateSummaryLabel();
+    emitBubbleLabChanged();
     if (fromAnim || !rebuild) {
       if (tuneAccRef) {
         tuneAccRef.setSummary(
@@ -176,7 +193,7 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       }
       if (ptrAccRef) {
         ptrAccRef.setSummary(
-          `Attract ${config.attract ? 'On' : 'Off'} · Ripples ${config.ripples ? 'On' : 'Off'}`
+          `Attract ${config.attract ? 'On' : 'Off'} · Ripples ${config.ripples ? 'On' : 'Off'} · Errl ${config.avoidErrl ? `${config.avoidErrlStrength.toFixed(2)}x` : 'Off'}`
         );
       }
       return;
@@ -221,7 +238,7 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       const inp = document.getElementById(id);
       if (!inp) return;
       inp.addEventListener('input', () => {
-        if (syncing || !config.enabled) return;
+        if (syncing || !config.enabled || window.__errlHistorySkip) return;
         const val = transform ? transform(inp.value) : parseFloat(inp.value);
         if (!Number.isFinite(val)) return;
         syncing = true;
@@ -242,7 +259,7 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     const rbMode = document.getElementById('rbInteractionMode');
     if (rbMode) {
       rbMode.addEventListener('change', () => {
-        if (syncing || !config.enabled) return;
+        if (syncing || !config.enabled || window.__errlHistorySkip) return;
         const rawMode = rbMode.value;
         legacyInteractionMode = rawMode === 'pop' ? 'pop' : (rawMode === 'classic' ? 'classic' : 'ambient');
         const nextMode = legacyInteractionMode === 'classic' ? 'fling' : 'ambient';
@@ -291,16 +308,16 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     );
   }
 
-  // ---- Header Badge + Shuffle + Subtabs ----
+  // ---- Header Summary + Shuffle + Subtabs ----
   const engineBar = el('div', 'phone-engine-bar');
-  const engineBadge = el('span', 'phone-engine-btn is-active', 'Bubble Lab 2D');
-  engineBadge.style.cursor = 'default';
+  const engineBadge = el('span', 'phone-bubbles-bar-label', 'Spheres · Soap Pearl');
   const shuffleBtn = el('button', 'phone-engine-shuffle', 'Shuffle');
   shuffleBtn.type = 'button';
-  shuffleBtn.title = 'Randomize Bubble Lab 2D combo';
+  shuffleBtn.title = 'Randomize bubble style & motion combo';
 
   shuffleBtn.addEventListener('click', shuffleCombo);
   engineBar.append(engineBadge, shuffleBtn);
+  updateSummaryLabel();
 
   const subtabBar = createSubTabBar({
     tabs: [
@@ -392,10 +409,10 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
       card.appendChild(ctrl.el);
     });
 
-    // Restored: Pointer & Ripples accordion
+    // Pointer, Ripples & Errl Avoidance accordion
     const ptrAcc = createSummaryAccordion({
-      title: 'Pointer & Ripples',
-      summary: `Attract ${config.attract ? 'On' : 'Off'} · Ripples ${config.ripples ? 'On' : 'Off'}`,
+      title: 'Pointer, Ripples & Errl',
+      summary: `Attract ${config.attract ? 'On' : 'Off'} · Ripples ${config.ripples ? 'On' : 'Off'} · Errl ${config.avoidErrl ? `${config.avoidErrlStrength.toFixed(2)}x` : 'Off'}`,
       open: motionOpen.pointer,
       onToggle: (open) => { motionOpen.pointer = open; },
     });
@@ -443,7 +460,35 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     });
     motionDisposers.push(ripPowCtrl.dispose);
     motionSliders.push({ key: 'rippleIntensity', ctrl: ripPowCtrl });
-    ptrAcc.bodyEl.append(attractCbRow, attractPowCtrl.el, ripCbRow, ripPowCtrl.el);
+
+    const avoidCbRow = el('label', 'phone-check-row');
+    avoidCbRow.appendChild(el('span', '', 'Avoid Errl'));
+    const avoidCb = document.createElement('input');
+    avoidCb.type = 'checkbox';
+    avoidCb.checked = Boolean(config.avoidErrl);
+    avoidCb.addEventListener('change', () => {
+      if (!avoidCb.checked && animator) animator.pause('rbLab:avoidErrlStrength');
+      persist({ avoidErrl: avoidCb.checked });
+    });
+    avoidCbRow.appendChild(avoidCb);
+
+    ptrAcc.bodyEl.append(attractCbRow, attractPowCtrl.el, ripCbRow, ripPowCtrl.el, avoidCbRow);
+    if (config.avoidErrl) {
+      const avoidPowCtrl = createAnimatableSliderRow({
+        label: 'Avoid Strength',
+        value: config.avoidErrlStrength,
+        min: 0.1,
+        max: 1.5,
+        step: 0.05,
+        unit: 'x',
+        animKey: 'rbLab:avoidErrlStrength',
+        animator,
+        onChange: (val, meta) => persist({ avoidErrlStrength: val }, { fromAnim: meta?.fromAnim, rebuild: false }),
+      });
+      motionDisposers.push(avoidPowCtrl.dispose);
+      motionSliders.push({ key: 'avoidErrlStrength', ctrl: avoidPowCtrl });
+      ptrAcc.bodyEl.appendChild(avoidPowCtrl.el);
+    }
 
     // Restored: Spawn Shaping & Jumbo Bubbles accordion
     const spawnAcc = createSummaryAccordion({
@@ -1046,13 +1091,16 @@ export function initBubbleLabControls({ getBundle, updateBundle, animator }) {
     config = normalizeBubbleLabConfig(raw || DEFAULT_BUBBLE_LAB_CONFIG);
     labCanvas.setConfig(config);
     if (!suspended) labCanvas.start();
+    updateSummaryLabel();
     refreshUi();
+    emitBubbleLabChanged();
   };
 
   window.__errlApplyBubbleLabBundle = applyBundle;
   window.errlBubbleLab = {
     getConfig: () => ({ ...config }),
     setConfig: (patch) => persist(patch),
+    setDprCap: (cap) => labCanvas.setDprCap(cap),
     setEnabled: (on) => {
       suspended = !on;
       if (suspended) labCanvas.stop();

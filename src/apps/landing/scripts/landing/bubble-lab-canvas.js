@@ -58,7 +58,7 @@ function colorWithShift(hex, hueOffsetDeg, alpha) {
   return `hsla(${shifted.toFixed(1)}, ${info[4].toFixed(1)}%, ${info[5].toFixed(1)}%, ${alpha.toFixed(3)})`;
 }
 
-function createBubble(width, height, scatter = true, isRain = false, errlObs = null) {
+function createBubble(width, height, scatter = true, isRain = false, errlObs = null, avoidStrength = 0) {
   const depth = 0.36 + Math.random() * 0.64;
   const baseRadius = 18 + Math.random() * 14;
   const varianceFactor = 0.32 + Math.pow(Math.random(), 1.55) * 2.15;
@@ -68,16 +68,16 @@ function createBubble(width, height, scatter = true, isRain = false, errlObs = n
     : isRain
       ? -baseRadius * 3 - Math.random() * 140
       : height + baseRadius * 3 + Math.random() * 140;
-  if (scatter && errlObs) {
-    const padRx = errlObs.rx + baseRadius * 1.4 + 26;
-    const padRy = errlObs.ry + baseRadius * 1.4 + 22;
+  if (scatter && errlObs && avoidStrength >= 0.5) {
+    const padRx = errlObs.rx + baseRadius * 0.65 + 14 * avoidStrength;
+    const padRy = errlObs.ry + baseRadius * 0.65 + 12 * avoidStrength;
     const dx = x - errlObs.cx;
     const dy = y - errlObs.cy;
     const ellSq = (dx * dx) / (padRx * padRx) + (dy * dy) / (padRy * padRy);
-    if (ellSq < 1.15) {
+    if (ellSq < 1.05) {
       const side = dx === 0 ? (nextBubbleId % 2 === 0 ? 1 : -1) : (dx > 0 ? 1 : -1);
-      const yTerm = Math.max(0, 1.15 - (dy * dy) / (padRy * padRy));
-      const pushX = errlObs.cx + side * (Math.sqrt(yTerm) * padRx + 14);
+      const yTerm = Math.max(0, 1.05 - (dy * dy) / (padRy * padRy));
+      const pushX = errlObs.cx + side * (Math.sqrt(yTerm) * padRx + 8);
       x = Math.max(24, Math.min(Math.max(width, 200) - 24, pushX));
     }
   }
@@ -521,12 +521,21 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; }
   }
 
+  let userDprCap = null;
+
+  function computeCanvasDpr() {
+    const rawDpr = window.devicePixelRatio || 1;
+    if (userDprCap != null && Number.isFinite(userDprCap)) {
+      return Math.max(0.5, Math.min(rawDpr, userDprCap));
+    }
+    return (width * height > 1100000 || cfg.blur > 0.05) ? 1 : Math.min(rawDpr, 1.25);
+  }
+
   function resize() {
     if (!canvas || !ctx) return;
     width = Math.max(300, Math.floor(window.innerWidth));
     height = Math.max(300, Math.floor(window.innerHeight));
-    const rawDpr = window.devicePixelRatio || 1;
-    const dpr = (width * height > 1100000 || cfg.blur > 0.05) ? 1 : Math.min(rawDpr, 1.25);
+    const dpr = computeCanvasDpr();
     activeDpr = dpr;
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
@@ -780,33 +789,29 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
         b.vx *= 0.94;
         b.vy *= 0.94;
 
-        // Smoothly steer rising bubbles around Errl's central silhouette so they never cross over him
-        if (errlObs) {
-          const padRx = errlObs.rx + drawR + 26;
-          const padRy = errlObs.ry + drawR + 22;
+        // Gently steer background bubbles around Errl when enabled (no hard snap or piling)
+        const avoidStrength = cfg.avoidErrl ? Math.max(0, Math.min(1.5, Number(cfg.avoidErrlStrength ?? 0.35))) : 0;
+        if (errlObs && avoidStrength > 0.01) {
+          const padRx = errlObs.rx + drawR * 0.45 + 6 + 14 * avoidStrength;
+          const padRy = errlObs.ry + drawR * 0.45 + 4 + 12 * avoidStrength;
+          const reach = 1.3 + 0.25 * avoidStrength;
           const dx = b.x - errlObs.cx;
           const dy = b.y - errlObs.cy;
           const nx = dx / padRx;
           const ny = dy / padRy;
           const ellDist = Math.hypot(nx, ny);
-          if (ellDist < 1.65) {
+          if (ellDist < reach) {
             const sideSign = Math.abs(dx) < 6 ? (b.id % 2 === 0 ? 1 : -1) : (dx >= 0 ? 1 : -1);
-            const rawProx = (1.65 - ellDist) / 1.65;
+            const rawProx = (reach - ellDist) / reach;
             const prox = rawProx * rawProx;
-            b.vx += sideSign * (0.28 + 0.62 * prox) * prox * motionMult;
+            b.vx += sideSign * (0.06 + 0.22 * prox) * prox * avoidStrength * motionMult;
             if (ellDist > 0.001) {
-              b.vx += (nx / ellDist) * 0.22 * prox * motionMult;
-              b.vy += (ny / ellDist) * 0.14 * prox * motionMult;
+              b.vx += (nx / ellDist) * 0.08 * prox * avoidStrength * motionMult;
             }
             if (ellDist < 1.0) {
-              if (ellDist < 0.001) {
-                b.x = errlObs.cx + sideSign * padRx * 1.02;
-              } else {
-                const scale = 1.02 / ellDist;
-                b.x = errlObs.cx + dx * scale;
-                b.y = errlObs.cy + dy * scale;
-              }
-              b.vx += sideSign * 0.55 * motionMult;
+              const push = Math.min(0.28, (1 - ellDist) * 0.18 * avoidStrength);
+              b.x += (ellDist > 0.001 ? nx / ellDist : sideSign) * padRx * push;
+              b.vx += sideSign * 0.22 * avoidStrength * motionMult;
             }
           }
         }
@@ -824,11 +829,11 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
       const pad = drawR * 2.2 + 30;
       if (!b.pinned && b.id !== selectedId) {
         if (cfg.interaction === 'rain' && b.y > height + pad) {
-          bubbles[i] = createBubble(width, height, false, true, errlObs);
+          bubbles[i] = createBubble(width, height, false, true, errlObs, cfg.avoidErrl ? cfg.avoidErrlStrength : 0);
           continue;
         }
         if (cfg.interaction !== 'rain' && cfg.interaction !== 'zero-g' && b.y < -pad) {
-          bubbles[i] = createBubble(width, height, false, false, errlObs);
+          bubbles[i] = createBubble(width, height, false, false, errlObs, cfg.avoidErrl ? cfg.avoidErrlStrength : 0);
           continue;
         }
         if (b.x < -pad) { b.x = width + pad * 0.6; b.trail = []; }
@@ -1010,7 +1015,8 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     resize();
     if (bubbles.length === 0) {
       const obs = measureErrlObstacle(performance.now(), true);
-      bubbles = Array.from({ length: cfg.count }, () => createBubble(width, height, true, cfg.interaction === 'rain', obs));
+      const avStr = cfg.avoidErrl ? cfg.avoidErrlStrength : 0;
+      bubbles = Array.from({ length: cfg.count }, () => createBubble(width, height, true, cfg.interaction === 'rain', obs, avStr));
     }
     syncBackdropLayer();
     window.addEventListener('resize', resize);
@@ -1056,13 +1062,18 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
       cfg = { ...cfg, ...next };
       const nowBlurred = cfg.blur > 0.05;
       if (running && prevBlurred !== nowBlurred) {
-        const expectedDpr = (width * height > 1100000 || nowBlurred) ? 1 : Math.min(window.devicePixelRatio || 1, 1.25);
+        const expectedDpr = computeCanvasDpr();
         if (expectedDpr !== activeDpr) resize();
       }
       if (avatarPool && (cfg.avatarFrequency > 0.01 || cfg.activeFills.includes('errl-avatar'))) {
         avatarPool.ensureLoaded(cfg);
       }
       syncBackdropLayer();
+    },
+    setDprCap(cap) {
+      const n = Number(cap);
+      userDprCap = cap != null && Number.isFinite(n) && n > 0 ? Math.max(0.5, Math.min(4, n)) : null;
+      if (width > 0 && height > 0) resize();
     },
     setScrollDrift(progress) {
       const p = Number(progress);

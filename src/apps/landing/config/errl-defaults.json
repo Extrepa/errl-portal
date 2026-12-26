@@ -1,7 +1,7 @@
 {
   "version": 3,
   "ui": {
-    "rbSpeed": "1.03",
+    "rbSpeed": "0.45",
     "rbDensity": "1.2",
     "rbScale": "1",
     "rbAlpha": "0.52",
@@ -82,7 +82,7 @@
     }
   },
   "rb": {
-    "speed": 1.03,
+    "speed": 0.45,
     "density": 1.2,
     "scale": 1,
     "alpha": 0.52,

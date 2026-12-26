@@ -49,6 +49,13 @@ let cached: SceneSettings = {
 function readFromStorage(): SceneSettings {
   migrateStoredBundle();
   try {
+    const w = window as unknown as { __errlGetCurrentBundle?: () => { scene?: unknown } };
+    if (typeof w.__errlGetCurrentBundle === 'function') {
+      const mem = w.__errlGetCurrentBundle();
+      if (mem && mem.scene) return normalizeSceneSettings(mem.scene);
+    }
+  } catch (_) {}
+  try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return normalizeSceneSettings(null);
     const bundle = JSON.parse(raw) as { scene?: unknown };
@@ -60,11 +67,10 @@ function readFromStorage(): SceneSettings {
 
 function writeToStorage(settings: SceneSettings) {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    const bundle = raw ? JSON.parse(raw) : { version: PORTAL_LAYOUT_VERSION, ui: {} };
-    bundle.scene = settings;
-    bundle.version = PORTAL_LAYOUT_VERSION;
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(bundle));
+    const w = window as unknown as { __errlPatchSceneDraft?: (s: SceneSettings) => void };
+    if (typeof w.__errlPatchSceneDraft === 'function') {
+      w.__errlPatchSceneDraft(settings);
+    }
   } catch (_) {}
 }
 
@@ -77,9 +83,15 @@ function emit(settings: SceneSettings) {
 }
 
 function patch(partial: Partial<SceneSettings>) {
+  const w = window as unknown as {
+    __errlGetCurrentBundle?: () => unknown;
+    __errlRecordExternalHistory?: (before: string | null, after: string | null) => void;
+  };
   let beforeRaw: string | null = null;
   try {
-    beforeRaw = localStorage.getItem(SETTINGS_KEY);
+    beforeRaw = typeof w.__errlGetCurrentBundle === 'function'
+      ? JSON.stringify(w.__errlGetCurrentBundle())
+      : localStorage.getItem(SETTINGS_KEY);
   } catch (_) {}
   const next = normalizeSceneSettings({
     ...cached,
@@ -88,8 +100,9 @@ function patch(partial: Partial<SceneSettings>) {
   });
   writeToStorage(next);
   try {
-    const afterRaw = localStorage.getItem(SETTINGS_KEY);
-    const w = window as unknown as { __errlRecordExternalHistory?: (before: string | null, after: string | null) => void };
+    const afterRaw = typeof w.__errlGetCurrentBundle === 'function'
+      ? JSON.stringify(w.__errlGetCurrentBundle())
+      : localStorage.getItem(SETTINGS_KEY);
     if (typeof w.__errlRecordExternalHistory === 'function' && beforeRaw && afterRaw && beforeRaw !== afterRaw) {
       w.__errlRecordExternalHistory(beforeRaw, afterRaw);
     }

@@ -218,7 +218,8 @@ body.errl-zen-auto .errl-comfort-trigger {
   line-height: 1.25;
 }
 
-/* Pin Designer Tab — Full Flex Room so #pinWidgetFrame stretches cleanly */
+/* Paint Errl Tab — Full Flex Room so #pinWidgetFrame stretches cleanly */
+#errlPanel .phone-paint-section[style*="display: block"],
 #errlPanel .phone-pin-section[style*="display: block"] {
   display: flex !important;
   flex-direction: column;
@@ -517,6 +518,23 @@ body.errl-zen-auto .errl-comfort-trigger {
   background: rgba(13, 51, 68, 0.9);
   box-shadow: 0 0 8px rgba(52, 225, 255, 0.28);
 }
+#errlPanel .phone-action-bar button.is-dirty {
+  position: relative;
+  border-color: rgba(255, 212, 82, 0.9) !important;
+  color: #fff2b2 !important;
+  background: rgba(255, 212, 82, 0.16) !important;
+  box-shadow: 0 0 8px rgba(255, 212, 82, 0.34);
+}
+#errlPanel .phone-action-bar button.is-dirty::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: #ffd452;
+  vertical-align: middle;
+}
 #errlPanel .phone-action-bar button.is-flash-ok {
   border-color: rgba(0, 245, 160, 0.75) !important;
   color: #7df5c7 !important;
@@ -620,6 +638,7 @@ body.errl-zen-auto .errl-comfort-trigger {
 #errlPanel .panel-tabs .tab[data-tab="rb"]    { --tab-color: #ff4fd8; }
 #errlPanel .panel-tabs .tab[data-tab="nav"]   { --tab-color: #fb7185; }
 #errlPanel .panel-tabs .tab[data-tab="errl"]  { --tab-color: #a855ff; }
+#errlPanel .panel-tabs .tab[data-tab="paint"],
 #errlPanel .panel-tabs .tab[data-tab="pin"]   { --tab-color: #00f5a0; }
 #errlPanel .panel-tabs .tab-more-toggle       { --tab-color: #ff9f43; }
 #errlPanel .panel-tabs .tab[data-tab="scene"] { --tab-color: #ffe95c; }

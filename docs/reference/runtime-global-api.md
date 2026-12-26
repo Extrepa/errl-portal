@@ -1,6 +1,6 @@
 # Errl Portal — runtime global API
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 **Audience:** Agents, landing scripts, Phone panel code, Playwright tests.
 
 The landing page exposes several `window.*` globals and DOM events. Prefer `errlSceneControls` / `errlSceneScroll` for new work, and always guard optional globals (`typeof window.errlX === 'function'`). Canonical `PORTAL_LAYOUT_VERSION`, storage keys, event names, and `FX_COOKIE_NAME` are centralized in `src/apps/landing/scripts/portal-constants.js`.
@@ -100,10 +100,20 @@ Defined in `src/apps/landing/scene/scroll/scrollBridge.ts`, mounted by `ScrollNa
 | `setInfluence(n)` | Scroll pull (clamped `0–2`) |
 | `setEnabled(bool)` | Master toggle; `?scrollNav=0` disables at boot |
 
-- **Event:** `errl:scroll-nav` with `detail` matching `getState()`
-- Respects `body.reduced-motion` / `prefers-reduced-motion: reduce`; ignores wheel/touch inside `#errlPanel`.
-- In Ambient Rising Bubbles mode it forwards `progress` to `errlRisingBubblesThree.setScrollDrift()`.
-- `ScrollDirector` / Lenis runways can feed progress via `setScrollProgress()`.
+- **Event:** `errl:scroll-nav` with `detail` matching `getState()` (fires only when offsets actually change)
+- Tracks continuous unwrapped `turns` so `angleOffsetDeg` has no wrap seam when `influence !== 1`.
+- Respects `body.reduced-motion` / `prefers-reduced-motion: reduce`; ignores wheel/touch inside `#errlPanel`; stops immediately when `influence <= 0.001`.
+- Drives all 5 Nav Modes (`orbital`, `lava`, `mercury`, `constellation`, `vortex`) and forwards `progress` to `errlRisingBubblesThree.setScrollDrift()`.
+- `ScrollNavDrive` subscribes directly to `scrollBridge` to update `applyScrollChapter(progress)` (dead `.errl-scroll-runway` + Lenis removed).
+
+## Draft-vs-Save Bundle Events (Errl Phone)
+
+- `errl:draft-dirty-changed` (`detail: { dirty: boolean }`) — fired whenever in-memory draft changes relative to the last saved state.
+- `errl:settings-saved` (`detail: { bundle }`) — fired on explicit Save (`commitBundleToStorage`) so auxiliary modules (`phone-border-fx.mjs`, `nav-skins.js`) persist together.
+- `errl:presets-updated` (`detail: { presets, activeId, activeLabel }`) — fired by `scene-phone-controls.ts` so Quick Play stays synced with Admin Global presets.
+- `errl:scene-preset-applied` (`detail: { id, label }`) — fired whenever a built-in or custom preset is applied.
+- `errl:bubble-lab-changed` (`detail: { config }`) / `errl:nav-lab-changed` (`detail: { config }`) — fired when Bubble Lab or Nav Lab config changes so Quick Play and Dev status stay synchronized.
+- Globals: `window.__errlGetCurrentBundle()`, `window.__errlIsBundleDirty()`, `window.__errlCommitBundle()`, `window.__errlPatchSceneDraft()`, `window.__errlPublishSiteDefault()`, `window.__errlClearSiteDefault()`, `window.__errlPhoneActivateTab(key)`, `window.errlBubbleLab.setDprCap(cap)`.
 
 ---
 
@@ -115,8 +125,9 @@ The Three.js `rise-bubbles-three.js` engine was retired; **Bubble Lab 2D** now r
 |--------|---------|
 | `setSpeed`, `setDensity`, `setScale`, `setAlpha`, `setWobble` | Core motion/appearance setters mapped to Bubble Lab 2D config |
 | `setFreq`, `setMinSize`, `setMaxSize`, `setSizeHz`, `setJumboPct`, `setJumboScale` | Restored spawn-shaping, wobble frequency, size pulse, and jumbo bubble setters |
-| `setAttract`, `setAttractIntensity`, `setRipples`, `setRippleIntensity` | Restored pointer attract & tap ripple intensity setters |
-| `setScrollDrift(progress)` | Ambient-mode scroll drift |
+| `setAttract`, `setAttractIntensity`, `setRipples`, `setRippleIntensity` | Pointer attract & tap ripple intensity setters |
+| `setAvoidErrl(bool)`, `setAvoidErrlStrength(n)` | Toggle & tune gentle Errl silhouette avoidance (`0.1–1.5`, default `true` / `0.35×`) |
+| `setScrollDrift(progress)` | Scroll drift applied across Bubble Lab interaction modes |
 | `setInteractionMode(mode)` | `'ambient' \| 'classic' \| 'pop'` mode switch used by presets/legacy bridge (`classic` → `fling`) |
 | `setSuspended(flag)` / `isSuspended()` | Pause/resume Bubble Lab 2D render loop |
 | `getControls()` | Returns `{ interactionMode, speed, density, scale, alpha, wobble }` |
