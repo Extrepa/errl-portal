@@ -45,21 +45,7 @@ body.errl-phone-unlocked .errl-panel.minimized {
   font-display: swap;
 }
 
-/* Cinematic arrival + scene phases */
-body.errl-scene-arrival .scene-layer {
-  opacity: 0;
-  pointer-events: none;
-}
-
-body.errl-scene-arrival #navOrbit,
-body.errl-scene-arrival #navOrbitBehind {
-  visibility: hidden;
-}
-
-body.errl-scene-entering .scene-layer {
-  pointer-events: none;
-}
-
+/* Scene main phase */
 body.errl-scene-main .scene-layer {
   opacity: 1;
   pointer-events: none;
@@ -102,112 +88,7 @@ body.errl-phone-hidden #errlPanel {
   pointer-events: none;
 }
 
-#errl-scene-root.errl-scene-root--interactive {
-  pointer-events: auto;
-}
-
-.errl-arrival {
-  position: fixed;
-  inset: 0;
-  z-index: 13;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2rem;
-  background: radial-gradient(ellipse 80% 60% at 50% 45%, rgba(28, 34, 58, 0.72) 0%, rgba(10, 12, 22, 0.96) 70%);
-  pointer-events: auto;
-}
-
-.errl-arrival--exiting {
-  opacity: 0;
-  transition: opacity 0.8s ease;
-  pointer-events: none;
-}
-
-.errl-arrival__errl {
-  opacity: 0.35;
-  transform: scale(0.96);
-  filter: blur(2px);
-  max-width: min(42vw, 280px);
-  transition: opacity 2.5s ease, transform 2.5s ease, filter 2.5s ease;
-}
-
-.errl-arrival__errl--visible {
-  opacity: 1;
-  transform: scale(1);
-  filter: blur(0);
-  animation: errl-arrival-breathe 6s ease-in-out infinite;
-}
-
-@keyframes errl-arrival-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.02);
-  }
-}
-
-.errl-arrival__enter {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: clamp(0.75rem, 2vw, 0.9rem);
-  font-weight: 500;
-  letter-spacing: 0.45em;
-  text-indent: 0.45em;
-  text-transform: uppercase;
-  color: rgba(220, 230, 255, 0.72);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 0.75rem 1.5rem;
-  opacity: 0;
-  transition: opacity 1.2s ease 1.5s, color 0.25s ease, text-shadow 0.25s ease;
-}
-
-.errl-arrival__enter--visible {
-  opacity: 1;
-}
-
-.errl-arrival__enter:hover,
-.errl-arrival__enter:focus-visible {
-  color: rgba(240, 248, 255, 0.95);
-  text-shadow: 0 0 24px rgba(120, 200, 255, 0.45);
-  outline: none;
-}
-
-body.reduced-motion .errl-arrival__errl,
-body.reduced-motion .errl-arrival__errl--visible {
-  animation: none;
-  transition-duration: 0.01ms;
-}
-
-body.reduced-motion .errl-arrival__enter {
-  transition-duration: 0.01ms;
-}
-
 body.errl-scene-booting.errl-scene-main .scene-layer {
-  pointer-events: none;
-}
-
-.errl-arrival__status {
-  margin: 0;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.65rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(180, 200, 230, 0.55);
-}
-
-.errl-arrival__errl--loading {
-  filter: drop-shadow(0 0 12px rgba(120, 200, 255, 0.35));
-}
-
-.errl-arrival__enter--waiting,
-.errl-arrival__enter:disabled {
-  opacity: 0.35;
-  cursor: wait;
   pointer-events: none;
 }
 

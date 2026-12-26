@@ -9,13 +9,13 @@ This is the durable reference for the Phone UI, layer model, WebGL contract, sto
 
 ## What the Errl Phone is
 
-- **UI:** `aside#errlPanel` — compact floating control surface (default `270×432` on desktop, `200×320` base on mobile; user-scalable/stretchable).
-- **Navigation:** single `.phone-tabs-pill` bottom switcher with gliding `#phoneDockIndicator`:
-  - **Play:** `Home | Errl | Bubbles | Scene | Pin | Adv ▴`
-  - **Advanced (expands the pill):** `HUD | BG | Hue | Nav | GL | Dev`
-  - `Undo` / `Redo` sit pinned above the switcher; tab labels stay color-coded neon.
+- **UI:** `aside#errlPanel` — compact floating control surface (default `~338×540` on desktop via `250×400 × 1.35`, compact `min(92vw, 300px) × min(68dvh, 450px)` on mobile; user-scalable/stretchable up to `720×880`).
+- **Navigation:** single `.phone-tabs-pill` bottom switcher with gliding concentric `#phoneDockIndicator`:
+  - **Play (6 equal slots):** `Home | Bubbles | Nav | Errl | Pin | More ▴`
+  - **More (4 equal slots, expands the pill):** `Scene | BG & FX | Prefs | Dev`
+  - Active slider animation strip (`#phoneAnimBar`) and `Undo` / `Redo` sit pinned above the switcher; tab labels stay color-coded neon.
 - **Chrome:** top corner `Stretch (↖↘)` and `Close (×)` buttons, `#phone-vibe-bar` (drag handle) centered above `#phone-profile-strip`.
-- **Code:** markup in `src/index.html`, thin orchestrator in `src/apps/landing/scripts/portal-app.js` (~1.3k lines), Phone modules in `src/apps/landing/scripts/phone/` (`state-bundle.js`, `history.js`, `phone-ui.js`, `presets.js`, `debug-harness.js`, `tab-resets.js`), landing helpers in `src/apps/landing/scripts/landing/`, constants/defaults in `portal-constants.js`, styles in `src/apps/landing/styles/landing/` (`phone-shell.css`, `phone-controls.css`, `phone-modern-and-zen.css`), extras in `phone-account-bridge.mjs` and `phone-border-fx.mjs`.
+- **Code:** markup in `src/index.html`, thin orchestrator in `src/apps/landing/scripts/portal-app.js` (~1.3k lines), Phone modules in `src/apps/landing/scripts/phone/` (`state-bundle.js`, `history.js`, `phone-ui.js`, `presets.js`, `debug-harness.js`, `tab-resets.js`, `slider-anim.js`, `bubble-swatches.js`, `phone-reveal-ui.js`), landing helpers in `src/apps/landing/scripts/landing/` (incl. `bubble-lab-*.js`, `nav-modes.js`, `nav-lab-controls.js`), constants/defaults in `portal-constants.js`, styles in `src/apps/landing/styles/landing/` (`phone-shell.css`, `phone-controls.css`, `phone-modern-and-zen.css`, `phone-reveal.css`), extras in `phone-account-bridge.mjs` and `phone-border-fx.mjs`.
 - The phone starts **hidden** until unlocked (gesture or `?dev=1`).
 
 ---
@@ -24,33 +24,31 @@ This is the durable reference for the Phone UI, layer model, WebGL contract, sto
 
 | Layer / tab | Canvas / system | Role |
 |-------------|-----------------|------|
-| **Rising Bubbles (RB)** | `#riseBubbles` (Three.js, `rise-bubbles-three.js`) | Foreground bubble field: grab, drag & fling, pop, classic throw, ambient drift |
-| **GL Particles / GLB** | WebGL (Pixi / Errl FX, `webgl.js`) | **Background** GPU bubble layers behind the scene; sliders `bgSpeed`, `bgDensity`, `glAlpha` |
-| **Background (BG tab)** | ErrlBG DOM + optional shimmer/vignette | Static page background system; toggles mount ErrlBG when needed. Shimmer/vignette are not GLB particle sliders. |
-| **GL overlay (BG tab)** | WebGL gradient overlay in `webgl.js` | Screen-space gradient; **Alpha / DX / DY** — wobble/ripple; pointer-driven when active |
-| **Scene tint (HUD)** | `errlGLSetMood` | Subtle color grade on the WebGL stack (mood buttons) |
+| **Rising Bubbles (RB)** | `#riseBubbles` + `#riseBubblesFront` (Bubble Lab Canvas 2D; `window.errlRisingBubblesThree` shim) | Foreground bubble field with true depth split behind/in front of Errl: 12 palettes, 8 shapes, 8 blendable fills incl. face-only `errl-face-2.svg` avatars, Pick/Pin/Clone/Delete |
+| **GL Particles (BG & FX → GL)** | WebGL (Pixi / Errl FX, `webgl.js`) | **Background** GPU bubble layers behind the scene; sliders `bgSpeed`, `bgDensity`, `glAlpha` |
+| **Backdrop (BG & FX → Backdrop)** | ErrlBG DOM + optional shimmer/vignette | Static page background system; toggles mount ErrlBG when needed. Shimmer/vignette are not GL particle sliders. |
+| **GL overlay (BG & FX → Backdrop)** | WebGL gradient overlay in `webgl.js` | Screen-space gradient; **Alpha / DX / DY** — wobble/ripple; pointer-driven when active |
+| **Scene tint (Prefs)** | `errlGLSetMood` | Subtle color grade on the WebGL stack (mood buttons) |
 
-**Hue tab:** Use **Target** to pick which material layer to tint (e.g. `Particles` = GLB background bubbles, not RB).
+**BG & FX → Color:** Use **Target** to pick which material layer to tint (e.g. `Particles` = GL background bubbles, `Rising Bubbles` = `#riseBubbles` + `#riseBubblesFront`).
 
 When adding features, name the layer in UI copy to avoid “nothing happens” reports.
 
 ---
 
-## Play vs. Advanced tabs
+## Play vs. More tabs (Option B)
 
-| Tab | Contents |
-|-----|----------|
-| **Home** | Quick guide (`?` → `#phoneHomeGuide`), reset/defaults, scene preset entry |
-| **Errl** | Errl face/body, goo, classic goo, ripple, glow controls |
-| **Bubbles (RB)** | Interaction mode (**Ambient / Classic throw / Pop / Collect**, per current UI), speed, density, scale, wobble, alpha, scoring |
-| **Scene** | Presets (**Atmospheric** default, **Portal Classic**), scroll influence, Preview intro (`?intro=1`), saved scene presets |
-| **Pin** | Mini Pin Designer iframe (`#pinWidgetFrame`), tour banner (`#pinTourBanner` → `?` toggle) |
-| **HUD** | HUD/overlay controls, Comfort & Accessibility link, Border FX accordion (`#phoneBorderFxAccordion`), Auto Zen (`#autoZenToggle`) |
-| **BG** | Background layers, shimmer/vignette, GL overlay |
-| **Hue** | Hue controller, target layer, intensity, saturation, timeline/play |
-| **Nav** | DOM nav orbit speed/radius/size, skins, goo; metaball fields are retired |
-| **GL** | WebGL opt-in toggle, ORBs, bubble layer, DPR/perf controls |
-| **Dev** | Defaults/reset, export/import settings (HTML/JSON), debug log, snapshot/export/reset, Dev panel, ecosystem status |
+| Row | Tab | Contents |
+|-----|-----|----------|
+| **Play** | **Home** | Quick Play controls (`Ambient / Fling / Pop`, presets, Errl Size, Bubble proxy slider, `Burst / Zen / Reset`), `?` guide |
+| **Play** | **Bubbles (`rb`)** | **Bubble Lab 2D** (`Motion | Style | Pick` sub-tabs): 5 interaction modes, 6 animatable motion sliders, 12 palettes, 8 shapes, 8 blendable fills incl. face-only Errl avatar sprites, Pick/Pin/Clone/Delete |
+| **Play** | **Nav (`nav`)** | `Mode | Look | Orbs` sub-tabs: 5 Nav Bubble layout modes (lines behind Errl), grab-and-hold drag physics, palette/finish styling, bubble skins, and per-orb overrides |
+| **Play** | **Errl (`errl`)** | Character scale, outline thickness, Classic SVG Goo, and opt-in WebGL Goo |
+| **Play** | **Pin (`pin`)** | Mini Pin Designer iframe (`#pinWidgetFrame`), tour banner (`#pinTourBanner` → `?` toggle) |
+| **More** | **Scene (`scene`)** | Presets (**Atmospheric** default, **Portal Classic**), Saved & Community Presets, copy link, scroll influence *(retired Arrival `?intro=1` removed)* |
+| **More** | **BG & FX (`bg`)** | `Backdrop | Color | GL` sub-tabs merging background atmosphere/underlay/GL wave overlay, per-layer Hue/Sat/Intensity/Timeline, and GL background particles |
+| **More** | **Prefs (`hud`)** | Zen Mode, Auto Zen, Phone Size, Forum-matched Site Style swatches, WebGL Scene Tint, Border FX accordion, Audio accordion, and Accessibility accordion |
+| **More** | **Dev (`dev`)** | Defaults/reset, export/import settings (HTML/JSON), debug log, snapshot/export, ecosystem status |
 
 **Tab resets:** every tab has a reset button; `applyRepoTabReset` (`src/apps/landing/scripts/phone/tab-resets.js`) restores defaults from `src/apps/landing/config/errl-defaults.json` with shared fallback constants in `src/apps/landing/scripts/portal-constants.js`.
 
@@ -182,7 +180,7 @@ Run: `npm run portal:test`
 - **Collect:** scores overlap collection with streak multiplier; long inactivity resets streak.
 - **Totals:** HUD shows mode score (session), mode high, and lifetime total.
 - **HUD labeling:** top-left score label uses the active mode name (`Classic Throw`, `Pop`, `Collect`).
-- **Architecture:** scoring reducer + storage adapter live in `portal-app.js`; engine emits scoreable events from `rise-bubbles-three.js` (`errl:rb-pop`, `errl:rb-classic-throw`, `errl:rb-classic-flick`, `errl:rb-collect-score`).
+- **Architecture:** legacy Three.js `rise-bubbles-three.js` was retired in favor of **Bubble Lab 2D** on `#riseBubbles` / `#riseBubblesFront`; `window.errlRisingBubblesThree` remains as a compatibility shim.
 
 ---
 

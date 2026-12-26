@@ -30,10 +30,11 @@
   text-shadow: 0 2px 4px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.6);
   mix-blend-mode: screen;
   user-select: none;
-  cursor: pointer;
+  cursor: grab;
   pointer-events: auto;
-  /* Faster taps on mobile; prevent double-tap zoom delays. */
-  touch-action: manipulation;
+  /* Prevent browser scrolling/zooming or link dragging from hijacking bubble grabs */
+  touch-action: none;
+  -webkit-user-drag: none;
   /* z-index set dynamically by JS to layer bubbles in front/behind Errl */
   animation: wobble 3s ease-in-out infinite, bubbleShine 8s ease-in-out infinite;
   animation-duration: calc(3s * var(--motionMultiplier, 1)), calc(8s * var(--motionMultiplier, 1));
@@ -217,9 +218,40 @@
 }
 
 @keyframes wobble {
-  0%   { transform: translate(-50%, -50%) scale(calc(var(--navOrbScale, 1) * 1)); }
-  50%  { transform: translate(-50%, -52%) scale(calc(var(--navOrbScale, 1) * 1.07)); }
-  100% { transform: translate(-50%, -50%) scale(calc(var(--navOrbScale, 1) * 1)); }
+  0%   { transform: translate(-50%, -50%) scale(calc(var(--navOrbScale, 1) * var(--orbSizeMult, 1) * 1)); }
+  50%  { transform: translate(-50%, -52%) scale(calc(var(--navOrbScale, 1) * var(--orbSizeMult, 1) * 1.07)); }
+  100% { transform: translate(-50%, -50%) scale(calc(var(--navOrbScale, 1) * var(--orbSizeMult, 1) * 1)); }
+}
+
+.nav-mode-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+.bubble--lab-hidden {
+  display: none !important;
+}
+.bubble--lab-styled {
+  mix-blend-mode: normal !important;
+  animation: wobble 3s ease-in-out infinite !important;
+  animation-duration: calc(3s * var(--motionMultiplier, 1)) !important;
+}
+.bubble--lab-styled::before {
+  opacity: 0.45;
+  animation: none !important;
+}
+.bubble--lab-dragging {
+  cursor: grabbing !important;
+  transition: none !important;
+}
+body.errl-nav-labels-always .bubble .label,
+body.errl-nav-labels-always .bubble span {
+  opacity: 1 !important;
+  animation: none !important;
 }
 
 .bubble:hover {

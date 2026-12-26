@@ -1,0 +1,807 @@
+/* ==========================================================================
+   Errl Phone — Progressive-Reveal Primitives, Swatches, Animator & Theme Swatches
+   Matches glass/neon Errl Phone tokens; respects Mono mode & reduced-motion.
+   ========================================================================== */
+
+/* Single-open summary accordion */
+#errlPanel .phone-reveal-acc {
+  border-radius: 10px;
+  border: 1px solid rgba(52, 225, 255, 0.16);
+  background: rgba(4, 14, 24, 0.62);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+#errlPanel .phone-reveal-acc.is-open {
+  border-color: rgba(52, 225, 255, 0.34);
+  background: rgba(4, 16, 26, 0.8);
+}
+#errlPanel .phone-reveal-acc__head {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  background: transparent;
+  color: #e8f6ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+#errlPanel .phone-reveal-acc__head:hover {
+  background: rgba(52, 225, 255, 0.06);
+}
+#errlPanel .phone-reveal-acc__leading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+#errlPanel .phone-reveal-acc__leading[hidden] {
+  display: none !important;
+}
+#errlPanel .phone-reveal-acc__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#errlPanel .phone-reveal-acc__title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #eef8ff;
+}
+#errlPanel .phone-reveal-acc__summary {
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: #8eb7c7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#errlPanel .phone-reveal-acc__playing {
+  color: #7ee7ff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#errlPanel .phone-reveal-acc__chev {
+  display: inline-flex;
+  color: #8eb7c7;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+#errlPanel .phone-reveal-acc.is-open .phone-reveal-acc__chev {
+  transform: rotate(180deg);
+  color: #eef8ff;
+}
+#errlPanel .phone-reveal-acc__body {
+  border-top: 1px solid rgba(52, 225, 255, 0.12);
+  padding: 8px 9px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+#errlPanel .phone-reveal-acc__body[hidden] {
+  display: none !important;
+}
+
+/* Segmented sub-tab switcher inside Bubbles / Nav tabs */
+#errlPanel .phone-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2.5px;
+  margin-bottom: 7px;
+  border-radius: 10px;
+  border: 1px solid rgba(52, 225, 255, 0.22);
+  background: rgba(2, 9, 16, 0.85);
+}
+#errlPanel .phone-subtabs__btn {
+  appearance: none;
+  flex: 1 1 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #8fb4c5;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 4.5px 6px;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+#errlPanel .phone-subtabs__btn:hover {
+  color: #eef8ff;
+}
+#errlPanel .phone-subtabs__btn.is-active {
+  background: rgba(52, 225, 255, 0.18);
+  border-color: rgba(52, 225, 255, 0.45);
+  color: #ffffff;
+}
+
+/* 2-column visual swatch & palette grids */
+#errlPanel .phone-swatch-svg,
+#errlPanel .phone-swatch-finish,
+#errlPanel .phone-swatch-blend {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+#errlPanel .phone-swatch-finish {
+  border-radius: 999px;
+}
+#errlPanel .phone-swatch-blend {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #070914;
+}
+#errlPanel .phone-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#errlPanel .phone-swatch-card {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #cde3f0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#errlPanel .phone-swatch-card:hover {
+  border-color: rgba(52, 225, 255, 0.38);
+  color: #ffffff;
+}
+#errlPanel .phone-swatch-card.is-active {
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(52, 225, 255, 0.14);
+  color: #ffffff;
+}
+#errlPanel .phone-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#errlPanel .phone-palette-card {
+  appearance: none;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #cde3f0;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+#errlPanel .phone-palette-card:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+}
+#errlPanel .phone-palette-card.is-active {
+  border-color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+#errlPanel .phone-palette-card__bar {
+  display: block;
+  height: 18px;
+  width: 100%;
+}
+#errlPanel .phone-palette-card__name {
+  display: block;
+  padding: 4px 6px;
+}
+
+/* Animatable slider row + conditional wave/rate tray */
+#errlPanel .phone-anim-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 0;
+}
+#errlPanel .phone-anim-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#errlPanel .phone-anim-row__label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #d6edf7;
+}
+#errlPanel .phone-anim-row__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#errlPanel .phone-anim-row__val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.8px;
+  color: #8eb7c7;
+  font-variant-numeric: tabular-nums;
+}
+#errlPanel .panel-section .phone-anim-btn,
+#errlPanel .phone-anim-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 !important;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #9ec0cf;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#errlPanel .phone-anim-btn svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+  flex-shrink: 0;
+}
+#errlPanel .phone-anim-btn:hover {
+  border-color: rgba(52, 225, 255, 0.5);
+  color: #ffffff;
+}
+#errlPanel .phone-anim-btn.is-playing {
+  border-color: rgba(52, 225, 255, 0.85);
+  background: rgba(52, 225, 255, 0.22);
+  color: #e6fbff;
+}
+#errlPanel input[type="range"].phone-reveal-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+  margin: 2px 0;
+  background: linear-gradient(90deg, #38bdf8 0%, #c084fc 52%, #f472b6 100%);
+}
+#errlPanel input[type="range"].phone-reveal-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 2px solid #08121c;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+#errlPanel input[type="range"].phone-reveal-slider.is-playing::-webkit-slider-thumb {
+  background: #e0f2fe;
+  box-shadow: 0 0 0 2px rgba(52, 225, 255, 0.82), 0 0 10px rgba(52, 225, 255, 0.65);
+}
+#errlPanel input[type="range"].phone-reveal-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 2px solid #08121c;
+}
+#errlPanel .phone-anim-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 2px;
+}
+#errlPanel .phone-anim-tray[hidden] {
+  display: none !important;
+}
+#errlPanel .phone-anim-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#errlPanel .phone-anim-pill {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #93b4c4;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+#errlPanel .phone-anim-pill--mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+#errlPanel .phone-anim-pill:hover {
+  color: #ffffff;
+}
+#errlPanel .phone-anim-pill.is-active {
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(52, 225, 255, 0.18);
+  color: #ffffff;
+}
+
+/* Conditional active animations summary strip above Undo/Redo */
+#errlPanel .phone-anim-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(52, 225, 255, 0.24);
+  background: rgba(52, 225, 255, 0.08);
+  border-radius: 7px 7px 0 0;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+#errlPanel .phone-anim-bar[hidden] {
+  display: none !important;
+}
+#errlPanel .phone-anim-bar__label {
+  color: #d8f6ff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#errlPanel .phone-anim-bar__pause {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(52, 225, 255, 0.48);
+  background: rgba(52, 225, 255, 0.16);
+  color: #ffffff;
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#errlPanel .phone-anim-bar__pause:hover {
+  background: rgba(52, 225, 255, 0.28);
+}
+
+/* Forum-matched Site Style theme swatches in HUD tab */
+#errlPanel .phone-theme-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+#errlPanel .phone-theme-swatch {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4.5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.22);
+  background: rgba(4, 14, 24, 0.78);
+  color: #b7d7e6;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#errlPanel .phone-theme-swatch:hover {
+  border-color: rgba(52, 225, 255, 0.56);
+  color: #ffffff;
+}
+#errlPanel .phone-theme-swatch.is-active {
+  border-color: rgba(52, 225, 255, 0.85);
+  background: rgba(13, 51, 68, 0.92);
+  color: #ffffff;
+}
+#errlPanel .phone-theme-swatch__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+#errlPanel .phone-theme-swatch__dot--rainbow {
+  background: conic-gradient(#34e1ff, #a855f7, #ff34f5, #ffe066, #00f5a0, #34e1ff);
+}
+#errlPanel .phone-theme-swatch__dot--mono {
+  background: linear-gradient(135deg, #f8fafc 50%, #0b1018 50%);
+}
+#errlPanel .phone-theme-swatch__dot--neon {
+  background: var(--ui-border-color, #34e1ff);
+  box-shadow: 0 0 8px var(--ui-border-color, #34e1ff);
+}
+#errlPanel .phone-default-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #34e1ff;
+  box-shadow: 0 0 6px rgba(52, 225, 255, 0.75);
+  flex-shrink: 0;
+}
+
+/* Mono color mode parity */
+[data-ui-color-mode="1"] #errlPanel .phone-reveal-acc,
+[data-ui-color-mode="1"] #errlPanel .phone-subtabs,
+[data-ui-color-mode="1"] #errlPanel .phone-swatch-card.is-active,
+[data-ui-color-mode="1"] #errlPanel .phone-theme-swatch.is-active {
+  border-color: rgba(255, 255, 255, 0.52);
+}
+[data-ui-color-mode="1"] #errlPanel input[type="range"].phone-reveal-slider {
+  background: linear-gradient(90deg, #94a3b8 0%, #e2e8f0 100%);
+}
+[data-ui-color-mode="1"] #errlPanel .phone-default-dot {
+  background: #e2e8f0;
+  box-shadow: none;
+}
+
+/* Reduced motion */
+body.reduced-motion #errlPanel .phone-reveal-acc__chev,
+body.reduced-motion #errlPanel .phone-reveal-acc__head,
+body.reduced-motion #errlPanel .phone-subtabs__btn,
+body.reduced-motion #errlPanel .phone-swatch-card,
+body.reduced-motion #errlPanel .phone-theme-swatch {
+  transition: none !important;
+}
+
+/* ==========================================================================
+   Bubble Lab 2D Controls inside Bubbles Tab
+   ========================================================================== */
+#errlPanel .phone-engine-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+#errlPanel .phone-engine-pills {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  background: rgba(2, 9, 16, 0.86);
+}
+#errlPanel .phone-engine-btn {
+  appearance: none;
+  flex: 1 1 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #93b7c8;
+  font: inherit;
+  font-size: 9.8px;
+  font-weight: 600;
+  padding: 4px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+#errlPanel .phone-engine-btn.is-active {
+  background: rgba(52, 225, 255, 0.2);
+  border-color: rgba(52, 225, 255, 0.56);
+  color: #ffffff;
+}
+#errlPanel .phone-engine-shuffle {
+  appearance: none;
+  border: 1px solid rgba(255, 79, 216, 0.36);
+  border-radius: 999px;
+  background: rgba(255, 79, 216, 0.1);
+  color: #ffd6f5;
+  font: inherit;
+  font-size: 9.6px;
+  font-weight: 600;
+  padding: 4.5px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#errlPanel .phone-engine-shuffle:hover {
+  background: rgba(255, 79, 216, 0.22);
+  color: #ffffff;
+}
+#errlPanel .phone-swatch-grid--1col {
+  grid-template-columns: 1fr;
+}
+#errlPanel .phone-swatch-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#errlPanel .phone-swatch-meta strong {
+  font-size: 10.2px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #eef8ff;
+}
+#errlPanel .phone-swatch-meta span {
+  font-size: 9px;
+  line-height: 1.2;
+  color: #8eb7c7;
+}
+#errlPanel .phone-palette-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  display: inline-block;
+}
+#errlPanel .phone-lab-subhead {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8eb7c7;
+  margin-top: 2px;
+}
+#errlPanel .phone-chip-row,
+#errlPanel .phone-fill-tools,
+#errlPanel .phone-pick-tools,
+#errlPanel .phone-pick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#errlPanel .phone-lab-chip {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #c5dfec;
+  font: inherit;
+  font-size: 9.6px;
+  font-weight: 600;
+  padding: 3.5px 7px;
+  cursor: pointer;
+}
+#errlPanel .phone-lab-chip:hover {
+  border-color: rgba(52, 225, 255, 0.45);
+  color: #ffffff;
+}
+#errlPanel .phone-lab-chip.is-active {
+  border-color: rgba(52, 225, 255, 0.78);
+  background: rgba(52, 225, 255, 0.18);
+  color: #ffffff;
+}
+#errlPanel .phone-lab-chip--danger {
+  color: #ffb3c4;
+  border-color: rgba(251, 113, 133, 0.32);
+}
+#errlPanel .phone-lab-chip--danger:hover {
+  background: rgba(244, 63, 94, 0.22);
+  color: #ffffff;
+}
+#errlPanel .phone-mix-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#errlPanel .phone-mix-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #eef8ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#errlPanel .phone-mix-btn:hover {
+  border-color: rgba(52, 225, 255, 0.45);
+  background: rgba(52, 225, 255, 0.08);
+}
+#errlPanel .phone-mix-btn strong {
+  font-size: 10.2px;
+}
+#errlPanel .phone-mix-btn span {
+  font-size: 9px;
+  color: #8eb7c7;
+}
+#errlPanel .phone-avatar-reveal-btn {
+  appearance: none;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px dashed rgba(52, 225, 255, 0.32);
+  background: transparent;
+  color: #9ecce0;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#errlPanel .phone-avatar-reveal-btn:hover {
+  border-color: rgba(52, 225, 255, 0.68);
+  color: #ffffff;
+}
+#errlPanel .phone-avatar-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(52, 225, 255, 0.14);
+}
+#errlPanel .phone-avatar-comm {
+  font-size: 10px;
+}
+#errlPanel .phone-avatar-status {
+  font-size: 9px;
+  color: #8eb7c7;
+}
+#errlPanel .phone-lab-card {
+  margin-bottom: 6px;
+}
+#errlPanel .phone-pick-empty {
+  margin: 4px 0;
+  padding: 12px 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(52, 225, 255, 0.24);
+  font-size: 10px;
+  line-height: 1.4;
+  color: #94b8c8;
+  text-align: center;
+}
+#errlPanel .phone-pick-selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+#errlPanel .phone-pick-sel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 9.5px;
+  color: #9ec0cf;
+}
+#errlPanel .phone-pick-sel-wrap select {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid rgba(52, 225, 255, 0.26);
+  background: #081522;
+  color: #eef8ff;
+  font-size: 10px;
+  padding: 3.5px 5px;
+}
+#errlPanel #rbLabSubtabHost {
+  margin-bottom: 4px;
+}
+#errlPanel #rbLabMotionExtra[hidden],
+#errlPanel #rbClassicMotionPane[hidden],
+#errlPanel #rbLabStylePane[hidden],
+#errlPanel #rbLabPickPane[hidden],
+#errlPanel #navLabModePane[hidden],
+#errlPanel #navClassicLayoutPane[hidden],
+#errlPanel #navLabLookPane[hidden],
+#errlPanel #navClassicSkinsPane[hidden],
+#errlPanel #navLabOrbsPane[hidden] {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Nav Lab — 5 Mode Cards & Per-Orb Picker
+   ========================================================================== */
+#errlPanel .phone-nav-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+#errlPanel .phone-nav-mode-card {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(4, 14, 24, 0.62);
+  overflow: hidden;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+#errlPanel .phone-nav-mode-card.is-active {
+  border-color: rgba(52, 225, 255, 0.56);
+  background: rgba(13, 42, 58, 0.72);
+}
+#errlPanel .panel-section .phone-nav-mode-card__head {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: #eef8ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#errlPanel .phone-nav-mode-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#errlPanel .phone-nav-mode-card__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+#errlPanel .phone-nav-mode-card__top strong {
+  font-size: 10.6px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #eef8ff;
+}
+#errlPanel .phone-nav-mode-card__feel {
+  font-size: 9px;
+  color: #8eb7c7;
+  flex-shrink: 0;
+}
+#errlPanel .phone-nav-mode-card__tag {
+  font-size: 9.2px;
+  line-height: 1.28;
+  color: #a9d3e4;
+}
+#errlPanel .phone-nav-mode-card__foot {
+  border-top: 1px solid rgba(52, 225, 255, 0.14);
+  padding: 5px 8px 6px;
+}
+#errlPanel .panel-section .phone-nav-mode-pair {
+  appearance: none;
+  width: 100%;
+  padding: 4.5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(52, 225, 255, 0.42);
+  background: rgba(52, 225, 255, 0.12);
+  color: #eef8ff;
+  font: inherit;
+  font-size: 9.8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#errlPanel .panel-section .phone-nav-mode-pair:hover {
+  background: rgba(52, 225, 255, 0.24);
+}
+#errlPanel .phone-orb-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+#errlPanel .phone-orb-picker .is-hidden-orb {
+  opacity: 0.52;
+  text-decoration: line-through;
+}

@@ -64,30 +64,30 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     await page.waitForTimeout(700);
 
     await page.locator('#panelTabs button[data-tab="rb"]').click();
-    const modeSelect = page.locator('#rbInteractionMode');
-    await expect(modeSelect).toBeVisible();
-    await expect(modeSelect).toHaveValue('ambient');
-    await expect(page.locator('#rbAlpha')).toHaveValue('0.52');
-    await expect(page.locator('#rbWobble')).toHaveValue('0.28');
-    await expect(page.locator('#rbFreq')).toHaveValue('0.42');
+    await expect(page.locator('#rbLabSubtabHost')).toBeVisible();
+    await expect(page.locator('#rbLabMotionExtra')).toBeVisible();
 
-    // Switch to Drag & Fling and Pop
-    await modeSelect.selectOption('classic');
-    await expect(page.locator('#rbModeLegend')).toContainText(/Drag & Fling/i);
+    // Switch to Drag & Fling and Pop via the hidden sync shim
+    await page.evaluate(() => {
+      const sel = document.getElementById('rbInteractionMode') as HTMLSelectElement | null;
+      if (sel) { sel.value = 'classic'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
     const classicMode = await page.evaluate(() => (window as unknown as { errlRisingBubblesThree?: { getControls?: () => { interactionMode?: string } } }).errlRisingBubblesThree?.getControls?.()?.interactionMode);
     expect(classicMode).toBe('classic');
 
-    await modeSelect.selectOption('pop');
-    await expect(page.locator('#rbModeLegend')).toContainText(/Pop/i);
+    await page.evaluate(() => {
+      const sel = document.getElementById('rbInteractionMode') as HTMLSelectElement | null;
+      if (sel) { sel.value = 'pop'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
     const popMode = await page.evaluate(() => (window as unknown as { errlRisingBubblesThree?: { getControls?: () => { interactionMode?: string } } }).errlRisingBubblesThree?.getControls?.()?.interactionMode);
     expect(popMode).toBe('pop');
 
-    // Verify Nav & BG Atmospheric defaults (open Advanced row once; it stays open across Advanced tabs)
-    await page.locator('#panelTabsMoreToggle').click();
+    // Verify Nav (now on Play row!) & BG & FX (under More) Atmospheric defaults
     await page.locator('#panelTabs button[data-tab="nav"]').click();
     await expect(page.locator('#navOrbitSpeed')).toHaveValue('0.55');
     await expect(page.locator('#navRadius')).toHaveValue('1.05');
 
+    await page.locator('#panelTabsMoreToggle').click();
     await page.locator('#panelTabs button[data-tab="bg"]').click();
     await expect(page.locator('#vignetteToggle')).toBeChecked();
   });

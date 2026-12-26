@@ -2,7 +2,7 @@
   // Known layers and selectors
 const LAYERS: Record<string, { label: string; selectors?: string[]; type?: string }> = {
     background: { label: 'Background', selectors: ['.errl-bg .base', '.errl-bg .shimmer', '.vignette-frame'] },
-    riseBubbles: { label: 'Rising Bubbles', selectors: ['#riseBubbles'] },
+    riseBubbles: { label: 'Rising Bubbles', selectors: ['#riseBubbles', '#riseBubblesFront'] },
     nav: { label: 'Navigation', selectors: ['.nav-orbit .bubble'] },
     glOverlay: { label: 'GL Overlay', type: 'webglOverlay' },
     bgBubbles: { label: 'GL Background Bubbles', type: 'webglBubbles' },

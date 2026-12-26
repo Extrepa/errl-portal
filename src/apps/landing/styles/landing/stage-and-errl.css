@@ -187,7 +187,7 @@ a { color: inherit; text-decoration: none; }
   background: transparent;
   pointer-events: none;
 }
-#riseBubbles{
+#riseBubbles {
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -195,11 +195,35 @@ a { color: inherit; text-decoration: none; }
   max-width: 100vw;
   max-height: 100vh;
   z-index: 2; /* L2: rising background bubbles */
-  /* Allow direct pointer interaction (grab/throw). */
+  /* Allow direct pointer interaction (pop/ripple/pick). */
   pointer-events: auto;
   /* Prevent browser scrolling/zooming from hijacking drags on touch. */
   touch-action: none;
   background: transparent;
+}
+#riseBubbles.is-pick-mode {
+  cursor: crosshair;
+}
+#riseBubblesFront {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  z-index: 2; /* Above #errl (1), below front #navOrbit (3) */
+  pointer-events: none;
+  background: transparent;
+}
+.bubble-lab-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.bubble-lab-backdrop[hidden] {
+  display: none !important;
 }
 
 /* Classic Throw: minimal dashed edge lanes (Rising Bubbles; body.rb-classic-goal-edges) */
@@ -405,7 +429,7 @@ body[data-errlMode="errl"] #errlGoo { opacity: 0; transition: opacity 0.3s ease;
   z-index: 0 !important; /* behind Errl (z-index 1) - force override */
 }
 .nav-orbit--front{
-  z-index: 2 !important; /* above Errl (z-index 1) - force override */
+  z-index: 3 !important; /* above #errl (1) and #riseBubblesFront (2) */
 }
 
 /* 4. Goo aura behind Errl (CSS version) */

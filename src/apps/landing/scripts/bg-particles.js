@@ -3,12 +3,14 @@
   const canvas = document.getElementById('bgParticles');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const DPR = 1;
   let stars = [];
   let alpha = 0.16;
   let speed = 0.12;
   let boostUntil = 0;
   let boostAmount = 0;
+  let lastDraw = 0;
+  let rafId = 0;
 
   function resize(){
     const w = innerWidth, h = innerHeight;
@@ -21,14 +23,18 @@
   }
   function build(){
     const count = Math.round((innerWidth*innerHeight)/22000);
-    stars = Array.from({length: count}, ()=>({
-      x: Math.random()*innerWidth,
-      y: Math.random()*innerHeight,
-      r: 0.6 + Math.random()*1.6,
-      vx: (Math.random()-0.5)*speed,
-      vy: (Math.random()-0.5)*speed,
-      hue: 200 + Math.random()*120,
-    }));
+    stars = Array.from({length: count}, ()=>{
+      const hue = 200 + Math.random()*120;
+      return {
+        x: Math.random()*innerWidth,
+        y: Math.random()*innerHeight,
+        r: 0.6 + Math.random()*1.6,
+        vx: (Math.random()-0.5)*speed,
+        vy: (Math.random()-0.5)*speed,
+        hue,
+        hslBase: `hsla(${hue.toFixed(0)},70%,75%,`,
+      };
+    });
   }
   let lastRenderedReduced = false;
   function isReducedMotion(){
@@ -40,6 +46,8 @@
   function drawStars(move, boostOn, alphaScale){
     ctx.clearRect(0,0,innerWidth,innerHeight);
     ctx.globalCompositeOperation = 'lighter';
+    const coreA = Math.min(1, alpha * alphaScale).toFixed(3);
+    const haloA = Math.min(1, alpha * alphaScale * 0.22).toFixed(3);
     for(const s of stars){
       if (move) {
         s.x += s.vx; s.y += s.vy;
@@ -50,30 +58,48 @@
         if (s.x < 0) s.x += innerWidth; if (s.x > innerWidth) s.x -= innerWidth;
         if (s.y < 0) s.y += innerHeight; if (s.y > innerHeight) s.y -= innerHeight;
       }
+      ctx.fillStyle = s.hslBase + haloA + ')';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * 2.2, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = s.hslBase + coreA + ')';
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
-      ctx.fillStyle = `hsla(${s.hue},70%,70%,${alpha * alphaScale})`;
-      ctx.shadowBlur = 8; ctx.shadowColor = `hsla(${s.hue},90%,70%,1)`;
       ctx.fill();
     }
   }
-  function step(){
+  function step(now){
+    rafId = 0;
+    if (document.hidden) return;
     const reduced = isReducedMotion();
     if (reduced) {
       if (!lastRenderedReduced) {
         drawStars(false, false, 1);
         lastRenderedReduced = true;
       }
-      setTimeout(() => requestAnimationFrame(step), 250);
+      setTimeout(() => { if (!document.hidden && !rafId) rafId = requestAnimationFrame(step); }, 250);
       return;
     }
     lastRenderedReduced = false;
-    const now = performance.now();
-    const boostOn = now < boostUntil;
+    const ts = now || performance.now();
+    if (ts - lastDraw < 32) {
+      rafId = requestAnimationFrame(step);
+      return;
+    }
+    lastDraw = ts;
+    const boostOn = ts < boostUntil;
     const alphaScale = boostOn ? (1 + boostAmount * 0.7) : 1;
     drawStars(true, boostOn, alphaScale);
-    requestAnimationFrame(step);
+    rafId = requestAnimationFrame(step);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    } else if (!rafId) {
+      lastDraw = 0;
+      rafId = requestAnimationFrame(step);
+    }
+  });
   window.errlBgParticlesBoost = function(opts){
     if (isReducedMotion()) return;
     const o = opts || {};
@@ -91,5 +117,5 @@
   addEventListener('resize', () => { resize(); lastRenderedReduced = false; });
   addEventListener('errl:a11y-changed', () => { lastRenderedReduced = false; });
   resize();
-  requestAnimationFrame(step);
+  if (!document.hidden) rafId = requestAnimationFrame(step);
 })();

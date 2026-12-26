@@ -82,7 +82,8 @@ body.errl-zen-auto .errl-comfort-trigger {
 #errlPanel.dragging #phone-vibe-bar::before {
   cursor: grabbing;
 }
-#errlPanel.minimized #phoneResizeHandle {
+#errlPanel.minimized #phoneResizeHandle,
+#errlPanel.minimized #phoneAnimBar {
   display: none !important;
 }
 #errlPanel:not(.minimized) #phoneResizeHandle {
@@ -461,7 +462,7 @@ body.errl-zen-auto .errl-comfort-trigger {
   border-radius: 999px;
 }
 
-/* Unified Expanding Neon Switcher (1x height Play -> at most 2x height with Advanced row inside) */
+/* Unified Expanding Neon Switcher (1x height Play -> 2x height with More row inside) */
 #errlPanel .panel-tabs {
   padding: 4px 1px 1px;
   gap: 0;
@@ -470,22 +471,22 @@ body.errl-zen-auto .errl-comfort-trigger {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 16px;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 17px;
   border: 1px solid rgba(52, 225, 255, 0.34);
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.94), rgba(2, 10, 16, 0.78));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 0 14px rgba(52, 225, 255, 0.14);
-  max-height: 36px;
+  max-height: 38px;
   transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
 }
 #errlPanel .phone-tabs-pill.is-expanded {
-  max-height: 66px;
+  max-height: 74px;
   border-color: rgba(52, 225, 255, 0.56);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 18px rgba(52, 225, 255, 0.24);
 }
 #errlPanel .phone-tabs-pill__indicator {
-  border-radius: 999px;
+  border-radius: 12px;
   border: 1.5px solid var(--indicator-color, #34e1ff);
   background: color-mix(in srgb, var(--indicator-color, #34e1ff) 14%, rgba(6, 20, 32, 0.55));
   box-shadow:
@@ -503,8 +504,11 @@ body.errl-zen-auto .errl-comfort-trigger {
     opacity 0.18s ease;
 }
 #errlPanel .panel-tabs__primary.phone-tabs-pill__inner {
-  justify-content: space-between;
-  gap: 1px;
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 2px !important;
+  align-items: stretch;
+  overflow: visible;
   position: relative;
   z-index: 1;
 }
@@ -513,14 +517,19 @@ body.errl-zen-auto .errl-comfort-trigger {
 #errlPanel .panel-tabs .tab-more-toggle {
   position: relative;
   z-index: 1;
-  flex: 0 1 auto !important;
+  width: 100%;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: none !important;
   flex-direction: row !important;
   gap: 0 !important;
-  padding: 4.5px 5px !important;
-  min-height: 25px !important;
-  border-radius: 999px !important;
+  padding: 5px 3px !important;
+  min-height: 26px !important;
+  border-radius: 12px !important;
   background: transparent !important;
   border: 1px solid transparent !important;
+  text-align: center;
 }
 #errlPanel .panel-tabs .tab .label,
 #errlPanel .panel-tabs .tab-more-toggle .label {
@@ -529,6 +538,7 @@ body.errl-zen-auto .errl-comfort-trigger {
   line-height: 1.1 !important;
   overflow: visible;
   text-overflow: clip;
+  white-space: nowrap;
   color: var(--tab-color, #34e1ff);
   opacity: 0.88;
   text-shadow: 0 0 8px color-mix(in srgb, var(--tab-color, #34e1ff) 32%, transparent);
@@ -543,18 +553,16 @@ body.errl-zen-auto .errl-comfort-trigger {
   color: var(--tab-color, #34e1ff) !important;
   text-shadow: 0 0 10px color-mix(in srgb, var(--tab-color, #34e1ff) 72%, transparent);
 }
-/* Distinct Neon / Errl palette colors for every Play & Advanced tab (always shown on text) */
+/* Distinct Neon / Errl palette colors for Play & More tabs */
 #errlPanel .panel-tabs .tab[data-tab="home"]  { --tab-color: #34e1ff; }
-#errlPanel .panel-tabs .tab[data-tab="errl"]  { --tab-color: #a855ff; }
 #errlPanel .panel-tabs .tab[data-tab="rb"]    { --tab-color: #ff4fd8; }
-#errlPanel .panel-tabs .tab[data-tab="scene"] { --tab-color: #ffe95c; }
+#errlPanel .panel-tabs .tab[data-tab="nav"]   { --tab-color: #fb7185; }
+#errlPanel .panel-tabs .tab[data-tab="errl"]  { --tab-color: #a855ff; }
 #errlPanel .panel-tabs .tab[data-tab="pin"]   { --tab-color: #00f5a0; }
 #errlPanel .panel-tabs .tab-more-toggle       { --tab-color: #ff9f43; }
-#errlPanel .panel-tabs .tab[data-tab="hud"]   { --tab-color: #c084fc; }
+#errlPanel .panel-tabs .tab[data-tab="scene"] { --tab-color: #ffe95c; }
 #errlPanel .panel-tabs .tab[data-tab="bg"]    { --tab-color: #38bdf8; }
-#errlPanel .panel-tabs .tab[data-tab="hue"]   { --tab-color: #ff6b9d; }
-#errlPanel .panel-tabs .tab[data-tab="nav"]   { --tab-color: #fb7185; }
-#errlPanel .panel-tabs .tab[data-tab="glb"]   { --tab-color: #2dd4bf; }
+#errlPanel .panel-tabs .tab[data-tab="hud"]   { --tab-color: #c084fc; }
 #errlPanel .panel-tabs .tab[data-tab="dev"]   { --tab-color: #a3e635; }
 [data-ui-color-mode="1"] #errlPanel .panel-tabs .tab,
 [data-ui-color-mode="1"] #errlPanel .panel-tabs .tab-more-toggle {
@@ -564,9 +572,9 @@ body.errl-zen-auto .errl-comfort-trigger {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-  gap: 2px !important;
-  padding: 0 0 3px 0 !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+  padding: 0 0 4px 0 !important;
   margin: 0 !important;
   background: transparent !important;
   border: none !important;
@@ -574,8 +582,8 @@ body.errl-zen-auto .errl-comfort-trigger {
   border-radius: 0 !important;
 }
 #errlPanel .panel-tabs__more .tab {
-  min-height: 24px !important;
-  padding: 4px 2px !important;
+  min-height: 26px !important;
+  padding: 4px 3px !important;
   justify-content: center;
 }
 #errlPanel .panel-tabs__more .tab.active {
@@ -588,8 +596,8 @@ body.errl-zen-auto .errl-comfort-trigger {
 
 @media (max-width: 640px) {
   #errlPanel:not(.minimized):not(.is-custom-sized) {
-    width: min(92vw, 290px) !important;
-    height: min(68dvh, 430px) !important;
+    width: min(92vw, 300px) !important;
+    height: min(68dvh, 450px) !important;
   }
 }
 

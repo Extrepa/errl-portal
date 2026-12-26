@@ -42,33 +42,21 @@ test.describe('Landing defaults & Scene opt-in', () => {
     await expect(page.locator('body')).not.toHaveClass(/errl-nav-mode-metaball/);
   });
 
-  test('Opt-in ?intro=1 shows Arrival overlay and reveals DOM nav on Enter', async ({ page }) => {
+  test('Legacy ?intro=1 bypasses retired Arrival overlay and loads main scene', async ({ page }) => {
     await page.addInitScript(() => {
       sessionStorage.clear();
-      localStorage.removeItem('errl_entered_v1');
     });
     await page.goto('/?intro=1', { waitUntil: 'domcontentloaded' });
 
-    const enter = page.locator('.errl-arrival__enter');
-    await expect(enter).toBeAttached({ timeout: 15000 });
-
-    await page.waitForFunction(
-      () => {
-        const btn = document.querySelector('.errl-arrival__enter') as HTMLButtonElement | null;
-        return btn && !btn.disabled && document.body.classList.contains('errl-scene-prewarm-ready');
-      },
-      { timeout: 20000 },
-    );
-
-    await enter.click();
-    await expect(page.locator('.errl-arrival')).toHaveCount(0, { timeout: 10000 });
+    await expect(page.locator('body')).toHaveClass(/errl-scene-main/);
+    await expect(page.locator('.errl-arrival')).toHaveCount(0);
     await page.waitForFunction(() => document.body.classList.contains('errl-nav-intro-done'), {
       timeout: 15000,
     });
     await expect(page.locator('#navOrbit .bubble, #navOrbitBehind .bubble')).toHaveCount(4, { timeout: 10000 });
   });
 
-  test('Phone Scene tab exposes Atmospheric/Portal presets and Preview intro button (no metaball controls)', async ({ page }) => {
+  test('Phone Scene tab exposes Atmospheric/Portal presets without retired intro or metaball controls', async ({ page }) => {
     await page.goto('/?dev=1', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.body.classList.contains('errl-phone-unlocked'), {
       timeout: 15000,
@@ -78,12 +66,13 @@ test.describe('Landing defaults & Scene opt-in', () => {
       const panel = document.getElementById('errlPanel');
       if (panel?.classList.contains('minimized')) panel.click();
     });
+    await page.locator('#panelTabsMoreToggle').click();
     const sceneTab = page.locator('#panelTabs button[data-tab="scene"]');
     await sceneTab.click();
 
     await expect(page.locator('#scenePresetAtmospheric')).toBeVisible();
     await expect(page.locator('#scenePresetPortal')).toBeVisible();
-    await expect(page.locator('#scenePreviewIntro')).toBeVisible();
+    await expect(page.locator('#scenePreviewIntro')).toHaveCount(0);
     await expect(page.locator('#sceneNavModeMetaball')).toHaveCount(0);
     await expect(page.locator('#scenePresetMetaball')).toHaveCount(0);
   });

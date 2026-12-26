@@ -4,6 +4,7 @@
  * Extracted from portal-app.js — see docs/PORTAL_MAP.md.
  */
 import { PORTAL_LAYOUT_VERSION, STORAGE_KEYS } from '../portal-constants.js';
+import { createSubTabBar } from './phone-reveal-ui.js';
 
 const SETTINGS_KEY = STORAGE_KEYS.SETTINGS;
 const $ = (id) => document.getElementById(id);
@@ -35,14 +36,14 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     const contentWrapper = panel.querySelector('.panel-content-wrapper');
     const TAB_DISPLAY_LABELS = {
       home: 'Home',
-      hud: 'HUD',
+      hud: 'Prefs',
       errl: 'Errl',
       pin: 'Pin',
       nav: 'Navigation',
       scene: 'Scene',
       rb: 'Bubbles',
       glb: 'GL Particles',
-      bg: 'Background',
+      bg: 'BG & FX',
       dev: 'Developer',
       hue: 'Color',
     };
@@ -85,13 +86,14 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     function computeDefaultPhoneScale() {
       const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
       const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-      const baseW = 200;
-      const baseH = 320;
-      const byW = (vw * 0.42) / baseW;
-      const byH = (vh * 0.52) / baseH;
+      const isDesktop = vw >= 641;
+      const baseW = isDesktop ? 250 : 200;
+      const baseH = isDesktop ? 400 : 320;
+      const byW = (vw * (isDesktop ? 0.34 : 0.42)) / baseW;
+      const byH = (vh * (isDesktop ? 0.72 : 0.56)) / baseH;
       let s = Math.min(byW, byH);
-      s = clamp(s, 1, 1.35);
-      if (vw < 768) s = Math.min(s, 1.15);
+      s = clamp(s, 1.1, 1.35);
+      if (vw < 768) s = Math.min(s, 1.2);
       return String(clamp(s, PHONE_SCALE_MIN, PHONE_SCALE_MAX));
     }
 
@@ -283,22 +285,50 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     const phoneDockTrack = document.getElementById('phoneDockTrack');
     const phoneDockIndicator = document.getElementById('phoneDockIndicator');
     const phoneResizeHandle = document.getElementById('phoneResizeHandle');
-    const ADVANCED_TABS = new Set(['hud', 'bg', 'hue', 'nav', 'glb', 'dev']);
+    const ADVANCED_TABS = new Set(['scene', 'bg', 'hud', 'dev']);
     const CUSTOM_RECT_KEY = 'errl_phone_custom_rect_v1';
     const TAB_ACCENT_COLORS = {
       home: '#34e1ff',
-      errl: '#a855ff',
       rb: '#ff4fd8',
-      scene: '#ffe95c',
+      nav: '#fb7185',
+      errl: '#a855ff',
       pin: '#00f5a0',
       adv: '#ff9f43',
-      hud: '#c084fc',
+      scene: '#ffe95c',
       bg: '#38bdf8',
-      hue: '#ff6b9d',
-      nav: '#fb7185',
-      glb: '#2dd4bf',
+      hud: '#c084fc',
       dev: '#a3e635',
     };
+
+    // Consolidated BG & FX sub-tabs: Backdrop | Color | GL
+    const bgFxSubtabHost = document.getElementById('bgFxSubtabHost');
+    const bgFxBackdropPane = document.getElementById('bgFxBackdropPane');
+    const bgFxColorPane = document.getElementById('bgFxColorPane');
+    const bgFxGlPane = document.getElementById('bgFxGlPane');
+    let setBgFxSubtab = null;
+    if (bgFxSubtabHost && bgFxBackdropPane && bgFxColorPane && bgFxGlPane) {
+      const showBgFxPane = (id) => {
+        bgFxBackdropPane.hidden = id !== 'backdrop';
+        bgFxColorPane.hidden = id !== 'color';
+        bgFxGlPane.hidden = id !== 'gl';
+      };
+      const bgFxBar = createSubTabBar({
+        tabs: [
+          { id: 'backdrop', label: 'Backdrop' },
+          { id: 'color', label: 'Color' },
+          { id: 'gl', label: 'GL' },
+        ],
+        activeId: 'backdrop',
+        ariaLabel: 'Background and FX view',
+        onChange: showBgFxPane,
+      });
+      bgFxSubtabHost.appendChild(bgFxBar.el);
+      showBgFxPane('backdrop');
+      setBgFxSubtab = (id) => {
+        bgFxBar.setActive(id, { silent: true });
+        showBgFxPane(id);
+      };
+    }
 
     function applySavedCustomRect() {
       if (panel.classList.contains('minimized')) return;
@@ -352,14 +382,17 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       });
       phoneResizeHandle.addEventListener('pointermove', (e) => {
         if (!resizing) return;
-        const maxW = Math.max(240, Math.min(window.innerWidth - 20, 540));
-        const maxH = Math.max(330, Math.min(window.innerHeight - 20, 720));
+        const isDesktop = window.innerWidth >= 641;
+        const minW = isDesktop ? 250 : 230;
+        const minH = isDesktop ? 340 : 330;
+        const maxW = Math.max(260, Math.min(window.innerWidth - 20, 720));
+        const maxH = Math.max(360, Math.min(window.innerHeight - 20, 880));
         // Pulling top-left outward (up/left) grows width/height in that exact direction
-        let nextW = Math.round(clamp(startW + (startX - e.clientX), 230, maxW));
-        let nextH = Math.round(clamp(startH + (startY - e.clientY), 330, maxH));
+        let nextW = Math.round(clamp(startW + (startX - e.clientX), minW, maxW));
+        let nextH = Math.round(clamp(startH + (startY - e.clientY), minH, maxH));
         if (resizeUndocked) {
-          const maxLeftW = Math.max(230, Math.round(anchorRight - 8));
-          const maxTopH = Math.max(330, Math.round(anchorBottom - 8));
+          const maxLeftW = Math.max(minW, Math.round(anchorRight - 8));
+          const maxTopH = Math.max(minH, Math.round(anchorBottom - 8));
           nextW = Math.min(nextW, maxLeftW);
           nextH = Math.min(nextH, maxTopH);
           panel.style.left = `${Math.round(anchorRight - nextW)}px`;
@@ -422,8 +455,8 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       }
       const color = TAB_ACCENT_COLORS[accentKey] || '#34e1ff';
       phoneDockIndicator.style.setProperty('--indicator-color', color);
-      phoneDockIndicator.style.left = `${Math.round(targetRect.left - hostRect.left)}px`;
-      phoneDockIndicator.style.top = `${Math.round(targetRect.top - hostRect.top)}px`;
+      phoneDockIndicator.style.left = `${Math.round(targetRect.left - hostRect.left - pillHost.clientLeft)}px`;
+      phoneDockIndicator.style.top = `${Math.round(targetRect.top - hostRect.top - pillHost.clientTop)}px`;
       phoneDockIndicator.style.width = `${Math.round(targetRect.width)}px`;
       phoneDockIndicator.style.height = `${Math.round(targetRect.height)}px`;
       phoneDockIndicator.style.opacity = '1';
@@ -490,7 +523,7 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       moreTabsToggle.classList.toggle('is-open', open);
       if (phoneTabsPill) phoneTabsPill.classList.toggle('is-expanded', open);
       const lbl = moreTabsToggle.querySelector('.label');
-      if (lbl) lbl.textContent = open ? 'Adv ▾' : 'Adv ▴';
+      if (lbl) lbl.textContent = open ? 'More ▾' : 'More ▴';
       requestAnimationFrame(syncPhoneDockIndicator);
     }
 
@@ -500,7 +533,15 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       });
     }
 
-    function activateTab(key){
+    function activateTab(rawKey){
+      let key = rawKey;
+      if (rawKey === 'hue') {
+        key = 'bg';
+        if (setBgFxSubtab) setBgFxSubtab('color');
+      } else if (rawKey === 'glb') {
+        key = 'bg';
+        if (setBgFxSubtab) setBgFxSubtab('gl');
+      }
       const tabButtons = tabsWrap ? Array.from(tabsWrap.querySelectorAll('.tab')) : [];
       const tabSections = sections.filter((sec) => sec.getAttribute('data-tab') === key);
       const tabSectionId = tabSections[0] ? (tabSections[0].id || `panel-section-${key}`) : '';
@@ -1042,7 +1083,9 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       if (panel.classList.contains('minimized')) restorePanel();
       activateTab('hud');
       requestAnimationFrame(() => {
-        const a11yRow = document.getElementById('prefReduce')?.closest('.panel-section');
+        const a11yAcc = document.getElementById('hudA11yAccordion');
+        if (a11yAcc) a11yAcc.open = true;
+        const a11yRow = document.getElementById('prefReduce')?.closest('.phone-accordion, .panel-section');
         if (a11yRow && typeof a11yRow.scrollIntoView === 'function') {
           a11yRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }

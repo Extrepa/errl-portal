@@ -1,11 +1,9 @@
 import type { ScenePhase } from '../App';
 
-export function setBodyScenePhase(phase: ScenePhase) {
+export function setBodyScenePhase(_phase: ScenePhase) {
   const body = document.body;
-  body.classList.remove('errl-scene-arrival', 'errl-scene-entering', 'errl-scene-main');
-  if (phase === 'arrival') body.classList.add('errl-scene-arrival');
-  else if (phase === 'entering') body.classList.add('errl-scene-entering');
-  else body.classList.add('errl-scene-main');
+  body.classList.remove('errl-scene-arrival', 'errl-scene-entering');
+  body.classList.add('errl-scene-main');
 }
 
 export function dispatchSceneReady() {

@@ -16,8 +16,6 @@ Runs synchronously before first paint. Resolves URL flags, unlocks the Phone, mi
 | Flag | Effect |
 |------|--------|
 | `?dev=1` | Phone unlocked immediately (skips unlock gesture) |
-| `?intro=1` | Show Arrival / ENTER overlay before the main scene |
-| `?skipIntro=1` | Skip arrival (default behavior) |
 | `?zen=1` (or `?zen=0`) | Zen Mode on/off; `?zen=0` overrides stored preference |
 | `?scrollNav=0` | Disable scroll→nav orbit motion |
 | `?debug=migrate` | Log layout-migration details to console |
@@ -30,14 +28,13 @@ Runs synchronously before first paint. Resolves URL flags, unlocks the Phone, mi
 | `errl_dev_unlock_v1` | `'true'` once Phone was unlocked |
 | `errl_keep_phone_unlocked_v1` | `'1'` to persist unlocked state across loads |
 | `errl_a11y_comfort_v1` | Comfort preferences `{ reduce, contrast, invert }` |
-| `errl_entered_v1` | Session flag for entered state |
 | `errl_warp_handoff` | Session flag for warp-nav arrival boost |
 
 ### Body classes
 
 - Layout/phone: `errl-phone-unlocked` + no `errl-phone-hidden`, or `errl-phone-hidden`
 - Nav: `errl-nav-mode-dom` (sole active mode; legacy `errl-nav-mode-metaball` / `errl-scene-3d-nav` are removed)
-- Scene phase: `errl-scene-arrival` | `errl-scene-entering` | `errl-scene-main`
+- Scene phase: `errl-scene-main` (Arrival / Transition phases retired)
 - Zen: `errl-zen-mode`
 - Accessibility: `reduced-motion`, `high-contrast`, plus `html[data-errl-contrast="true"]` / `html[data-ui-invert="true"]`
 - Ready/boot: `errl-boot-ready`, `errl-scene-prewarm-ready`, optional `errl-warp-landing-arrival`
@@ -110,19 +107,17 @@ Defined in `src/apps/landing/scene/scroll/scrollBridge.ts`, mounted by `ScrollNa
 
 ---
 
-## Rising Bubbles — `window.errlRisingBubblesThree`
+## Rising Bubbles — `window.errlRisingBubblesThree` (Compatibility Shim) & `window.errlBubbleLab`
 
-Defined in `src/apps/landing/scripts/rise-bubbles-three.js`.
+The Three.js `rise-bubbles-three.js` engine was retired; **Bubble Lab 2D** now renders directly on `#riseBubbles` as the sole rising bubbles engine with a calm **Atmospheric Fresnel** default. `window.errlRisingBubblesThree` remains as a lightweight compatibility shim backed by Bubble Lab 2D.
 
 | Member | Purpose |
 |--------|---------|
-| `scene`, `camera`, `renderer`, `bubbles` | Three.js handles |
-| `setSpeed`, `setDensity`, `setScale`, `setAlpha`, `setWobble` (etc.) | Slider setters |
+| `setSpeed`, `setDensity`, `setScale`, `setAlpha`, `setWobble` | Slider setters mapped to Bubble Lab 2D config |
 | `setScrollDrift(progress)` | Ambient-mode scroll drift |
-| `setInteractionMode(mode)` | `'ambient' \| 'classic' \| 'pop'`-style mode switch used by presets/legacy bridge |
-| `setCollectScore(n)` | Collect-mode scoring (if present) |
-
-**Events:** `errl:rb-pop`, `errl:rb-classic-throw`, `errl:rb-classic-flick`, `errl:rb-collect-score`, `errl:rb-play-engaged`, `errl:score-hud-sync`.
+| `setInteractionMode(mode)` | `'ambient' \| 'classic' \| 'pop'` mode switch used by presets/legacy bridge (`classic` → `fling`) |
+| `setSuspended(flag)` / `isSuspended()` | Pause/resume Bubble Lab 2D render loop |
+| `getControls()` | Returns `{ interactionMode, speed, density, scale, alpha, wobble }` |
 
 ---
 
@@ -131,7 +126,10 @@ Defined in `src/apps/landing/scripts/rise-bubbles-three.js`.
 | Global | Defined in | Purpose |
 |--------|-----------|---------|
 | `window.errlDevPhoneUnlock` | `dev-phone-unlock.js` | `{ isUnlocked(), unlock() }`; dispatches `errl:dev-phone-unlocked` |
-| `window.errlNavControls` | `portal-app.js` | Phone nav-tab control hooks |
+| `window.errlNavControls` | `landing/nav-orbit.js` | Phone nav-tab control hooks (`setSpeed`, `setRadius`, `setOrbScale`, `setNavLabConfig`, `getNavLabConfig`) |
+| `window.errlNavLab` | `landing/nav-lab-controls.js` | `{ getConfig(), setConfig(patch), resetToDefault() }` for the 5 Nav modes, palette/finish styling, and per-orb overrides (`bundle.nav.lab`) |
+| `window.errlBubbleLab` | `landing/bubble-lab-controls.js` | `{ getConfig(), setConfig(patch), setEnabled(bool), resetToDefault(), triggerBoop() }` for Canvas 2D Bubble Lab Rising Bubbles (`bundle.bubbleLab`) |
+| `window.errlSliderAnimator` | `phone/slider-anim.js` | Smooth waveform animator (`register`, `toggle`, `pause`, `pauseAll`, `update`, `getActiveCount`, `subscribe`); wraps applies in `window.__errlAutoTick` |
 | `window.errlSetZenMode(enabled)` | `portal-app.js` | Toggle Zen Mode |
 | `window.errlSetDesignNavVisibility(visible)` | `portal-app.js` / `portal-nav-visibility.mjs` | Show/hide Design entry; syncs `errl_portal_show_design_nav` |
 | `window.errlDebug` | `portal-app.js` | Perf/debug flags (`perfSafe`, `overlay`, `orbs`, `risingBubbles`, `vignette`, `dprCap`) persisted in `errl_debug_flags_v1` / `errl_debug_dpr` |
@@ -185,8 +183,6 @@ Hue bus: `window.ErrlHueController`; event `hueUpdate` → `{ detail: { layer, s
 |-----|--------|
 | `/` | Classic DOM nav, no ENTER overlay, Phone hidden until unlock |
 | `/?dev=1` | Phone unlocked |
-| `/?intro=1` | Arrival overlay with ENTER |
-| `/?skipIntro=1` | Main scene immediately |
 | `/?zen=1` | Nav hidden; Zen exit pill / `Esc` restores |
 | `/?scrollNav=0` | Scroll does not move nav orbit |
 | `/errl-designer/` | Unified Errl Designer shell (stage left, controls right at every width) |

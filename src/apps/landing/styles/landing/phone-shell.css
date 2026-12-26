@@ -1,13 +1,15 @@
 /* 7. Control Panel ("Errl Phone") - Errl Club Style */
 .errl-panel {
+  --phone-base-w: 200px;
+  --phone-base-h: 320px;
   --phone-user-scale: 1;
   --panel-scale: 1;
   position: fixed;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   right: calc(10px + env(safe-area-inset-right, 0px));
   top: auto;
-  width: calc(200px * var(--panel-scale) * var(--phone-user-scale, 1));
-  height: calc(320px * var(--panel-scale) * var(--phone-user-scale, 1));
+  width: calc(var(--phone-base-w, 200px) * var(--panel-scale) * var(--phone-user-scale, 1));
+  height: calc(var(--phone-base-h, 320px) * var(--panel-scale) * var(--phone-user-scale, 1));
   overflow: hidden; /* let content wrapper handle scrolling */
   background: var(--errl-panel-gradient);
   scrollbar-width: thin; /* Firefox */
@@ -33,12 +35,18 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
   pointer-events: auto;
 }
 /* Caps scale with --phone-user-scale, while allowing free stretching via .is-custom-sized */
+@media (min-width: 641px) {
+  .errl-panel {
+    --phone-base-w: 250px;
+    --phone-base-h: 400px;
+  }
+}
 .errl-panel:not(.minimized) {
-  max-width: min(94vw, calc(420px * var(--phone-user-scale, 1)));
+  max-width: min(94vw, calc(460px * var(--phone-user-scale, 1)));
   max-height: min(
     90vh,
     90dvh,
-    calc(540px * var(--phone-user-scale, 1)),
+    calc(640px * var(--phone-user-scale, 1)),
     calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px)
   );
   box-sizing: border-box;
@@ -205,6 +213,7 @@ body.errl-phone-unlocked .errl-panel:not(.minimized) {
 .errl-panel.minimized #phoneAppBar,
 .errl-panel.minimized #phone-close-button,
 .errl-panel.minimized #phone-expand-button,
+.errl-panel.minimized #phoneAnimBar,
 .errl-panel.minimized .settings-history-row { display:none !important; }
 .errl-panel.minimized .panel-mode button, .errl-panel.minimized .panel-title { display:none !important; }
 .errl-panel.dragging { cursor:grabbing; }

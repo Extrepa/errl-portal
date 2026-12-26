@@ -27,6 +27,8 @@ import { createNavAudioEngine } from './landing/nav-audio.js';
 import { initNavOrbit } from './landing/nav-orbit.js';
 import { initClassicGoo } from './landing/classic-goo.js';
 import { initRisingBubblesControls } from './landing/rising-bubbles-controls.js';
+import { initBubbleLabControls } from './landing/bubble-lab-controls.js';
+import { initNavLabControls } from './landing/nav-lab-controls.js';
 import { initNavSkins } from './landing/nav-skins.js';
 import { initZenMode } from './landing/zen-mode.js';
 import { initComfortA11y } from './landing/comfort-a11y.js';
@@ -44,6 +46,8 @@ import { initPhoneUI } from './phone/phone-ui.js';
 import { initPhonePresets } from './phone/presets.js';
 import { initDebugHarness } from './phone/debug-harness.js';
 import { initTabResets } from './phone/tab-resets.js';
+import { createSliderAnimator } from './phone/slider-anim.js';
+import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
 
 // Minimal app glue for portal panel → effects wiring
 (function(){
@@ -1185,6 +1189,7 @@ import { initTabResets } from './phone/tab-resets.js';
   }
   function performFullDefaultsReset() {
     if (!window.confirm('Reset all Errl Phone settings to the shipped Atmospheric default?')) return;
+    try { window.__errlPauseAllSliderAnims && window.__errlPauseAllSliderAnims(); } catch (_) {}
     try {
       [
         SETTINGS_KEY,
@@ -1321,6 +1326,23 @@ import { initTabResets } from './phone/tab-resets.js';
   })();
   // ===== Errl Phone UI (tabs, minimize, drag, scroll-to-top) =====
   initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBundle, updateBundle, on, clamp });
+  const sliderAnimator = createSliderAnimator();
+  window.errlSliderAnimator = sliderAnimator;
+  window.__errlPauseAllSliderAnims = () => sliderAnimator.pauseAll();
+  mountPhoneAnimBar(sliderAnimator, document.getElementById('phoneAnimBar'));
+  initBubbleLabControls({ getBundle, updateBundle, animator: sliderAnimator });
+  initNavLabControls({ getBundle, updateBundle, animator: sliderAnimator });
+  settingsReady.then(() => {
+    try {
+      const b = getBundle();
+      if (b && b.bubbleLab && window.__errlApplyBubbleLabBundle) {
+        window.__errlApplyBubbleLabBundle(b.bubbleLab);
+      }
+      if (b && b.nav && b.nav.lab && window.__errlApplyNavLabBundle) {
+        window.__errlApplyNavLabBundle(b.nav.lab);
+      }
+    } catch (_) {}
+  }).catch(() => {});
   initDebugHarness({ on, clamp });
   initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBundle, updateBundle, on, clamp });
 

@@ -48,6 +48,12 @@ export function normalizeBundle(bundle){
         b.ui.errlPhonePanelSize = String(c);
       }
     }
+    if (b.bubbleLab && typeof b.bubbleLab !== 'object') {
+      delete b.bubbleLab;
+    }
+    if (b.nav && b.nav.lab && typeof b.nav.lab !== 'object') {
+      delete b.nav.lab;
+    }
     return b;
   }
 

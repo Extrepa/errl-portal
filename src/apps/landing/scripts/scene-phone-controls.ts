@@ -57,19 +57,6 @@ function bindSculptureControls() {
   bindRange('sceneSculptureScroll', (v) => patch({ scrollInfluence: v }));
 }
 
-function bindPreviewIntro() {
-  const btn = document.getElementById('scenePreviewIntro');
-  if (!btn || btn.dataset.sceneBound === '1') return;
-  btn.dataset.sceneBound = '1';
-  btn.addEventListener('click', () => {
-    const url = new URL(window.location.href);
-    url.searchParams.delete('skipIntro');
-    url.searchParams.delete('scene3d');
-    url.searchParams.set('intro', '1');
-    window.location.assign(url.toString());
-  });
-}
-
 function setPresetStatus(text: string) {
   const el = document.getElementById('scenePresetStatus');
   if (el) el.textContent = text;
@@ -304,7 +291,6 @@ function init() {
   bindSculptureControls();
   bindScenePresets();
   bindCustomPresets();
-  bindPreviewIntro();
   bindCopySceneLink();
   hydrateFromBus();
   window.addEventListener(SCENE_CONTROLS_EVENT, hydrateFromBus);

@@ -128,6 +128,8 @@ export function createSettingsHistory({ getBundle, setBundle, applyUiSnapshot, o
     const b = getBundle();
     applyUiSnapshot(b.ui || {});
     if (b.rb && window.__errlApplyRbBundle) window.__errlApplyRbBundle(b.rb);
+    if (window.__errlApplyBubbleLabBundle) window.__errlApplyBubbleLabBundle(b.bubbleLab || null);
+    if (window.__errlApplyNavLabBundle) window.__errlApplyNavLabBundle(b.nav?.lab || null);
     if (b.hue && b.hue.layers && window.__errlApplyHueLayers) window.__errlApplyHueLayers(b.hue.layers);
     if (window.__errlRefreshNavSkins) window.__errlRefreshNavSkins();
     if (window.__errlApplyCustomBase) window.__errlApplyCustomBase();

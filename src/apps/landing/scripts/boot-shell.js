@@ -6,7 +6,6 @@
 (function errlBootShell() {
   const SETTINGS_KEY = 'errl_portal_settings_v1';
   const DEV_KEY = 'errl_dev_unlock_v1';
-  const ENTERED_KEY = 'errl_entered_v1';
   /** Keep in sync with scene/portalVersion.ts and portal-app.js */
   const PORTAL_LAYOUT_VERSION = 3;
 
@@ -18,8 +17,6 @@
   }
 
   const dev = params.get('dev') === '1';
-  const skipIntro = params.get('skipIntro') === '1';
-  const showIntro = params.get('intro') === '1' && !skipIntro;
   const zenParam = params.get('zen');
   let zenMode = zenParam === '1';
   if (zenParam !== '0' && !zenMode) {
@@ -67,7 +64,7 @@
     }
   } catch (_) {}
 
-  const entered = !showIntro;
+  const entered = true;
 
   const body = document.body;
   if (!body) return;
@@ -83,8 +80,8 @@
   body.classList.remove('errl-nav-mode-metaball', 'errl-scene-3d-nav');
   body.classList.add('errl-nav-mode-dom');
 
-  body.classList.remove('errl-scene-arrival', 'errl-scene-entering', 'errl-scene-main');
-  body.classList.add(entered ? 'errl-scene-main' : 'errl-scene-arrival');
+  body.classList.remove('errl-scene-arrival', 'errl-scene-entering');
+  body.classList.add('errl-scene-main');
 
   body.classList.toggle('errl-zen-mode', !!zenMode);
 
@@ -125,7 +122,7 @@
 
   window.__errlBootShell = {
     dev: dev,
-    skipIntro: skipIntro,
+    skipIntro: true,
     unlocked: unlocked,
     navMode: navMode,
     entered: entered,

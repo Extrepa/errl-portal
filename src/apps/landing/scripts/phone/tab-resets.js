@@ -41,7 +41,7 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
     }
     const RESET_TAB_LABELS = {
       home: 'Home', errl: 'Errl', rb: 'Bubbles', scene: 'Scene', pin: 'Pin',
-      hud: 'HUD', bg: 'Background', hue: 'Hue & Color', nav: 'Nav Bubbles', glb: 'GL Particles', dev: 'Dev',
+      hud: 'Prefs', bg: 'BG & FX', hue: 'Color', nav: 'Nav Bubbles', glb: 'GL Particles', dev: 'Dev',
     };
     async function applyRepoTabReset(tab) {
       const repo = await loadRepoDefaults();
@@ -60,6 +60,8 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
 
       if (t === 'rb' && repo.rb) {
         try { window.__errlStopRBAnimation && window.__errlStopRBAnimation(); } catch (_) {}
+        try { window.__errlPauseAllSliderAnims && window.__errlPauseAllSliderAnims(); } catch (_) {}
+        try { window.errlBubbleLab && window.errlBubbleLab.resetToDefault(); } catch (_) {}
         const rbr = { ...repo.rb, interactionMode: repo.rb.interactionMode || 'ambient' };
         updateBundle((B) => { B.rb = rbr; });
         const ids = ['rbSpeed', 'rbDensity', 'rbScale', 'rbAlpha', 'rbWobble', 'rbFreq', 'rbMin', 'rbMax', 'rbSizeHz', 'rbJumboPct', 'rbJumboScale', 'rbAttract', 'rbAttractIntensity', 'rbRipples', 'rbRippleIntensity', 'rbInteractionMode', 'rbAdvAnimSpeed'];
@@ -88,7 +90,10 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
           applyUiSnapshot({
             glOverlayAlpha: repo.ui.glOverlayAlpha,
             glOverlayDX: repo.ui.glOverlayDX,
-            glOverlayDY: repo.ui.glOverlayDY
+            glOverlayDY: repo.ui.glOverlayDY,
+            bgSpeed: repo.ui.bgSpeed,
+            bgDensity: repo.ui.bgDensity,
+            glAlpha: repo.ui.glAlpha,
           });
         });
         applyUiSnapshot({
@@ -97,6 +102,35 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
         });
         if (window.errlGLLoaded && window.errlGLSetOverlay) {
           window.errlGLSetOverlay({ alpha: 0, dx: Number(repo.ui.glOverlayDX || 24), dy: Number(repo.ui.glOverlayDY || 18) });
+        }
+        if (repo.gl && repo.gl.bubbles) {
+          updateBundle((B) => {
+            B.gl = B.gl || {};
+            B.gl.bubbles = { ...repo.gl.bubbles };
+          });
+          if (window.errlGLLoaded && window.errlGLSetBubbles) {
+            window.errlGLSetBubbles({ ...repo.gl.bubbles, alpha: 0 });
+          }
+        }
+        if (repo.hue) {
+          try {
+            if (window.ErrlHueController) {
+              window.ErrlHueController.pauseTimeline && window.ErrlHueController.pauseTimeline();
+              window.ErrlHueController.stopAnimation && window.ErrlHueController.stopAnimation();
+            }
+          } catch (_) {}
+          updateBundle((B) => { B.hue = JSON.parse(JSON.stringify(repo.hue)); });
+          if (window.__errlApplyHueLayers && repo.hue.layers) window.__errlApplyHueLayers(repo.hue.layers);
+          withDormantSkip(() => {
+            applyUiSnapshot({
+              hueTarget: (repo.ui && repo.ui.hueTarget) || 'nav',
+              hueEnabled: false,
+              hueShift: (repo.ui && repo.ui.hueShift) || '0',
+              hueSat: (repo.ui && repo.ui.hueSat) || '1',
+              hueInt: (repo.ui && repo.ui.hueInt) || '1',
+              hueTimeline: '0',
+            });
+          });
         }
         updateBundle((B) => { B.ui = B.ui || {}; delete B.ui.customBaseDataUrl; });
         applyCustomBaseFromBundle();
@@ -135,6 +169,7 @@ export function initTabResets({ settingsReady, applyUiSnapshot, getBundle, setBu
       }
       if (t === 'nav' && repo.ui) {
         try { localStorage.removeItem('errl_nav_skin_pref_v1'); } catch (_) {}
+        try { window.errlNavLab && window.errlNavLab.resetToDefault(); } catch (_) {}
         updateBundle((B) => {
           B.nav = { goo: {}, skin: { kind: 'proc' }, skinMode: 'all', bubbleSkins: {} };
         });

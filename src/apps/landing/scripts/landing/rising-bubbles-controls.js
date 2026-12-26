@@ -179,25 +179,8 @@ export function initRisingBubblesControls({ clamp, on, updateBundle }) {
       applyInteractionMode(mode.value, { persist: true });
     });
 
-    // Apply initial values on load
+    // Sync interaction mode legend and slider locks on boot without overwriting saved Bubble Lab settings
     setTimeout(()=> {
-      withRB(RB=> {
-        if (speed && RB.setSpeed) RB.setSpeed(speed.value);
-        if (density && RB.setDensity) RB.setDensity(density.value);
-        if (scale && RB.setScale) RB.setScale(scale.value);
-        if (alpha && RB.setAlpha) RB.setAlpha(alpha.value);
-        if (wobble && RB.setWobble) RB.setWobble(wobble.value);
-        if (freq && RB.setFreq) RB.setFreq(freq.value);
-        if (minSize && RB.setMinSize) RB.setMinSize(minSize.value);
-        if (maxSize && RB.setMaxSize) RB.setMaxSize(maxSize.value);
-        if (sizeHz && RB.setSizeHz) RB.setSizeHz(sizeHz.value);
-        if (jumboPct && RB.setJumboPct) RB.setJumboPct(jumboPct.value);
-        if (jumboScale && RB.setJumboScale) RB.setJumboScale(jumboScale.value);
-        if (attract && RB.setAttract) RB.setAttract(attract.checked);
-        if (attractIntensity && RB.setAttractIntensity) RB.setAttractIntensity(attractIntensity.value);
-        if (ripples && RB.setRipples) RB.setRipples(ripples.checked);
-        if (rippleIntensity && RB.setRippleIntensity) RB.setRippleIntensity(rippleIntensity.value);
-      });
       applyInteractionMode(mode?.value || 'ambient', { persist: false });
       syncInteractionLocks();
     }, 500);

@@ -52,7 +52,7 @@
   <div id="errlCustomBaseBg" class="errl-custom-base-bg" aria-hidden="true"></div>
   <!-- Background shimmer via ErrlBG -->
   <canvas id="bgParticles" data-ui-part="bg-particles"></canvas>
-  <!-- Rising bubbles (Stable mode + fallback) -->
+  <!-- Rising bubbles (Bubble Lab 2D engine) -->
   <canvas id="riseBubbles" data-ui-part="rising-bubbles"></canvas>
   <div id="errlIdleStreak" class="errl-idle-streak" aria-hidden="true"><span class="errl-idle-streak__line"></span></div>
 
@@ -68,6 +68,9 @@
 
     <!-- Orbiting nav bubbles (behind Errl layer) -->
     <div id="navOrbitBehind" class="nav-orbit nav-orbit--behind"></div>
+
+    <!-- Nav mode analytic SVG overlay (Mercury bridges, Constellation tethers, Vortex wakes) — behind Errl -->
+    <svg id="navModeOverlay" class="nav-mode-overlay" aria-hidden="true"></svg>
 
     <!-- Errl (painted SVG as center) -->
     <div class="errl-wrapper" id="errl" data-ui-part="errl-center">
@@ -86,12 +89,15 @@
       <div id="errlPool" class="errl-pool" style="filter:url(#poolRipple)"></div>
     </div>
 
+    <!-- Foreground rising bubbles layer (depth >= 0.68 passes in front of Errl, behind front nav orbs) -->
+    <canvas id="riseBubblesFront" class="rise-bubbles-front" data-ui-part="rising-bubbles-front" aria-hidden="true"></canvas>
+
     <!-- Orbiting nav bubbles (4 destinations) -->
     <div id="navOrbit" class="nav-orbit nav-orbit--front" data-ui-part="nav-orbit">
-      <a class="bubble menuOrb" data-nav-bubble-key="forum" data-angle="140" data-dist="180" href="https://forum.errl.wtf/"><span class="label">Forum</span></a>
-      <a class="bubble menuOrb" data-nav-bubble-key="about" data-angle="210" data-dist="180" href="/about/" data-portal-link="about/"><span class="label">About</span></a>
-      <a class="bubble menuOrb" data-nav-bubble-key="gallery" data-angle="260" data-dist="175" href="/gallery/" data-portal-link="gallery/"><span class="label">Gallery</span></a>
-      <a class="bubble menuOrb" data-nav-bubble-key="studio" data-angle="20" data-dist="200" href="/studio/" data-portal-link="studio/"><span class="label">Studio</span></a>
+      <a class="bubble menuOrb" draggable="false" data-nav-bubble-key="forum" data-angle="140" data-dist="180" href="https://forum.errl.wtf/"><span class="label">Forum</span></a>
+      <a class="bubble menuOrb" draggable="false" data-nav-bubble-key="about" data-angle="210" data-dist="180" href="/about/" data-portal-link="about/"><span class="label">About</span></a>
+      <a class="bubble menuOrb" draggable="false" data-nav-bubble-key="gallery" data-angle="260" data-dist="175" href="/gallery/" data-portal-link="gallery/"><span class="label">Gallery</span></a>
+      <a class="bubble menuOrb" draggable="false" data-nav-bubble-key="studio" data-angle="20" data-dist="200" href="/studio/" data-portal-link="studio/"><span class="label">Studio</span></a>
     </div>
   </div>
 
@@ -215,7 +221,7 @@
       <div id="phoneHomeGuide" class="phone-home__guide" role="region" aria-label="Errl Phone quick guide" hidden>
         <ul class="phone-home__guide-list">
           <li><strong>Move &amp; Stretch:</strong> Drag the top rainbow bar to move anywhere (double-click to dock). Drag the top-left <strong>↖↘</strong> corner to stretch.</li>
-          <li><strong>Play &amp; Adv:</strong> Switch layers along the bottom bar, or tap <strong>Adv</strong> for deeper HUD, BG, Hue, Nav &amp; GL controls.</li>
+          <li><strong>Play &amp; More:</strong> Switch layers along the bottom bar, or tap <strong>More</strong> for Scene presets, BG &amp; FX, Prefs &amp; Dev.</li>
           <li><strong>No-stress resets:</strong> Use <strong>Undo / Redo</strong> or each tab&rsquo;s <strong>Reset</strong> button anytime.</li>
         </ul>
       </div>
@@ -227,61 +233,127 @@
     </div>
 
     <div class="panel-section" data-tab="bg">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Background</strong> &mdash; shimmer, vignette, custom underlay image, and WebGL wave overlay.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>BG &amp; FX</strong> &mdash; backdrop atmosphere, per-layer color tinting, and optional WebGL background particles.</p>
       <div class="phone-preview-strip">
         <img class="phone-preview-strip__img" src="/phone-previews/bg.jpg" alt="" loading="lazy" />
         <div class="phone-preview-strip__copy">
-          <strong>Background</strong>
-          <span>Stars, shimmer, vignette &amp; custom underlay.</span>
+          <strong>BG &amp; FX</strong>
+          <span>Backdrop, layer colors &amp; GL particles.</span>
         </div>
       </div>
-      <div class="phone-card">
-        <div class="phone-card__head"><span class="phone-card__title">Atmosphere</span></div>
-        <div class="sliderRow">
-          <label for="shimmerToggle" title="Enable shimmer animation layer (mounts Errl background)">Shimmer</label>
-          <input type="checkbox" id="shimmerToggle" title="Toggle shimmer effect">
+      <div id="bgFxSubtabHost"></div>
+
+      <div id="bgFxBackdropPane">
+        <div class="phone-card">
+          <div class="phone-card__head"><span class="phone-card__title">Atmosphere</span></div>
+          <div class="sliderRow">
+            <label for="shimmerToggle" title="Enable shimmer animation layer (mounts Errl background)">Shimmer</label>
+            <input type="checkbox" id="shimmerToggle" title="Toggle shimmer effect">
+          </div>
+          <div class="sliderRow">
+            <label for="vignetteToggle" title="Enable vignette frame effect (mounts Errl background)">Vignette</label>
+            <input type="checkbox" id="vignetteToggle" checked title="Toggle vignette frame">
+          </div>
         </div>
-        <div class="sliderRow">
-          <label for="vignetteToggle" title="Enable vignette frame effect (mounts Errl background)">Vignette</label>
-          <input type="checkbox" id="vignetteToggle" checked title="Toggle vignette frame">
+        <details class="phone-accordion">
+          <summary>Custom Backdrop Image</summary>
+          <div class="phone-accordion__body">
+            <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.35; flex-wrap:wrap; min-width:0;">
+              <span>Optional image placed <em>under</em> the starfield and bubbles.</span>
+            </div>
+            <div class="sliderRow" style="flex-wrap:wrap; gap:6px; min-width:0; align-items:center">
+              <label for="errlCustomBaseUpload" class="errl-noclip" title="Image behind the star/GL stack">Upload</label>
+              <input type="file" id="errlCustomBaseUpload" accept="image/*" title="Image under star field" />
+              <button type="button" id="errlCustomBaseClear" class="mini-reset" style="min-height:26px; font-size:8px;">Clear</button>
+            </div>
+          </div>
+        </details>
+        <details class="phone-accordion">
+          <summary>WebGL Wave Overlay (Advanced)</summary>
+          <div class="phone-accordion__body">
+            <div class="sliderRow" style="opacity:.82; font-size:9px; line-height:1.3;">
+              <span>Screen-space WebGL gradient: raise Alpha first, then move pointer to see DX / DY ripples.</span>
+            </div>
+            <div class="sliderRow">
+              <label for="glOverlayAlpha" title="Overlay opacity">Alpha</label>
+              <input type="range" min="0" max="0.65" step="0.01" value="0.18" id="glOverlayAlpha" title="Overlay opacity">
+            </div>
+            <div class="sliderRow">
+              <label for="glOverlayDX" title="Horizontal wave strength">DX</label>
+              <input type="range" min="0" max="60" step="1" value="24" id="glOverlayDX" title="Horizontal displacement">
+            </div>
+            <div class="sliderRow">
+              <label for="glOverlayDY" title="Vertical wave strength">DY</label>
+              <input type="range" min="0" max="60" step="1" value="18" id="glOverlayDY" title="Vertical displacement">
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div id="bgFxColorPane" hidden>
+        <div class="phone-card">
+          <div class="phone-card__head">
+            <span class="phone-card__title">Target Layer</span>
+            <label for="hueEnabled" class="phone-inline-toggle" title="Toggle Hue for target"><input type="checkbox" id="hueEnabled" title="Toggle Hue for target"> <span>Enabled</span></label>
+          </div>
+          <div class="sliderRow">
+            <label for="hueTarget" title="Which layer to affect">Target</label>
+            <select id="hueTarget" style="flex:1" title="Select target layer">
+              <option value="nav">Navigation</option>
+              <option value="riseBubbles">Rising Bubbles</option>
+              <option value="bgBubbles">Particles</option>
+              <option value="background">Background</option>
+              <option value="glOverlay">Overlay</option>
+            </select>
+          </div>
+        </div>
+        <div class="phone-card">
+          <div class="sliderRow">
+            <label for="hueShift" title="Angle shift across the color wheel">Hue</label>
+            <input type="range" min="0" max="360" step="1" value="0" id="hueShift" class="phone-hue-slider" title="Hue rotation">
+          </div>
+          <div class="sliderRow">
+            <label for="hueSat" title="Color richness multiplier">Saturation</label>
+            <input type="range" min="0" max="1.8" step="0.01" value="1" id="hueSat" title="Saturation">
+          </div>
+          <div class="sliderRow">
+            <label for="hueInt" title="Mix amount of hue effect">Intensity</label>
+            <input type="range" min="0" max="1" step="0.01" value="1" id="hueInt" title="Effect intensity">
+          </div>
+          <div class="sliderRow" style="justify-content:flex-start; gap:5px; align-items:center; flex-wrap:wrap">
+            <label for="hueTimeline" style="min-width:42px;">Timeline</label>
+            <input id="hueTimeline" type="range" min="0" max="360" step="1" value="0" title="Global hue timeline" style="flex:1;">
+            <button id="huePlayPause" class="btn-animate" title="Play hue animation" aria-pressed="false">Play</button>
+          </div>
         </div>
       </div>
-      <details class="phone-accordion">
-        <summary>Custom Backdrop Image</summary>
-        <div class="phone-accordion__body">
-          <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.35; flex-wrap:wrap; min-width:0;">
-            <span>Optional image placed <em>under</em> the starfield and bubbles.</span>
+
+      <div id="bgFxGlPane" hidden>
+        <div class="phone-card">
+          <div class="phone-card__head"><span class="phone-card__title">GL Background Particles</span></div>
+          <div class="sliderRow" style="gap:6px; align-items:center;">
+            <button id="burstBtn" type="button" class="errl-burst-btn" title="Launch a burst of glowing background bubbles">Burst</button>
+            <button id="glbRandom" type="button" class="mini-reset" title="Randomize particle speed, density, and alpha">Randomize</button>
           </div>
-          <div class="sliderRow" style="flex-wrap:wrap; gap:6px; min-width:0; align-items:center">
-            <label for="errlCustomBaseUpload" class="errl-noclip" title="Image behind the star/GL stack">Upload</label>
-            <input type="file" id="errlCustomBaseUpload" accept="image/*" title="Image under star field" />
-            <button type="button" id="errlCustomBaseClear" class="mini-reset" style="min-height:26px; font-size:8px;">Clear</button>
+          <div id="errlGlHint" class="errl-gl-hint" role="status" aria-live="polite" hidden></div>
+          <div class="sliderRow">
+            <label for="bgSpeed" title="How fast the GPU bubble layer moves">Speed</label>
+            <input type="range" min="0" max="2.0" step="0.01" value="0.72" id="bgSpeed" title="Particle speed">
+          </div>
+          <div class="sliderRow">
+            <label for="bgDensity" title="How many particles are spawned">Density</label>
+            <input type="range" min="0" max="1.4" step="0.01" value="0.95" id="bgDensity" title="Particle count">
+          </div>
+          <div class="sliderRow">
+            <label for="glAlpha" title="Opacity of the GPU bubble layer">Alpha</label>
+            <input type="range" min="0" max="1" step="0.01" value="0.85" id="glAlpha" title="Particle alpha">
           </div>
         </div>
-      </details>
-      <details class="phone-accordion">
-        <summary>WebGL Wave Overlay (Advanced)</summary>
-        <div class="phone-accordion__body">
-          <div class="sliderRow" style="opacity:.82; font-size:9px; line-height:1.3;">
-            <span>Screen-space WebGL gradient: raise Alpha first, then move pointer to see DX / DY ripples.</span>
-          </div>
-          <div class="sliderRow">
-            <label for="glOverlayAlpha" title="Overlay opacity">Alpha</label>
-            <input type="range" min="0" max="0.65" step="0.01" value="0.18" id="glOverlayAlpha" title="Overlay opacity">
-          </div>
-          <div class="sliderRow">
-            <label for="glOverlayDX" title="Horizontal wave strength">DX</label>
-            <input type="range" min="0" max="60" step="1" value="24" id="glOverlayDX" title="Horizontal displacement">
-          </div>
-          <div class="sliderRow">
-            <label for="glOverlayDY" title="Vertical wave strength">DY</label>
-            <input type="range" min="0" max="60" step="1" value="18" id="glOverlayDY" title="Vertical displacement">
-          </div>
-        </div>
-      </details>
+      </div>
+
       <div class="phone-tab-bridge" aria-label="Related tabs">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint the background with Hue &amp; Saturation">Recolor (Hue) →</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="scene" title="Switch overall scene presets">Scene Presets →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="scene" title="Switch overall scene presets">← Scene</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hud" title="Adjust Zen, Style, Audio &amp; Accessibility">Prefs →</button>
       </div>
     </div>
 
@@ -321,118 +393,39 @@
       ></iframe>
     </div>
 
-    <!-- Rising Bubbles (Canvas) -->
+    <!-- Rising Bubbles (Canvas 2D) -->
     <div class="panel-section" data-tab="rb">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Bubbles</strong> &mdash; iridescent 3D bubbles floating across the foreground. Separate from GL Particles. Start here, then Advanced below.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Bubbles</strong> &mdash; Bubble Lab 2D iridescent bubbles floating across the foreground. Separate from GL Particles.</p>
       <div class="phone-preview-strip">
         <img class="phone-preview-strip__img" src="/phone-previews/rb.jpg" alt="" loading="lazy" />
         <div class="phone-preview-strip__copy">
           <strong>Rising Bubbles</strong>
-          <span>Foreground 3D bubbles, fling/pop &amp; ripples.</span>
+          <span>Bubble Lab 2D shapes, fills, palettes &amp; avatars.</span>
         </div>
       </div>
-      <div class="phone-card">
-        <div class="phone-card__head"><span class="phone-card__title">Interaction Mode</span></div>
-        <div class="sliderRow">
-          <label for="rbInteractionMode" title="Choose how pointer clicks and drags interact with rising bubbles">Mode</label>
-          <select id="rbInteractionMode" style="flex:1" title="Rising Bubbles pointer interaction mode">
-            <option value="ambient" selected>Ambient (Default)</option>
+      <div id="rbLabSubtabHost"></div>
+      <div id="rbClassicMotionPane">
+        <div id="rbLabMotionExtra"></div>
+        <!-- Hidden sync proxies kept so Home Quick Play, scene-presets, and resets stay wired with zero duplicate UI -->
+        <div id="rbLegacySyncProxies" hidden aria-hidden="true">
+          <select id="rbInteractionMode">
+            <option value="ambient" selected>Ambient</option>
             <option value="classic">Drag &amp; Fling</option>
-            <option value="pop">Pop (Click / Tap)</option>
+            <option value="pop">Pop</option>
           </select>
-        </div>
-        <p id="rbModeLegend" class="rb-mode-legend phone-helper-copy">Ambient drift &mdash; bubbles rise gently and respond to pointer attraction or tap ripples below.</p>
-      </div>
-      <div class="phone-card">
-        <div class="phone-card__head"><span class="phone-card__title">Bubble Field</span></div>
-        <div class="sliderRow">
-          <label for="rbSpeed" title="How fast bubbles rise upward (vertical motion)">Rise Speed</label>
-          <input type="range" min="0" max="2.2" step="0.01" value="1.03" id="rbSpeed" title="Bubble rise speed (0 = still)">
-        </div>
-        <div class="sliderRow">
-          <label for="rbDensity" title="How many bubbles are active (multiplier). 1 = default count, 1.8 = dense.">Count</label>
-          <input type="range" min="0" max="1.8" step="0.01" value="1.2" id="rbDensity" title="Bubble count multiplier (0 = none)">
-        </div>
-        <div class="sliderRow">
-          <label for="rbScale" title="Overall bubble size scaling (separate from Count)">Scale</label>
-          <input type="range" min="0.6" max="1.5" step="0.01" value="1" id="rbScale" title="Overall bubble size scale">
-        </div>
-        <div class="sliderRow">
-          <label for="rbAlpha" title="Overall opacity of the bubble layer">Alpha</label>
-          <input type="range" min="0" max="1" step="0.01" value="0.52" id="rbAlpha" title="Bubble opacity">
+          <p id="rbModeLegend"></p>
+          <input type="range" min="0" max="2.2" step="0.01" value="1.03" id="rbSpeed">
+          <input type="range" min="0" max="1.8" step="0.01" value="1.2" id="rbDensity">
+          <input type="range" min="0.6" max="1.5" step="0.01" value="1" id="rbScale">
+          <input type="range" min="0" max="1" step="0.01" value="0.52" id="rbAlpha">
+          <input type="range" min="0" max="1.4" step="0.01" value="0.28" id="rbWobble">
         </div>
       </div>
-      <div class="phone-card">
-        <div class="phone-card__head"><span class="phone-card__title">Pointer &amp; Ripples</span></div>
-        <div class="sliderRow"><label for="rbAttract" title="Pointer attracts bubbles (subtle drift toward cursor)">Attract</label><input type="checkbox" id="rbAttract" title="Toggle attraction to pointer"> <label for="rbAttractIntensity" title="Strength of attraction force">Power</label><input type="range" min="0" max="1.6" step="0.1" value="0.4" id="rbAttractIntensity" title="Attract intensity"></div>
-        <div class="sliderRow"><label for="rbRipples" title="Click/tap emits a ripple impulse through the field">Ripples</label><input type="checkbox" id="rbRipples" title="Toggle ripple impulses"> <label for="rbRippleIntensity" title="Ripple strength">Power</label><input type="range" min="0" max="1.6" step="0.1" value="0.8" id="rbRippleIntensity" title="Ripple intensity"></div>
-      </div>
-    </div>
-    <div class="panel-section" data-tab="rb">
-      <p class="panel-tab-intro" role="note">About this section: <strong>Advanced</strong> &mdash; motion, spawn size, and jumbo options. Small changes can have a big effect.</p>
-      <details class="phone-accordion">
-        <summary>Advanced Motion &amp; Jumbo Bubbles</summary>
-        <div class="phone-accordion__body">
-          <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
-            <span>Motion + spawn shaping. Small tweaks go a long way.</span>
-          </div>
-          <div class="sliderRow"><label for="rbWobble" title="Side-to-side motion amplitude (adds lateral drift/oscillation)">Wobble</label><input id="rbWobble" type="range" min="0" max="1.4" step="0.01" value="0.28"/></div>
-          <div class="sliderRow"><label for="rbFreq" title="Oscillation rate for wobble (higher = faster wobble)">Frequency</label><input id="rbFreq" type="range" min="0" max="1.4" step="0.01" value="0.42"/></div>
-          <div class="sliderRow"><label for="rbMin" title="Smallest bubble size">Min size</label><input id="rbMin" type="number" min="8" max="48" step="1" value="14" title="Smallest bubble size in pixels"/> <label for="rbMax" title="Largest bubble size">Max</label><input id="rbMax" type="number" min="16" max="72" step="1" value="36" title="Largest bubble size in pixels"/></div>
-          <div class="sliderRow"><label for="rbJumboPct" title="Probability (0-50%) that a bubble spawns as a larger 'jumbo' bubble. Higher = more big bubbles.">Jumbo Percent</label><input id="rbJumboPct" type="range" min="0" max="0.5" step="0.01" value="0.33" title="Probability (0-50%) that a bubble spawns as a larger 'jumbo' bubble. Higher = more big bubbles."/></div>
-          <div class="sliderRow"><label for="rbJumboScale" title="Size multiplier for jumbo bubbles. 1.0 = same as max, 2.2 = 2.2x larger than max size.">Jumbo Scale</label><input id="rbJumboScale" type="range" min="1.0" max="2.2" step="0.05" value="1.95" title="Size multiplier for jumbo bubbles. 1.0 = same as max, 2.2 = 2.2x larger than max size."/></div>
-          <div class="sliderRow"><label for="rbSizeHz" title="Speed of bubble size pulsing animation (0 = disabled). Higher values = faster pulsing.">Size Hertz</label><input id="rbSizeHz" type="range" min="0" max="1" step="0.01" value="0.42" title="Speed of bubble size pulsing animation (0 = disabled). Higher values = faster pulsing."/></div>
-          <div class="sectionDivider"></div>
-          <div class="sliderRow" style="justify-content:flex-end; gap:6px; flex-wrap:wrap">
-            <div style="display:flex; gap:4px">
-              <button id="rbAdvModeLoop" class="mini-bump" title="Loop">⟲</button>
-              <button id="rbAdvModePing" class="mini-bump" title="Ping-Pong">↔︎</button>
-            </div>
-            <label for="rbAdvAnimSpeed" style="width:auto; opacity:.8">Speed</label>
-            <input id="rbAdvAnimSpeed" class="speed-number" type="number" min="0.02" max="1.0" step="0.10" value="0.10" aria-label="Animation Speed"/>
-            <button id="rbAdvPlayPause" class="btn-animate" title="Play/Pause animation" aria-pressed="false">Play</button>
-          </div>
-        </div>
-      </details>
+      <div id="rbLabStylePane" hidden></div>
+      <div id="rbLabPickPane" hidden></div>
       <div class="phone-tab-bridge" aria-label="Related tabs">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="glb" title="Adjust WebGL background particles">GL Particles →</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Shift bubble colors with Hue">Tint (Hue) →</button>
-      </div>
-    </div>
-
-    <!-- GL Background Bubbles (Particles) -->
-  <div class="panel-section" data-tab="glb">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>GL Particles</strong> &mdash; WebGL dots <em>behind</em> the scene. Hue &rarr; Target &quot;Particles&quot; tints this layer.</p>
-      <div class="phone-preview-strip">
-        <img class="phone-preview-strip__img" src="/phone-previews/glb.jpg" alt="" loading="lazy" />
-        <div class="phone-preview-strip__copy">
-          <strong>GL Particles</strong>
-          <span>GPU background particles behind Errl.</span>
-        </div>
-      </div>
-      <div class="phone-card">
-        <div class="phone-card__head"><span class="phone-card__title">Background Particles</span></div>
-        <div class="sliderRow" style="gap:6px; align-items:center;">
-          <button id="burstBtn" type="button" class="errl-burst-btn" title="Launch a burst of glowing background bubbles">Burst</button>
-          <button id="glbRandom" type="button" class="mini-reset" title="Randomize particle speed, density, and alpha">Randomize</button>
-        </div>
-        <div id="errlGlHint" class="errl-gl-hint" role="status" aria-live="polite" hidden></div>
-        <div class="sliderRow">
-          <label for="bgSpeed" title="How fast the GPU bubble layer moves">Speed</label>
-          <input type="range" min="0" max="2.0" step="0.01" value="0.72" id="bgSpeed" title="Particle speed">
-        </div>
-        <div class="sliderRow">
-          <label for="bgDensity" title="How many particles are spawned">Density</label>
-          <input type="range" min="0" max="1.4" step="0.01" value="0.95" id="bgDensity" title="Particle count">
-        </div>
-        <div class="sliderRow">
-          <label for="glAlpha" title="Opacity of the GPU bubble layer">Alpha</label>
-          <input type="range" min="0" max="1" step="0.01" value="0.85" id="glAlpha" title="Particle alpha">
-        </div>
-      </div>
-      <div class="phone-tab-bridge" aria-label="Related tabs">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="rb" title="Back to foreground Bubbles">← Bubbles</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint particles in Colors tab">Tint Particles →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="nav" title="Switch Nav bubble modes &amp; styles">Nav Modes →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint rising bubbles in BG &amp; FX Color">Tint (BG &amp; FX) →</button>
       </div>
     </div>
 
@@ -453,7 +446,7 @@
       <div class="phone-tab-bridge" aria-label="Customize Errl appearance">
         <button type="button" class="phone-bridge-btn phone-bridge-btn--accent" data-jump-tab="pin" title="Open the Mini Errl Designer right inside this phone">Paint Errl →</button>
         <a class="phone-bridge-btn" href="/errl-designer/" title="Open the full-screen Errl Designer studio">Full Designer ↗</a>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Shift Errl's colors in the Colors tab">Colors →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Shift colors in BG &amp; FX">Color (BG &amp; FX) →</button>
       </div>
       <details class="phone-accordion">
         <summary>Classic Goo (SVG Wobble)</summary>
@@ -526,13 +519,16 @@
         <img class="phone-preview-strip__img" src="/phone-previews/nav.jpg" alt="" loading="lazy" />
         <div class="phone-preview-strip__copy">
           <strong>Nav Orbs</strong>
-          <span>Orbiting pastel menu orbs, radius &amp; skins.</span>
+          <span>5 layout modes, palettes, finishes &amp; skins.</span>
         </div>
       </div>
+      <div id="navLabSubtabHost"></div>
       <div id="navDomControls">
-      <div class="sectionLabel" title="Floating menu bubbles around Errl">Nav Bubbles (DOM)</div>
+      <div id="navLabModePane"></div>
+      <div id="navClassicLayoutPane">
+      <div class="sectionLabel" title="Floating menu bubbles around Errl">Orbit &amp; Scale</div>
       <div class="sliderRow" style="opacity:.85; font-size:10px; line-height:1.3;">
-        <span title="Orbit/Radius/Size change the nav bubble layout. GL Orbs toggles the WebGL render layer that matches the DOM bubbles.">Layout controls for the menu bubbles; GL Orbs toggles the WebGL render layer.</span>
+        <span title="Orbit/Radius/Size change the nav bubble layout.">Speed, spread, and base size for the menu bubbles.</span>
       </div>
 <div class="sliderRow">
         <label for="navOrbitSpeed" title="How fast bubbles orbit around Errl">Orbit</label>
@@ -546,6 +542,9 @@
         <label for="navOrbSize" title="Overall size of nav bubbles">Size</label>
         <input type="range" min="0.75" max="1.38" step="0.01" value="1.22" id="navOrbSize" title="Nav bubble size">
       </div>
+      </div>
+      <div id="navLabLookPane" hidden></div>
+      <div id="navClassicSkinsPane" hidden>
       <div class="sliderRow">
         <label for="glOrbsToggle" title="Show WebGL orb render layer (3D rendered orbs that sync with nav bubbles)">GL Orbs</label>
         <input type="checkbox" id="glOrbsToggle" title="Toggle WebGL orb render layer (3D rendered orbs that sync with nav bubbles)">
@@ -585,20 +584,22 @@
           </div>
         </div>
       </details>
+      </div>
+      <div id="navLabOrbsPane" hidden></div>
       <div class="phone-tab-bridge" aria-label="Related tabs">
         <button type="button" class="phone-bridge-btn" data-jump-tab="scene" title="Back to Scene presets and scroll orbit">← Scene</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint navigation bubbles in Hue tab">Tint (Hue) →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hue" title="Tint navigation bubbles in BG &amp; FX">Tint (BG &amp; FX) →</button>
       </div>
       </div>
     </div>
 
     <div class="panel-section" data-tab="scene">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; presets, intro preview, and scroll-driven orbit physics. Atmospheric is the shipped default.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Scene</strong> &mdash; presets and scroll-driven orbit physics. Atmospheric is the shipped default.</p>
       <div class="phone-preview-strip">
         <img class="phone-preview-strip__img" src="/phone-previews/scene.jpg" alt="" loading="lazy" />
         <div class="phone-preview-strip__copy">
           <strong>Scene &amp; Presets</strong>
-          <span>Overall portal vibe, intro &amp; scroll orbit.</span>
+          <span>Overall portal vibe &amp; scroll orbit.</span>
         </div>
       </div>
       <div class="phone-card">
@@ -611,7 +612,6 @@
           <span id="scenePresetStatus">Default: Atmospheric.</span>
         </div>
         <div class="sliderRow" style="flex-wrap:wrap; gap:6px;">
-          <button type="button" id="scenePreviewIntro" class="mini-reset" title="Preview the cinematic Arrival / ENTER overlay">▷ Preview Intro</button>
           <button type="button" id="sceneCopyLink" class="mini-reset" title="Copy URL with current scene preset">Copy Link</button>
         </div>
       </div>
@@ -635,12 +635,12 @@
       </div>
       <div class="phone-tab-bridge" aria-label="Related tabs">
         <button type="button" class="phone-bridge-btn" data-jump-tab="nav" title="Customize menu bubble orbit, size, and skins">Orbit &amp; Skins →</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hud" title="Adjust Zen Mode, comfort, and site style">Comfort &amp; Zen →</button>
+        <button type="button" class="phone-bridge-btn" data-jump-tab="hud" title="Adjust Zen Mode, comfort, and site style">Prefs &amp; Zen →</button>
       </div>
     </div>
 
     <div class="panel-section" data-tab="hud">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Comfort</strong> &mdash; Zen Mode, panel size, audio, accessibility, scene tint, site style, and presets.</p>
+      <p class="panel-tab-intro" role="note">About this tab: <strong>Prefs</strong> &mdash; Zen Mode, panel size, site style, scene tint, border FX, audio, and accessibility.</p>
       <div class="phone-card">
         <div class="phone-card__head"><span class="phone-card__title">Zen &amp; Focus</span></div>
         <label class="phone-check-row" title="Hide navigation bubbles so you can watch Errl and the rising bubbles">
@@ -673,49 +673,23 @@
         </label>
       </div>
 
-      <details class="phone-accordion">
-        <summary>Preset Scenes &amp; My Presets</summary>
-        <div class="phone-accordion__body">
-          <label class="phone-check-row">
-            <span>Enable Preset Scenes (Clean / Epic / Trippy)</span>
-            <input type="checkbox" id="hudUnlockPresetScenes" />
-          </label>
-          <div class="sectionLabel" id="hudPresetScenesHead" style="display:none">Preset Scenes</div>
-          <div class="hud-preset-scene-body" id="hudPresetScenesBody" style="display:none">
-            <div class="phone-btn-row">
-              <button type="button" id="presetClean" class="mini-reset" title="Lower intensity, cleaner look">Clean</button>
-              <button type="button" id="presetEpic" class="mini-reset" title="Boost dramatic effects">Epic</button>
-              <button type="button" id="presetTrippy" class="mini-reset" title="High color motion and wobble">Trippy</button>
-            </div>
-            <span id="presetStatus" class="phone-helper-copy">No preset applied yet.</span>
-          </div>
-          <label class="phone-check-row">
-            <span>Show My Presets (3 custom slots)</span>
-            <input type="checkbox" id="hudUnlockMyPresets" />
-          </label>
-          <div class="sectionLabel" id="hudMyPresetsHead" style="display:none">My Presets</div>
-          <div class="hud-mypresets-body" id="hudMyPresetsBody" style="display:none">
-            <div class="sliderRow" style="flex-wrap:wrap; gap:5px; align-items:center;">
-              <input id="customPresetSlot1Name" type="text" maxlength="24" placeholder="Slot 1 name" style="flex:1; min-width:90px;" aria-label="Custom preset slot 1 name" />
-              <button type="button" id="customPresetSlot1Save" class="mini-reset">Save</button>
-              <button type="button" id="customPresetSlot1Apply" class="mini-reset">Apply</button>
-              <button type="button" id="customPresetSlot1Clear" class="mini-reset">Clear</button>
-            </div>
-            <div class="sliderRow" style="flex-wrap:wrap; gap:5px; align-items:center;">
-              <input id="customPresetSlot2Name" type="text" maxlength="24" placeholder="Slot 2 name" style="flex:1; min-width:90px;" aria-label="Custom preset slot 2 name" />
-              <button type="button" id="customPresetSlot2Save" class="mini-reset">Save</button>
-              <button type="button" id="customPresetSlot2Apply" class="mini-reset">Apply</button>
-              <button type="button" id="customPresetSlot2Clear" class="mini-reset">Clear</button>
-            </div>
-            <div class="sliderRow" style="flex-wrap:wrap; gap:5px; align-items:center;">
-              <input id="customPresetSlot3Name" type="text" maxlength="24" placeholder="Slot 3 name" style="flex:1; min-width:90px;" aria-label="Custom preset slot 3 name" />
-              <button type="button" id="customPresetSlot3Save" class="mini-reset">Save</button>
-              <button type="button" id="customPresetSlot3Apply" class="mini-reset">Apply</button>
-              <button type="button" id="customPresetSlot3Clear" class="mini-reset">Clear</button>
-            </div>
-          </div>
+      <div class="phone-card">
+        <div class="phone-card__head"><span class="phone-card__title">Site Style</span></div>
+        <div class="sliderRow" id="hudSiteStyle" role="group" aria-label="Site color style" style="flex-wrap:wrap; gap:6px; align-items:center;"></div>
+        <div class="sliderRow" style="justify-content:flex-start; margin-top:2px;">
+          <a href="/fx/hue-examples.html" style="font-size:10px; font-weight:600; color:#7ceeff; text-decoration:none; padding:4px 10px; border-radius:999px; border:1px solid rgba(52,225,255,0.34); background:rgba(52,225,255,0.08);" title="Open Theme Lab to preview Portal &amp; Forum themes alongside Background FX">Open Theme Lab ↗</a>
         </div>
-      </details>
+      </div>
+
+      <div class="phone-card">
+        <div class="phone-card__head"><span class="phone-card__title">Scene Tint (WebGL)</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap" role="group" aria-label="WebGL scene tint presets">
+          <button type="button" class="moodBtn2" data-gl-mood="off" title="Neutral">Off</button>
+          <button type="button" class="moodBtn2" data-gl-mood="calm" title="Cool soft grade">Calm</button>
+          <button type="button" class="moodBtn2" data-gl-mood="neon" title="Teal / magenta pop">Neon</button>
+          <button type="button" class="moodBtn2" data-gl-mood="alert" title="Warm punch">Alert</button>
+        </div>
+      </div>
 
       <details class="phone-accordion" id="phoneBorderFxAccordion">
         <summary>Border FX (Experiment)</summary>
@@ -739,95 +713,24 @@
           <span id="phoneBorderFxStatus" class="phone-helper-copy" aria-live="polite">Default Phone border active.</span>
         </div>
       </details>
-    </div>
 
-    <div class="panel-section" data-tab="hue">
-      <p class="panel-tab-intro" role="note">About this tab: <strong>Hue</strong> &mdash; pick a layer, enable, then adjust hue, saturation, and intensity. Timeline animates the target.</p>
-      <div class="phone-preview-strip">
-        <img class="phone-preview-strip__img" src="/phone-previews/hue.jpg" alt="" loading="lazy" />
-        <div class="phone-preview-strip__copy">
-          <strong>Hue &amp; Color</strong>
-          <span>Per-layer tint, saturation &amp; timeline.</span>
+      <details class="phone-accordion" id="hudAudioAccordion">
+        <summary>Audio</summary>
+        <div class="phone-accordion__body">
+          <div class="sliderRow"><label for="audioEnabled" title="Master audio on/off">Enabled</label><input type="checkbox" id="audioEnabled" checked title="Enable/disable all audio output"></div>
+          <div class="sliderRow" title="Overall output level"><label for="audioMaster" title="Overall output level">Master</label><input class="mini-slider" type="range" id="audioMaster" min="0" max="1" step="0.01" value="0.4" title="Overall volume"></div>
+          <div class="sliderRow" title="Low end EQ boost/cut"><label for="audioBass" title="Low end EQ boost/cut">Low End</label><input class="mini-slider" type="range" id="audioBass" min="0" max="1" step="0.01" value="0.2" title="Low-end EQ amount"></div>
         </div>
-      </div>
-      <div class="phone-card">
-        <div class="phone-card__head">
-          <span class="phone-card__title">Target Layer</span>
-          <label for="hueEnabled" class="phone-inline-toggle" title="Toggle Hue for target"><input type="checkbox" id="hueEnabled" title="Toggle Hue for target"> <span>Enabled</span></label>
-        </div>
-        <div class="sliderRow">
-          <label for="hueTarget" title="Which layer to affect">Target</label>
-          <select id="hueTarget" style="flex:1" title="Select target layer">
-            <option value="nav">Navigation</option>
-            <option value="riseBubbles">Rising Bubbles</option>
-            <option value="bgBubbles">Particles</option>
-            <option value="background">Background</option>
-            <option value="glOverlay">Overlay</option>
-          </select>
-        </div>
-      </div>
-      <div class="phone-card">
-        <div class="sliderRow">
-          <label for="hueShift" title="Angle shift across the color wheel">Hue</label>
-          <input type="range" min="0" max="360" step="1" value="0" id="hueShift" class="phone-hue-slider" title="Hue rotation">
-        </div>
-        <div class="sliderRow">
-          <label for="hueSat" title="Color richness multiplier">Saturation</label>
-          <input type="range" min="0" max="1.8" step="0.01" value="1" id="hueSat" title="Saturation">
-        </div>
-        <div class="sliderRow">
-          <label for="hueInt" title="Mix amount of hue effect">Intensity</label>
-          <input type="range" min="0" max="1" step="0.01" value="1" id="hueInt" title="Effect intensity">
-        </div>
-        <div class="sliderRow" style="justify-content:flex-start; gap:5px; align-items:center; flex-wrap:wrap">
-          <label for="hueTimeline" style="min-width:42px;">Timeline</label>
-          <input id="hueTimeline" type="range" min="0" max="360" step="1" value="0" title="Global hue timeline" style="flex:1;">
-          <button id="huePlayPause" class="btn-animate" title="Play hue animation" aria-pressed="false">Play</button>
-        </div>
-      </div>
-      <div class="phone-tab-bridge" aria-label="Related tabs">
-        <button type="button" class="phone-bridge-btn" data-jump-tab="bg" title="Adjust stars, shimmer, and backdrop">← Backdrop</button>
-        <button type="button" class="phone-bridge-btn" data-jump-tab="hud" title="Adjust WebGL scene tint &amp; site style">Comfort &amp; Theme →</button>
-      </div>
-    </div>
+      </details>
 
-<div class="panel-section" data-tab="hud">
-      <p class="panel-tab-intro" role="note">About this section: <strong>Audio</strong> &mdash; output level and low-end EQ for nav pings and effects.</p>
-      <div class="sectionLabel" title="Audio output controls">Audio</div>
-      <div class="sliderRow"><label for="audioEnabled" title="Master audio on/off">Enabled</label><input type="checkbox" id="audioEnabled" checked title="Enable/disable all audio output"></div>
-      <div class="sliderRow" title="Overall output level"><label for="audioMaster" title="Overall output level">Master</label><input class="mini-slider" type="range" id="audioMaster" min="0" max="1" step="0.01" value="0.4" title="Overall volume"></div>
-      <div class="sliderRow" title="Low end EQ boost/cut"><label for="audioBass" title="Low end EQ boost/cut">Low End</label><input class="mini-slider" type="range" id="audioBass" min="0" max="1" step="0.01" value="0.2" title="Low-end EQ amount"></div>
-    </div>
-
-    <div class="panel-section" data-tab="hud">
-      <p class="panel-tab-intro" role="note">About this section: <strong>Accessibility</strong> &mdash; motion, contrast, and color inversion for comfort.</p>
-      <div class="sectionLabel" title="Accessibility helpers">Accessibility</div>
-      <div class="sliderRow sliderRow--a11y"><label for="prefReduce" title="Prefer reduced motion (minimize animations)">Reduced Motion</label><input type="checkbox" id="prefReduce" title="Prefer reduced motion" aria-label="Reduced motion: minimize animations"></div>
-      <div class="sliderRow sliderRow--a11y"><label for="prefContrast" title="Increase UI contrast for readability">High Contrast</label><input type="checkbox" id="prefContrast" title="Increase contrast" aria-label="High contrast mode"></div>
-      <div class="sliderRow sliderRow--a11y"><label for="prefInvert" title="Invert colors for alternative viewing">Invert</label><input type="checkbox" id="prefInvert" title="Invert colors" aria-label="Invert screen colors"></div>
-    </div>
-
-    <div class="panel-section" data-tab="hud">
-      <p class="panel-tab-intro" role="note">About this section: <strong>Scene tint</strong> &mdash; quick mood grades on the WebGL stack (Errl and FX).</p>
-      <div class="sectionLabel" title="Post tint on the WebGL scene (Errl + FX)">Scene tint (WebGL)</div>
-      <div class="sliderRow" style="opacity:.85; font-size:9px; line-height:1.3;">
-        <span title="Uses the WebGL mood filter. Enable GL from the BG tab if the page is still mostly DOM-only.">Subtle color grade on the WebGL layer. Heavier when GL overlay is on.</span>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap" role="group" aria-label="WebGL scene tint presets">
-        <button type="button" class="moodBtn2" data-gl-mood="off" title="Neutral">Off</button>
-        <button type="button" class="moodBtn2" data-gl-mood="calm" title="Cool soft grade">Calm</button>
-        <button type="button" class="moodBtn2" data-gl-mood="neon" title="Teal / magenta pop">Neon</button>
-        <button type="button" class="moodBtn2" data-gl-mood="alert" title="Warm punch">Alert</button>
-      </div>
-    </div>
-
-    <div class="panel-section" data-tab="hud">
-      <p class="panel-tab-intro" role="note">About this section: <strong>Site style</strong> &mdash; UI accent colors across the Portal &amp; Forum (synced with your Errl account). Rainbow is the intended look; Mono is calmer for sensitive eyes.</p>
-      <div class="sectionLabel" title="Site-wide UI accent style, shared with the Forum">Site style</div>
-      <div class="sliderRow" id="hudSiteStyle" role="group" aria-label="Site color style" style="flex-wrap:wrap; gap:6px; align-items:center;"></div>
-      <div class="sliderRow" style="justify-content:flex-start; margin-top:4px;">
-        <a href="/fx/hue-examples.html" style="font-size:10px; font-weight:600; color:#7ceeff; text-decoration:none; padding:4px 10px; border-radius:999px; border:1px solid rgba(52,225,255,0.34); background:rgba(52,225,255,0.08);" title="Open Theme Lab to preview Portal &amp; Forum themes alongside Background FX">Open Theme Lab ↗</a>
-      </div>
+      <details class="phone-accordion" id="hudA11yAccordion" open>
+        <summary>Accessibility</summary>
+        <div class="phone-accordion__body">
+          <div class="sliderRow sliderRow--a11y"><label for="prefReduce" title="Prefer reduced motion (minimize animations)">Reduced Motion</label><input type="checkbox" id="prefReduce" title="Prefer reduced motion" aria-label="Reduced motion: minimize animations"></div>
+          <div class="sliderRow sliderRow--a11y"><label for="prefContrast" title="Increase UI contrast for readability">High Contrast</label><input type="checkbox" id="prefContrast" title="Increase contrast" aria-label="High contrast mode"></div>
+          <div class="sliderRow sliderRow--a11y"><label for="prefInvert" title="Invert colors for alternative viewing">Invert</label><input type="checkbox" id="prefInvert" title="Invert colors" aria-label="Invert screen colors"></div>
+        </div>
+      </details>
     </div>
     <div class="panel-section" data-tab="dev">
       <p class="panel-tab-intro" role="note">About this tab: <strong>Lab (Developer)</strong> &mdash; PNG capture, snapshots, defaults, settings export/import, ecosystem sync, and session logs.</p>
@@ -882,29 +785,28 @@
     <button id="panelScrollTop" title="Return to top">↑</button>
     </div>
     <!-- End content wrapper -->
+    <div id="phoneAnimBar" class="phone-anim-bar" data-ui-part="phone-anim-bar" role="status" aria-live="polite" hidden></div>
     <div class="settings-history-row" data-ui-part="phone-history" role="group" aria-label="Settings history">
       <button type="button" id="settingsUndoBtn" title="Nothing to undo" aria-label="Undo last settings change" disabled>↶ Undo</button>
       <button type="button" id="settingsRedoBtn" title="Nothing to redo" aria-label="Redo settings change" disabled>Redo ↷</button>
     </div>
-    <!-- Unified Expanding Neon Switcher: Play + expandable 2x-height Advanced row -->
+    <!-- Unified Expanding Neon Switcher: Play + expandable 2x-height More row -->
     <div class="panel-tabs phone-dock" id="panelTabs" data-ui-part="phone-dock" role="tablist" aria-label="Errl phone settings tabs">
       <div class="phone-tabs-pill" id="phoneTabsPill">
         <span class="phone-tabs-pill__indicator" id="phoneDockIndicator" aria-hidden="true"></span>
         <div class="panel-tabs__more" id="panelTabsMore" hidden>
-          <button data-tab="hud" class="tab tab-icon" style="--tab-color:#c084fc" title="HUD: Zen mode, panel size, audio, accessibility, site style, and presets" aria-label="HUD tab" role="tab" type="button"><span class="label">HUD</span></button>
-          <button data-tab="bg" class="tab tab-icon" style="--tab-color:#38bdf8" title="Background: stars, shimmer, vignette, and custom underlay" aria-label="Background tab" role="tab" type="button"><span class="label">BG</span></button>
-          <button data-tab="hue" class="tab tab-icon" style="--tab-color:#ff6b9d" title="Hue: per-layer color, saturation, and timeline" aria-label="Hue tab" role="tab" type="button"><span class="label">Hue</span></button>
-          <button data-tab="nav" class="tab tab-icon" style="--tab-color:#fb7185" title="Nav: orbiting menu orbs, GL orbs, and skins" aria-label="Nav tab" role="tab" type="button"><span class="label">Nav</span></button>
-          <button data-tab="glb" class="tab tab-icon" style="--tab-color:#2dd4bf" title="GL: background WebGL particles and burst" aria-label="GL Particles tab" role="tab" type="button"><span class="label">GL</span></button>
+          <button data-tab="scene" class="tab tab-icon" style="--tab-color:#ffe95c" title="Scene: presets, saved scenes, and scroll orbit" aria-label="Scene tab" role="tab" type="button"><span class="label">Scene</span></button>
+          <button data-tab="bg" class="tab tab-icon" style="--tab-color:#38bdf8" title="BG &amp; FX: backdrop, layer colors, and GL particles" aria-label="BG and FX tab" role="tab" type="button"><span class="label">BG &amp; FX</span></button>
+          <button data-tab="hud" class="tab tab-icon" style="--tab-color:#c084fc" title="Prefs: Zen mode, phone size, site style, border FX, audio, and accessibility" aria-label="Prefs tab" role="tab" type="button"><span class="label">Prefs</span></button>
           <button data-tab="dev" class="tab tab-icon" style="--tab-color:#a3e635" title="Dev: PNG capture, snapshots, defaults, export, and logs" aria-label="Developer tab" role="tab" type="button"><span class="label">Dev</span></button>
         </div>
         <div class="panel-tabs__primary phone-tabs-pill__inner" id="phoneDockTrack">
           <button data-tab="home" class="tab tab-icon active" style="--tab-color:#34e1ff" title="Home: quick play controls" aria-label="Home tab" role="tab" type="button"><span class="label">Home</span></button>
+          <button data-tab="rb" class="tab tab-icon" style="--tab-color:#ff4fd8" title="Bubbles: Bubble Lab 2D shapes, fills, palettes, and avatars" aria-label="Bubbles tab" role="tab" type="button"><span class="label">Bubbles</span></button>
+          <button data-tab="nav" class="tab tab-icon" style="--tab-color:#fb7185" title="Nav: 5 layout modes, palettes, finishes, and per-orb overrides" aria-label="Nav tab" role="tab" type="button"><span class="label">Nav</span></button>
           <button data-tab="errl" class="tab tab-icon" style="--tab-color:#a855ff" title="Errl: size, outlines, and goo effects" aria-label="Errl tab" role="tab" type="button"><span class="label">Errl</span></button>
-          <button data-tab="rb" class="tab tab-icon" style="--tab-color:#ff4fd8" title="Bubbles: foreground 3D bubbles and interaction modes" aria-label="Bubbles tab" role="tab" type="button"><span class="label">Bubbles</span></button>
-          <button data-tab="scene" class="tab tab-icon" style="--tab-color:#ffe95c" title="Scene: presets, intro preview, and scroll orbit" aria-label="Scene tab" role="tab" type="button"><span class="label">Scene</span></button>
           <button data-tab="pin" class="tab tab-icon" style="--tab-color:#00f5a0" title="Pin: Mini Errl Designer and inject tools" aria-label="Pin tab" role="tab" type="button"><span class="label">Pin</span></button>
-          <button id="panelTabsMoreToggle" class="tab-more-toggle" style="--tab-color:#ff9f43" type="button" aria-expanded="false" aria-controls="panelTabsMore" title="Expand or collapse Advanced settings row"><span class="label">Adv ▴</span></button>
+          <button id="panelTabsMoreToggle" class="tab-more-toggle" style="--tab-color:#ff9f43" type="button" aria-expanded="false" aria-controls="panelTabsMore" title="Expand or collapse More settings row"><span class="label">More ▴</span></button>
         </div>
       </div>
     </div>
@@ -968,11 +870,8 @@
   <!-- Classic ES5 orbit for browsers that do not run type=module (pre-iOS 10.3 Safari); skipped when modules are supported -->
   <script nomodule defer src="./legacy/portal-legacy-bootstrap.js"></script>
   <script defer src="/vendor/pixi.min.js"></script>
-  <!-- L0/L2 DOM canvases -->
+  <!-- L0 DOM starfield -->
   <script type="module" src="./apps/landing/scripts/bg-particles.js"></script>
-  <!-- Three.js rising bubbles positioned behind Errl and between nav bubbles -->
-  <script type="module" src="./apps/landing/scripts/rise-bubbles-three.js"></script>
-  <!-- Fallback: Original 2D canvas bubbles (disabled when using Three.js version) -->
   <!-- FX registry, DOM background, and GL bubbles (TS modules) -->
   <script type="module" src="./apps/landing/fx/errl-bg.ts"></script>
   <script type="module" src="./apps/landing/fx/fx-core.ts"></script>
@@ -1009,8 +908,7 @@
     try {
       if (location.protocol === 'file:') {
         var d0=document.createElement('script'); d0.type='module'; d0.src='./apps/landing/scripts/bg-particles.js'; document.currentScript.after(d0);
-        var d1=document.createElement('script'); d1.type='module'; d1.src='./apps/landing/scripts/rise-bubbles-three.js'; d0.after(d1);
-        var s0=document.createElement('script'); s0.type='module'; s0.src='./apps/landing/fx/fx-core.ts'; d1.after(s0);
+        var s0=document.createElement('script'); s0.type='module'; s0.src='./apps/landing/fx/fx-core.ts'; d0.after(s0);
         var s00=document.createElement('script'); s00.type='module'; s00.src='./apps/landing/fx/bubbles-pixi.ts'; s0.after(s00);
         var s1=document.createElement('script'); s1.type='module'; s1.src='./apps/landing/scripts/webgl.js'; s00.after(s1);
         var s2=document.createElement('script'); s2.type='module'; s2.src='./apps/landing/scripts/portal-app.js'; s1.after(s2);

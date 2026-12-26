@@ -3,6 +3,14 @@
  * hover/audio/GL mirror hooks, and keyboard navigation (window.errlNavControls).
  * Extracted from portal-app.js — see docs/PORTAL_MAP.md.
  */
+import {
+  DEFAULT_NAV_LAB_CONFIG,
+  applyNavOrbStyle,
+  computeNavModeTarget,
+  normalizeNavLabConfig,
+  renderNavModeOverlay,
+} from './nav-modes.js';
+
 const $ = (id) => document.getElementById(id);
 
 export function initNavOrbit({
@@ -29,8 +37,81 @@ export function initNavOrbit({
   // Track hovered/pressed bubbles and playful 2D bounce physics state
   const hoveredBubbles = new Map(); // Map<bubble element, {x, y}>
   const pressedBubbles = new Set(); // Set<bubble element>
-  const bubblePhysics = new WeakMap(); // WeakMap<bubble element, {x, y, vx, vy}>
+  const bubblePhysics = new WeakMap(); // WeakMap<bubble element, {x, y, vx, vy, trail}>
   let lastPhysicsTs = 0;
+  let lastMorphTs = 0;
+  let lastMorphMode = 'orbital';
+  let lastMeasureTs = 0;
+  let cachedErrlRect = null;
+  let cachedBubbleR = 0;
+  let cachedDeadZone = null;
+  let orbitRafId = 0;
+  let navLabCfg = normalizeNavLabConfig(DEFAULT_NAV_LAB_CONFIG);
+  let vortexReversed = false;
+  let lastHoveredEl = null;
+  const suppressHoverUntil = new WeakMap();
+  const dragState = {
+    el: null,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    offsetX: 0,
+    offsetY: 0,
+    moved: false,
+    x: 0,
+    y: 0,
+    lastX: 0,
+    lastY: 0,
+    lastTs: 0,
+    vx: 0,
+    vy: 0,
+    holdTimer: 0,
+  };
+
+  function invalidateMeasureCache() {
+    lastMeasureTs = 0;
+  }
+  window.addEventListener('resize', invalidateMeasureCache, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (orbitRafId) {
+        cancelAnimationFrame(orbitRafId);
+        orbitRafId = 0;
+      }
+    } else if (!orbitRafId) {
+      lastPhysicsTs = 0;
+      invalidateMeasureCache();
+      orbitRafId = requestAnimationFrame(updateBubbles);
+    }
+  });
+
+  function syncNavLabStyles() {
+    document.body?.classList.toggle('errl-nav-labels-always', Boolean(navLabCfg.alwaysShowLabels));
+    bubbles.forEach((el, idx) => {
+      applyNavOrbStyle(el, idx, navLabCfg, hoveredBubbles.has(el));
+    });
+    if (navLabCfg.mode === 'orbital' || navLabCfg.mode === 'lava') {
+      const ovSvg = document.getElementById('navModeOverlay');
+      if (ovSvg && ovSvg.style.display !== 'none') ovSvg.style.display = 'none';
+    }
+    if (navLabCfg.mode === 'orbital') {
+      bubbles.forEach((el) => { if (el.style.borderRadius) el.style.removeProperty('border-radius'); });
+    }
+    lastMorphMode = '';
+    invalidateMeasureCache();
+  }
+
+  // Vortex mode: hold on empty canvas space to reverse swirl direction
+  window.addEventListener('pointerdown', (e) => {
+    if (navLabCfg.mode !== 'vortex') return;
+    const t = e.target;
+    if (t && (t.id === 'riseBubbles' || t === document.body)) {
+      vortexReversed = true;
+    }
+  }, { passive: true });
+  ['pointerup', 'pointercancel', 'blur'].forEach((evName) => {
+    window.addEventListener(evName, () => { vortexReversed = false; }, { passive: true });
+  });
 
   function setNavOrbitSpeed(value, { syncInput = true } = {}){
     const min = parseFloat(navOrbitSpeedInput?.min ?? '0');
@@ -57,6 +138,7 @@ export function initNavOrbit({
     orbits.forEach((orbit) => {
       if (orbit && orbit.style) orbit.style.setProperty('--navOrbScale', String(effective));
     });
+    invalidateMeasureCache();
     syncGLNavOrbsIfDom();
     return navOrbScale;
   }
@@ -142,11 +224,20 @@ export function initNavOrbit({
     // Set z-index immediately on initialization to ensure layering works
     const orbitFront = document.getElementById('navOrbit');
     const orbitBehind = document.getElementById('navOrbitBehind');
-    if (orbitFront) orbitFront.style.zIndex = '2';
+    if (orbitFront) orbitFront.style.zIndex = '3';
     if (orbitBehind) orbitBehind.style.zIndex = '0';
     if (errl) errl.style.zIndex = '1';
-    
+
+    const panelEl = document.getElementById('errlPanel');
+    if (panelEl && !panelEl.dataset.measureCacheBound) {
+      panelEl.dataset.measureCacheBound = '1';
+      panelEl.addEventListener('pointerup', invalidateMeasureCache, { passive: true });
+      panelEl.addEventListener('click', invalidateMeasureCache, { passive: true });
+    }
+
     bubblesInitialized = true;
+    invalidateMeasureCache();
+    syncNavLabStyles();
     console.log('[portal-app] Nav bubbles initialized:', bubbles.length, 'bubbles found');
     return true;
   }
@@ -272,38 +363,52 @@ export function initNavOrbit({
     }
   }
   function updateBubbles(ts){
+    orbitRafId = 0;
+    if (document.hidden) return;
     // Ensure initialization before updating
     if (!bubblesInitialized) {
       if (!initializeBubbles()) {
-        return requestAnimationFrame(updateBubbles);
+        orbitRafId = requestAnimationFrame(updateBubbles);
+        return;
       }
     }
     
     if (!errl) {
       bubblesInitialized = false;
-      return requestAnimationFrame(updateBubbles);
+      orbitRafId = requestAnimationFrame(updateBubbles);
+      return;
     }
 
     // Zen mode hides nav bubbles cleanly.
     if (document.body && document.body.classList.contains('errl-zen-mode')) {
       lastPhysicsTs = ts;
-      return requestAnimationFrame(updateBubbles);
+      orbitRafId = requestAnimationFrame(updateBubbles);
+      return;
     }
     
     const orbitIntervalMs = getOrbitIntervalMs();
     if (ts - lastOrbitUpdate < orbitIntervalMs){
-      return requestAnimationFrame(updateBubbles);
+      orbitRafId = requestAnimationFrame(updateBubbles);
+      return;
     }
     const rawDt = lastPhysicsTs ? (ts - lastPhysicsTs) * 0.001 : 0.016;
     const dt = clamp(rawDt, 0.004, 0.05);
     lastPhysicsTs = ts;
     lastOrbitUpdate = ts;
 
-    const rect = errl.getBoundingClientRect();
+    if (!cachedErrlRect || (ts - lastMeasureTs) >= 250) {
+      cachedErrlRect = errl.getBoundingClientRect();
+      cachedBubbleR = getBubbleRadiusPx();
+      cachedDeadZone = getPhonePanelDeadZone();
+      lastMeasureTs = ts;
+    }
+    const rect = cachedErrlRect;
     // Ensure we have valid dimensions before calculating center
-    if (rect.width === 0 || rect.height === 0) {
+    if (!rect || rect.width === 0 || rect.height === 0) {
       document.body.classList.remove('errl-layout-ready');
-      return requestAnimationFrame(updateBubbles);
+      lastMeasureTs = 0;
+      orbitRafId = requestAnimationFrame(updateBubbles);
+      return;
     }
     document.body.classList.add('errl-layout-ready');
     const scrollNav = window.errlSceneScroll && typeof window.errlSceneScroll.getState === 'function'
@@ -320,7 +425,8 @@ export function initNavOrbit({
     const active = bubbles.filter((el)=> isErrlNavBubbleVisible(el));
     if (!active.length) {
       syncGLNavOrbsIfDom();
-      return requestAnimationFrame(updateBubbles);
+      orbitRafId = requestAnimationFrame(updateBubbles);
+      return;
     }
 
     // Verify containers exist before proceeding
@@ -328,26 +434,21 @@ export function initNavOrbit({
     const orbitBehind = document.getElementById('navOrbitBehind');
     if (!orbitFront || !orbitBehind) {
       console.warn('[portal-app] Orbit containers missing, retrying...');
-      return requestAnimationFrame(updateBubbles);
+      orbitRafId = requestAnimationFrame(updateBubbles);
+      return;
     }
     
-    // Explicitly set z-index via JavaScript inline styles to ensure it applies
-    // Inline styles have higher specificity than CSS classes
-    orbitFront.style.zIndex = '2';
-    orbitBehind.style.zIndex = '0';
-    // Also ensure Errl has correct z-index (inline style overrides CSS)
-    if (errl) {
-      errl.style.zIndex = '1';
-    }
     const pad = 10;
     const tSec = ts * 0.001;
     const reducedMotion = isReducedMotionUi();
     const speedDegPerSec = reducedMotion ? 0 : (12 * navOrbitSpeed); // stop orbit drift under reduced motion
     const wobbleAmpDeg = reducedMotion ? 0 : (3.5 * clamp(navOrbitSpeed, 0, 2));
     const radiusWobble = reducedMotion ? 0 : (10 * viewportScale * clamp(navOrbitSpeed, 0, 2));
-    const bubbleRadiusPx = getBubbleRadiusPx();
-    const minOrbitDist = getMinOrbitDistPx(rect);
-    const dead = getPhonePanelDeadZone();
+    const bubbleRadiusPx = cachedBubbleR;
+    const errlR = Math.max(rect.width, rect.height) * 0.5;
+    const gap = window.innerWidth <= 480 ? 14 : 18;
+    const minOrbitDist = errlR + bubbleRadiusPx + gap;
+    const dead = cachedDeadZone;
     const minX = pad + bubbleRadiusPx;
     const minY = pad + bubbleRadiusPx;
     const maxX = window.innerWidth - pad - bubbleRadiusPx;
@@ -359,46 +460,88 @@ export function initNavOrbit({
     const damping = Math.exp((playfulBounce ? -3.4 : -8.5) * dt);
     const maxSpeed = 480;
 
-    // 1. Compute orbit target and integrate spring velocity for each active bubble
+    // 1. Compute orbit / nav-mode target and integrate spring velocity for each active bubble
     const states = [];
+    const rxBase = Math.min(window.innerWidth * (window.innerWidth < 640 ? 0.34 : 0.28), window.innerWidth < 640 ? 150 : 285);
+    const ryBase = Math.min(window.innerHeight * (window.innerWidth < 640 ? 0.28 : 0.26), window.innerWidth < 640 ? 175 : 195);
+    const isOrbital = navLabCfg.mode === 'orbital';
+    const modeSpeedMult = reducedMotion ? 0 : (0.55 + clamp(navOrbitSpeed, 0, 2) * 0.45);
+    const modeWobbleMult = reducedMotion ? 0 : clamp(navLabCfg.wobble ?? 1, 0, 2);
+
     for (let i = 0; i < active.length; i++) {
       const el = active[i];
+      const key = el.getAttribute('data-nav-bubble-key') || '';
+      const ov = (navLabCfg.overrides && navLabCfg.overrides[key]) || null;
       const hoveredPos = hoveredBubbles.get(el);
-      const isFrozen = !!(hoveredPos && Number.isFinite(hoveredPos.x) && Number.isFinite(hoveredPos.y));
+      const isDragged = dragState.el === el && dragState.moved;
+      const isFrozen = !isDragged && !!(hoveredPos && Number.isFinite(hoveredPos.x) && Number.isFinite(hoveredPos.y));
 
-      const baseAngleDeg = parseFloat((el.dataset && el.dataset.angle) || '');
-      const baseDist = parseFloat((el.dataset && el.dataset.dist) || '160');
-      const scrollAngle = scrollNav ? scrollNav.angleOffsetDeg : 0;
-      const scrollRadius = scrollNav ? scrollNav.radiusOffset : 0;
-      const angleDeg = (Number.isFinite(baseAngleDeg) ? baseAngleDeg : ((i / Math.max(1, active.length)) * 360))
-        + (tSec * speedDegPerSec)
-        + Math.sin(tSec * 0.65 + i * 1.7) * wobbleAmpDeg
-        + scrollAngle;
-      const rad = angleDeg * Math.PI / 180;
-      let dist = (Number.isFinite(baseDist) ? baseDist : 160) * navRadius * viewportScale * orbitDistScale
-        + Math.sin(tSec * 0.9 + i * 1.3) * radiusWobble
-        + scrollRadius;
-      dist = Math.max(dist, minOrbitDist);
+      let targetX = cx;
+      let targetY = cy;
+      let morph = '';
+      let forceFront = false;
 
-      const targetX = cx + Math.cos(rad) * dist;
-      const targetY = cy + Math.sin(rad) * dist;
+      if (isOrbital) {
+        const baseAngleDeg = parseFloat((el.dataset && el.dataset.angle) || '');
+        const baseDist = parseFloat((el.dataset && el.dataset.dist) || '160');
+        const scrollAngle = scrollNav ? scrollNav.angleOffsetDeg : 0;
+        const scrollRadius = scrollNav ? scrollNav.radiusOffset : 0;
+        const orbSpd = ov ? ov.speed : 1;
+        const orbWob = ov ? ov.wobble : 1;
+        const angleDeg = (Number.isFinite(baseAngleDeg) ? baseAngleDeg : ((i / Math.max(1, active.length)) * 360))
+          + (tSec * speedDegPerSec * orbSpd)
+          + Math.sin(tSec * 0.65 + i * 1.7) * wobbleAmpDeg * orbWob
+          + scrollAngle;
+        const rad = angleDeg * Math.PI / 180;
+        let dist = (Number.isFinite(baseDist) ? baseDist : 160) * navRadius * viewportScale * orbitDistScale
+          + Math.sin(tSec * 0.9 + i * 1.3) * radiusWobble * orbWob
+          + scrollRadius;
+        dist = Math.max(dist, minOrbitDist);
+        targetX = cx + Math.cos(rad) * dist;
+        targetY = cy + Math.sin(rad) * dist;
+      } else {
+        const tInfo = computeNavModeTarget({
+          mode: navLabCfg.mode,
+          idx: i,
+          total: active.length,
+          cx,
+          cy,
+          rxBase: Math.max(rxBase * navRadius * 0.92, minOrbitDist),
+          ryBase: Math.max(ryBase * navRadius * 0.92, minOrbitDist * 0.8),
+          tSec,
+          speedMult: modeSpeedMult,
+          wobbleMult: modeWobbleMult,
+          ov,
+          vortexReversed,
+        });
+        targetX = tInfo.targetX;
+        targetY = tInfo.targetY;
+        morph = tInfo.morph || '';
+        forceFront = Boolean(tInfo.forceFront);
+      }
 
       let st = bubblePhysics.get(el);
       if (!st || !Number.isFinite(st.x) || !Number.isFinite(st.y)) {
-        st = { x: targetX, y: targetY, vx: 0, vy: 0 };
+        st = { x: targetX, y: targetY, vx: 0, vy: 0, trail: [] };
         bubblePhysics.set(el, st);
         resolvePhoneAvoidance(st, dead, bubbleRadiusPx, minX, maxX, minY, maxY, false);
         clampBubbleBounds(st, minX, maxX, minY, maxY, false);
       }
 
-      if (isFrozen) {
+      if (isDragged) {
+        st.x = dragState.x;
+        st.y = dragState.y;
+        st.vx = 0;
+        st.vy = 0;
+      } else if (isFrozen) {
         st.x = hoveredPos.x;
         st.y = hoveredPos.y;
         st.vx = 0;
         st.vy = 0;
       } else if (Number.isFinite(targetX) && Number.isFinite(targetY)) {
-        st.vx += (targetX - st.x) * springK * dt;
-        st.vy += (targetY - st.y) * springK * dt;
+        const k = navLabCfg.mode === 'vortex' ? 14.0 : springK;
+        st.vx += (targetX - st.x) * k * dt;
+        st.vy += (targetY - st.y) * k * dt;
         st.vx *= damping;
         st.vy *= damping;
         const spd = Math.hypot(st.vx, st.vy);
@@ -411,7 +554,15 @@ export function initNavOrbit({
         st.y += st.vy * dt;
       }
 
-      states.push({ el, st, isFrozen, idx: i });
+      if (navLabCfg.mode === 'vortex' && !reducedMotion) {
+        if (!st.trail) st.trail = [];
+        st.trail.unshift({ x: st.x, y: st.y });
+        if (st.trail.length > 10) st.trail.length = 10;
+      } else if (st.trail && st.trail.length) {
+        st.trail.length = 0;
+      }
+
+      states.push({ el, st, isFrozen: isFrozen || isDragged, idx: i, morph, forceFront, sizeMult: ov ? ov.size : 1 });
     }
 
     // 2. Pairwise elastic collision & phone/viewport separation (3 iterations keep bubbles separated even on tight mobile)
@@ -491,17 +642,25 @@ export function initNavOrbit({
       }
     }
 
-    // 3. Apply positions and front/behind layering (skip reparenting while hovered/pressed so clicks never drop)
+    // 3. Apply positions, organic morph, and front/behind layering (skip reparenting while hovered/pressed so clicks never drop)
     const hysteresis = 10;
+    const shouldWriteMorph = lastMorphMode !== navLabCfg.mode || (ts - lastMorphTs) >= 65;
+    if (shouldWriteMorph) {
+      lastMorphTs = ts;
+      lastMorphMode = navLabCfg.mode;
+    }
     for (let i = 0; i < states.length; i++) {
-      const { el, st } = states[i];
+      const { el, st, morph, forceFront } = states[i];
       if (!Number.isFinite(st.x) || !Number.isFinite(st.y)) continue;
+      const isDragged = dragState.el === el && dragState.moved;
       const isInteracting = hoveredBubbles.has(el) || pressedBubbles.has(el);
       const currentlyBehind = el.parentElement === orbitBehind;
-      let shouldBeBehind = currentlyBehind;
-      if (!isInteracting) {
+      let shouldBeBehind = (forceFront || isDragged) ? false : currentlyBehind;
+      if (!isInteracting && !forceFront && !isDragged) {
         if (st.y > cy + hysteresis) shouldBeBehind = true;
         else if (st.y < cy - hysteresis) shouldBeBehind = false;
+      }
+      if (!isInteracting || forceFront || isDragged) {
         const targetParent = shouldBeBehind ? orbitBehind : orbitFront;
         if (targetParent && el.parentElement !== targetParent) {
           targetParent.appendChild(el);
@@ -512,13 +671,34 @@ export function initNavOrbit({
       el.style.left = st.x.toFixed(2) + 'px';
       el.style.top = st.y.toFixed(2) + 'px';
       el.style.pointerEvents = 'auto';
+      if (shouldWriteMorph) {
+        if (morph) el.style.borderRadius = morph;
+        else if (el.style.borderRadius) el.style.removeProperty('border-radius');
+      }
 
       if (shouldBeBehind) el.classList.add('bubble--behind');
       else el.classList.remove('bubble--behind');
     }
 
+    const ovSvg = document.getElementById('navModeOverlay');
+    if (ovSvg) {
+      renderNavModeOverlay({
+        svgEl: ovSvg,
+        mode: navLabCfg.mode,
+        cx,
+        cy,
+        rxBase: Math.max(rxBase * navRadius * 0.92, minOrbitDist),
+        ryBase: Math.max(ryBase * navRadius * 0.92, minOrbitDist * 0.8),
+        states,
+        bubbleRadiusPx,
+        paletteId: navLabCfg.palette,
+        sheen: navLabCfg.sheen,
+        hoveredEl: lastHoveredEl,
+      });
+    }
+
     syncGLNavOrbsIfDom();
-    requestAnimationFrame(updateBubbles);
+    orbitRafId = requestAnimationFrame(updateBubbles);
   }
   
   // Start the bubble update loop - will wait for DOM if needed
@@ -526,10 +706,10 @@ export function initNavOrbit({
   const orbitFrontInit = document.getElementById('navOrbit');
   const orbitBehindInit = document.getElementById('navOrbitBehind');
   const errlInit = document.getElementById('errl');
-  if (orbitFrontInit) orbitFrontInit.style.zIndex = '2';
+  if (orbitFrontInit) orbitFrontInit.style.zIndex = '3';
   if (orbitBehindInit) orbitBehindInit.style.zIndex = '0';
   if (errlInit) errlInit.style.zIndex = '1';
-  requestAnimationFrame(updateBubbles);
+  if (!document.hidden) orbitRafId = requestAnimationFrame(updateBubbles);
   
   // Additional safeguard: Try to initialize on DOMContentLoaded if not already done
   if (document.readyState === 'loading') {
@@ -552,6 +732,8 @@ export function initNavOrbit({
       // Skip if listeners already attached
       if (b.dataset.listenersAttached) return;
       b.dataset.listenersAttached = 'true';
+      b.setAttribute('draggable', 'false');
+      b.addEventListener('dragstart', (e) => e.preventDefault());
 
       function glOrbIndexForThisBubble(){
         const vis = getVisibleNavBubblesList();
@@ -560,6 +742,7 @@ export function initNavOrbit({
       }
 
       function applyHoldHover(){
+        if ((suppressHoverUntil.get(b) || 0) > performance.now()) return;
         // Freeze bubble position when hovering/holding
         const currentX = parseFloat(b.style.left) || 0;
         const currentY = parseFloat(b.style.top) || 0;
@@ -586,6 +769,7 @@ export function initNavOrbit({
         } catch(e) {}
 
         // Apply glow & audio
+        lastHoveredEl = b;
         b.style.setProperty('--hover-glow', bgColor);
         b.style.boxShadow = `0 0 30px rgba(255,255,255,0.9), 0 0 60px ${bgColor}`;
         const oi = glOrbIndexForThisBubble();
@@ -595,9 +779,13 @@ export function initNavOrbit({
 
       function clearHoldHover(){
         // Unfreeze bubble position when leaving hover/hold
+        if (lastHoveredEl === b) lastHoveredEl = null;
         hoveredBubbles.delete(b);
         // Reset glow
         b.style.boxShadow = '';
+        if (navLabCfg.styleEnabled) {
+          applyNavOrbStyle(b, domIndex, navLabCfg, false);
+        }
         const oi = glOrbIndexForThisBubble();
         window.errlGLOrbHover && window.errlGLOrbHover(oi, false);
       }
@@ -606,20 +794,90 @@ export function initNavOrbit({
       b.addEventListener('mouseenter', applyHoldHover);
       b.addEventListener('mouseleave', clearHoldHover);
 
-      // Pointer press tracking (all pointer types) prevents mid-click DOM reparenting.
+      // Grab, hold & pull around with elastic spring-back (quick click/tap <= 7px and < 200ms navigates normally).
       b.addEventListener('pointerdown', (e)=>{
         try{
           if (e && e.isPrimary === false) return;
+          if (e.button && e.button !== 0) return;
+          if (dragState.holdTimer) { clearTimeout(dragState.holdTimer); dragState.holdTimer = 0; }
+          const st = bubblePhysics.get(b);
+          const curX = st && Number.isFinite(st.x) ? st.x : (parseFloat(b.style.left) || e.clientX);
+          const curY = st && Number.isFinite(st.y) ? st.y : (parseFloat(b.style.top) || e.clientY);
+          const now = performance.now();
           pressedBubbles.add(b);
-          if (!e || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return;
-          b.dataset.holdPointerId = String(e.pointerId);
+          dragState.el = b;
+          dragState.pointerId = e.pointerId;
+          dragState.startX = e.clientX;
+          dragState.startY = e.clientY;
+          dragState.offsetX = curX - e.clientX;
+          dragState.offsetY = curY - e.clientY;
+          dragState.moved = false;
+          dragState.x = curX;
+          dragState.y = curY;
+          dragState.lastX = e.clientX;
+          dragState.lastY = e.clientY;
+          dragState.lastTs = now;
+          dragState.vx = 0;
+          dragState.vy = 0;
+          delete b.dataset.dragMoved;
           try { b.setPointerCapture && b.setPointerCapture(e.pointerId); } catch(_) {}
-          applyHoldHover();
+          if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+            b.dataset.holdPointerId = String(e.pointerId);
+            applyHoldHover();
+          }
+          // Click-and-hold / tap-and-hold (>= 200ms) latches into grab mode even before moving 7px
+          dragState.holdTimer = setTimeout(() => {
+            dragState.holdTimer = 0;
+            if (dragState.el === b && !dragState.moved) {
+              dragState.moved = true;
+              b.dataset.dragMoved = '1';
+              b.classList.add('bubble--lab-dragging');
+            }
+          }, 200);
         } catch(_) {}
+      });
+      b.addEventListener('pointermove', (e)=>{
+        if (dragState.el !== b || dragState.pointerId !== e.pointerId) return;
+        if (!dragState.moved && Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 7) {
+          if (dragState.holdTimer) { clearTimeout(dragState.holdTimer); dragState.holdTimer = 0; }
+          dragState.moved = true;
+          b.dataset.dragMoved = '1';
+          b.classList.add('bubble--lab-dragging');
+        }
+        if (dragState.moved) {
+          e.preventDefault();
+          const now = performance.now();
+          const dt = Math.max(0.004, (now - dragState.lastTs) / 1000);
+          const instVx = (e.clientX - dragState.lastX) / dt;
+          const instVy = (e.clientY - dragState.lastY) / dt;
+          dragState.vx = dragState.vx * 0.45 + instVx * 0.55;
+          dragState.vy = dragState.vy * 0.45 + instVy * 0.55;
+          dragState.lastX = e.clientX;
+          dragState.lastY = e.clientY;
+          dragState.lastTs = now;
+          dragState.x = clamp(e.clientX + dragState.offsetX, 24, window.innerWidth - 24);
+          dragState.y = clamp(e.clientY + dragState.offsetY, 24, window.innerHeight - 24);
+        }
       });
       function onPointerUpCancel(e){
         try{
+          if (dragState.holdTimer) { clearTimeout(dragState.holdTimer); dragState.holdTimer = 0; }
           pressedBubbles.delete(b);
+          const wasDragged = dragState.el === b && dragState.moved;
+          if (dragState.el === b && (dragState.pointerId == null || e.pointerId === dragState.pointerId)) {
+            if (wasDragged) {
+              const st = bubblePhysics.get(b);
+              if (st) {
+                st.vx = clamp(dragState.vx, -680, 680);
+                st.vy = clamp(dragState.vy, -680, 680);
+              }
+              suppressHoverUntil.set(b, performance.now() + 360);
+            }
+            b.classList.remove('bubble--lab-dragging');
+            dragState.el = null;
+            dragState.pointerId = null;
+            dragState.moved = false;
+          }
           const pid = b.dataset.holdPointerId ? Number(b.dataset.holdPointerId) : null;
           if (pid != null && e && typeof e.pointerId === 'number' && e.pointerId !== pid) return;
           delete b.dataset.holdPointerId;
@@ -631,7 +889,13 @@ export function initNavOrbit({
       b.addEventListener('pointercancel', onPointerUpCancel);
       b.addEventListener('lostpointercapture', onPointerUpCancel);
 
-      b.addEventListener('click', ()=>{
+      b.addEventListener('click', (e)=>{
+        if (b.dataset.dragMoved === '1') {
+          delete b.dataset.dragMoved;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         pressedBubbles.delete(b);
         if (keyboardNavActive) deactivateKeyboardNav();
       });
@@ -651,6 +915,12 @@ export function initNavOrbit({
     setSpeed: (value, opts) => setNavOrbitSpeed(Number(value), opts),
     setRadius: (value, opts) => setNavRadius(Number(value), opts),
     setOrbScale: (value, opts) => setNavOrbScale(Number(value), opts),
+    setNavLabConfig: (next) => {
+      navLabCfg = normalizeNavLabConfig(next);
+      syncNavLabStyles();
+      return navLabCfg;
+    },
+    getNavLabConfig: () => ({ ...navLabCfg }),
   };
 
   const keyboardNavHandler = (e)=>{

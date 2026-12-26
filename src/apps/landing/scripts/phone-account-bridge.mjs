@@ -332,14 +332,20 @@ function renderHudSiteStyle(container) {
   const prefs = readStoredUiPrefs();
   const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
   const borderColor = prefs?.borderColor || '#34e1ff';
-  const pill = (value, label, title) =>
-    `<button type="button" class="mini-reset${mode === value ? ' active' : ''}" data-hud-color-mode="${value}" aria-pressed="${mode === value ? 'true' : 'false'}" title="${title}">${label}</button>`;
+  const swatch = (value, label, kind, title, isDefault = false) =>
+    `<button type="button" class="phone-theme-swatch${mode === value ? ' is-active' : ''}" data-hud-color-mode="${value}" role="radio" aria-checked="${mode === value ? 'true' : 'false'}" title="${title}">` +
+    `<span class="phone-theme-swatch__dot phone-theme-swatch__dot--${kind}" aria-hidden="true"></span>` +
+    `<span>${label}</span>` +
+    `${isDefault ? '<span class="phone-default-dot" title="Default" aria-label="Default"></span>' : ''}` +
+    `</button>`;
 
   container.innerHTML = `
-    ${pill(0, 'Rainbow (Default)', 'The standard Errl look (recommended)')}
-    ${pill(1, 'Mono', 'Black &amp; white accents — calmer if bright color cycling bothers you')}
-    ${pill(2, 'Neon', 'One steady neon accent color of your choice')}
-    <input type="color" data-hud-neon-color="1" value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" title="Pick your neon accent color" style="width:22px;height:22px;padding:0;border-radius:999px;"${mode !== 2 ? ' hidden' : ''} />
+    <div class="phone-theme-swatches" role="radiogroup" aria-label="Site color style">
+      ${swatch(0, 'Rainbow', 'rainbow', 'The standard Errl look (Default)', true)}
+      ${swatch(1, 'Mono', 'mono', 'Black & white accents — calmer for sensitive eyes')}
+      ${swatch(2, 'Neon', 'neon', 'One steady neon accent color of your choice')}
+      <input type="color" data-hud-neon-color="1" value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" title="Pick your neon accent color" style="width:22px;height:22px;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,0.3);background:transparent;cursor:pointer;"${mode !== 2 ? ' hidden' : ''} />
+    </div>
   `;
 
   container.querySelectorAll('[data-hud-color-mode]').forEach((btn) => {

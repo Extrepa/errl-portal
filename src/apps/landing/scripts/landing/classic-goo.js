@@ -183,7 +183,7 @@ export function initClassicGoo({
         stopAnimation();
         return;
       }
-      if (isReducedMotionUi()) {
+      if (document.hidden || isReducedMotionUi()) {
         lastTs = timestamp;
         raf = requestAnimationFrame(step);
         return;
@@ -193,8 +193,12 @@ export function initClassicGoo({
         raf = requestAnimationFrame(step);
         return;
       }
-      // Use fixed timestep for smoother animation (cap at 60fps equivalent)
-      const deltaSeconds = Math.min((timestamp - lastTs) / 1000, 1/60);
+      const elapsedMs = timestamp - lastTs;
+      if (elapsedMs < 50) {
+        raf = requestAnimationFrame(step);
+        return;
+      }
+      const deltaSeconds = clamp(elapsedMs / 1000, 0, 0.1);
       lastTs = timestamp;
       // Auto speed controls how quickly we sweep sliders. Keep it linear so users
       // can feel the effect immediately (0 = stop).
