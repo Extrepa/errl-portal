@@ -22,6 +22,7 @@ export const STORAGE_KEYS = Object.freeze({
   A11Y_COMFORT: 'errl_a11y_comfort_v1',
   PHONE_CUSTOM_RECT: 'errl_phone_custom_rect_v1',
   PHONE_BORDER_FX: 'errl_phone_border_fx_v2',
+  MOBILE_SLIDER_LOCK: 'errl_phone_mobile_slider_lock_v1',
   SHOW_DESIGN_NAV: 'errl_portal_show_design_nav',
   DEBUG_FLAGS: 'errl_debug_flags_v1',
   DEBUG_DPR: 'errl_debug_dpr',

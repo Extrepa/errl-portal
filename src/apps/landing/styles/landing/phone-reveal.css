@@ -1006,3 +1006,114 @@ body.reduced-motion #errlPanel .phone-palette-card:hover {
   background: rgba(2, 10, 18, 0.72);
   border: 1px solid rgba(22, 58, 74, 0.65);
 }
+
+/* ==========================================================================
+   Small-Screen & Touch Scroll-Safe Slider Lock
+   ========================================================================== */
+#errlPanel .phone-slider-lock-btn,
+#errlPanel .phone-slider-lock-bar {
+  display: none;
+}
+#errlPanel[data-slider-lock-active="1"] .phone-slider-lock-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 7px !important;
+  min-height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  background: rgba(4, 16, 26, 0.85);
+  color: #9ec0cf;
+  font: inherit;
+  font-size: 9.5px !important;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+#errlPanel[data-slider-lock-active="1"] .phone-slider-lock-btn.is-unlocked,
+#errlPanel[data-slider-lock-active="1"] .phone-slider-lock-btn[aria-pressed="true"] {
+  border-color: rgba(52, 225, 255, 0.85);
+  background: rgba(52, 225, 255, 0.2);
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.32);
+}
+#errlPanel[data-slider-lock-active="1"] .phone-slider-lock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  margin-bottom: 4px;
+  border-radius: 7px;
+  border: 1px dashed rgba(52, 225, 255, 0.22);
+  background: rgba(2, 10, 18, 0.55);
+}
+#errlPanel[data-slider-lock-active="1"] .phone-slider-lock-bar.is-unlocked {
+  border-style: solid;
+  border-color: rgba(52, 225, 255, 0.5);
+  background: rgba(52, 225, 255, 0.08);
+}
+#errlPanel[data-slider-lock-active="1"] .phone-slider-lock-bar__hint {
+  font-size: 9.5px;
+  color: #8eb7c7;
+  line-height: 1.2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#errlPanel[data-slider-lock-active="1"] .phone-slider-lock-bar.is-unlocked .phone-slider-lock-bar__hint {
+  color: #d6f4ff;
+}
+#errlPanel[data-slider-lock-active="1"] [data-slider-lock-group="1"]:not([data-slider-group-unlocked="1"]) input[type="range"] {
+  pointer-events: none;
+  opacity: 0.72;
+  filter: saturate(0.75);
+}
+#errlPanel[data-slider-lock-active="1"] [data-slider-lock-group="1"][data-slider-group-unlocked="1"] {
+  border-color: rgba(52, 225, 255, 0.65);
+  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.22), 0 0 14px rgba(52, 225, 255, 0.14);
+}
+#errlPanel[data-slider-lock-active="1"] [data-slider-lock-group="1"].is-just-unlocked {
+  animation: phoneSliderUnlockPulse 0.42s ease-out;
+}
+@keyframes phoneSliderUnlockPulse {
+  0% { box-shadow: 0 0 0 2px rgba(52, 225, 255, 0.7), 0 0 18px rgba(52, 225, 255, 0.35); }
+  100% { box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.22), 0 0 14px rgba(52, 225, 255, 0.14); }
+}
+#errlPanel[data-slider-lock-active="1"] #navClassicLayoutTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#errlPanel .errl-phone-mobile-lock-row {
+  display: none;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  #errlPanel .errl-phone-mobile-lock-row {
+    display: flex;
+  }
+}
+[data-ui-color-mode="1"] #errlPanel[data-slider-lock-active="1"] .phone-slider-lock-btn.is-unlocked,
+[data-ui-color-mode="1"] #errlPanel[data-slider-lock-active="1"] [data-slider-lock-group="1"][data-slider-group-unlocked="1"] {
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: none;
+}
+body.reduced-motion #errlPanel[data-slider-lock-active="1"] [data-slider-lock-group="1"].is-just-unlocked,
+body.reduced-motion #errlPanel[data-slider-lock-active="1"] .phone-slider-lock-btn {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #errlPanel[data-slider-lock-active="1"] [data-slider-lock-group="1"].is-just-unlocked,
+  #errlPanel[data-slider-lock-active="1"] .phone-slider-lock-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}

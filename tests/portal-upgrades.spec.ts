@@ -325,4 +325,52 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     await page.locator('#devDprCapSelect').selectOption('1');
     expect(await page.evaluate(() => (window as unknown as { errlDebug?: { config?: () => { dprCap?: number } } }).errlDebug?.config?.()?.dprCap)).toBe(1);
   });
+
+  test('Mobile slider scroll-safe lock guards sliders at 390x844 and stays unlocked on desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/?dev=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#errlPanel');
+
+    // Open Errl Phone & navigate to Bubbles > Motion
+    await page.evaluate(() => {
+      const panel = document.getElementById('errlPanel');
+      if (panel && panel.classList.contains('minimized')) panel.click();
+    });
+    const panel = page.locator('#errlPanel');
+    await expect(panel).not.toHaveClass(/minimized/);
+    await expect(panel).toHaveAttribute('data-slider-lock-active', '1');
+
+    await page.locator('#panelTabs button[data-tab="rb"]').click();
+    await expect(panel).toHaveAttribute('data-active-tab', 'rb');
+
+    const motionCard = page.locator('#rbLabMotionExtra .phone-card').first();
+    await expect(motionCard).toHaveAttribute('data-slider-lock-group', '1');
+    await expect(motionCard).not.toHaveAttribute('data-slider-group-unlocked', '1');
+
+    const firstSlider = motionCard.locator('input[type="range"]').first();
+    const lockedPe = await firstSlider.evaluate((el) => getComputedStyle(el).pointerEvents);
+    expect(lockedPe).toBe('none');
+
+    // Clicking the card's Edit pill unlocks the whole section
+    await motionCard.locator('[data-slider-lock-toggle]').click();
+    await expect(motionCard).toHaveAttribute('data-slider-group-unlocked', '1');
+    const unlockedPe = await firstSlider.evaluate((el) => getComputedStyle(el).pointerEvents);
+    expect(unlockedPe).toBe('auto');
+
+    // Switching tabs re-locks automatically
+    await page.locator('#panelTabs button[data-tab="nav"]').click();
+    await page.locator('#panelTabs button[data-tab="rb"]').click();
+    await expect(motionCard).not.toHaveAttribute('data-slider-group-unlocked', '1');
+
+    // Clean tap/click on a locked slider row also unlocks the whole section
+    await motionCard.locator('.phone-anim-row').first().click();
+    await expect(motionCard).toHaveAttribute('data-slider-group-unlocked', '1');
+
+    // Desktop viewport (fine pointer > 640px) stays unlocked by default
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(100);
+    await expect(panel).not.toHaveAttribute('data-slider-lock-active', '1');
+    const desktopPe = await firstSlider.evaluate((el) => getComputedStyle(el).pointerEvents);
+    expect(desktopPe).toBe('auto');
+  });
 });

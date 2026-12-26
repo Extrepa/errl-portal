@@ -680,6 +680,9 @@ body.errl-zen-auto .errl-comfort-trigger {
     width: min(92vw, 300px) !important;
     height: min(68dvh, 450px) !important;
   }
+  #errlPanel:not(.minimized) .panel-content-wrapper {
+    padding: 4px 3px 26px !important;
+  }
 }
 
 /* Experimental Phone Border FX (opt-in via HUD tab) */

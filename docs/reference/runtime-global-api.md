@@ -28,6 +28,7 @@ Runs synchronously before first paint. Resolves URL flags, unlocks the Phone, mi
 | `errl_dev_unlock_v1` | `'true'` once Phone was unlocked |
 | `errl_keep_phone_unlocked_v1` | `'1'` to persist unlocked state across loads |
 | `errl_a11y_comfort_v1` | Comfort preferences `{ reduce, contrast, invert }` |
+| `errl_phone_mobile_slider_lock_v1` | `'0'` to disable small-screen/touch scroll-safe slider locks in Errl Phone (defaults ON) |
 | `errl_warp_handoff` | Session flag for warp-nav arrival boost |
 
 ### Body classes

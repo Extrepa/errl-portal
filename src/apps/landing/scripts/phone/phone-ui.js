@@ -5,6 +5,7 @@
  */
 import { PORTAL_LAYOUT_VERSION, STORAGE_KEYS } from '../portal-constants.js';
 import { createSubTabBar } from './phone-reveal-ui.js';
+import { initMobileSliderLock } from './mobile-slider-lock.js';
 import { getRoleMeta } from '../../../../shared/scripts/errl-mood-themes.mjs';
 import { isBundleDirty } from './state-bundle.js';
 
@@ -36,6 +37,11 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     const sections = Array.from(panel.querySelectorAll('.panel-section'));
     const toTop = document.getElementById('panelScrollTop');
     const contentWrapper = panel.querySelector('.panel-content-wrapper');
+    const mobileSliderLock = initMobileSliderLock({
+      panel,
+      contentWrapper,
+      prefCheckbox: $('errlPhoneMobileSliderLock'),
+    });
     const TAB_DISPLAY_LABELS = {
       home: 'Home',
       hud: 'Prefs',
@@ -757,6 +763,7 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         if (activeTab) tabSections[0].setAttribute('aria-labelledby', activeTab.id);
       }
       try { panel.setAttribute('data-active-tab', key); } catch (_) {}
+      mobileSliderLock?.lockAll();
       const sharedResetBtn = document.getElementById('phoneTabResetBtn');
       if (sharedResetBtn) {
         const resetLabel = TAB_DISPLAY_LABELS[key] || key.toUpperCase();
@@ -1246,6 +1253,7 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         toTop.disabled = true;
         toTop.classList.remove('is-scrollable');
       }
+      mobileSliderLock?.lockAll();
       try { localStorage.setItem('errl_phone_min', '1'); } catch(_) {}
       try { window.dispatchEvent(new CustomEvent('errl:score-hud-sync')); } catch (_) {}
     }
@@ -1271,6 +1279,7 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         syncPhoneUserScale(false);
         recoverCorruptedPanelSize(false);
         if (!expanded) lockPanelToBottomRight();
+        mobileSliderLock?.sync();
       }, 0);
       try { localStorage.setItem('errl_phone_min', '0'); } catch(_) {}
       try { window.dispatchEvent(new CustomEvent('errl:score-hud-sync')); } catch (_) {}

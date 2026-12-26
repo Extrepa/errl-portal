@@ -114,7 +114,7 @@ import { mountPhoneAnimBar } from './phone/phone-reveal-ui.js';
       if (el.id.startsWith('scene')) return;
       if (el.id.startsWith('dev')) return;
       if (el.id.startsWith('phoneProfile') || el.id.startsWith('phoneHome')) return;
-      if (el.id === 'phoneLoginId' || el.id === 'phoneLoginPw' || el.id === 'autoZenToggle') return;
+      if (el.id === 'phoneLoginId' || el.id === 'phoneLoginPw' || el.id === 'autoZenToggle' || el.id === 'errlPhoneMobileSliderLock') return;
       if (el.id === 'errlPhonePanelSize') {
         let hasUserScale = el.dataset.userSet === '1';
         if (!hasUserScale) {
