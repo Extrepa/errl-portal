@@ -410,12 +410,37 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   function generateExampleThumbnailSvg(presetState){
     try {
+      let root = null;
       const embed = document.getElementById('defaultMold');
-      if (!embed || !embed.textContent) return '';
-      const doc = new DOMParser().parseFromString(embed.textContent, 'image/svg+xml');
-      const root = doc.documentElement;
-      if (!root || root.nodeName.toLowerCase() !== 'svg') return '';
+      if (embed && embed.textContent) {
+        const doc = new DOMParser().parseFromString(embed.textContent.trim(), 'image/svg+xml');
+        if (!doc.querySelector('parsererror') && doc.documentElement && doc.documentElement.nodeName.toLowerCase() === 'svg') {
+          root = doc.documentElement;
+        }
+      }
+      if (!root && svgEl) {
+        root = svgEl.cloneNode(true);
+        const selOv = root.querySelector('#selection-overlay');
+        if (selOv) selOv.remove();
+        const extras = root.querySelector('#region-extras');
+        if (extras) extras.innerHTML = '';
+        const glitter = root.querySelector('#glitter-layer');
+        if (glitter) glitter.innerHTML = '';
+        const stageRoot = root.querySelector('#errl-stage-root');
+        if (stageRoot) stageRoot.removeAttribute('transform');
+        BASE_REGION_KEYS.forEach((k) => {
+          const g = root.querySelector(`#region-${k}`);
+          if (g) g.removeAttribute('transform');
+        });
+      }
+      if (!root) return '';
       root.setAttribute('xmlns', SVG_NS);
+      const vbStr = root.getAttribute('viewBox') || '-122.76 -122.76 1725.52 2291.52';
+      const vbArr = vbStr.trim().split(/\s+/).map(Number);
+      if (vbArr.length === 4 && vbArr.every((n) => Number.isFinite(n))) {
+        root.setAttribute('width', String(Math.round(vbArr[2] || 1000)));
+        root.setAttribute('height', String(Math.round(vbArr[3] || 1000)));
+      }
       const out = root.querySelector('#outline-plating');
       if (out) {
         out.setAttribute('stroke', presetState.plating || '#0a0a0c');
@@ -428,6 +453,9 @@ window.addEventListener('DOMContentLoaded',()=>{
         if (!p || !cfg) return;
         p.setAttribute('fill', cfg.finish === 'none' ? 'none' : (cfg.color || '#ffffff'));
         p.setAttribute('stroke', presetState.plating || '#0a0a0c');
+        if (presetState.wires && presetState.wires[k]) {
+          p.setAttribute('stroke-width', String(Number(presetState.wires[k]) * STROKE_UNIT_SCALE));
+        }
         if (cfg.finish === 'glow') p.setAttribute('filter', 'url(#gitd)');
         else p.removeAttribute('filter');
       });

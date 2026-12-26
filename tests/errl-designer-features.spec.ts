@@ -117,6 +117,14 @@ test('errl designer: Save Design dialog, toast, Library modal, and full state re
   await expect(frame.locator('#pinLibraryBody')).toContainText('Flipped Twin Eye Errl');
   await expect(frame.locator('#pinLibraryBody')).toContainText('Built-in Starter Examples');
   await expect(frame.locator('#pinLibraryBody .pin-library-thumb img').first()).toBeVisible();
+  const thumbImages = frame.locator('#pinLibraryBody .pin-library-thumb img');
+  await expect(thumbImages).toHaveCount(5);
+  await expect.poll(async () => thumbImages.evaluateAll((imgs) =>
+    imgs.every((img) => {
+      const el = img as HTMLImageElement;
+      return el.complete && el.naturalWidth > 0;
+    })
+  ), { timeout: 10000 }).toBe(true);
 
   await frame.locator('#pinLibraryBody .pin-library-item').first().getByRole('button', { name: 'Load' }).click();
   await expect(frame.locator('#pinLibraryDialog')).toBeHidden();
