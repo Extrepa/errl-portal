@@ -8,7 +8,7 @@
  * - `scope`: 'Portal' | 'Forum' | 'Both'
  */
 export const PORTAL_CHANGELOG = [
-  { date: 'Dec 27', scope: 'Both', title: 'Add My Forum Photos & cloud-synced Errl Designer library, colored Browse drawer reveals, mobile layout/scroll/swatch/Snake perf fixes, /account crash fix, streamlined Errl Phone Profile Tray & readable mobile/desktop Phone typography' },
+  { date: 'Dec 27', scope: 'Both', title: 'Add My Forum Photos & cloud Errl Designer library, colored Browse drawer reveals, Themes & UI live FX preview & swatches, centralized Default Profile Tab, Experimental Boombox, safer Google unlink, streamlined Phone Profile Tray & readable mobile/desktop typography' },
   { date: 'Dec 26', scope: 'Portal', title: 'Overhaul Errl Phone: Paint tab rename, Quick Play 5-mode Bubbles & Explore cards, Draft-until-Save revert, Profile tray alerts/updates/docs/admin defaults, full-scene presets, Scroll Orbit across all 5 modes, Dev panel fixes, gentle Avoid Errl toggle/strength & slower 0.45× default bubble rise speed' },
   { date: 'Dec 20', scope: 'Both', title: 'Overhaul signed-out Forum header, drawer & auth flow, add self-serve password reset + Google OAuth username picker, and move Errl\'s Bubble Blitz to Studio with live Forum avatar support' },
   { date: 'Dec 19', scope: 'Portal', title: 'Compact mobile Browse drawer, inline Studio & Forum folds, unified inline Alerts/Messages, theme-aware buttons & mobile Errl Designer layout' },

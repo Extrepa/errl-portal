@@ -1092,12 +1092,22 @@ body.reduced-motion #errlPanel .phone-palette-card:hover {
   justify-content: space-between;
   gap: 6px;
 }
-#errlPanel .errl-phone-mobile-lock-row {
+#errlPanel .errl-phone-mobile-lock-row,
+#errlPanel .errl-phone-mobile-lock-help {
   display: none;
+}
+#errlPanel .errl-phone-mobile-lock-help {
+  margin: -2px 0 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  opacity: 0.78;
 }
 @media (max-width: 640px), (pointer: coarse) {
   #errlPanel .errl-phone-mobile-lock-row {
     display: flex;
+  }
+  #errlPanel .errl-phone-mobile-lock-help {
+    display: block;
   }
 }
 [data-ui-color-mode="1"] #errlPanel[data-slider-lock-active="1"] .phone-slider-lock-btn.is-unlocked,
