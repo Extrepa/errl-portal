@@ -676,6 +676,8 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(page.locator('#phoneProfileTray')).toBeVisible();
     await expect(page.locator('#phoneProfileTray [data-phone-color-mode]')).toHaveCount(0);
     await expect(page.locator('#hudSiteStyle [data-hud-color-mode="0"]')).toBeAttached();
+    await page.locator('#phoneProfileSyncToggle').click();
+    await expect(page.locator('#phoneProfileSync')).toBeVisible();
     await page.locator('#phoneSyncPush').click();
     await expect(page.locator('#phoneProfileStatus')).toContainText('Backed up to your Errl account');
     expect(savedPayload).not.toBeNull();

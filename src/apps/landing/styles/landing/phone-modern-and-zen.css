@@ -153,17 +153,17 @@ body.errl-zen-auto .errl-comfort-trigger {
   background: rgba(4, 16, 23, 0.86);
 }
 #errlPanel:not(.minimized) .phone-profile__bar {
-  min-height: 26px;
-  padding: 4px 10px;
-  font-size: 10.5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12.5px;
   width: 100%;
   border: none !important;
   background: transparent !important;
 }
 #errlPanel:not(.minimized) .phone-profile__tray {
-  padding: 6px 8px 8px;
+  padding: 8px 10px 10px;
   border-top: 1px solid rgba(22, 58, 74, 0.65);
-  background: rgba(2, 10, 16, 0.78);
+  background: rgba(2, 10, 16, 0.84);
 }
 #errlPanel:not(.minimized) .panel-tab-help {
   display: none !important;
@@ -677,11 +677,50 @@ body.errl-zen-auto .errl-comfort-trigger {
 
 @media (max-width: 640px) {
   #errlPanel:not(.minimized):not(.is-custom-sized) {
-    width: min(92vw, 300px) !important;
-    height: min(68dvh, 450px) !important;
+    width: min(94vw, 340px) !important;
+    height: min(72dvh, 500px) !important;
+  }
+  #errlPanel:not(.minimized) {
+    font-size: 12px !important;
   }
   #errlPanel:not(.minimized) .panel-content-wrapper {
-    padding: 4px 3px 26px !important;
+    padding: 5px 4px 28px !important;
+  }
+  #errlPanel .phone-home__intro-row .phone-home__hint,
+  #errlPanel .phone-home__deeper-copy,
+  #errlPanel .phone-helper-copy,
+  #errlPanel .phone-home__guide-list,
+  #errlPanel .phone-preset-warning,
+  #errlPanel .phone-mix-notice {
+    font-size: 11.5px;
+    line-height: 1.42;
+  }
+  #errlPanel .phone-card__title,
+  #errlPanel .phone-home__mini-label,
+  #errlPanel .phone-home__group-label {
+    font-size: 10.5px;
+  }
+  #errlPanel .phone-home__seg-btn,
+  #errlPanel .phone-home__quick-btn,
+  #errlPanel .phone-home__slider-row,
+  #errlPanel .phone-check-row,
+  #errlPanel .sliderRow,
+  #errlPanel .sliderRow select {
+    font-size: 11.5px;
+  }
+  #errlPanel .panel-tabs .tab .label,
+  #errlPanel .panel-tabs .tab-more-toggle .label,
+  #errlPanel .panel-tabs__more .tab .label,
+  #errlPanel .settings-history-row button {
+    font-size: 11px !important;
+  }
+  #errlPanel .phone-home__vibe-badge,
+  #errlPanel .phone-home__mode-desc,
+  #errlPanel .phone-home__bubble-mode-row,
+  #errlPanel .phone-lab-chip,
+  #errlPanel .phone-preset-scope-pill,
+  #errlPanel .phone-mix-tag {
+    font-size: 10.5px;
   }
 }
 
@@ -923,19 +962,19 @@ body.perf-safe .phone-border-fx-overlay .pbfx-static-ring.is-animated {
   gap: 5px;
 }
 
-/* Desktop Readability Lift for Errl Phone (prevents microscopic 6.8–10px text) */
+/* Desktop Readability Lift for Errl Phone (comfortable legibility at all widths) */
 @media (min-width: 641px) {
   .errl-panel {
-    --phone-base-w: 270px;
-    --phone-base-h: 430px;
+    --phone-base-w: 310px;
+    --phone-base-h: 480px;
   }
   #errlPanel:not(.minimized) {
-    font-size: 12.5px !important;
+    font-size: 13px !important;
   }
   #errlPanel .phone-card__title,
   #errlPanel .phone-home__mini-label,
   #errlPanel .phone-home__group-label {
-    font-size: 11px;
+    font-size: 11.5px;
   }
   #errlPanel .phone-home__intro-row .phone-home__hint,
   #errlPanel .phone-home__deeper-copy,
@@ -943,7 +982,8 @@ body.perf-safe .phone-border-fx-overlay .pbfx-static-ring.is-animated {
   #errlPanel .phone-home__guide-list,
   #errlPanel .phone-preset-warning,
   #errlPanel .phone-mix-notice {
-    font-size: 11px;
+    font-size: 12px;
+    line-height: 1.44;
   }
   #errlPanel .phone-home__seg-btn,
   #errlPanel .phone-home__quick-btn,
@@ -951,30 +991,38 @@ body.perf-safe .phone-border-fx-overlay .pbfx-static-ring.is-animated {
   #errlPanel .phone-check-row,
   #errlPanel .sliderRow,
   #errlPanel .sliderRow select {
-    font-size: 11.5px;
+    font-size: 12.5px;
   }
   #errlPanel .sliderRow > label:first-child[for] {
-    width: 68px;
-    font-size: 11.5px;
+    width: 72px;
+    font-size: 12.5px;
   }
   #errlPanel .panel-section button {
-    font-size: 11.5px !important;
+    font-size: 12.5px !important;
   }
   #errlPanel .panel-tabs .tab .label,
+  #errlPanel .panel-tabs .tab-more-toggle .label,
   #errlPanel .panel-tabs__more .tab .label,
   #errlPanel .settings-history-row button {
-    font-size: 11px !important;
+    font-size: 11.5px !important;
   }
   #errlPanel .phone-profile__bar {
-    font-size: 11px !important;
+    font-size: 13px !important;
   }
   #errlPanel .phone-profile__tray,
   #errlPanel .phone-profile__tray button,
   #errlPanel .phone-profile__tray a,
   #errlPanel .phone-profile__tray span {
-    font-size: 10.5px;
+    font-size: 12px;
+  }
+  #errlPanel .phone-profile__role,
+  #errlPanel .phone-profile__scope,
+  #errlPanel .phone-profile__alert-time,
+  #errlPanel .phone-profile__update-meta,
+  #errlPanel .phone-profile__admin-status {
+    font-size: 11px;
   }
   #errlPanel .errl-gl-hint {
-    font-size: 10.5px;
+    font-size: 12px;
   }
 }

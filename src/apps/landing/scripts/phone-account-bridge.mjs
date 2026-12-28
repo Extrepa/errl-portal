@@ -35,7 +35,7 @@ const SETTINGS_KEY = 'errl_portal_settings_v1';
 const RB_SCORES_KEY = 'errl_rb_score_state_v3';
 
 let trayOpen = false;
-let activeSubDrawer = null; // null | 'alerts' | 'updates' | 'docs'
+let activeSubDrawer = null; // null | 'alerts' | 'sync' | 'updates' | 'docs'
 let syncMessage = '';
 let phoneNotifState = { loading: false, loaded: false, items: [], unreadCount: 0 };
 
@@ -79,12 +79,13 @@ function formatPhoneNotif(n, forumOrigin) {
 
 function buildDocsHtml() {
   return `
-    <div class="phone-profile__info-box" id="phoneProfileInfo">
-      <strong>Errl Phone Quick Docs</strong>
+    <div class="phone-profile__subdrawer phone-profile__info-box" id="phoneProfileInfo" role="region" aria-label="Errl Phone quick docs">
+      <div class="phone-profile__subdrawer-head">
+        <strong>Errl Phone Quick Docs</strong>
+      </div>
       <ul class="phone-profile__docs-list">
         <li><strong>Draft vs Save:</strong> Tweaks preview live. Hit <strong>Save</strong> in the bottom bar to keep them; leaving without saving reverts to defaults.</li>
-        <li><strong>☁↑ / ☁↓ Cloud:</strong> Back up your saved presets &amp; scores to your Errl account, or restore them on another device.</li>
-        <li><strong>Face Sync:</strong> <em>Face → Errl</em> copies your Forum avatar onto Home Errl. <em>Errl → Forum</em> uploads this Errl's face.</li>
+        <li><strong>Sync Tab:</strong> Back up presets &amp; scores to your account, or swap faces with your Forum avatar.</li>
         <li><strong>Paint &amp; Scene:</strong> Use <strong>Paint</strong> to recolor Errl live; use <strong>Scene</strong> to save/share full-scene presets.</li>
         <li><strong>Move &amp; Resize:</strong> Drag the top rainbow bar to float (double-click to dock). Drag the top-left <strong>↖↘</strong> corner to stretch.</li>
       </ul>
@@ -175,6 +176,7 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       : Number(user.unreadNotifications || 0);
     const profileHref = `${forumOrigin}/profile/${encodeURIComponent(user.username)}`;
     const messagesHref = `${forumOrigin}/messages`;
+    const accountHref = `${forumOrigin}/account?tab=account`;
     const siteDefState = window.__errlSiteDefaultState || null;
     const defaultLabel = siteDefState && siteDefState.active
       ? `Custom${siteDefState.updatedAt ? ' · ' + new Date(siteDefState.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}`
@@ -214,23 +216,49 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       </div>`;
     };
 
+    const buildSyncHtml = () => `
+      <div class="phone-profile__subdrawer" id="phoneProfileSync" role="region" aria-label="Cloud backup and Forum face sync">
+        <div class="phone-profile__sync-group">
+          <div class="phone-profile__subdrawer-head">
+            <strong>Cloud Backup</strong>
+          </div>
+          <div class="phone-profile__sync-row">
+            <button type="button" class="phone-profile__chip phone-profile__chip--sync" id="phoneSyncPush" title="Saves locally &amp; uploads settings + scores to your account">${CLOUD_UP_SVG}<span>Back up</span></button>
+            <button type="button" class="phone-profile__chip phone-profile__chip--sync" id="phoneSyncPull" title="Restores settings &amp; scores from your account and reloads">${CLOUD_DOWN_SVG}<span>Restore</span></button>
+          </div>
+        </div>
+        <div class="phone-profile__sync-group">
+          <div class="phone-profile__subdrawer-head">
+            <strong>Forum Face Sync</strong>
+            <a class="phone-profile__link" href="/errl-designer/">Errl Designer ↗</a>
+          </div>
+          <div class="phone-profile__sync-row">
+            <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Copy your Forum avatar face onto Home Errl">Forum → Errl</button>
+            <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Copy Home Errl's face up to the Forum as your avatar">Errl → Forum</button>
+          </div>
+        </div>
+      </div>
+    `;
+
     const subDrawerHtml = activeSubDrawer === 'alerts'
       ? buildAlertsHtml()
-      : activeSubDrawer === 'updates'
-        ? buildUpdatesHtml(forumOrigin)
-        : activeSubDrawer === 'docs'
-          ? buildDocsHtml()
-          : '';
+      : activeSubDrawer === 'sync'
+        ? buildSyncHtml()
+        : activeSubDrawer === 'updates'
+          ? buildUpdatesHtml(forumOrigin)
+          : activeSubDrawer === 'docs'
+            ? buildDocsHtml()
+            : '';
 
     const adminBoxHtml = isAdmin
       ? `<div class="phone-profile__admin-box" id="phoneProfileAdminBox">
           <div class="phone-profile__admin-head">
-            <strong>Admin Site Default</strong>
+            <strong>Site Default</strong>
             <span class="phone-profile__admin-status">${escapeHtml(defaultLabel)}</span>
           </div>
           <div class="phone-profile__actions">
             <button type="button" class="phone-profile__chip" id="phoneProfilePublishDefault" title="Publish current setup as default for new visitors">Publish Default</button>
-            <button type="button" class="phone-profile__chip" id="phoneProfileClearDefault" title="Revert new visitors to shipped default">Revert Shipped</button>
+            <button type="button" class="phone-profile__chip" id="phoneProfileClearDefault" title="Revert new visitors to shipped default">Revert</button>
             <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/admin" style="margin-left:auto;">Admin ↗</a>
           </div>
         </div>`
@@ -240,7 +268,7 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       <button type="button" class="phone-profile__bar" id="phoneProfileToggle" aria-expanded="${trayOpen ? 'true' : 'false'}" aria-controls="phoneProfileTray">
         ${
           avatarSrc
-            ? `<img class="phone-profile__avatar phone-profile__avatar--bare" src="${escapeHtml(avatarSrc)}" alt="" width="20" height="20" />`
+            ? `<img class="phone-profile__avatar phone-profile__avatar--bare" src="${escapeHtml(avatarSrc)}" alt="" width="22" height="22" />`
             : `<span class="phone-profile__avatar-ring" style="background:${escapeHtml(moodTheme.gradient)}"><span class="phone-profile__avatar-fallback">${escapeHtml(initial)}</span></span>`
         }
         <span class="phone-profile__handle" style="color:${escapeHtml(handleColor)}">@${escapeHtml(user.username)}</span>
@@ -251,26 +279,18 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       <div class="phone-profile__tray" id="phoneProfileTray"${trayOpen ? '' : ' hidden'}>
         <div class="phone-profile__meta-row">
           <span class="phone-profile__role" style="color:${escapeHtml(roleMeta.color)};border-color:${escapeHtml(roleMeta.color)}66;background:${escapeHtml(roleMeta.color)}18">${escapeHtml(roleMeta.label)}</span>
-          <a class="phone-profile__link" href="${escapeHtml(profileHref)}">Profile ↗</a>
-          <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/feed">Forum ↗</a>
-          <a class="phone-profile__link" href="${escapeHtml(messagesHref)}">Messages ↗</a>
-          <button type="button" class="phone-profile__link" id="phoneProfileSignout" style="margin-left:auto;">Sign out</button>
+          <button type="button" class="phone-profile__signout" id="phoneProfileSignout">Sign out</button>
         </div>
-        <div class="phone-profile__meta-row phone-profile__toolbar">
-          <button type="button" class="phone-profile__chip${activeSubDrawer === 'alerts' ? ' is-active' : ''}" id="phoneProfileAlertsToggle" aria-expanded="${activeSubDrawer === 'alerts' ? 'true' : 'false'}" title="View Forum notifications">Alerts${unread > 0 ? ` <span class="phone-profile__chip-badge">${unread > 99 ? '99+' : unread}</span>` : ''}</button>
-          <button type="button" class="phone-profile__chip${activeSubDrawer === 'updates' ? ' is-active' : ''}" id="phoneProfileUpdatesToggle" aria-expanded="${activeSubDrawer === 'updates' ? 'true' : 'false'}" title="View recent Portal &amp; Forum updates">Updates</button>
-          <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--info${activeSubDrawer === 'docs' ? ' is-active' : ''}" id="phoneProfileInfoToggle" aria-expanded="${activeSubDrawer === 'docs' ? 'true' : 'false'}" aria-controls="phoneProfileInfo" aria-label="Errl Phone quick docs" title="Docs &amp; help">?</button>
-          <span class="phone-profile__cloud-tools" role="group" aria-label="Cloud backup">
-            <button type="button" class="phone-profile__icon-btn phone-profile__icon-btn--primary" id="phoneSyncPush" aria-label="Back up settings to cloud" title="Back up: Saves locally &amp; uploads settings + scores to your account">${CLOUD_UP_SVG}</button>
-            <button type="button" class="phone-profile__icon-btn" id="phoneSyncPull" aria-label="Restore settings from cloud" title="Restore: Your Errl account → this browser (replaces settings &amp; reloads)">${CLOUD_DOWN_SVG}</button>
-          </span>
+        <div class="phone-profile__nav-grid" role="group" aria-label="Forum links">
+          <a class="phone-profile__nav-chip" href="${escapeHtml(profileHref)}">Profile ↗</a>
+          <a class="phone-profile__nav-chip" href="${escapeHtml(messagesHref)}">Messages ↗</a>
+          <a class="phone-profile__nav-chip" href="${escapeHtml(accountHref)}">Account ↗</a>
         </div>
-        <div class="phone-profile__actions" role="group" aria-label="Edit &amp; sync your looks">
-          <button type="button" class="phone-profile__chip" id="phonePaintJump" title="Open the Paint tab inside Errl Phone">Paint Errl</button>
-          <a class="phone-profile__chip" href="/errl-designer/" title="Open full Errl Designer studio">Designer ↗</a>
-          <a class="phone-profile__chip" href="${escapeHtml(forumOrigin)}/account?tab=profile&amp;subtab=avatar" title="Open Forum avatar editor">Forum Avatar ↗</a>
-          <button type="button" class="phone-profile__chip" id="phoneWearAvatar" title="Copy your Forum avatar face onto Home Errl">Face → Errl</button>
-          <button type="button" class="phone-profile__chip" id="phoneSaveAvatar" title="Copy Home Errl's face up to the Forum as your avatar">Errl → Forum</button>
+        <div class="phone-profile__tabs" role="tablist" aria-label="Account utilities">
+          <button type="button" role="tab" aria-selected="${activeSubDrawer === 'alerts' ? 'true' : 'false'}" class="phone-profile__tab${activeSubDrawer === 'alerts' ? ' is-active' : ''}" id="phoneProfileAlertsToggle" aria-expanded="${activeSubDrawer === 'alerts' ? 'true' : 'false'}" title="View Forum notifications">Alerts${unread > 0 ? ` <span class="phone-profile__chip-badge">${unread > 99 ? '99+' : unread}</span>` : ''}</button>
+          <button type="button" role="tab" aria-selected="${activeSubDrawer === 'sync' ? 'true' : 'false'}" class="phone-profile__tab${activeSubDrawer === 'sync' ? ' is-active' : ''}" id="phoneProfileSyncToggle" aria-expanded="${activeSubDrawer === 'sync' ? 'true' : 'false'}" aria-controls="phoneProfileSync" title="Cloud backup &amp; Forum face sync">Sync</button>
+          <button type="button" role="tab" aria-selected="${activeSubDrawer === 'updates' ? 'true' : 'false'}" class="phone-profile__tab${activeSubDrawer === 'updates' ? ' is-active' : ''}" id="phoneProfileUpdatesToggle" aria-expanded="${activeSubDrawer === 'updates' ? 'true' : 'false'}" title="View recent Portal &amp; Forum updates">Updates</button>
+          <button type="button" role="tab" aria-selected="${activeSubDrawer === 'docs' ? 'true' : 'false'}" class="phone-profile__tab phone-profile__tab--icon${activeSubDrawer === 'docs' ? ' is-active' : ''}" id="phoneProfileInfoToggle" aria-expanded="${activeSubDrawer === 'docs' ? 'true' : 'false'}" aria-controls="phoneProfileInfo" aria-label="Errl Phone quick docs" title="Docs &amp; help">?</button>
         </div>
         ${subDrawerHtml}
         ${adminBoxHtml}
@@ -313,6 +333,11 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       else renderPhoneProfileStrip(container, getCachedSessionSnapshot());
     });
 
+    container.querySelector('#phoneProfileSyncToggle')?.addEventListener('click', () => {
+      activeSubDrawer = activeSubDrawer === 'sync' ? null : 'sync';
+      renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+    });
+
     container.querySelector('#phoneProfileUpdatesToggle')?.addEventListener('click', () => {
       activeSubDrawer = activeSubDrawer === 'updates' ? null : 'updates';
       renderPhoneProfileStrip(container, getCachedSessionSnapshot());
@@ -321,14 +346,6 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
     container.querySelector('#phoneProfileInfoToggle')?.addEventListener('click', () => {
       activeSubDrawer = activeSubDrawer === 'docs' ? null : 'docs';
       renderPhoneProfileStrip(container, getCachedSessionSnapshot());
-    });
-
-    container.querySelector('#phonePaintJump')?.addEventListener('click', () => {
-      if (typeof window.__errlPhoneActivateTab === 'function') {
-        window.__errlPhoneActivateTab('paint');
-      } else {
-        window.location.href = '/errl-designer/';
-      }
     });
 
     container.querySelector('#phoneAlertsRefresh')?.addEventListener('click', refreshAlerts);
