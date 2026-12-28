@@ -1,6 +1,6 @@
 # Errl Portal — Project Status
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 **Purpose:** Single entry point for what is live, what changed recently, and what is left to do.
 **Companion repo:** [Extrepa/forum](https://github.com/Extrepa/forum) (`https://forum.errl.wtf/`) — accounts/SSO, community rooms, messaging, notifications, Avatar Studio, Theme Studio, and D1 cloud sync.
 
@@ -63,6 +63,7 @@ Retired routes redirect in `public/_redirects`: `/designer` → `/studio/` (302)
     - **Desktop Errl Phone typography lift:** Added `@media (min-width: 641px)` readability rules in `phone-modern-and-zen.css` lifting sub-`11px` text (`6.8px–10px`) up to comfortable desktop sizes (`panel: 12.5px`, `buttons: 11.5px`, `card titles/tabs: 11px`, `profile tray/hints: 10.5px`).
     - **Tests updated:** Updated `tests/portal-upgrades.spec.ts` (Home tab order, zero Explore cards) and `tests/site-health.spec.ts` (`#vaultCatTrigger` dropdown).
 15. **Small-screen & touch scroll-safe slider lock (Dec 26)** — Added `src/apps/landing/scripts/phone/mobile-slider-lock.js` (active on `(max-width: 640px), (pointer: coarse)`, opt-out stored in `errl_phone_mobile_slider_lock_v1`) to prevent accidental slider scrubs while scrolling Errl Phone on mobile. Sliders lock by default with `pointer-events: none` and unlock per whole section via either the header/bar `🔒 Edit` pill or a clean tap (`<= 8px` move, `< 350ms`) on a slider row, auto-relocking on `🔓 Done`, tab/subtab switch, minimize, accordion collapse, or scrolling away. Added the mobile-only `Lock sliders while scrolling` toggle (`#errlPhoneMobileSliderLock`, excluded from `bundle.ui` in `snapshotUiControls()`), increased mobile bottom scroll padding (`padding: 4px 3px 26px` at `<= 640px`), and added Playwright coverage in `tests/portal-upgrades.spec.ts`.
+16. **Errl Phone Quick Play descriptions, full-card mobile lock, Browse Drawer color parity & cloud Errl Designer sync (Dec 27)** — Added Quick Play sub-headers (`Rising Bubbles · Mouse / Touch Reactivity`, `Portal Look · Nav Bubbles & Stage`) and live dynamic descriptions (`#phoneHomeBubbleModeDesc`, `#phoneHomePresetDesc`) in `src/index.html`, `phone-ui.js`, and `phone-controls.css`. Upgraded `mobile-slider-lock.js` and `phone-reveal.css` to lock all controls inside a card (mode/preset buttons, sliders, checkboxes) until unlocked via `🔒 Edit` or clean tap (Option A). Added matching per-item `--nav-item-accent` tokens and colored open-fold reveals (with Mono/Neon overrides) in `portal-browse-drawer.mjs` and `browse-drawer.css`. Added cloud Errl Designer library sync (`listCloudErrlDesigns`, `getCloudErrlDesign`, `saveCloudErrlDesign`, `renameCloudErrlDesign`, `deleteCloudErrlDesign` in `errl-session.mjs`; merged Library modal, `asset.cloudUrl` thumbnails, and `?design=<id>` deep-link loading in `errl-designer.js`). Expanded `tests/portal-upgrades.spec.ts` (60/60 Playwright tests passing).
 
 ---
 

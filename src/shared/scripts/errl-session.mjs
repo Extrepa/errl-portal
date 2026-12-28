@@ -587,6 +587,107 @@ export async function uploadForumAvatar({ svg, state = {} }) {
   return { ok: true, avatarUrl: sanitizeForumUrl(data.avatarUrl, '') };
 }
 
+export async function listCloudErrlDesigns() {
+  if (!shouldConnectForum()) return { ok: false, designs: [] };
+  const origin = getForumOrigin();
+  const { ok, status, data } = await fetchJsonWithTimeout(
+    `${origin}/api/account/errl-designs`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    },
+    6000
+  );
+  if (!ok || status === 401 || !Array.isArray(data?.designs)) {
+    return { ok: false, designs: [] };
+  }
+  return {
+    ok: true,
+    designs: data.designs.map((d) => ({
+      ...d,
+      url: sanitizeForumUrl(d.url, ''),
+    })),
+  };
+}
+
+export async function getCloudErrlDesign(id) {
+  if (!shouldConnectForum() || !id) return { ok: false, design: null };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/account/errl-designs/${encodeURIComponent(id)}`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    },
+    7000
+  );
+  if (!ok || !data?.design) return { ok: false, design: null };
+  return {
+    ok: true,
+    design: {
+      ...data.design,
+      url: sanitizeForumUrl(data.design.url, ''),
+    },
+  };
+}
+
+export async function saveCloudErrlDesign({ id, name, svg, state = null, pieceCount = 5 }) {
+  if (!shouldConnectForum()) return { ok: false, design: null };
+  const origin = getForumOrigin();
+  const { ok, data } = await fetchJsonWithTimeout(
+    `${origin}/api/account/errl-designs`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name, svg, state, pieceCount }),
+    },
+    9000
+  );
+  if (!ok || !data?.design) {
+    return { ok: false, error: data?.error || 'Could not sync design to account.', design: null };
+  }
+  return {
+    ok: true,
+    design: {
+      ...data.design,
+      url: sanitizeForumUrl(data.design.url, ''),
+    },
+  };
+}
+
+export async function renameCloudErrlDesign(id, name) {
+  if (!shouldConnectForum() || !id) return { ok: false };
+  const origin = getForumOrigin();
+  const { ok } = await fetchJsonWithTimeout(
+    `${origin}/api/account/errl-designs/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    },
+    6000
+  );
+  return { ok };
+}
+
+export async function deleteCloudErrlDesign(id) {
+  if (!shouldConnectForum() || !id) return { ok: false };
+  const origin = getForumOrigin();
+  const { ok } = await fetchJsonWithTimeout(
+    `${origin}/api/account/errl-designs/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+      credentials: 'include',
+    },
+    6000
+  );
+  return { ok };
+}
+
 // Immediately apply cached UI color preferences on boot (zero flash before /api/auth/me resolves)
 applyUiPrefsToDocument(readStoredUiPrefs());
 
@@ -759,6 +860,11 @@ if (typeof window !== 'undefined') {
     deleteNotification,
     clearNotifications,
     uploadForumAvatar,
+    listCloudErrlDesigns,
+    getCloudErrlDesign,
+    saveCloudErrlDesign,
+    renameCloudErrlDesign,
+    deleteCloudErrlDesign,
     initPortalInteractionTracker,
   };
 }

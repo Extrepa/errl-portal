@@ -118,6 +118,33 @@ const BUILTIN_LIBRARY_EXAMPLES = [
   },
 ];
 
+function getDesignerSessionApi() {
+  if (typeof window === 'undefined') return null;
+  if (window.errlSession) return window.errlSession;
+  try {
+    if (window.parent && window.parent !== window && window.parent.errlSession) {
+      return window.parent.errlSession;
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function resolveSignedInSession() {
+  const api = getDesignerSessionApi();
+  if (!api || typeof api.shouldConnectForum !== 'function' || !api.shouldConnectForum()) {
+    return null;
+  }
+  try {
+    const cached = typeof api.getCachedSessionSnapshot === 'function' ? api.getCachedSessionSnapshot() : null;
+    if (cached?.user) return api;
+    if (typeof api.getSession === 'function') {
+      const fresh = await api.getSession();
+      if (fresh?.user) return api;
+    }
+  } catch (_) {}
+  return null;
+}
+
 function createPinAssetBridge(){
   function readSaved() {
     try {
@@ -159,7 +186,7 @@ function createPinAssetBridge(){
     available: true,
     countSaved: () => readSaved().length,
     list: async () => {
-      const saved = readSaved().map((item) => {
+      const localItems = readSaved().map((item) => {
         const { previewSvg, pieceCount } = extractMetaFromEntry(item);
         const rawSize = item.dataUrl ? item.dataUrl.length : (item.snapshot ? JSON.stringify(item.snapshot).length : 0);
         return {
@@ -170,7 +197,55 @@ function createPinAssetBridge(){
           builtIn: false,
           previewSvg,
           pieceCount,
+          cloud: false,
+          cloudUrl: item.cloudUrl || '',
         };
+      });
+
+      const mergedById = new Map();
+      localItems.forEach((item) => mergedById.set(item.id, item));
+
+      const api = await resolveSignedInSession();
+      if (api && typeof api.listCloudErrlDesigns === 'function') {
+        try {
+          const res = await api.listCloudErrlDesigns();
+          if (res?.ok && Array.isArray(res.designs)) {
+            res.designs.forEach((d) => {
+              const cloudUpdated = d.updated_at ? new Date(Number(d.updated_at)).toISOString() : '';
+              const existing = mergedById.get(d.id);
+              if (existing) {
+                const localMs = existing.updatedAt ? Date.parse(existing.updatedAt) || 0 : 0;
+                const cloudMs = Number(d.updated_at) || 0;
+                mergedById.set(d.id, {
+                  ...existing,
+                  name: cloudMs >= localMs ? (d.name || existing.name) : existing.name,
+                  updatedAt: cloudMs >= localMs ? (cloudUpdated || existing.updatedAt) : existing.updatedAt,
+                  pieceCount: cloudMs >= localMs ? (Number(d.piece_count) || existing.pieceCount) : existing.pieceCount,
+                  cloud: true,
+                  cloudUrl: d.url || existing.cloudUrl || '',
+                });
+              } else {
+                mergedById.set(d.id, {
+                  id: d.id,
+                  name: d.name || 'Untitled Errl',
+                  size: 0,
+                  updatedAt: cloudUpdated,
+                  builtIn: false,
+                  previewSvg: '',
+                  pieceCount: Number(d.piece_count) || 5,
+                  cloud: true,
+                  cloudUrl: d.url || '',
+                });
+              }
+            });
+          }
+        } catch (_) {}
+      }
+
+      const saved = Array.from(mergedById.values()).sort((a, b) => {
+        const ta = a.updatedAt ? Date.parse(a.updatedAt) || 0 : 0;
+        const tb = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
+        return tb - ta;
       });
       const examples = BUILTIN_LIBRARY_EXAMPLES.map((ex) => ({
         id: ex.id,
@@ -187,6 +262,40 @@ function createPinAssetBridge(){
       const example = BUILTIN_LIBRARY_EXAMPLES.find((ex) => ex.id === id);
       if (example) return { id: example.id, name: example.name, builtIn: true, presetState: example.presetState };
       const found = readSaved().find((item) => item.id === id);
+      if (found && (found.snapshot || found.dataUrl)) return found;
+
+      const api = await resolveSignedInSession();
+      if (api && typeof api.getCloudErrlDesign === 'function') {
+        const res = await api.getCloudErrlDesign(id);
+        if (res?.ok && res.design) {
+          const d = res.design;
+          let snapshot = null;
+          if (d.state_json) {
+            try {
+              const parsed = JSON.parse(d.state_json);
+              if (parsed && (parsed.svg || parsed.state)) snapshot = parsed;
+            } catch (_) {}
+          }
+          if (!snapshot && d.url) {
+            try {
+              const svgRes = await fetch(d.url);
+              if (svgRes.ok) {
+                const svgText = await svgRes.text();
+                if (svgText && svgText.includes('<svg')) snapshot = { svg: svgText };
+              }
+            } catch (_) {}
+          }
+          if (snapshot) {
+            return {
+              id: d.id,
+              name: d.name || 'Untitled Errl',
+              snapshot,
+              cloudUrl: d.url || '',
+              pieceCount: Number(d.piece_count) || 5,
+            };
+          }
+        }
+      }
       if (!found) throw new Error('Design not found in library.');
       return found;
     },
@@ -210,6 +319,32 @@ function createPinAssetBridge(){
       if (idx >= 0) items[idx] = entry;
       else items.unshift(entry);
       writeSaved(items.slice(0, 30));
+
+      const api = await resolveSignedInSession();
+      if (api && typeof api.saveCloudErrlDesign === 'function') {
+        try {
+          const svgToSave = entry.previewSvg || payload.snapshot?.svg || '';
+          if (svgToSave && svgToSave.includes('<svg')) {
+            const cloudRes = await api.saveCloudErrlDesign({
+              id: entry.id,
+              name: entry.name,
+              svg: svgToSave,
+              state: payload.snapshot || null,
+              pieceCount: entry.pieceCount,
+            });
+            if (cloudRes?.ok && cloudRes.design?.url) {
+              entry.cloudUrl = cloudRes.design.url;
+              entry.cloud = true;
+              const refreshItems = readSaved();
+              const rIdx = refreshItems.findIndex((i) => i.id === id);
+              if (rIdx >= 0) {
+                refreshItems[rIdx] = { ...refreshItems[rIdx], cloudUrl: entry.cloudUrl, cloud: true };
+                writeSaved(refreshItems);
+              }
+            }
+          }
+        } catch (_) {}
+      }
       return entry;
     },
     rename: async (id, newName) => {
@@ -217,14 +352,23 @@ function createPinAssetBridge(){
       if (!clean) throw new Error('Name cannot be empty.');
       const items = readSaved();
       const idx = items.findIndex((i) => i.id === id);
-      if (idx < 0) throw new Error('Design not found in library.');
-      items[idx] = { ...items[idx], name: clean, updatedAt: new Date().toISOString() };
-      writeSaved(items);
-      return items[idx];
+      if (idx >= 0) {
+        items[idx] = { ...items[idx], name: clean, updatedAt: new Date().toISOString() };
+        writeSaved(items);
+      }
+      const api = await resolveSignedInSession();
+      if (api && typeof api.renameCloudErrlDesign === 'function') {
+        try { await api.renameCloudErrlDesign(id, clean); } catch (_) {}
+      }
+      return idx >= 0 ? items[idx] : { id, name: clean };
     },
     remove: async (id) => {
       const items = readSaved().filter((i) => i.id !== id);
       writeSaved(items);
+      const api = await resolveSignedInSession();
+      if (api && typeof api.deleteCloudErrlDesign === 'function') {
+        try { await api.deleteCloudErrlDesign(id); } catch (_) {}
+      }
       return { ok: true };
     },
   };
@@ -499,6 +643,11 @@ window.addEventListener('DOMContentLoaded',()=>{
       img.src = url;
       img.alt = asset.name || 'Errl design preview';
       thumb.appendChild(img);
+    } else if (asset.cloudUrl) {
+      const img = document.createElement('img');
+      img.src = asset.cloudUrl;
+      img.alt = asset.name || 'Errl design preview';
+      thumb.appendChild(img);
     }
 
     const info = document.createElement('div');
@@ -656,6 +805,13 @@ window.addEventListener('DOMContentLoaded',()=>{
       grid.className = 'pin-library-grid';
       saved.forEach((a) => grid.appendChild(buildLibraryCard(a)));
       savedSec.appendChild(grid);
+    }
+    const lpSubEl = document.querySelector('#libraryDialog .lp-sub');
+    if (lpSubEl) {
+      const hasCloud = saved.some((a) => a.cloud);
+      if (hasCloud || getDesignerSessionApi()?.getCachedSessionSnapshot?.()?.user) {
+        lpSubEl.textContent = 'Synced to your Errl account & Forum Profile Gallery — load, rename, or delete anytime.';
+      }
     }
     libraryBody.appendChild(savedSec);
 
@@ -3195,9 +3351,38 @@ window.addEventListener('DOMContentLoaded',()=>{
     return '';
   })();
 
+  const initialDesignParam = (() => {
+    try {
+      const own = new URLSearchParams(window.location.search).get('design');
+      if (own) return own;
+      if (window.parent && window.parent !== window) {
+        return new URLSearchParams(window.parent.location.search).get('design') || '';
+      }
+    } catch (_) {}
+    return '';
+  })();
+
   loadDefaultMold()
     .catch(() => fitView())
-    .finally(() => {
+    .finally(async () => {
+      if (initialDesignParam) {
+        try {
+          const payload = await pinAssetBridge.get(initialDesignParam);
+          const snapshot = payload && payload.snapshot
+            ? payload.snapshot
+            : (payload && payload.dataUrl ? pinDecodeSnapshot(payload.dataUrl) : null);
+          if (snapshot) {
+            pushUndoHistory();
+            await applyDesignSnapshot(snapshot);
+            currentAssetId = payload.id || initialDesignParam;
+            currentAssetName = payload.name || '';
+            setSyncMsg(`Loaded "${currentAssetName || 'saved Errl'}" ✓`);
+            showToast(`Loaded "${currentAssetName || 'saved Errl'}"`);
+          }
+        } catch (err) {
+          console.warn('Could not load ?design= param:', err);
+        }
+      }
       if (initialModeParam === 'face' || initialModeParam === 'avatar') {
         setDesignerViewMode('face');
       }

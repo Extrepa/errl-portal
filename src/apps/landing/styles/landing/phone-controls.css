@@ -66,6 +66,21 @@
 .phone-home__control-card {
   margin-bottom: 0;
 }
+.phone-home__sub-head {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7ea8b9;
+  margin-top: calc(3px * var(--panel-scale));
+  margin-bottom: calc(1px * var(--panel-scale));
+}
+.phone-home__mode-desc {
+  margin: calc(1px * var(--panel-scale)) 0 calc(2px * var(--panel-scale));
+  font-size: 10px;
+  line-height: 1.3;
+  color: #9dc2d2;
+}
 .phone-home__mini-label {
   font-size: 10px;
   font-weight: 700;

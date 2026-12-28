@@ -767,7 +767,7 @@ function renderSectionHtml(section, currentPath) {
           <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}">
             <button
               type="button"
-              class="errl-browse-link errl-browse-link--expand${isCurrent ? ' is-current' : ''}"
+              class="errl-browse-link errl-browse-link--studio errl-browse-link--expand${isCurrent ? ' is-current' : ''}"
               id="errl-browse-studio-toggle"
               aria-expanded="false"
               aria-controls="errl-browse-studio-tray"
@@ -783,9 +783,23 @@ function renderSectionHtml(section, currentPath) {
       }
 
       const isCompact = section.layout === 'compact-grid';
+      const labelSlug = String(item.label || '').toLowerCase();
+      const accentClass = labelSlug === 'home'
+        ? ' errl-browse-link--home'
+        : labelSlug === 'gallery'
+          ? ' errl-browse-link--gallery'
+          : labelSlug === 'about'
+            ? ' errl-browse-link--about'
+            : labelSlug === 'forum home'
+              ? ' errl-browse-link--forum-home'
+              : labelSlug === 'forum feed'
+                ? ' errl-browse-link--forum-feed'
+                : labelSlug === 'element vault'
+                  ? ' errl-browse-link--vault'
+                  : '';
       return `
         <li class="errl-browse-item" data-search="${searchText.replace(/"/g, '&quot;')}"${rolesAttr}>
-          <a class="errl-browse-link${isCurrent ? ' is-current' : ''}${isCompact ? ' errl-browse-link--compact' : ''}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''} title="${escapeHtml(item.desc)}">
+          <a class="errl-browse-link${accentClass}${isCurrent ? ' is-current' : ''}${isCompact ? ' errl-browse-link--compact' : ''}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''} title="${escapeHtml(item.desc)}">
             <span class="errl-browse-link__row">
               <span class="errl-browse-link__title">${item.label}</span>
               ${badge}
@@ -815,7 +829,7 @@ function renderSectionHtml(section, currentPath) {
             const subSearch = `${sub.label} ${sub.desc} ${sub.tag || ''} studio tools`.toLowerCase();
             return `
               <li class="errl-browse-item" data-search="${subSearch.replace(/"/g, '&quot;')}" data-studio-subitem="1">
-                <a class="errl-browse-link errl-browse-link--compact${subCurrent ? ' is-current' : ''}" href="${sub.href}"${subCurrent ? ' aria-current="page"' : ''} title="${escapeHtml(sub.desc)}">
+                <a class="errl-browse-link errl-browse-link--studio errl-browse-link--compact${subCurrent ? ' is-current' : ''}" href="${sub.href}"${subCurrent ? ' aria-current="page"' : ''} title="${escapeHtml(sub.desc)}">
                   <span class="errl-browse-link__row">
                     <span class="errl-browse-link__title">${sub.label}</span>
                   </span>
@@ -836,14 +850,14 @@ function renderSectionHtml(section, currentPath) {
         </summary>
         <ul class="errl-browse-list errl-browse-list--compact-grid errl-browse-fold__list">
           ${section.foldItems
-            .map((sub) => {
+            .map((sub, idx) => {
               const subSearch = `${sub.label} ${sub.tag || ''} forum room`.toLowerCase();
               const subRoles = Array.isArray(sub.roles) && sub.roles.length
                 ? ` data-roles="${sub.roles.join(',')}" hidden`
                 : '';
               return `
                 <li class="errl-browse-item" data-search="${subSearch.replace(/"/g, '&quot;')}"${subRoles}>
-                  <a class="errl-browse-link errl-browse-link--compact" href="${sub.href}">
+                  <a class="errl-browse-link errl-browse-link--compact errl-browse-room-pill" data-accent-idx="${idx % 5}" href="${sub.href}">
                     <span class="errl-browse-link__row">
                       <span class="errl-browse-link__title">${sub.label}</span>
                       <span class="errl-browse-link__ext" aria-hidden="true">↗</span>

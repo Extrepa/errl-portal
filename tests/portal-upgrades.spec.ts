@@ -340,6 +340,23 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     await expect(panel).not.toHaveClass(/minimized/);
     await expect(panel).toHaveAttribute('data-slider-lock-active', '1');
 
+    // Quick Play card locks top mode/preset buttons as well as sliders on mobile (Option A)
+    const quickCard = panel.locator('.phone-home__control-card');
+    await expect(quickCard).toHaveAttribute('data-slider-lock-group', '1');
+    await expect(quickCard).not.toHaveAttribute('data-slider-group-unlocked', '1');
+    const rainBtn = quickCard.locator('[data-home-bubble-mode="rain"]');
+    const portalPresetBtn = quickCard.locator('[data-home-preset="portal"]');
+    expect(await rainBtn.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+    expect(await portalPresetBtn.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+
+    await quickCard.locator('[data-slider-lock-toggle]').click();
+    await expect(quickCard).toHaveAttribute('data-slider-group-unlocked', '1');
+    expect(await rainBtn.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('auto');
+    await rainBtn.click();
+    await expect(page.locator('#phoneHomeBubbleModeDesc')).toContainText('oil-rain');
+    await portalPresetBtn.click();
+    await expect(page.locator('#phoneHomePresetDesc')).toContainText('Classic orbital');
+
     await page.locator('#panelTabs button[data-tab="rb"]').click();
     await expect(panel).toHaveAttribute('data-active-tab', 'rb');
 

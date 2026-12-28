@@ -1070,7 +1070,7 @@ body.reduced-motion #errlPanel .phone-palette-card:hover {
 #errlPanel[data-slider-lock-active="1"] .phone-slider-lock-bar.is-unlocked .phone-slider-lock-bar__hint {
   color: #d6f4ff;
 }
-#errlPanel[data-slider-lock-active="1"] [data-slider-lock-group="1"]:not([data-slider-group-unlocked="1"]) input[type="range"] {
+#errlPanel[data-slider-lock-active="1"] [data-slider-lock-group="1"]:not([data-slider-group-unlocked="1"]) :is(button:not([data-slider-lock-toggle]):not(.phone-reveal-acc__head):not(.phone-subtabs__btn), input, select, label.phone-check-row, label.autoToggle, label.phone-inline-toggle) {
   pointer-events: none;
   opacity: 0.72;
   filter: saturate(0.75);

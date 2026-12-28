@@ -988,6 +988,14 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     // Wire Home tab 5 real Bubble Lab mode pills <-> window.errlBubbleLab & #rbInteractionMode
     const rbModeSelect = document.getElementById('rbInteractionMode');
     const homeBubbleModeBtns = Array.from(panel.querySelectorAll('[data-home-bubble-mode]'));
+    const homeBubbleModeDesc = document.getElementById('phoneHomeBubbleModeDesc');
+    const BUBBLE_MODE_DESCS = {
+      ambient: 'Gentle drift, pointer pull & tap ripples.',
+      fling: 'Sweep to sling rising bubbles; tap to pop.',
+      repel: 'Cursor & touch part rising bubbles smoothly.',
+      'zero-g': 'Suspend bubbles and lazily drift in space.',
+      rain: 'Slow downward oil-rain cascade past Errl.',
+    };
     const syncHomeBubbleModes = () => {
       const cfg = window.errlBubbleLab && typeof window.errlBubbleLab.getConfig === 'function'
         ? window.errlBubbleLab.getConfig()
@@ -999,6 +1007,9 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      if (homeBubbleModeDesc) {
+        homeBubbleModeDesc.textContent = BUBBLE_MODE_DESCS[modeVal] || BUBBLE_MODE_DESCS.ambient;
+      }
     };
     if (homeBubbleModeBtns.length) {
       homeBubbleModeBtns.forEach((b) => {
@@ -1048,6 +1059,11 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
     // Wire Home tab Portal Vibe buttons + dynamic Global Admin Presets <-> Scene tab
     const homePresetRow = document.getElementById('phoneHomePresetRow');
     const homeVibeBadge = document.getElementById('phoneHomeVibeBadge');
+    const homePresetDesc = document.getElementById('phoneHomePresetDesc');
+    const PRESET_DESCS = {
+      atmospheric: 'Lava Lamp nav bubbles & Soap Pearl spheres.',
+      portal: 'Classic orbital nav bubbles & Soap Pearl halos.',
+    };
     const sceneAtmoBtn = document.getElementById('scenePresetAtmospheric');
     const scenePortalBtn = document.getElementById('scenePresetPortal');
     let latestSceneGlobalPresets = [];
@@ -1055,6 +1071,14 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
       if (homeVibeBadge) {
         homeVibeBadge.textContent = activeLabel
           || (activeKey === 'portal' ? 'Portal Classic' : (activeKey === 'atmospheric' ? 'Atmospheric' : 'Custom'));
+      }
+      if (homePresetDesc) {
+        const globalMatch = typeof activeKey === 'string' && activeKey.startsWith('global:')
+          ? latestSceneGlobalPresets.find((p) => `global:${p.id}` === activeKey)
+          : null;
+        homePresetDesc.textContent = globalMatch?.blurb
+          || PRESET_DESCS[activeKey]
+          || 'Custom Portal vibe — nav bubbles, stage & atmosphere.';
       }
       panel.querySelectorAll('[data-home-preset]').forEach((b) => {
         const on = activeKey != null && b.getAttribute('data-home-preset') === activeKey;

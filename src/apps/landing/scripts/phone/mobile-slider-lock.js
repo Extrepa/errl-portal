@@ -46,7 +46,7 @@ function updateToggleButton(btn, unlocked) {
   if (!btn) return;
   btn.textContent = unlocked ? '🔓 Done' : '🔒 Edit';
   btn.setAttribute('aria-pressed', unlocked ? 'true' : 'false');
-  btn.title = unlocked ? 'Lock sliders for safe scrolling' : 'Unlock sliders in this section';
+  btn.title = unlocked ? 'Lock controls for safe scrolling' : 'Unlock controls in this section';
   btn.classList.toggle('is-unlocked', unlocked);
 }
 
@@ -62,7 +62,7 @@ function updateGroupVisual(groupEl, unlocked) {
   const bar = groupEl.querySelector(':scope > .phone-slider-lock-bar');
   if (bar) {
     const hint = bar.querySelector('.phone-slider-lock-bar__hint');
-    if (hint) hint.textContent = unlocked ? 'Editing sliders — Done or scroll away to lock' : 'Sliders locked for scroll';
+    if (hint) hint.textContent = unlocked ? 'Editing controls — Done or scroll away to lock' : 'Controls locked for scroll';
     bar.classList.toggle('is-unlocked', unlocked);
   }
 }
@@ -163,7 +163,7 @@ export function initMobileSliderLock({ panel, contentWrapper, prefCheckbox = nul
       bar.className = 'phone-slider-lock-bar';
       const hint = document.createElement('span');
       hint.className = 'phone-slider-lock-bar__hint';
-      hint.textContent = 'Sliders locked for scroll';
+      hint.textContent = 'Controls locked for scroll';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'phone-slider-lock-btn';
@@ -299,7 +299,7 @@ export function initMobileSliderLock({ panel, contentWrapper, prefCheckbox = nul
     true
   );
 
-  // Clean-tap unlock on locked slider rows (never triggered by scroll swipes)
+  // Clean-tap unlock on locked card body (never triggered by scroll swipes)
   contentWrapper.addEventListener(
     'pointerdown',
     (e) => {
@@ -308,17 +308,12 @@ export function initMobileSliderLock({ panel, contentWrapper, prefCheckbox = nul
         return;
       }
       const target = e.target instanceof Element ? e.target : null;
-      if (!target || target.closest(INTERACTIVE_EXCLUDE)) {
+      if (!target || target.closest('[data-slider-lock-toggle], summary, .phone-reveal-acc__head, .phone-subtabs__btn')) {
         pointerState = null;
         return;
       }
       const groupEl = target.closest('[data-slider-lock-group="1"]');
       if (!groupEl || groupEl.getAttribute('data-slider-group-unlocked') === '1') {
-        pointerState = null;
-        return;
-      }
-      const row = target.closest(SLIDER_ROW_SELECTOR);
-      if (!row || !groupEl.contains(row) || !row.querySelector('input[type="range"]')) {
         pointerState = null;
         return;
       }
