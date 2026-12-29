@@ -451,7 +451,19 @@ function applyFinish(ctx, r, colorA, colorB, hueShift, palette, finish, sheen, r
   ctx.stroke();
 }
 
-export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, onSelectBubble, onBubblePop }) {
+export function createBubbleLabCanvas({
+  canvas,
+  frontCanvas = null,
+  avatarPool,
+  onSelectBubble,
+  onBubblePop,
+  passivePointer = false,
+  ignoreTarget = null,
+  manageBackdropElement = true,
+  maxCount = 86,
+  maxDpr = null,
+  pauseWhenDialogOpen = false,
+}) {
   const ctx = canvas ? canvas.getContext('2d') : null;
   const frontCtx = frontCanvas ? frontCanvas.getContext('2d') : null;
   let cfg = { ...DEFAULT_BUBBLE_LAB_CONFIG };
@@ -459,6 +471,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
   let editMode = false;
   let selectedId = null;
   let rafId = 0;
+  let pauseTimerId = 0;
   let lastTime = 0;
   let colorPhaseAcc = 0;
   let width = 800;
@@ -500,6 +513,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
   }
 
   function syncBackdropLayer() {
+    if (!manageBackdropElement) return;
     const meta = BACKDROPS.find((b) => b.id === cfg.backdrop);
     const shouldShow = running && meta && meta.id !== 'portal-default';
     if (!shouldShow) {
@@ -525,10 +539,13 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
 
   function computeCanvasDpr() {
     const rawDpr = window.devicePixelRatio || 1;
-    if (userDprCap != null && Number.isFinite(userDprCap)) {
-      return Math.max(0.5, Math.min(rawDpr, userDprCap));
+    let dpr = (userDprCap != null && Number.isFinite(userDprCap))
+      ? Math.max(0.5, Math.min(rawDpr, userDprCap))
+      : ((width * height > 1100000 || cfg.blur > 0.05) ? 1 : Math.min(rawDpr, 1.25));
+    if (maxDpr != null && Number.isFinite(maxDpr)) {
+      dpr = Math.min(dpr, maxDpr);
     }
-    return (width * height > 1100000 || cfg.blur > 0.05) ? 1 : Math.min(rawDpr, 1.25);
+    return Math.max(0.5, dpr);
   }
 
   function resize() {
@@ -587,6 +604,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
 
   function onPointerDown(e) {
     if (!running || !canvas) return;
+    if (typeof ignoreTarget === 'function' && ignoreTarget(e.target)) return;
     const mx = e.clientX;
     const my = e.clientY;
     const tNow = performance.now() * 0.001;
@@ -669,6 +687,18 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
   function tick(now) {
     rafId = 0;
     if (!running || !ctx || document.hidden) return;
+    if (pauseWhenDialogOpen && document.querySelector('dialog[open]')) {
+      if (!pauseTimerId) {
+        pauseTimerId = window.setTimeout(() => {
+          pauseTimerId = 0;
+          if (running && !document.hidden && !rafId) {
+            lastTime = performance.now();
+            rafId = requestAnimationFrame(tick);
+          }
+        }, 250);
+      }
+      return;
+    }
 
     const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
@@ -681,7 +711,7 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     scrollDriftOffset *= 0.85;
 
     const errlObs = measureErrlObstacle(now);
-    const targetCount = Math.round(cfg.count);
+    const targetCount = Math.min(maxCount, Math.round(cfg.count));
     while (bubbles.length < targetCount) {
       bubbles.push(createBubble(width, height, true, cfg.interaction === 'rain', errlObs));
     }
@@ -1016,14 +1046,19 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     if (bubbles.length === 0) {
       const obs = measureErrlObstacle(performance.now(), true);
       const avStr = cfg.avoidErrl ? cfg.avoidErrlStrength : 0;
-      bubbles = Array.from({ length: cfg.count }, () => createBubble(width, height, true, cfg.interaction === 'rain', obs, avStr));
+      const initialCount = Math.min(maxCount, Math.round(cfg.count));
+      bubbles = Array.from({ length: initialCount }, () => createBubble(width, height, true, cfg.interaction === 'rain', obs, avStr));
     }
     syncBackdropLayer();
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerleave', onPointerLeave, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
-    canvas.addEventListener('pointerdown', onPointerDown);
+    if (passivePointer) {
+      window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    } else {
+      canvas.addEventListener('pointerdown', onPointerDown);
+    }
     if (!document.hidden) {
       lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
@@ -1033,6 +1068,10 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
   function stop() {
     if (!running) return;
     running = false;
+    if (pauseTimerId) {
+      window.clearTimeout(pauseTimerId);
+      pauseTimerId = 0;
+    }
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = 0;
@@ -1050,7 +1089,11 @@ export function createBubbleLabCanvas({ canvas, frontCanvas = null, avatarPool, 
     window.removeEventListener('pointermove', onPointerMove);
     document.removeEventListener('pointerleave', onPointerLeave);
     document.removeEventListener('visibilitychange', onVisibilityChange);
-    if (canvas) canvas.removeEventListener('pointerdown', onPointerDown);
+    if (passivePointer) {
+      window.removeEventListener('pointerdown', onPointerDown);
+    } else if (canvas) {
+      canvas.removeEventListener('pointerdown', onPointerDown);
+    }
   }
 
   return {

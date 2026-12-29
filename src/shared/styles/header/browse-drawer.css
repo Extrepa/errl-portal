@@ -278,6 +278,10 @@
   display: flex;
 }
 
+.errl-browse-item[hidden] {
+  display: none !important;
+}
+
 .errl-browse-link {
   --nav-item-accent: #34e1ff;
   position: relative;
@@ -1129,10 +1133,59 @@
   color: rgba(126, 224, 255, 0.88);
 }
 
+.errl-changelog__item.is-major {
+  border-color: color-mix(in srgb, var(--errl-accent, #34e1ff) 30%, rgba(255, 255, 255, 0.08));
+  background: color-mix(in srgb, var(--errl-accent, #34e1ff) 6%, rgba(255, 255, 255, 0.03));
+  padding: 0.56rem 0.68rem;
+}
+
+.errl-changelog__update-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(52, 225, 255, 0.16);
+  border: 1px solid rgba(52, 225, 255, 0.45);
+  color: #a9f0ff;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.errl-changelog__devlog-link {
+  margin-left: auto;
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: rgba(152, 228, 255, 0.88);
+  text-decoration: none;
+}
+
+.errl-changelog__devlog-link:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.errl-changelog__highlights {
+  margin: 0.28rem 0 0;
+  padding-left: 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  color: rgba(210, 228, 246, 0.86);
+}
+
 .errl-changelog__text {
   font-size: 0.8rem;
   line-height: 1.35;
   color: rgba(232, 242, 252, 0.92);
+}
+
+.errl-changelog__item.is-major .errl-changelog__text {
+  font-weight: 700;
+  color: #f4faff;
 }
 
 /* Collapsible Recent Updates & Changes (pinned above Admin & Nomads, closed by default) */

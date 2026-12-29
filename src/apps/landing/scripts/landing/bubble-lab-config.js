@@ -516,3 +516,104 @@ export function normalizeBubbleLabConfig(raw) {
     trail: numIn(src.trail, d.trail, 0, 1.0),
   };
 }
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Compact JSON-safe serialization for cross-subdomain `errl_fx_v1` cookie (`compact.bl`).
+ * Omits optional arrays/undefined keys so total cookie size stays well under browser limits.
+ */
+export function serializeCompactBubbleLab(raw) {
+  const c = normalizeBubbleLabConfig(raw);
+  const out = {
+    f: c.form,
+    mf: c.mixForms ? 1 : 0,
+    fi: c.fillStyle,
+    bf: c.blendFills ? 1 : 0,
+    fn: c.finish,
+    mfn: c.mixFinishes ? 1 : 0,
+    p: c.palette,
+    mp: c.mixPalettes ? 1 : 0,
+    im: c.interaction,
+    bd: c.backdrop,
+    bm: c.blendMode,
+    c: c.count,
+    sc: round2(c.scale),
+    sp: round2(c.riseSpeed),
+    wb: round2(c.wobble),
+    op: round2(c.opacity),
+    rm: round2(c.rimThickness),
+    sh: round2(c.sheen),
+    cs: round2(c.colorShift),
+    tr: round2(c.trail),
+    bl: Math.round(c.blur * 10) / 10,
+    sv: round2(c.sizeVariance),
+    at: c.attract ? 1 : 0,
+    rp: c.ripples ? 1 : 0,
+    av: c.avatarFrequency > 0.005 ? round2(c.avatarFrequency) : 0,
+  };
+  if (c.mixForms && c.activeForms.length > 0) out.af = c.activeForms;
+  if ((c.blendFills || c.activeFills.length > 1) && c.activeFills.length > 0) out.afi = c.activeFills;
+  if (c.mixFinishes && c.activeFinishes.length > 0) out.afn = c.activeFinishes;
+  if (c.mixPalettes && c.activePalettes.length > 0) out.ap = c.activePalettes;
+  return out;
+}
+
+/**
+ * Reconstruct a normalized Bubble Lab config from compact cookie payload (`compact.bl`),
+ * falling back cleanly to legacy `rb*` FX fields when `compact` is absent.
+ */
+export function deserializeCompactBubbleLab(compact, legacyFx = null) {
+  if (compact && typeof compact === 'object') {
+    return normalizeBubbleLabConfig({
+      form: compact.f,
+      activeForms: Array.isArray(compact.af) ? compact.af : (compact.f ? [compact.f] : undefined),
+      mixForms: Boolean(compact.mf),
+      fillStyle: compact.fi,
+      activeFills: Array.isArray(compact.afi) ? compact.afi : (compact.fi ? [compact.fi] : undefined),
+      blendFills: Boolean(compact.bf),
+      finish: compact.fn,
+      activeFinishes: Array.isArray(compact.afn) ? compact.afn : (compact.fn ? [compact.fn] : undefined),
+      mixFinishes: Boolean(compact.mfn),
+      palette: compact.p,
+      activePalettes: Array.isArray(compact.ap) ? compact.ap : (compact.p ? [compact.p] : undefined),
+      mixPalettes: Boolean(compact.mp),
+      interaction: compact.im,
+      backdrop: compact.bd,
+      blendMode: compact.bm,
+      count: compact.c,
+      scale: compact.sc,
+      riseSpeed: compact.sp,
+      wobble: compact.wb,
+      opacity: compact.op,
+      rimThickness: compact.rm,
+      sheen: compact.sh,
+      colorShift: compact.cs,
+      trail: compact.tr,
+      blur: compact.bl,
+      sizeVariance: compact.sv,
+      attract: compact.at !== undefined ? compact.at !== 0 : undefined,
+      ripples: compact.rp !== undefined ? compact.rp !== 0 : undefined,
+      avatarFrequency: compact.av,
+    });
+  }
+  if (legacyFx && typeof legacyFx === 'object') {
+    const rbMode = legacyFx.rbMode ?? legacyFx.rbm;
+    const rbDensity = Number(legacyFx.rbDensity ?? legacyFx.rbd);
+    const rbSpeed = Number(legacyFx.rbSpeed ?? legacyFx.rbs);
+    const rbAlpha = Number(legacyFx.rbAlpha ?? legacyFx.rba);
+    const rbWobble = Number(legacyFx.rbWobble ?? legacyFx.rbw);
+    return normalizeBubbleLabConfig({
+      interaction: (rbMode === 'pop' || rbMode === 'classic') ? 'fling' : 'ambient',
+      count: Number.isFinite(rbDensity) ? Math.round(26 * rbDensity) : DEFAULT_BUBBLE_LAB_CONFIG.count,
+      riseSpeed: Number.isFinite(rbSpeed) ? rbSpeed : DEFAULT_BUBBLE_LAB_CONFIG.riseSpeed,
+      opacity: Number.isFinite(rbAlpha) ? rbAlpha : DEFAULT_BUBBLE_LAB_CONFIG.opacity,
+      wobble: Number.isFinite(rbWobble) ? rbWobble : DEFAULT_BUBBLE_LAB_CONFIG.wobble,
+      attract: legacyFx.rbAttract !== undefined ? Boolean(legacyFx.rbAttract) : legacyFx.rbat !== 0,
+      ripples: legacyFx.rbRipples !== undefined ? Boolean(legacyFx.rbRipples) : legacyFx.rbrip !== 0,
+    });
+  }
+  return { ...DEFAULT_BUBBLE_LAB_CONFIG };
+}

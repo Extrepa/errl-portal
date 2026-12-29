@@ -2,16 +2,83 @@
  * Ongoing Errl Ecosystem Changelog (Portal + Forum).
  *
  * Maintenance convention:
- * - Prepend a short, GitHub-style 1-line entry at the top of `PORTAL_CHANGELOG`
- *   whenever notable Portal or Forum updates ship.
- * - Keep titles concise (commit-headline style, no long paragraphs).
+ * - Prepend a structured entry at the top of `PORTAL_CHANGELOG` whenever notable
+ *   Portal or Forum updates ship.
+ * - Keep `title` populated on every entry for backwards compatibility.
+ * - Optional structured fields:
+ *   - `updateNumber`: Development Update number (e.g., 13)
+ *   - `headline`: crisp human-readable title
+ *   - `highlights`: short scannable bullet summaries
+ *   - `devlogUrl`: link to the full devlog on forum.errl.wtf
  * - `scope`: 'Portal' | 'Forum' | 'Both'
  */
 export const PORTAL_CHANGELOG = [
-  { date: 'Dec 27', scope: 'Both', title: 'Add My Forum Photos & cloud Errl Designer library, colored Browse drawer reveals, Themes & UI live FX preview & swatches, centralized Default Profile Tab, Experimental Boombox, safer Google unlink, streamlined Phone Profile Tray & readable mobile/desktop typography' },
-  { date: 'Dec 26', scope: 'Portal', title: 'Overhaul Errl Phone: Paint tab rename, Quick Play 5-mode Bubbles & Explore cards, Draft-until-Save revert, Profile tray alerts/updates/docs/admin defaults, full-scene presets, Scroll Orbit across all 5 modes, Dev panel fixes, gentle Avoid Errl toggle/strength & slower 0.45× default bubble rise speed' },
-  { date: 'Dec 20', scope: 'Both', title: 'Overhaul signed-out Forum header, drawer & auth flow, add self-serve password reset + Google OAuth username picker, and move Errl\'s Bubble Blitz to Studio with live Forum avatar support' },
-  { date: 'Dec 19', scope: 'Portal', title: 'Compact mobile Browse drawer, inline Studio & Forum folds, unified inline Alerts/Messages, theme-aware buttons & mobile Errl Designer layout' },
+  {
+    date: 'Dec 29',
+    scope: 'Both',
+    headline: 'Ecosystem Unification Sprint: Bubble Lab Everywhere, Target-Aware Border FX & 4-Tab Account',
+    title: 'Unify Bubble Lab across Portal subpages & Forum, split /account into 4 tabs, add per-target Border FX + Audio Wave, animated drawer divider, richer Changelog & Spot-a-Bug kit',
+    highlights: [
+      'Brought full Bubble Lab 2D engine (8 forms, 8 fills, 4 finishes, 12 palettes, 5 motions, Quick Combos) to Portal subpages and Forum with compact cross-site cookie sync.',
+      'Split Forum /account into 4 clean tabs (Account, Profile, Themes & UI, Settings) and merged Theme Lab Quick Presets into Themes & UI.',
+      'Added per-target Border FX checkboxes (Header, Cards, Drawer, Divider, Background, Boombox), shared Audio Wave Border FX, and animated Browse drawer separators.',
+      'Matched Portal subpage header proportions to Forum, stripped stray @ prefixes before usernames, and fixed signed-out Nomads room visibility.',
+      'Upgraded scrollable What’s New / Changelog with dev-update summaries, one-tap guest button on Errl Phone, and built the personal Spot-a-Bug diagnostic kit.',
+    ],
+    devlogUrl: '/devlog',
+  },
+  {
+    updateNumber: 13,
+    date: 'Dec 27',
+    scope: 'Both',
+    headline: 'Development Update #13: Holiday Build Sprint',
+    title: 'Add My Forum Photos & cloud Errl Designer library, colored Browse drawer reveals, Themes & UI live FX preview & swatches, centralized Default Profile Tab, Experimental Boombox, safer Google unlink, streamlined Phone Profile Tray & readable mobile/desktop typography',
+    highlights: [
+      'Errl Portal: Bubble Lab 2D, 5 Nav modes, and full Errl Phone overhaul.',
+      'Errl Forum: Themes & UI studio, Cloud Errls library, My Forum Photos, Profile settings & rooms.',
+      'Cross-Site Mobile Comfort: Full-card scroll-safe slider/control lock.',
+      'Under the Hood: Cleanup, performance optimizations, and D1 migrations.',
+    ],
+    devlogUrl: '/devlog',
+  },
+  {
+    updateNumber: 12,
+    date: 'Dec 26',
+    scope: 'Portal',
+    headline: 'Development Update #12: Errl Phone & Motion Overhaul',
+    title: 'Overhaul Errl Phone: Paint tab rename, Quick Play 5-mode Bubbles & Explore cards, Draft-until-Save revert, Profile tray alerts/updates/docs/admin defaults, full-scene presets, Scroll Orbit across all 5 modes, Dev panel fixes, gentle Avoid Errl toggle/strength & slower 0.45× default bubble rise speed',
+    highlights: [
+      'Renamed Paint tab and added Quick Play 5-mode Bubbles & Explore cards.',
+      'Introduced Draft-until-Save revert behavior and full-scene presets across Errl Phone.',
+      'Added Scroll Orbit across all 5 nav modes plus gentle Avoid Errl repulsion and 0.45× default rise speed.',
+    ],
+    devlogUrl: '/devlog',
+  },
+  {
+    updateNumber: 11,
+    date: 'Dec 20',
+    scope: 'Both',
+    headline: 'Development Update #11: Unified Auth, OAuth Picker & Studio Toys',
+    title: 'Overhaul signed-out Forum header, drawer & auth flow, add self-serve password reset + Google OAuth username picker, and move Errl\'s Bubble Blitz to Studio with live Forum avatar support',
+    highlights: [
+      'Overhauled signed-out Forum header, Browse drawer, and auth flow.',
+      'Added self-serve password reset and Google OAuth username picker.',
+      'Moved Errl’s Bubble Blitz into Studio with live Forum avatar support.',
+    ],
+    devlogUrl: '/devlog',
+  },
+  {
+    updateNumber: 10,
+    date: 'Dec 19',
+    scope: 'Portal',
+    headline: 'Development Update #10: Browse Drawer Parity & Inline Alerts',
+    title: 'Compact mobile Browse drawer, inline Studio & Forum folds, unified inline Alerts/Messages, theme-aware buttons & mobile Errl Designer layout',
+    highlights: [
+      'Compact mobile Browse drawer with inline Studio & Forum folds.',
+      'Unified inline Alerts/Messages, theme-aware buttons, and responsive Errl Designer layout.',
+    ],
+    devlogUrl: '/devlog',
+  },
   { date: 'Dec 19', scope: 'Forum', title: 'Fix mobile header logo/alignment, hero avatar framing, viewport-clamped notifications, CORS alerts API & Portal-matched Browse drawer' },
   { date: 'Dec 19', scope: 'Portal', title: 'Modernize Browse drawer hierarchy: borderless fills, cleaner Forum quick-links & Changelog modal' },
   { date: 'Dec 19', scope: 'Portal', title: 'Forum username colors, mini profile popup & Studio shared-space takeover in Browse' },

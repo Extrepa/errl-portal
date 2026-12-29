@@ -148,6 +148,32 @@ html[data-ui-color-mode='2'] .errl-browse-account::before {
   opacity: 0.85 !important;
 }
 
+html[data-ui-color-mode='2'] :is(.errl-static-card, .studio-card, .vault-card, .card, .box, .gallery-card) {
+  border-color: color-mix(in srgb, var(--ui-border-color) 62%, transparent);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), 0 0 14px color-mix(in srgb, var(--ui-border-color) 16%, transparent);
+}
+
+html[data-fx-intensity='still'] :is(.errl-static-card, .studio-card, .vault-card, .errl-browse-drawer__sheet)::before {
+  animation: none !important;
+  opacity: 0.28 !important;
+}
+
+html[data-fx-intensity='pulse'] :is(.errl-static-card, .studio-card, .vault-card, .errl-browse-drawer__sheet)::before {
+  animation-duration: 9s !important;
+  opacity: 0.84 !important;
+}
+
+html[data-fx-intensity='overdrive'] :is(.errl-static-card, .studio-card, .vault-card, .errl-browse-drawer__sheet)::before {
+  animation-duration: 4.2s !important;
+  opacity: 0.98 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-fx-intensity] :is(.errl-static-card, .studio-card, .vault-card, .errl-browse-drawer__sheet)::before {
+    animation: none !important;
+  }
+}
+
 /* Light theme overrides */
 .app.light {
   --errl-bg: #fefaf5;

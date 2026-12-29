@@ -514,21 +514,28 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(accountPop.locator('#errl-browse-login-id')).toHaveAttribute('autocomplete', 'username');
     await expect(accountPop.locator('#errl-browse-login-pw')).toHaveAttribute('autocomplete', 'current-password');
 
-    // Browse drawer opens cleanly with Display style tucked in a collapsed footer at the bottom
+    // Browse drawer opens cleanly with Style panel collapsed in the footer bar
     await page.locator('#errl-browse-open').click();
     const drawer = page.locator('#errl-browse-drawer');
     await expect(drawer).toBeVisible();
+    // Role-gated Nomads room stays hidden while signed out
+    await expect(drawer.locator('.errl-browse-item[data-roles*="drip_nomad"]').first()).toBeHidden();
 
-    const styleDetails = page.locator('details.errl-browse-style');
-    await expect(styleDetails).toBeAttached();
-    await expect(styleDetails).not.toHaveAttribute('open', '');
-    await expect(page.locator('[data-errl-invert-toggle]')).toHaveCount(0);
-    await page.locator('.errl-browse-style__summary').click();
+    const styleToggle = page.locator('#errl-browse-style-toggle');
+    const stylePanel = page.locator('#errl-browse-style-panel');
+    await expect(styleToggle).toBeVisible();
+    await expect(styleToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(stylePanel).toBeHidden();
+    await styleToggle.click();
+    await expect(styleToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(stylePanel).toBeVisible();
+    await expect(page.locator('[data-errl-invert-toggle]')).toBeVisible();
+    await expect(page.locator('[data-errl-bubbles-toggle]')).toBeVisible();
     await page.locator('[data-errl-color-mode="1"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '1');
-    // Footer stays open across re-render after a pref change
-    await expect(styleDetails).toHaveAttribute('open', '');
-    // The footer re-renders on each pref change; force past stability checks
+    // Style panel stays open across re-render after a pref change
+    await expect(stylePanel).toBeVisible();
+    // The panel re-renders on each pref change; force past stability checks
     // (the click still resolves the live element) so slow runners don't spin.
     await expect(page.locator('[data-errl-color-mode="2"]')).toBeVisible();
     await page.locator('[data-errl-color-mode="2"]').click({ force: true });
@@ -578,14 +585,16 @@ test.describe('Errl Phone controls end-to-end', () => {
 
     await page.goto('/about/?pulse=1', { waitUntil: 'domcontentloaded' });
     const accountTrigger = page.locator('#errl-account-trigger');
-    await expect(accountTrigger).toContainText('@DripGoblin', { timeout: 8000 });
+    await expect(accountTrigger).toContainText('DripGoblin', { timeout: 8000 });
+    await expect(accountTrigger).not.toContainText('@DripGoblin');
     await expect(accountTrigger.locator('.errl-account-trigger__badge')).toHaveText('3');
     await expect(page.locator('#errl-forum-user-pill')).toHaveCount(0);
 
     // Account mini popout shows signed-in profile, role, mood, and edit actions
     await accountTrigger.click();
     await expect(accountPop).toBeVisible();
-    await expect(accountPop).toContainText('@DripGoblin');
+    await expect(accountPop).toContainText('DripGoblin');
+    await expect(accountPop).not.toContainText('@DripGoblin');
     await expect(accountPop).toContainText('Drip Nomad');
     await expect(accountPop).toContainText('Drippy');
     await expect(accountPop).toContainText('Edit Errl');
@@ -662,7 +671,8 @@ test.describe('Errl Phone controls end-to-end', () => {
 
     const profileToggle = page.locator('#phoneProfileToggle');
     await expect(profileToggle).toBeVisible({ timeout: 8000 });
-    await expect(profileToggle).toContainText('@DripGoblin');
+    await expect(profileToggle).toContainText('DripGoblin');
+    await expect(profileToggle).not.toContainText('@DripGoblin');
 
     // Borderless avatar stays compact (~20px), never blowing up to 100% width
     const avatarBox = await profileToggle.locator('.phone-profile__avatar--bare').boundingBox();
@@ -675,7 +685,7 @@ test.describe('Errl Phone controls end-to-end', () => {
     await profileToggle.click();
     await expect(page.locator('#phoneProfileTray')).toBeVisible();
     await expect(page.locator('#phoneProfileTray [data-phone-color-mode]')).toHaveCount(0);
-    await expect(page.locator('#hudSiteStyle [data-hud-color-mode="0"]')).toBeAttached();
+    await expect(page.locator('#hudEcosystemStyle')).toBeAttached();
     await page.locator('#phoneProfileSyncToggle').click();
     await expect(page.locator('#phoneProfileSync')).toBeVisible();
     await page.locator('#phoneSyncPush').click();

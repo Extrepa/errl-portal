@@ -31,7 +31,13 @@ const DEFAULT_LAYER_STATE = { hue: 0, saturation: 1.0, intensity: 1.0, enabled: 
         const hueDeg = bgHue && Number.isFinite(Number(bgHue.hue)) ? Math.round(((Number(bgHue.hue) % 360) + 360) % 360) : 0;
         const sat = bgHue && Number.isFinite(Number(bgHue.saturation)) ? Number(bgHue.saturation) : 1;
         const intensity = bgHue && Number.isFinite(Number(bgHue.intensity)) ? Number(bgHue.intensity) : 1;
+        let prevCookie: Record<string, any> = {};
+        try {
+          const hit = document.cookie.split('; ').find((p) => p.startsWith('errl_fx_v1='));
+          if (hit) prevCookie = JSON.parse(decodeURIComponent(hit.slice('errl_fx_v1='.length))) || {};
+        } catch (_) {}
         const compact = {
+          ...prevCookie,
           h: hueDeg,
           s: Math.round(Math.max(0, Math.min(2.6, sat)) * 100),
           b: Math.round(100 + (0.05 + 0.25 * intensity) * 10),

@@ -455,6 +455,73 @@ body.reduced-motion .errl-panel.minimized::after {
   line-height: 1.2;
 }
 
+.phone-profile__guest-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+}
+
+.phone-profile__guest-bar-row .phone-profile__bar {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.phone-profile__whats-new-btn {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.42);
+  background: rgba(52, 225, 255, 0.12);
+  color: #b7f2ff;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.phone-profile__whats-new-btn:hover,
+.phone-profile__whats-new-btn:focus-visible {
+  outline: none;
+  border-color: #34e1ff;
+  background: rgba(52, 225, 255, 0.24);
+  color: #ffffff;
+}
+
+.phone-profile__update-num {
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.45);
+  background: rgba(52, 225, 255, 0.14);
+  color: #a9f0ff;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.phone-profile__update-bullets {
+  margin: 3px 0 0;
+  padding-left: 14px;
+  font-size: 10.5px;
+  line-height: 1.32;
+  color: rgba(210, 228, 246, 0.82);
+}
+
+.phone-profile__subdrawer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.phone-profile__link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
 .phone-profile__avatar-ring {
   width: 22px;
   height: 22px;

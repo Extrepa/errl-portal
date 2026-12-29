@@ -84,9 +84,9 @@ function buildDocsHtml() {
         <strong>Errl Phone Quick Docs</strong>
       </div>
       <ul class="phone-profile__docs-list">
+        <li><strong>Home Scene vs Site Style:</strong> Errl Phone tunes this Home scene (Paint, Nav Lab, Bubble Lab). Site-wide colors &amp; card borders live in <strong>Themes &amp; UI</strong> and <strong>Browse → Style</strong>.</li>
         <li><strong>Draft vs Save:</strong> Tweaks preview live. Hit <strong>Save</strong> in the bottom bar to keep them; leaving without saving reverts to defaults.</li>
         <li><strong>Sync Tab:</strong> Back up presets &amp; scores to your account, or swap faces with your Forum avatar.</li>
-        <li><strong>Paint &amp; Scene:</strong> Use <strong>Paint</strong> to recolor Errl live; use <strong>Scene</strong> to save/share full-scene presets.</li>
         <li><strong>Move &amp; Resize:</strong> Drag the top rainbow bar to float (double-click to dock). Drag the top-left <strong>↖↘</strong> corner to stretch.</li>
       </ul>
     </div>
@@ -97,9 +97,17 @@ function buildUpdatesHtml(forumOrigin) {
   const rows = PORTAL_CHANGELOG.slice(0, 5)
     .map((u) => {
       const scope = String(u.scope || 'Portal');
+      const badge = Number.isFinite(Number(u.updateNumber))
+        ? `<span class="phone-profile__update-num">#${escapeHtml(String(u.updateNumber))}</span>`
+        : '';
+      const heading = u.headline || u.title;
+      const bullets = Array.isArray(u.highlights) && u.highlights.length
+        ? `<ul class="phone-profile__update-bullets">${u.highlights.slice(0, 3).map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`
+        : '';
       return `<li class="phone-profile__update-item">
-        <span class="phone-profile__update-meta"><span class="phone-profile__update-date">${escapeHtml(u.date)}</span><span class="phone-profile__scope phone-profile__scope--${escapeHtml(scope.toLowerCase())}">${escapeHtml(scope)}</span></span>
-        <span class="phone-profile__update-title">${escapeHtml(u.title)}</span>
+        <span class="phone-profile__update-meta">${badge}<span class="phone-profile__update-date">${escapeHtml(u.date)}</span><span class="phone-profile__scope phone-profile__scope--${escapeHtml(scope.toLowerCase())}">${escapeHtml(scope)}</span></span>
+        <span class="phone-profile__update-title">${escapeHtml(heading)}</span>
+        ${bullets}
       </li>`;
     })
     .join('');
@@ -107,7 +115,10 @@ function buildUpdatesHtml(forumOrigin) {
     <div class="phone-profile__subdrawer" id="phoneProfileUpdates" role="region" aria-label="Latest portal and forum updates">
       <div class="phone-profile__subdrawer-head">
         <strong>What's New</strong>
-        <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/devlog">Devlog ↗</a>
+        <div class="phone-profile__subdrawer-links">
+          <button type="button" class="phone-profile__link phone-profile__link-btn" id="phoneOpenFullChangelogBtn">Full log</button>
+          <a class="phone-profile__link" href="${escapeHtml(forumOrigin)}/devlog">Devlog ↗</a>
+        </div>
       </div>
       <ul class="phone-profile__update-list">${rows}</ul>
     </div>
@@ -271,7 +282,7 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
             ? `<img class="phone-profile__avatar phone-profile__avatar--bare" src="${escapeHtml(avatarSrc)}" alt="" width="22" height="22" />`
             : `<span class="phone-profile__avatar-ring" style="background:${escapeHtml(moodTheme.gradient)}"><span class="phone-profile__avatar-fallback">${escapeHtml(initial)}</span></span>`
         }
-        <span class="phone-profile__handle" style="color:${escapeHtml(handleColor)}">@${escapeHtml(user.username)}</span>
+        <span class="phone-profile__handle" style="color:${escapeHtml(handleColor)}">${escapeHtml(user.username)}</span>
         ${moodChip}
         ${unread > 0 ? `<span class="phone-profile__badge">${unread > 99 ? '99+' : unread}</span>` : ''}
         <span class="phone-profile__chev" aria-hidden="true">${trayOpen ? '▴' : '▾'}</span>
@@ -338,6 +349,19 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       renderPhoneProfileStrip(container, getCachedSessionSnapshot());
     });
 
+    container.querySelector('#phoneGuestWhatsNewBtn')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (typeof window.errlOpenChangelog === 'function') {
+        window.errlOpenChangelog();
+      } else {
+        trayOpen = true;
+        activeSubDrawer = 'updates';
+        renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+      }
+    });
+    container.querySelector('#phoneOpenFullChangelogBtn')?.addEventListener('click', () => {
+      if (typeof window.errlOpenChangelog === 'function') window.errlOpenChangelog();
+    });
     container.querySelector('#phoneProfileUpdatesToggle')?.addEventListener('click', () => {
       activeSubDrawer = activeSubDrawer === 'updates' ? null : 'updates';
       renderPhoneProfileStrip(container, getCachedSessionSnapshot());
@@ -502,11 +526,14 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
     const googleUrl = getForumGoogleAuthUrl();
 
     container.innerHTML = `
-      <button type="button" class="phone-profile__bar" id="phoneProfileToggle" aria-expanded="${trayOpen ? 'true' : 'false'}" aria-controls="phoneProfileTray">
-        ${ERRL_GUEST_ICON_SVG}
-        <span class="phone-profile__guest-label">Errl Account · Sign in</span>
-        <span class="phone-profile__chev" aria-hidden="true">${trayOpen ? '▴' : '▾'}</span>
-      </button>
+      <div class="phone-profile__guest-bar-row">
+        <button type="button" class="phone-profile__bar" id="phoneProfileToggle" aria-expanded="${trayOpen ? 'true' : 'false'}" aria-controls="phoneProfileTray">
+          ${ERRL_GUEST_ICON_SVG}
+          <span class="phone-profile__guest-label">Errl Account · Sign in</span>
+          <span class="phone-profile__chev" aria-hidden="true">${trayOpen ? '▴' : '▾'}</span>
+        </button>
+        <button type="button" class="phone-profile__whats-new-btn" id="phoneGuestWhatsNewBtn" title="Scroll latest Portal &amp; Forum updates without signing in">What's New</button>
+      </div>
       <div class="phone-profile__tray" id="phoneProfileTray"${trayOpen ? '' : ' hidden'}>
         <a class="phone-profile__google-btn" href="${escapeHtml(googleUrl)}">
           ${GOOGLE_G_SVG}
@@ -537,6 +564,19 @@ function renderPhoneProfileStrip(container, sessionSnapshot) {
       </div>
     `;
 
+    container.querySelector('#phoneGuestWhatsNewBtn')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (typeof window.errlOpenChangelog === 'function') {
+        window.errlOpenChangelog();
+      } else {
+        trayOpen = true;
+        activeSubDrawer = 'updates';
+        renderPhoneProfileStrip(container, getCachedSessionSnapshot());
+      }
+    });
+    container.querySelector('#phoneOpenFullChangelogBtn')?.addEventListener('click', () => {
+      if (typeof window.errlOpenChangelog === 'function') window.errlOpenChangelog();
+    });
     container.querySelector('#phoneProfileUpdatesToggle')?.addEventListener('click', () => {
       activeSubDrawer = activeSubDrawer === 'updates' ? null : 'updates';
       renderPhoneProfileStrip(container, getCachedSessionSnapshot());

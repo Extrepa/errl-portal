@@ -4,6 +4,8 @@ import { bindHeaderScroll } from './portal-header-scroll.mjs';
 import { mountBrowseDrawer } from './portal-browse-drawer.mjs';
 import { mountForumPulse } from './portal-live-pulse.mjs';
 import { mountSubpageBackdrop } from './portal-subpage-backdrop.mjs';
+import { initPortalBorderFxHost } from './portal-border-fx-host.mjs';
+import { initSpotABug } from './portal-spot-a-bug.mjs';
 import './portal-ui-inspector.mjs';
 
 const ERRL_FACE_SVG_URL = new URL('../assets/portal/L4_Central/errl-face-2.svg', import.meta.url).href;
@@ -83,6 +85,8 @@ function enhanceHomeButton() {
 apply();
 tagCurrentSection();
 mountSubpageBackdrop();
+initPortalBorderFxHost();
+initSpotABug();
 enhanceHomeButton();
 bindHeaderScroll();
 mountBrowseDrawer();

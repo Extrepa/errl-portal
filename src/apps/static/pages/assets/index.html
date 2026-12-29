@@ -588,7 +588,7 @@
         if (rolePill) rolePill.hidden = true;
         if (session?.user?.username) {
           gateTitle.textContent = 'Restricted to Admin & Drip Nomad Accounts';
-          gateDesc.textContent = `Signed in as @${session.user.username} (${role || 'member'}). The Element Vault is limited to Admin and Drip Nomad roles to protect the Errl mark.`;
+          gateDesc.textContent = `Signed in as ${session.user.username} (${role || 'member'}). The Element Vault is limited to Admin and Drip Nomad roles to protect the Errl mark.`;
           if (signInLink) signInLink.hidden = true;
         } else {
           gateTitle.textContent = 'Admin or Drip Nomad Access Required';

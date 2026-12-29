@@ -26,6 +26,21 @@ import {
 } from './errl-session.mjs';
 import { getMoodTheme, getRoleMeta, getUsernameColorHex } from './errl-mood-themes.mjs';
 import { PORTAL_CHANGELOG } from '../content/portal-changelog.mjs';
+import {
+  DEFAULT_BUBBLE_LAB_CONFIG,
+  LAB_INTERACTION_MODES,
+  QUICK_COMBOS,
+  deserializeCompactBubbleLab,
+  normalizeBubbleLabConfig,
+  serializeCompactBubbleLab,
+} from '../../apps/landing/scripts/landing/bubble-lab-config.js';
+import {
+  BORDER_FX_MODES,
+  BORDER_FX_TARGETS,
+  readPortalBorderFx,
+  writePortalBorderFx,
+} from './portal-border-fx-host.mjs';
+import { isSpotABugAllowed, openSpotABug } from './portal-spot-a-bug.mjs';
 
 const STUDIO_SUBITEMS = [
   { label: 'Studio Hub', desc: 'Browse all interactive tools, customizers & retro toys', href: '/studio/', tag: 'studio hub tools create' },
@@ -129,76 +144,358 @@ function applyPortalIntensity(id) {
   window.dispatchEvent(new CustomEvent('errl:fx-intensity-changed', { detail: { intensity: next } }));
 }
 
-function buildDisplayStyleFooterHtml(prefs, open) {
+let stylePanelOpen = false;
+
+function readCookieRaw(name) {
+  if (typeof document === 'undefined') return null;
+  const parts = document.cookie ? document.cookie.split('; ') : [];
+  for (const part of parts) {
+    const idx = part.indexOf('=');
+    if (idx > 0 && part.slice(0, idx) === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1));
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function readPortalBubblesEnabled() {
+  try {
+    const raw = localStorage.getItem('errl_portal_settings_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.flags && typeof parsed.flags.risingBubbles === 'boolean') {
+        return parsed.flags.risingBubbles;
+      }
+    }
+  } catch (_) {}
+  try {
+    const cookieRaw = readCookieRaw('errl_fx_v1');
+    if (cookieRaw) {
+      const obj = JSON.parse(cookieRaw);
+      if (obj && typeof obj === 'object' && obj.rb !== undefined) {
+        return obj.rb !== 0;
+      }
+    }
+  } catch (_) {}
+  return true;
+}
+
+function writePortalBubblesEnabled(nextEnabled) {
+  const on = Boolean(nextEnabled);
+  try {
+    const raw = localStorage.getItem('errl_portal_settings_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        parsed.flags = parsed.flags && typeof parsed.flags === 'object' ? parsed.flags : {};
+        parsed.flags.risingBubbles = on;
+        localStorage.setItem('errl_portal_settings_v1', JSON.stringify(parsed));
+      }
+    }
+  } catch (_) {}
+  try {
+    const existingRaw = readCookieRaw('errl_fx_v1');
+    const obj = existingRaw ? JSON.parse(existingRaw) : {};
+    if (obj && typeof obj === 'object') {
+      obj.rb = on ? 1 : 0;
+      const host = window.location.hostname.toLowerCase();
+      const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
+      document.cookie = `errl_fx_v1=${encodeURIComponent(JSON.stringify(obj))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}`;
+    }
+  } catch (_) {}
+  window.dispatchEvent(new Event('errl:fx-changed'));
+}
+
+function readPortalBubbleLab() {
+  try {
+    const raw = localStorage.getItem('errl_portal_settings_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.bubbleLab && typeof parsed.bubbleLab === 'object') {
+        return normalizeBubbleLabConfig(parsed.bubbleLab);
+      }
+    }
+  } catch (_) {}
+  try {
+    const cookieRaw = readCookieRaw('errl_fx_v1');
+    if (cookieRaw) {
+      const obj = JSON.parse(cookieRaw);
+      if (obj && typeof obj === 'object') {
+        return deserializeCompactBubbleLab(obj.bl, obj);
+      }
+    }
+  } catch (_) {}
+  return { ...DEFAULT_BUBBLE_LAB_CONFIG };
+}
+
+function writePortalBubbleLab(patch) {
+  const current = readPortalBubbleLab();
+  const next = normalizeBubbleLabConfig({ ...current, ...(patch || {}) });
+  try {
+    const raw = localStorage.getItem('errl_portal_settings_v1');
+    const parsed = raw ? (JSON.parse(raw) || {}) : {};
+    if (parsed && typeof parsed === 'object') {
+      parsed.bubbleLab = next;
+      localStorage.setItem('errl_portal_settings_v1', JSON.stringify(parsed));
+    }
+  } catch (_) {}
+  try {
+    const existingRaw = readCookieRaw('errl_fx_v1');
+    const obj = existingRaw ? (JSON.parse(existingRaw) || {}) : {};
+    if (obj && typeof obj === 'object') {
+      obj.bl = serializeCompactBubbleLab(next);
+      const host = window.location.hostname.toLowerCase();
+      const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
+      const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `errl_fx_v1=${encodeURIComponent(JSON.stringify(obj))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}${secureAttr}`;
+    }
+  } catch (_) {}
+  try {
+    if (typeof window.__errlApplyBubbleLabBundle === 'function') {
+      window.__errlApplyBubbleLabBundle(next);
+    }
+  } catch (_) {}
+  window.dispatchEvent(new Event('errl:fx-changed'));
+  return next;
+}
+
+function findMatchingQuickComboId(bl) {
+  if (!bl) return '';
+  for (const combo of QUICK_COMBOS) {
+    const cc = combo.config;
+    if (
+      bl.form === cc.form &&
+      bl.fillStyle === cc.fillStyle &&
+      bl.finish === cc.finish &&
+      bl.palette === cc.palette &&
+      bl.backdrop === cc.backdrop &&
+      !bl.mixForms &&
+      !bl.blendFills &&
+      !bl.mixFinishes &&
+      !bl.mixPalettes
+    ) {
+      return combo.id;
+    }
+  }
+  return '';
+}
+
+function buildDisplayStylePanelHtml(prefs) {
   const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
   const borderColor = prefs?.borderColor || '#34e1ff';
-  const modeLabel = mode === 1 ? 'Mono' : mode === 2 ? 'Neon' : 'Rainbow';
+  const invert = Boolean(prefs?.invertColors);
   const intensity = readPortalIntensity();
-  const intensityLabel = FX_INTENSITY_MODES.find((m) => m.id === intensity)?.label || 'Ambient';
+  const bubblesOn = readPortalBubblesEnabled();
+  const bl = readPortalBubbleLab();
+  const bfx = readPortalBorderFx();
+  const activeComboId = findMatchingQuickComboId(bl);
+  const forumOrigin = getForumOrigin();
 
   return `
-    <details class="errl-browse-style"${open ? ' open' : ''}>
-      <summary class="errl-browse-style__summary" title="Change site color style &amp; FX intensity">
-        Style · <span class="errl-browse-style__current">${escapeHtml(modeLabel)} · ${escapeHtml(intensityLabel)}</span>
-      </summary>
-      <div class="errl-browse-style__body">
-        <div class="errl-browse-style__pills" role="group" aria-label="Site color style">
-          <button type="button" class="errl-vibe-pill${mode === 0 ? ' is-active' : ''}" data-errl-color-mode="0" aria-pressed="${mode === 0 ? 'true' : 'false'}" title="The standard Errl look (recommended)">Rainbow</button>
-          <button type="button" class="errl-vibe-pill${mode === 1 ? ' is-active' : ''}" data-errl-color-mode="1" aria-pressed="${mode === 1 ? 'true' : 'false'}" title="Black &amp; white accents — calmer if bright color cycling bothers you">Mono</button>
-          <button type="button" class="errl-vibe-pill${mode === 2 ? ' is-active' : ''}" data-errl-color-mode="2" aria-pressed="${mode === 2 ? 'true' : 'false'}" title="One steady neon accent color of your choice">Neon</button>
-          <input type="color" class="errl-vibe-color" id="errl-browse-neon-color" value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" title="Pick your neon accent color"${mode !== 2 ? ' hidden' : ''} />
-        </div>
-        <div class="errl-browse-style__sublabel">FX Intensity</div>
-        <div class="errl-browse-style__pills" role="group" aria-label="FX intensity level">
-          ${FX_INTENSITY_MODES.map((m) => `<button type="button" class="errl-vibe-pill${intensity === m.id ? ' is-active' : ''}" data-errl-intensity="${m.id}" aria-pressed="${intensity === m.id ? 'true' : 'false'}" title="${escapeHtml(m.title)}">${m.label}</button>`).join('')}
-        </div>
-        <div class="errl-browse-style__footer-row">
-          <a class="errl-browse-style__lab-link" href="/fx/hue-examples.html" title="Open Theme Lab to preview Portal/Forum themes &amp; Background FX">Open Theme Lab ↗</a>
-        </div>
+    <div class="errl-browse-style-panel__inner">
+      <div class="errl-browse-style__sublabel">Color mode</div>
+      <div class="errl-browse-mode-grid" role="group" aria-label="Site color mode">
+        <button type="button" class="errl-browse-mode-card errl-browse-mode-card--rainbow${mode === 0 ? ' is-active' : ''}" data-errl-color-mode="0" aria-pressed="${mode === 0 ? 'true' : 'false'}" title="The standard Errl rainbow look (default)">
+          <span class="errl-browse-mode-card__swatch errl-browse-mode-card__swatch--rainbow" aria-hidden="true"></span>
+          <span>Rainbow</span>
+        </button>
+        <button type="button" class="errl-browse-mode-card errl-browse-mode-card--mono${mode === 1 ? ' is-active' : ''}" data-errl-color-mode="1" aria-pressed="${mode === 1 ? 'true' : 'false'}" title="Black &amp; white accents — calmer monochrome view">
+          <span class="errl-browse-mode-card__swatch errl-browse-mode-card__swatch--mono" aria-hidden="true"></span>
+          <span>Mono</span>
+        </button>
+        <button type="button" class="errl-browse-mode-card errl-browse-mode-card--neon${mode === 2 ? ' is-active' : ''}" data-errl-color-mode="2" aria-pressed="${mode === 2 ? 'true' : 'false'}" title="One steady neon accent color of your choice">
+          <span class="errl-browse-mode-card__swatch errl-browse-mode-card__swatch--neon" style="--neon-swatch:${escapeHtml(borderColor)}" aria-hidden="true"></span>
+          <span>Neon</span>
+        </button>
       </div>
-    </details>
+      ${mode === 2 ? `
+        <div class="errl-browse-neon-row">
+          <span class="errl-browse-neon-row__label">Neon accent</span>
+          <input type="color" class="errl-vibe-color" id="errl-browse-neon-color" value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" title="Pick your neon accent color" />
+          <span class="errl-browse-neon-row__hex">${escapeHtml(borderColor.toUpperCase())}</span>
+        </div>
+      ` : ''}
+      <div class="errl-browse-style__sublabel">FX Intensity</div>
+      <div class="errl-browse-style__pills" role="group" aria-label="FX intensity level">
+        ${FX_INTENSITY_MODES.map((m) => `<button type="button" class="errl-vibe-pill${intensity === m.id ? ' is-active' : ''}" data-errl-intensity="${m.id}" aria-pressed="${intensity === m.id ? 'true' : 'false'}" title="${escapeHtml(m.title)}">${m.label}</button>`).join('')}
+      </div>
+      <div class="errl-browse-style__sublabel">Border FX</div>
+      <div class="errl-browse-bfx-grid" role="group" aria-label="Border FX mode">
+        ${BORDER_FX_MODES.map((m) => `<button type="button" class="errl-browse-bfx-chip${bfx.mode === m.id ? ' is-active' : ''}" data-errl-bfx-mode="${escapeHtml(m.id)}" aria-pressed="${bfx.mode === m.id ? 'true' : 'false'}">${escapeHtml(m.label)}</button>`).join('')}
+      </div>
+      ${bfx.mode !== 'off' ? `
+        <div class="errl-browse-style__sublabel">Apply Border FX to</div>
+        <div class="errl-browse-bfx-targets" role="group" aria-label="Border FX targets">
+          ${BORDER_FX_TARGETS.map((t) => {
+            const checked = Boolean(bfx.targets?.[t.key]);
+            return `<label class="errl-browse-bfx-target${checked ? ' is-checked' : ''}"><input type="checkbox" data-errl-bfx-target="${escapeHtml(t.key)}"${checked ? ' checked' : ''} /><span>${escapeHtml(t.label)}</span></label>`;
+          }).join('')}
+        </div>
+      ` : ''}
+      <div class="errl-browse-toggles">
+        <label class="errl-browse-toggle-row">
+          <span>Invert colors (Light)</span>
+          <input type="checkbox" class="errl-browse-switch" data-errl-invert-toggle${invert ? ' checked' : ''} />
+        </label>
+        <label class="errl-browse-toggle-row">
+          <span>Backdrop &amp; rising bubbles</span>
+          <input type="checkbox" class="errl-browse-switch" data-errl-bubbles-toggle${bubblesOn ? ' checked' : ''} />
+        </label>
+      </div>
+      ${bubblesOn ? `
+        <div class="errl-browse-style__sublabel">Bubble Preset</div>
+        <div class="errl-browse-bubble-grid" role="group" aria-label="Bubble Lab quick presets">
+          ${QUICK_COMBOS.map((combo) => `<button type="button" class="errl-browse-bubble-chip${activeComboId === combo.id ? ' is-active' : ''}" data-errl-bubble-combo="${escapeHtml(combo.id)}" aria-pressed="${activeComboId === combo.id ? 'true' : 'false'}" title="${escapeHtml(combo.summary)}">${escapeHtml(combo.name)}</button>`).join('')}
+        </div>
+        <label class="errl-browse-style__select-row">
+          <span class="errl-browse-style__sublabel">Bubble Motion</span>
+          <select class="errl-browse-style__select" id="errl-browse-bubble-motion" aria-label="Bubble motion mode">
+            ${LAB_INTERACTION_MODES.map((m) => `<option value="${escapeHtml(m.id)}"${bl.interaction === m.id ? ' selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
+          </select>
+        </label>
+      ` : ''}
+      <div class="errl-browse-style__footer-row">
+        <a class="errl-browse-style__lab-link" href="${escapeHtml(forumOrigin)}/account?tab=ui" title="Open full Themes &amp; UI studio on the Forum">All Theme Settings ↗</a>
+        <a class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle" href="/fx/hue-examples.html" title="Open Theme Lab sandbox preview">Theme Lab</a>
+      </div>
+    </div>
   `;
 }
 
-function renderDisplayStyleFooter(container) {
-  if (!container) return;
-  const wasOpen = Boolean(container.querySelector('details.errl-browse-style')?.open);
-  container.innerHTML = `
-    <div class="errl-browse-foot-bar">
-      ${buildDisplayStyleFooterHtml(readStoredUiPrefs(), wasOpen)}
-      <button type="button" class="errl-browse-changelog-btn" id="errl-browse-changelog-btn" title="View ecosystem changelog &amp; copy as a dev update">Changelog</button>
-    </div>
-  `;
+function renderDisplayStyleFooter(footerWrap, panelEl) {
+  const prefs = readStoredUiPrefs();
+  const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
+  const modeLabel = mode === 1 ? 'Mono' : mode === 2 ? 'Neon' : 'Rainbow';
+  const intensity = readPortalIntensity();
+  const intensityLabel = FX_INTENSITY_MODES.find((m) => m.id === intensity)?.label || 'Ambient';
+  const bfx = readPortalBorderFx();
+  const hasCustom = mode !== 0 || Boolean(prefs?.invertColors) || intensity !== 'ambient' || !readPortalBubblesEnabled() || bfx.mode !== 'off';
 
-  container.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
-      const current = readStoredUiPrefs();
-      updateUiPrefs({ colorMode: nextMode, borderColor: current.borderColor });
-    });
-  });
+  if (footerWrap) {
+    footerWrap.innerHTML = `
+      <div class="errl-browse-foot-bar">
+        <button
+          type="button"
+          class="errl-browse-style__summary${stylePanelOpen ? ' is-open' : ''}"
+          id="errl-browse-style-toggle"
+          aria-expanded="${stylePanelOpen ? 'true' : 'false'}"
+          aria-controls="errl-browse-style-panel"
+          title="Style · ${escapeHtml(modeLabel)} · ${escapeHtml(intensityLabel)}"
+        >
+          <span>Style</span>${hasCustom ? '<span class="errl-browse-style__dot" aria-hidden="true"></span>' : ''}
+        </button>
+        <button type="button" class="errl-browse-changelog-btn" id="errl-browse-changelog-btn" title="View ecosystem changelog &amp; copy as a dev update">Changelog</button>
+      </div>
+    `;
 
-  container.querySelectorAll('[data-errl-intensity]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.getAttribute('data-errl-intensity');
-      if (next) {
-        applyPortalIntensity(next);
-        renderDisplayStyleFooter(container);
+    footerWrap.querySelector('#errl-browse-style-toggle')?.addEventListener('click', () => {
+      stylePanelOpen = !stylePanelOpen;
+      renderDisplayStyleFooter(footerWrap, panelEl);
+      if (stylePanelOpen && panelEl) {
+        requestAnimationFrame(() => {
+          try {
+            panelEl.scrollIntoView({ behavior: 'smooth', block: 'end' });
+          } catch (_) {}
+        });
       }
     });
-  });
 
-  const colorInput = container.querySelector('#errl-browse-neon-color');
-  if (colorInput) {
-    colorInput.addEventListener('input', () => {
-      updateUiPrefs({ colorMode: 2, borderColor: colorInput.value });
+    footerWrap.querySelector('#errl-browse-changelog-btn')?.addEventListener('click', () => {
+      openChangelogDialog();
     });
   }
 
-  const changelogBtn = container.querySelector('#errl-browse-changelog-btn');
-  if (changelogBtn) {
-    changelogBtn.addEventListener('click', () => {
-      openChangelogDialog();
+  if (panelEl) {
+    panelEl.hidden = !stylePanelOpen;
+    if (!stylePanelOpen) {
+      panelEl.innerHTML = '';
+      return;
+    }
+    panelEl.innerHTML = buildDisplayStylePanelHtml(prefs);
+
+    panelEl.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
+        const current = readStoredUiPrefs();
+        updateUiPrefs({ ...current, colorMode: nextMode, borderColor: current.borderColor });
+      });
+    });
+
+    panelEl.querySelectorAll('[data-errl-intensity]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-errl-intensity');
+        if (next) {
+          applyPortalIntensity(next);
+          renderDisplayStyleFooter(footerWrap, panelEl);
+        }
+      });
+    });
+
+    const colorInput = panelEl.querySelector('#errl-browse-neon-color');
+    if (colorInput) {
+      colorInput.addEventListener('input', () => {
+        const current = readStoredUiPrefs();
+        updateUiPrefs({ ...current, colorMode: 2, borderColor: colorInput.value });
+      });
+    }
+
+    const invertInput = panelEl.querySelector('[data-errl-invert-toggle]');
+    if (invertInput) {
+      invertInput.addEventListener('change', () => {
+        const current = readStoredUiPrefs();
+        updateUiPrefs({ ...current, invertColors: Boolean(invertInput.checked) });
+      });
+    }
+
+    const bubblesInput = panelEl.querySelector('[data-errl-bubbles-toggle]');
+    if (bubblesInput) {
+      bubblesInput.addEventListener('change', () => {
+        writePortalBubblesEnabled(Boolean(bubblesInput.checked));
+        renderDisplayStyleFooter(footerWrap, panelEl);
+      });
+    }
+
+    panelEl.querySelectorAll('[data-errl-bubble-combo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-errl-bubble-combo');
+        const combo = QUICK_COMBOS.find((c) => c.id === id);
+        if (combo) {
+          writePortalBubbleLab(combo.config);
+          renderDisplayStyleFooter(footerWrap, panelEl);
+        }
+      });
+    });
+
+    const motionSelect = panelEl.querySelector('#errl-browse-bubble-motion');
+    if (motionSelect) {
+      motionSelect.addEventListener('change', () => {
+        writePortalBubbleLab({ interaction: motionSelect.value });
+        renderDisplayStyleFooter(footerWrap, panelEl);
+      });
+    }
+
+    panelEl.querySelectorAll('[data-errl-bfx-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.getAttribute('data-errl-bfx-mode');
+        if (nextMode) {
+          writePortalBorderFx({ mode: nextMode });
+          renderDisplayStyleFooter(footerWrap, panelEl);
+        }
+      });
+    });
+
+    panelEl.querySelectorAll('[data-errl-bfx-target]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const key = input.getAttribute('data-errl-bfx-target');
+        if (key) {
+          writePortalBorderFx({ targets: { [key]: Boolean(input.checked) } });
+          renderDisplayStyleFooter(footerWrap, panelEl);
+        }
+      });
     });
   }
 }
@@ -213,15 +510,29 @@ function openChangelogDialog() {
     dlg.className = 'errl-changelog-dialog';
     dlg.setAttribute('aria-label', 'Errl Ecosystem Changelog');
 
+    const forumOrigin = getForumOrigin();
     const rowsHtml = PORTAL_CHANGELOG.map((u) => {
       const scope = String(u.scope || 'Portal');
+      const heading = u.headline || u.title;
+      const updateBadge = Number.isFinite(Number(u.updateNumber))
+        ? `<span class="errl-changelog__update-badge">Update #${escapeHtml(String(u.updateNumber))}</span>`
+        : '';
+      const highlightsHtml = Array.isArray(u.highlights) && u.highlights.length
+        ? `<ul class="errl-changelog__highlights">${u.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`
+        : '';
+      const devlogLink = u.devlogUrl
+        ? `<a class="errl-changelog__devlog-link" href="${escapeHtml(forumOrigin + u.devlogUrl)}">Full Devlog ↗</a>`
+        : '';
       return `
-        <li class="errl-changelog__item" data-scope="${escapeHtml(scope.toLowerCase())}">
+        <li class="errl-changelog__item${updateBadge ? ' is-major' : ''}" data-scope="${escapeHtml(scope.toLowerCase())}">
           <span class="errl-changelog__meta">
+            ${updateBadge}
             <span class="errl-changelog__date">${escapeHtml(u.date)}</span>
             <span class="errl-browse-updates__scope errl-browse-updates__scope--${escapeHtml(scope.toLowerCase())}">${escapeHtml(scope)}</span>
+            ${devlogLink}
           </span>
-          <span class="errl-changelog__text">${escapeHtml(u.title)}</span>
+          <span class="errl-changelog__text">${escapeHtml(heading)}</span>
+          ${highlightsHtml}
         </li>
       `;
     }).join('');
@@ -230,8 +541,8 @@ function openChangelogDialog() {
       <div class="errl-changelog__sheet">
         <div class="errl-changelog__head">
           <div>
-            <span class="errl-browse-drawer__kicker">Errl Ecosystem</span>
-            <h2 class="errl-changelog__title">Changelog (${PORTAL_CHANGELOG.length})</h2>
+            <span class="errl-browse-drawer__kicker">Errl Ecosystem · Guest Friendly</span>
+            <h2 class="errl-changelog__title">What's New &amp; Changelog (${PORTAL_CHANGELOG.length})</h2>
           </div>
           <div class="errl-changelog__head-actions">
             <button type="button" class="errl-changelog__copy" id="errl-changelog-copy" title="Copy entries as Markdown bullets for a dev update post">Copy Markdown</button>
@@ -240,6 +551,7 @@ function openChangelogDialog() {
         </div>
         <div class="errl-changelog__filters" role="group" aria-label="Filter changelog by site">
           <button type="button" class="errl-changelog__filter is-active" data-cl-filter="all">All</button>
+          <button type="button" class="errl-changelog__filter" data-cl-filter="both">Both</button>
           <button type="button" class="errl-changelog__filter" data-cl-filter="portal">Portal</button>
           <button type="button" class="errl-changelog__filter" data-cl-filter="forum">Forum</button>
         </div>
@@ -268,7 +580,14 @@ function openChangelogDialog() {
         const li = dlg.querySelectorAll('.errl-changelog__item')[i];
         return li && !li.hidden;
       });
-      const md = visible.map((u) => `- **${u.date}** [${u.scope || 'Portal'}] ${u.title}`).join('\n');
+      const md = visible.map((u) => {
+        const num = Number.isFinite(Number(u.updateNumber)) ? ` (Update #${u.updateNumber})` : '';
+        const head = `- **${u.date}** [${u.scope || 'Portal'}]${num} ${u.headline || u.title}`;
+        if (Array.isArray(u.highlights) && u.highlights.length) {
+          return `${head}\n${u.highlights.map((h) => `  - ${h}`).join('\n')}`;
+        }
+        return head;
+      }).join('\n');
       try {
         await navigator.clipboard.writeText(md);
         btn.textContent = 'Copied!';
@@ -283,6 +602,10 @@ function openChangelogDialog() {
   if (!changelogDialogEl.open) {
     changelogDialogEl.showModal();
   }
+}
+
+if (typeof window !== 'undefined') {
+  window.errlOpenChangelog = openChangelogDialog;
 }
 
 /**
@@ -314,11 +637,11 @@ export function renderAccountTrigger(user) {
     btn.style.setProperty('--account-accent', handleColor);
     btn.innerHTML =
       avatarHtml +
-      `<span class="errl-account-trigger__handle">@${escapeHtml(user.username)}</span>` +
+      `<span class="errl-account-trigger__handle">${escapeHtml(user.username)}</span>` +
       badgeHtml;
     const unreadText = unread > 0 ? `, ${unread} unread` : '';
     btn.setAttribute('aria-label', `Errl account — signed in as ${user.username}${unreadText}`);
-    btn.title = `Your Errl account (@${user.username})`;
+    btn.title = `Your Errl account (${user.username})`;
   } else {
     btn.classList.remove('is-signed-in');
     btn.style.removeProperty('--account-accent');
@@ -512,7 +835,7 @@ function renderAccountPopover(container, sessionSnapshot) {
           }
           <div class="errl-browse-account__meta">
             <div class="errl-browse-account__name-row">
-              <a class="errl-browse-account__handle" href="${escapeHtml(profileHref)}">@${escapeHtml(user.username)}</a>
+              <a class="errl-browse-account__handle" href="${escapeHtml(profileHref)}">${escapeHtml(user.username)}</a>
               <span class="errl-browse-account__role">${escapeHtml(roleMeta.label)}</span>
             </div>
             ${moodLine}
@@ -723,7 +1046,7 @@ function buildMiniGreetingHtml(user) {
         ${avatarHtml}
         <div class="errl-browse-mini__body">
           <div class="errl-browse-mini__top">
-            <span class="errl-browse-mini__hi">Hi, <button type="button" class="errl-browse-mini__name errl-browse-author-btn" id="errl-browse-mini-user-btn" style="--author-color:${escapeHtml(color)};" title="Preview your forum profile card">@${escapeHtml(user.username)}</button></span>
+            <span class="errl-browse-mini__hi">Hi, <button type="button" class="errl-browse-mini__name errl-browse-author-btn" id="errl-browse-mini-user-btn" style="--author-color:${escapeHtml(color)};" title="Preview your forum profile card">${escapeHtml(user.username)}</button></span>
             <button type="button" class="errl-browse-mini__signout" id="errl-browse-mini-signout">Sign out</button>
           </div>
           <div class="errl-browse-mini__links">
@@ -843,7 +1166,7 @@ function renderSectionHtml(section, currentPath) {
     : '';
   const foldHtml = Array.isArray(section.foldItems) && section.foldItems.length
     ? `
-      <details class="errl-browse-fold" data-browse-fold="1">
+      <details class="errl-browse-fold" data-browse-fold="1" open>
         <summary class="errl-browse-fold__summary">
           <span class="errl-browse-fold__label">${escapeHtml(section.foldTitle || 'Rooms')}</span>
           <span class="errl-browse-fold__count">${section.foldItems.length}</span>
@@ -938,10 +1261,20 @@ function buildDrawerMarkup(currentPath) {
         </div>
         <div class="errl-browse-drawer__body" id="errl-browse-groups">
           ${sectionsHtml}
+          <div id="errl-browse-admin-dock">${adminHtml}
+            <div class="errl-browse-dev-row" id="errl-browse-dev-row" hidden>
+              <button type="button" class="errl-browse-link errl-browse-link--compact errl-browse-link--dev" id="errl-browse-spot-a-bug-btn" title="Open Spot-a-Bug &amp; UI diagnostics (Alt+Shift+B)">
+                <span class="errl-browse-link__row">
+                  <span class="errl-browse-link__title">Spot a Bug</span>
+                  <span class="errl-browse-link__ext" aria-hidden="true">🪲</span>
+                </span>
+              </button>
+            </div>
+          </div>
           <p class="errl-browse-drawer__empty" id="errl-browse-empty" hidden>No matching Errl routes found.</p>
+          <div id="errl-browse-style-panel" class="errl-browse-style-panel" hidden></div>
         </div>
         <div class="errl-browse-drawer__foot">
-          <div id="errl-browse-admin-dock">${adminHtml}</div>
           <div id="errl-browse-style-wrap"></div>
         </div>
       </nav>
@@ -1055,6 +1388,7 @@ export function mountBrowseDrawer() {
   const filterInput = drawer.querySelector('#errl-browse-filter');
   const emptyEl = drawer.querySelector('#errl-browse-empty');
   const styleWrap = drawer.querySelector('#errl-browse-style-wrap');
+  const stylePanel = drawer.querySelector('#errl-browse-style-panel');
   const miniAccountWrap = drawer.querySelector('#errl-browse-mini-account');
   if (!scroller || !sheet || !closeBtn) return;
 
@@ -1099,7 +1433,7 @@ export function mountBrowseDrawer() {
     miniAccountWrap.innerHTML = buildMiniGreetingHtml(initialSnap?.user || null);
     bindMiniUserBtn(initialSnap?.user || null);
   }
-  renderDisplayStyleFooter(styleWrap);
+  renderDisplayStyleFooter(styleWrap, stylePanel);
 
   window.addEventListener('errl:session-changed', (ev) => {
     const snap = ev.detail || getCachedSessionSnapshot();
@@ -1111,7 +1445,10 @@ export function mountBrowseDrawer() {
     }
   });
   window.addEventListener('errl:ui-prefs-changed', () => {
-    renderDisplayStyleFooter(styleWrap);
+    renderDisplayStyleFooter(styleWrap, stylePanel);
+  });
+  window.addEventListener('errl:fx-changed', () => {
+    renderDisplayStyleFooter(styleWrap, stylePanel);
   });
 
   const supportsScrollTimeline =
@@ -1266,6 +1603,17 @@ export function mountBrowseDrawer() {
 
   try {
     window.errlOpenBrowseDrawer = openDrawer;
+    window.errlOpenBrowseStyle = () => {
+      stylePanelOpen = true;
+      renderDisplayStyleFooter(styleWrap, stylePanel);
+      openDrawer().then(() => {
+        requestAnimationFrame(() => {
+          try {
+            stylePanel?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+          } catch (_) {}
+        });
+      });
+    };
     window.errlOpenAccountPopover = openAccountPopover;
   } catch (_) {}
 
@@ -1419,7 +1767,15 @@ export function mountBrowseDrawer() {
       const anyVisible = Array.from(group.querySelectorAll('.errl-browse-item')).some((li) => !li.hidden);
       group.hidden = !anyVisible;
     });
+    const devRow = drawer.querySelector('#errl-browse-dev-row');
+    if (devRow) {
+      devRow.hidden = !isSpotABugAllowed(user);
+    }
   };
+  drawer.querySelector('#errl-browse-spot-a-bug-btn')?.addEventListener('click', () => {
+    closeDrawer();
+    openSpotABug();
+  });
   syncRoleGatedDrawerItems(getCachedSessionSnapshot()?.user || null);
   window.addEventListener('errl:session-changed', (ev) => {
     syncRoleGatedDrawerItems(ev?.detail?.user || null);

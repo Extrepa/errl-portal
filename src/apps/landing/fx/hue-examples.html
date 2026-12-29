@@ -603,10 +603,11 @@
     <div class="tl-topbar">
       <div class="tl-brand">
         <h1>Errl Theme Lab</h1>
-        <p>Separate controls for <strong>Portal/Forum Design</strong> and <strong>Background FX</strong> — click any preset button to preview it live.</p>
+        <p>Live sandbox for <strong>Portal/Forum Design</strong> and <strong>Background FX</strong> — synced with <strong>Browse → Style</strong> and <strong>Themes &amp; UI</strong>.</p>
       </div>
       <div class="tl-topbar-actions">
         <span id="tlStatus" class="tl-status" role="status" aria-live="polite"></span>
+        <a class="tl-btn" href="https://forum.errl.wtf/account?tab=ui" style="text-decoration:none;" title="Open full Themes &amp; UI studio on the Forum">Themes &amp; UI ↗</a>
         <button type="button" class="tl-btn" id="tlResetBtn" title="Reset preview to Errl Rainbow defaults">Reset Defaults</button>
         <button type="button" class="tl-btn tl-btn--primary" id="tlApplyBtn" title="Save and sync to Portal, subpages, and your Forum account">Apply Theme</button>
       </div>
@@ -802,7 +803,7 @@
             <div class="tl-mock-card">
               <div class="tl-mock-header">
                 <div>
-                  <div class="tl-mock-room-title">Welcome back, @you</div>
+                  <div class="tl-mock-room-title">Welcome back, you</div>
                   <p class="tl-mock-room-meta">Borders, buttons, and glows reflect your <strong>Portal / Forum UI</strong> tab; the space behind reflects <strong>Background FX</strong>.</p>
                 </div>
                 <span class="tl-mock-tag" id="tlMockTag">Active Theme</span>
@@ -1048,7 +1049,13 @@
       };
       try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch {}
 
+      let prevCookie = {};
+      try {
+        const hit = document.cookie.split('; ').find((p) => p.startsWith(FX_COOKIE + '='));
+        if (hit) prevCookie = JSON.parse(decodeURIComponent(hit.slice(FX_COOKIE.length + 1))) || {};
+      } catch {}
       const compact = {
+        ...prevCookie,
         h: state.hueDeg,
         s: state.satPct,
         b: 104,
@@ -1059,16 +1066,17 @@
         rbm: state.rbMode,
         rbs: state.rbSpeed,
         rbd: state.rbDensity,
-        rba: 0.95,
-        rbw: 1,
-        rbat: 1,
-        rbrip: 1,
-        pr: 'atmospheric',
+        rba: prevCookie.rba ?? 0.95,
+        rbw: prevCookie.rbw ?? 1,
+        rbat: prevCookie.rbat ?? 1,
+        rbrip: prevCookie.rbrip ?? 1,
+        pr: prevCookie.pr || 'atmospheric',
       };
       const host = window.location.hostname.toLowerCase();
       const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
       const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
       document.cookie = `${FX_COOKIE}=${encodeURIComponent(JSON.stringify(compact))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}${secureAttr}`;
+      window.dispatchEvent(new Event('errl:fx-changed'));
     }
 
     document.getElementById('tlApplyBtn').addEventListener('click', async () => {

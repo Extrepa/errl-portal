@@ -9,6 +9,7 @@ import {
   STORAGE_KEYS,
   FX_COOKIE_NAME,
 } from '../portal-constants.js';
+import { serializeCompactBubbleLab } from '../landing/bubble-lab-config.js';
 
 export const SETTINGS_KEY = STORAGE_KEYS.SETTINGS;
 
@@ -106,6 +107,9 @@ export function syncCompactFxCookie(bundle){
         rbh: rbHue && rbHue.enabled && Number.isFinite(Number(rbHue.hue)) ? Math.round(((Number(rbHue.hue) % 360) + 360) % 360) : null,
         pr: (bundle.scene && typeof bundle.scene.preset === 'string') ? bundle.scene.preset : 'atmospheric',
       };
+      if (bundle.bubbleLab && typeof bundle.bubbleLab === 'object') {
+        compact.bl = serializeCompactBubbleLab(bundle.bubbleLab);
+      }
       const host = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
       const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
       const secureAttr = window.location && window.location.protocol === 'https:' ? '; Secure' : '';

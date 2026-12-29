@@ -281,7 +281,7 @@ export function initPhoneUI({ settingsReady, applyUiSnapshot, getBundle, setBund
           const roleStr = String(user.role || 'user').toLowerCase();
           isAdmin = roleStr === 'admin';
           const roleMeta = getRoleMeta(roleStr);
-          sessionLabel = '@' + user.username + ' (' + roleMeta.label + ')';
+          sessionLabel = user.username + ' (' + roleMeta.label + ')';
         }
       } catch (_) {}
 

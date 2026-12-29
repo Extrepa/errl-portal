@@ -105,7 +105,7 @@ export function showErrlUserCard(profile, anchorEl) {
       ${avatarHtml}
       <div class="errl-user-card__meta">
         <div class="errl-user-card__name-row">
-          <span class="errl-user-card__handle">@${escapeHtml(username)}</span>
+          <span class="errl-user-card__handle">${escapeHtml(username)}</span>
           ${roleHtml}
         </div>
         ${moodHtml}
@@ -190,8 +190,8 @@ function renderDrawerPulse(pulse) {
                   class="errl-browse-author-btn"
                   data-pulse-author-idx="${idx}"
                   style="--author-color:${escapeHtml(authorColor)};"
-                  title="Preview @${escapeHtml(item.author)}'s forum profile"
-                >@${escapeHtml(item.author)}</button>
+                  title="Preview ${escapeHtml(item.author)}'s forum profile"
+                >${escapeHtml(item.author)}</button>
               </span>
             </div>
           </li>
@@ -264,7 +264,7 @@ function renderDrawerPulse(pulse) {
         profileObj.author,
         typeof profileObj.authorColorIndex === 'number' ? profileObj.authorColorIndex : null,
       );
-      return `<button type="button" class="errl-browse-author-btn${extraClass ? ` ${extraClass}` : ''}" data-activity-author-idx="${idx}" style="--author-color:${escapeHtml(color)};" title="Preview @${escapeHtml(profileObj.author)}'s forum profile">@${escapeHtml(profileObj.author)}</button>`;
+      return `<button type="button" class="errl-browse-author-btn${extraClass ? ` ${extraClass}` : ''}" data-activity-author-idx="${idx}" style="--author-color:${escapeHtml(color)};" title="Preview ${escapeHtml(profileObj.author)}'s forum profile">${escapeHtml(profileObj.author)}</button>`;
     };
 
     const statCells = [];
