@@ -28,6 +28,13 @@ export const BORDER_FX_TARGETS = [
   { key: 'background', label: 'Background' },
 ];
 
+export const SNAKE_TARGETS = [
+  { key: 'header', label: 'Header' },
+  { key: 'cards', label: 'Cards' },
+  { key: 'drawer', label: 'Drawer' },
+  { key: 'background', label: 'Viewport' },
+];
+
 const VALID_MODES = new Set(BORDER_FX_MODES.map((m) => m.id));
 const DEFAULT_TARGETS = {
   header: true,
@@ -36,6 +43,14 @@ const DEFAULT_TARGETS = {
   divider: true,
   background: false,
   boombox: true,
+};
+
+const DEFAULT_SNAKE_TARGETS = {
+  header: true,
+  cards: false,
+  drawer: false,
+  background: false,
+  boombox: false,
 };
 
 const DEFAULT_BFX_STATE = {
@@ -48,6 +63,11 @@ const DEFAULT_BFX_STATE = {
   audioFreq: 1.0,
   audioWidth: 2.0,
   audioPulseCorners: true,
+  snakeEnabled: false,
+  snakeHead: 'errl',
+  snakeSpeed: 0.25,
+  snakeRailWidth: 1,
+  snakeTargets: { ...DEFAULT_SNAKE_TARGETS },
 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -94,6 +114,7 @@ function writeCookie(state) {
   if (typeof document === 'undefined') return;
   try {
     const t = state.targets || DEFAULT_TARGETS;
+    const st = state.snakeTargets || DEFAULT_SNAKE_TARGETS;
     const compact = {
       m: VALID_MODES.has(state.mode) ? state.mode : 'off',
       t: {
@@ -112,6 +133,19 @@ function writeCookie(state) {
         f: Math.round(Number(state.audioFreq ?? 1) * 100) / 100,
         w: Math.round(Number(state.audioWidth ?? 2) * 10) / 10,
         cp: state.audioPulseCorners === false ? 0 : 1,
+      },
+      sk: {
+        on: state.snakeEnabled ? 1 : 0,
+        hd: state.snakeHead || 'errl',
+        sp: Math.round(Number(state.snakeSpeed ?? 0.25) * 100) / 100,
+        rw: Math.round(Number(state.snakeRailWidth ?? 1)),
+        t: {
+          h: st.header ? 1 : 0,
+          c: st.cards ? 1 : 0,
+          d: st.drawer ? 1 : 0,
+          b: st.background ? 1 : 0,
+          x: st.boombox ? 1 : 0,
+        },
       },
     };
     const host = (window.location?.hostname || '').toLowerCase();
@@ -132,6 +166,12 @@ function normalizeState(raw) {
       if (src.targets[k] !== undefined) targets[k] = Boolean(src.targets[k]);
     }
   }
+  const snakeTargets = { ...DEFAULT_SNAKE_TARGETS };
+  if (src.snakeTargets && typeof src.snakeTargets === 'object') {
+    for (const k of Object.keys(DEFAULT_SNAKE_TARGETS)) {
+      if (src.snakeTargets[k] !== undefined) snakeTargets[k] = Boolean(src.snakeTargets[k]);
+    }
+  }
   return {
     mode,
     targets,
@@ -142,6 +182,11 @@ function normalizeState(raw) {
     audioFreq: Number.isFinite(Number(src.audioFreq)) ? Number(src.audioFreq) : 1.0,
     audioWidth: Number.isFinite(Number(src.audioWidth)) ? Number(src.audioWidth) : 2.0,
     audioPulseCorners: src.audioPulseCorners !== false,
+    snakeEnabled: Boolean(src.snakeEnabled),
+    snakeHead: src.snakeHead || 'errl',
+    snakeSpeed: Number.isFinite(Number(src.snakeSpeed)) ? Math.max(0.05, Math.min(3.0, Number(src.snakeSpeed))) : 0.25,
+    snakeRailWidth: Number.isFinite(Number(src.snakeRailWidth)) ? Math.max(0, Math.min(6, Math.round(Number(src.snakeRailWidth)))) : 1,
+    snakeTargets,
   };
 }
 
@@ -176,6 +221,19 @@ export function readPortalBorderFx() {
       audioFreq: ck.aw?.f,
       audioWidth: ck.aw?.w,
       audioPulseCorners: ck.aw?.cp !== 0,
+      snakeEnabled: Boolean(ck.sk?.on),
+      snakeHead: ck.sk?.hd === 'bubbles' ? 'bubbles' : 'errl',
+      snakeSpeed: ck.sk?.sp,
+      snakeRailWidth: ck.sk?.rw,
+      snakeTargets: ck.sk?.t
+        ? {
+            header: ck.sk.t.h !== 0,
+            cards: Boolean(ck.sk.t.c),
+            drawer: Boolean(ck.sk.t.d),
+            background: Boolean(ck.sk.t.b),
+            boombox: Boolean(ck.sk.t.x),
+          }
+        : undefined,
     });
   }
   return normalizeState(DEFAULT_BFX_STATE);
@@ -187,6 +245,7 @@ export function writePortalBorderFx(patch) {
     ...cur,
     ...(patch || {}),
     targets: patch?.targets ? { ...cur.targets, ...patch.targets } : cur.targets,
+    snakeTargets: patch?.snakeTargets ? { ...cur.snakeTargets, ...patch.snakeTargets } : cur.snakeTargets,
   });
   try {
     window.localStorage.setItem(PORTAL_BORDER_FX_KEY, JSON.stringify(next));
@@ -251,8 +310,60 @@ function ensureStyles() {
   display: none;
 }
 
-html[data-border-fx]:not([data-border-fx="off"])[data-bfx-background="1"] .errl-portal-bg-border-frame {
+html[data-border-fx]:not([data-border-fx="off"])[data-bfx-background="1"] .errl-portal-bg-border-frame,
+html[data-snake-bg="1"] .errl-portal-bg-border-frame {
   display: block;
+}
+
+html:not([data-border-fx])[data-snake-bg="1"] .errl-portal-bg-border-frame::before,
+html[data-border-fx="off"][data-snake-bg="1"] .errl-portal-bg-border-frame::before,
+html[data-bfx-background="0"][data-snake-bg="1"] .errl-portal-bg-border-frame::before {
+  display: none;
+}
+
+.errl-portal-snake-layer {
+  position: absolute;
+  inset: -16px;
+  width: calc(100% + 32px);
+  height: calc(100% + 32px);
+  pointer-events: none;
+  overflow: visible;
+  z-index: 26;
+}
+
+.errl-portal-snake-rail {
+  position: absolute;
+  border-style: solid;
+  border-color: rgba(139, 92, 246, 0.42);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.errl-portal-snake-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.errl-portal-snake-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 19px;
+  height: 19px;
+  margin-left: -9.5px;
+  margin-top: -9.5px;
+  border-radius: 50%;
+  border: 1.7px solid #34e1ff;
+  background: #06131c;
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  will-change: transform;
+  overflow: hidden;
 }
 
 .errl-portal-bg-border-frame::before {
@@ -605,6 +716,223 @@ function startAudioWaveOverlay(getState) {
   };
 }
 
+let snakeLoopDestroy = null;
+const SNAKE_HUES = Array.from({ length: 360 }, (_, h) => `hsl(${h}, 96%, 60%)`);
+
+function makePortalErrlHead() {
+  const wrap = document.createElement('div');
+  wrap.className = 'errl-portal-snake-head';
+  wrap.innerHTML = `<svg width="15" height="15" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6C19 6 11 16 11 29c0 8 3 13 6 17 2 3 1 9-1 11 2 2 6 0 7-4 2 4 3 8 9 8s7-4 9-8c1 4 5 6 7 4-2-2-3-8-1-11 3-4 6-9 6-17C53 16 45 6 32 6Z" fill="#0d2230" stroke="#34e1ff" stroke-width="3"/><ellipse cx="24" cy="27" rx="4" ry="6" fill="#34e1ff"/><ellipse cx="40" cy="27" rx="4" ry="6" fill="#34e1ff"/><ellipse cx="32" cy="39" rx="6" ry="3.2" fill="#ff34f5"/></svg>`;
+  return wrap;
+}
+
+function getRoundedMetrics(w, h, rawR) {
+  const r = Math.min(Math.max(0, rawR || 0), w / 2, h / 2);
+  const sh = Math.max(0, w - 2 * r);
+  const sv = Math.max(0, h - 2 * r);
+  const arc = (Math.PI / 2) * r;
+  return { w, h, r, sh, sv, arc, total: 2 * (sh + sv) + 4 * arc };
+}
+
+function sampleRect(m, d, out) {
+  if (m.total <= 0) { out.x = 0; out.y = 0; return; }
+  let s = ((d % m.total) + m.total) % m.total;
+  const { w, h, r, sh, sv, arc } = m;
+  if (s <= sh) { out.x = r + s; out.y = 0; return; } s -= sh;
+  if (s <= arc) { const a = -Math.PI / 2 + s / r; out.x = w - r + Math.cos(a) * r; out.y = r + Math.sin(a) * r; return; } s -= arc;
+  if (s <= sv) { out.x = w; out.y = r + s; return; } s -= sv;
+  if (s <= arc) { const a = s / r; out.x = w - r + Math.cos(a) * r; out.y = h - r + Math.sin(a) * r; return; } s -= arc;
+  if (s <= sh) { out.x = w - r - s; out.y = h; return; } s -= sh;
+  if (s <= arc) { const a = Math.PI / 2 + s / r; out.x = r + Math.cos(a) * r; out.y = h - r + Math.sin(a) * r; return; } s -= arc;
+  if (s <= sv) { out.x = 0; out.y = h - r - s; return; } s -= sv;
+  const a = Math.PI + s / r; out.x = r + Math.cos(a) * r; out.y = r + Math.sin(a) * r;
+}
+
+function startBubbleSnakeOverlay(getState) {
+  if (snakeLoopDestroy) snakeLoopDestroy();
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const entries = new Map();
+  let stopped = false;
+  let rafId = null;
+  let timerId = null;
+  let lastAt = Date.now();
+  let totalDist = 42;
+  const pt = { x: 0, y: 0 };
+
+  const resolveSpecs = () => {
+    const st = getState();
+    const t = st.snakeTargets || DEFAULT_SNAKE_TARGETS;
+    const specs = [];
+    if (t.header) {
+      const h = document.querySelector('.errl-header');
+      if (h) specs.push({ el: h, inset: 0 });
+    }
+    if (t.drawer) {
+      const d = document.querySelector('dialog#errl-browse-drawer[open] .errl-browse-drawer__sheet');
+      if (d) specs.push({ el: d, inset: 4 });
+    }
+    if (t.cards) {
+      const card = Array.from(document.querySelectorAll('.errl-static-card, .studio-card, .vault-card, .card, .gallery-card')).find(
+        (el) => el.clientWidth > 120 && el.clientHeight > 40 && !el.closest('dialog') && !el.parentElement?.closest('.card')
+      );
+      if (card) specs.push({ el: card, inset: 0 });
+    }
+    if (t.background) {
+      specs.push({ el: ensureBgFrame(), inset: 14 });
+    }
+    return specs;
+  };
+
+  const syncTargets = () => {
+    const st = getState();
+    const showHead = st.snakeHead !== 'bubbles';
+    const specs = resolveSpecs();
+    const wantSet = new Set(specs.map((s) => s.el));
+    for (const [el, entry] of entries.entries()) {
+      if (!wantSet.has(el) || !el.isConnected) {
+        if (entry.ro) entry.ro.disconnect();
+        entry.layer.remove();
+        entries.delete(el);
+      }
+    }
+    for (const spec of specs) {
+      if (entries.has(spec.el)) {
+        const ex = entries.get(spec.el);
+        ex.headEl.style.display = showHead ? 'flex' : 'none';
+        ex.railEl.style.display = st.snakeRailWidth > 0 ? 'block' : 'none';
+        ex.railEl.style.borderWidth = `${st.snakeRailWidth || 1}px`;
+        continue;
+      }
+      const layer = document.createElement('div');
+      layer.className = 'errl-portal-snake-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      const railEl = document.createElement('div');
+      railEl.className = 'errl-portal-snake-rail';
+      layer.appendChild(railEl);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'errl-portal-snake-canvas';
+      layer.appendChild(canvas);
+      const headEl = makePortalErrlHead();
+      headEl.style.display = showHead ? 'flex' : 'none';
+      layer.appendChild(headEl);
+      const ctx = canvas.getContext('2d', { alpha: true });
+      if (!ctx) continue;
+      const entry = { el: spec.el, inset: spec.inset, layer, railEl, canvas, ctx, headEl, metrics: getRoundedMetrics(0, 0, 12), w: 0, h: 0, ro: null };
+      const measure = () => {
+        const fw = spec.el.clientWidth;
+        const fh = spec.el.clientHeight;
+        if (fw < 40 || fh < 20) return;
+        const iw = Math.max(24, fw - spec.inset * 2);
+        const ih = Math.max(16, fh - spec.inset * 2);
+        const rad = spec.inset === 14 ? 12 : (parseFloat(window.getComputedStyle(spec.el).borderTopLeftRadius) || 14);
+        entry.w = fw + CANVAS_PAD * 2;
+        entry.h = fh + CANVAS_PAD * 2;
+        canvas.width = entry.w;
+        canvas.height = entry.h;
+        canvas.style.width = `${entry.w}px`;
+        canvas.style.height = `${entry.h}px`;
+        entry.metrics = getRoundedMetrics(iw, ih, rad);
+        railEl.style.inset = `${CANVAS_PAD + spec.inset}px`;
+        railEl.style.borderRadius = `${entry.metrics.r}px`;
+        railEl.style.borderWidth = `${getState().snakeRailWidth || 1}px`;
+        railEl.style.display = getState().snakeRailWidth > 0 ? 'block' : 'none';
+      };
+      spec.el.appendChild(layer);
+      measure();
+      if (typeof ResizeObserver !== 'undefined') {
+        entry.ro = new ResizeObserver(measure);
+        entry.ro.observe(spec.el);
+      }
+      entries.set(spec.el, entry);
+    }
+  };
+
+  const renderAll = (advance) => {
+    const st = getState();
+    const now = Date.now();
+    const dt = Math.min(250, Math.max(0, now - lastAt));
+    lastAt = now;
+    if (advance) totalDist += Math.max(0.05, Number(st.snakeSpeed || 0.25)) * (dt / 16.67) * 1.9;
+    const count = 24;
+    const spacing = 8.5;
+    const emitRel = totalDist - 4.5;
+    const headSlot = Math.floor(emitRel / spacing);
+    const showHead = st.snakeHead !== 'bubbles';
+
+    for (const entry of entries.values()) {
+      const m = entry.metrics;
+      if (m.total <= 0) continue;
+      const { ctx, w, h, inset } = entry;
+      const ox = CANVAS_PAD + inset;
+      const oy = CANVAS_PAD + inset;
+      ctx.clearRect(0, 0, w, h);
+      for (let i = count - 1; i >= 0; i -= 1) {
+        const slot = headSlot - i;
+        if (slot < 0) continue;
+        const age = i / count;
+        const r = Math.max(1.8, 7.2 * (1 - age * 0.72));
+        const alpha = Math.max(0.1, 0.92 - age * 0.72);
+        sampleRect(m, slot * spacing, pt);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = SNAKE_HUES[((Math.floor(slot * 5) % 360) + 360) % 360];
+        ctx.beginPath();
+        ctx.arc(ox + pt.x, oy + pt.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      entry.headEl.style.display = showHead ? 'flex' : 'none';
+      if (showHead) {
+        sampleRect(m, totalDist, pt);
+        entry.headEl.style.transform = `translate3d(${(ox + pt.x).toFixed(1)}px, ${(oy + pt.y).toFixed(1)}px, 0)`;
+      }
+    }
+  };
+
+  const schedule = () => {
+    if (stopped || reduced || document.hidden) return;
+    timerId = window.setTimeout(() => {
+      timerId = null;
+      if (!stopped && !document.hidden) rafId = requestAnimationFrame(tick);
+    }, 48);
+  };
+
+  const tick = () => {
+    rafId = null;
+    if (stopped || document.hidden) return;
+    if (!document.querySelector('dialog[open]:not(#errl-browse-drawer):not(.mobile-nav-drawer)')) {
+      syncTargets();
+      renderAll(true);
+    }
+    schedule();
+  };
+
+  syncTargets();
+  renderAll(false);
+  if (!reduced) schedule();
+
+  let obs = null;
+  if (typeof MutationObserver !== 'undefined') {
+    obs = new MutationObserver(() => {
+      syncTargets();
+      renderAll(false);
+    });
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+  }
+
+  snakeLoopDestroy = () => {
+    stopped = true;
+    if (timerId) window.clearTimeout(timerId);
+    if (rafId) cancelAnimationFrame(rafId);
+    if (obs) obs.disconnect();
+    for (const entry of entries.values()) {
+      if (entry.ro) entry.ro.disconnect();
+      entry.layer.remove();
+    }
+    entries.clear();
+    snakeLoopDestroy = null;
+  };
+}
+
 let initialized = false;
 export function initPortalBorderFxHost() {
   if (typeof window === 'undefined' || typeof document === 'undefined' || initialized) return;
@@ -619,26 +947,34 @@ export function initPortalBorderFxHost() {
       ['header', 'cards', 'drawer', 'divider', 'background'].forEach((k) => root.removeAttribute(`data-bfx-${k}`));
       root.style.removeProperty('--audio-wave-energy');
       if (audioLoopDestroy) audioLoopDestroy();
-      return;
+    } else {
+      root.setAttribute('data-border-fx', st.mode);
+      root.setAttribute('data-bfx-header', st.targets.header ? '1' : '0');
+      root.setAttribute('data-bfx-cards', st.targets.cards ? '1' : '0');
+      root.setAttribute('data-bfx-drawer', st.targets.drawer ? '1' : '0');
+      root.setAttribute('data-bfx-divider', st.targets.divider ? '1' : '0');
+      root.setAttribute('data-bfx-background', st.targets.background ? '1' : '0');
+      if (st.targets.background) ensureBgFrame();
+      if (st.mode === 'static') {
+        const url = makeNoiseTileDataUrl();
+        if (url) root.style.setProperty('--errl-bfx-noise-url', `url("${url}")`);
+      }
+      if (st.mode === 'audio') {
+        root.style.setProperty('--audio-wave-energy', '0.45');
+        startAudioWaveOverlay(() => readPortalBorderFx());
+      } else if (audioLoopDestroy) {
+        audioLoopDestroy();
+      }
     }
 
-    root.setAttribute('data-border-fx', st.mode);
-    root.setAttribute('data-bfx-header', st.targets.header ? '1' : '0');
-    root.setAttribute('data-bfx-cards', st.targets.cards ? '1' : '0');
-    root.setAttribute('data-bfx-drawer', st.targets.drawer ? '1' : '0');
-    root.setAttribute('data-bfx-divider', st.targets.divider ? '1' : '0');
-    root.setAttribute('data-bfx-background', st.targets.background ? '1' : '0');
-
-    if (st.targets.background) ensureBgFrame();
-    if (st.mode === 'static') {
-      const url = makeNoiseTileDataUrl();
-      if (url) root.style.setProperty('--errl-bfx-noise-url', `url("${url}")`);
-    }
-    if (st.mode === 'audio') {
-      root.style.setProperty('--audio-wave-energy', '0.45');
-      startAudioWaveOverlay(() => readPortalBorderFx());
-    } else if (audioLoopDestroy) {
-      audioLoopDestroy();
+    if (st.snakeEnabled) {
+      const hasBgSnake = Boolean(st.snakeTargets?.background);
+      root.setAttribute('data-snake-bg', hasBgSnake ? '1' : '0');
+      if (hasBgSnake) ensureBgFrame();
+      startBubbleSnakeOverlay(() => readPortalBorderFx());
+    } else {
+      root.removeAttribute('data-snake-bg');
+      if (snakeLoopDestroy) snakeLoopDestroy();
     }
   };
 

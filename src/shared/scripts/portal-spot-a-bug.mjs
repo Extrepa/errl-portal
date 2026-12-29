@@ -44,15 +44,8 @@ function bindErrorBuffer() {
   });
 }
 
-export function isSpotABugAllowed(user = null) {
-  if (typeof window === 'undefined') return false;
-  try {
-    const p = new URLSearchParams(window.location.search);
-    if (p.get('debug') === '1' || p.get('inspect') === '1') return true;
-  } catch (_) {}
-  const u = user || getCachedSessionSnapshot()?.user || null;
-  const role = String(u?.role || '').toLowerCase();
-  return role === 'admin' || role === 'drip_nomad';
+export function isSpotABugAllowed() {
+  return typeof window !== 'undefined';
 }
 
 function buildSelector(el) {

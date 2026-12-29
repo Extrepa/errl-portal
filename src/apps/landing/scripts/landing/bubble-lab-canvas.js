@@ -687,7 +687,7 @@ export function createBubbleLabCanvas({
   function tick(now) {
     rafId = 0;
     if (!running || !ctx || document.hidden) return;
-    if (pauseWhenDialogOpen && document.querySelector('dialog[open]')) {
+    if (pauseWhenDialogOpen && document.querySelector('dialog[open]:not(#errl-browse-drawer):not(.mobile-nav-drawer)')) {
       if (!pauseTimerId) {
         pauseTimerId = window.setTimeout(() => {
           pauseTimerId = 0;

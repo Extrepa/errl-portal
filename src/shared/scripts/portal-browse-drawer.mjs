@@ -27,9 +27,14 @@ import {
 import { getMoodTheme, getRoleMeta, getUsernameColorHex } from './errl-mood-themes.mjs';
 import { PORTAL_CHANGELOG } from '../content/portal-changelog.mjs';
 import {
+  BACKDROPS,
+  BUBBLE_FINISHES,
+  BUBBLE_FORMS,
   DEFAULT_BUBBLE_LAB_CONFIG,
+  FILL_STYLES,
   LAB_INTERACTION_MODES,
-  QUICK_COMBOS,
+  PALETTES,
+  PALETTE_IDS,
   deserializeCompactBubbleLab,
   normalizeBubbleLabConfig,
   serializeCompactBubbleLab,
@@ -37,10 +42,11 @@ import {
 import {
   BORDER_FX_MODES,
   BORDER_FX_TARGETS,
+  SNAKE_TARGETS,
   readPortalBorderFx,
   writePortalBorderFx,
 } from './portal-border-fx-host.mjs';
-import { isSpotABugAllowed, openSpotABug } from './portal-spot-a-bug.mjs';
+import { openSpotABug } from './portal-spot-a-bug.mjs';
 
 const STUDIO_SUBITEMS = [
   { label: 'Studio Hub', desc: 'Browse all interactive tools, customizers & retro toys', href: '/studio/', tag: 'studio hub tools create' },
@@ -145,6 +151,72 @@ function applyPortalIntensity(id) {
 }
 
 let stylePanelOpen = false;
+let bubblesFoldOpen = false;
+let snakeFoldOpen = false;
+
+const BUG_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5a3 3 0 0 1 6 0"/><path d="M12 10v10"/><path d="M8 10h8a2 2 0 0 1 2 2v3a6 6 0 0 1-12 0v-3a2 2 0 0 1 2-2Z"/><path d="M9 3.5 10.5 5"/><path d="M15 3.5 13.5 5"/><path d="M4 13h2"/><path d="M18 13h2"/><path d="M4.5 9.5 6.5 11"/><path d="M19.5 9.5 17.5 11"/><path d="M4.5 17.5 6.5 16"/><path d="M19.5 17.5 17.5 16"/></svg>`;
+
+function buildCustomSelectHtml(id, ariaLabel, value, options) {
+  const cur = String(value ?? '');
+  const selected = options.find((o) => String(o.value) === cur) || options[0];
+  return `
+    <div class="errl-pselect" data-pselect="${escapeHtml(id)}">
+      <button type="button" class="errl-pselect__trigger" id="${escapeHtml(id)}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="${escapeHtml(ariaLabel)}">
+        <span class="errl-pselect__label">${escapeHtml(selected?.label ?? '')}</span>
+        <svg class="errl-pselect__chevron" width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <ul class="errl-pselect__menu" role="listbox" aria-label="${escapeHtml(ariaLabel)}" hidden>
+        ${options.map((o) => {
+          const isSel = String(o.value) === cur;
+          return `<li role="option" data-value="${escapeHtml(o.value)}" aria-selected="${isSel ? 'true' : 'false'}" class="errl-pselect__option${isSel ? ' is-selected' : ''}">${escapeHtml(o.label)}</li>`;
+        }).join('')}
+      </ul>
+    </div>
+  `;
+}
+
+function wireCustomSelects(rootEl, onSelectValue) {
+  const closeAll = (except = null) => {
+    rootEl.querySelectorAll('.errl-pselect.is-open').forEach((wrap) => {
+      if (wrap === except) return;
+      wrap.classList.remove('is-open', 'is-up');
+      wrap.querySelector('.errl-pselect__trigger')?.setAttribute('aria-expanded', 'false');
+      const m = wrap.querySelector('.errl-pselect__menu');
+      if (m) m.hidden = true;
+    });
+  };
+  rootEl.querySelectorAll('.errl-pselect').forEach((wrap) => {
+    const id = wrap.getAttribute('data-pselect');
+    const trigger = wrap.querySelector('.errl-pselect__trigger');
+    const menu = wrap.querySelector('.errl-pselect__menu');
+    if (!trigger || !menu) return;
+    trigger.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const willOpen = !wrap.classList.contains('is-open');
+      closeAll(wrap);
+      if (willOpen) {
+        const rect = trigger.getBoundingClientRect();
+        wrap.classList.toggle('is-up', window.innerHeight - rect.bottom < 200 && rect.top > 160);
+        wrap.classList.add('is-open');
+        trigger.setAttribute('aria-expanded', 'true');
+        menu.hidden = false;
+      } else {
+        wrap.classList.remove('is-open', 'is-up');
+        trigger.setAttribute('aria-expanded', 'false');
+        menu.hidden = true;
+      }
+    });
+    menu.querySelectorAll('.errl-pselect__option').forEach((opt) => {
+      opt.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const val = opt.getAttribute('data-value') ?? '';
+        closeAll();
+        onSelectValue(id, val);
+      });
+    });
+  });
+  rootEl.addEventListener('click', () => closeAll());
+}
 
 function readCookieRaw(name) {
   if (typeof document === 'undefined') return null;
@@ -263,27 +335,6 @@ function writePortalBubbleLab(patch) {
   return next;
 }
 
-function findMatchingQuickComboId(bl) {
-  if (!bl) return '';
-  for (const combo of QUICK_COMBOS) {
-    const cc = combo.config;
-    if (
-      bl.form === cc.form &&
-      bl.fillStyle === cc.fillStyle &&
-      bl.finish === cc.finish &&
-      bl.palette === cc.palette &&
-      bl.backdrop === cc.backdrop &&
-      !bl.mixForms &&
-      !bl.blendFills &&
-      !bl.mixFinishes &&
-      !bl.mixPalettes
-    ) {
-      return combo.id;
-    }
-  }
-  return '';
-}
-
 function buildDisplayStylePanelHtml(prefs) {
   const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
   const borderColor = prefs?.borderColor || '#34e1ff';
@@ -292,8 +343,10 @@ function buildDisplayStylePanelHtml(prefs) {
   const bubblesOn = readPortalBubblesEnabled();
   const bl = readPortalBubbleLab();
   const bfx = readPortalBorderFx();
-  const activeComboId = findMatchingQuickComboId(bl);
   const forumOrigin = getForumOrigin();
+  const formMeta = BUBBLE_FORMS.find((f) => f.id === bl.form)?.name || bl.form;
+  const motionMeta = LAB_INTERACTION_MODES.find((m) => m.id === bl.interaction)?.name || bl.interaction;
+  const snakeBadge = bfx.snakeEnabled ? (bfx.snakeHead === 'bubbles' ? 'Bubbles' : 'Errl') : 'Off';
 
   return `
     <div class="errl-browse-style-panel__inner">
@@ -345,18 +398,86 @@ function buildDisplayStylePanelHtml(prefs) {
           <span>Backdrop &amp; rising bubbles</span>
           <input type="checkbox" class="errl-browse-switch" data-errl-bubbles-toggle${bubblesOn ? ' checked' : ''} />
         </label>
-      </div>
-      ${bubblesOn ? `
-        <div class="errl-browse-style__sublabel">Bubble Preset</div>
-        <div class="errl-browse-bubble-grid" role="group" aria-label="Bubble Lab quick presets">
-          ${QUICK_COMBOS.map((combo) => `<button type="button" class="errl-browse-bubble-chip${activeComboId === combo.id ? ' is-active' : ''}" data-errl-bubble-combo="${escapeHtml(combo.id)}" aria-pressed="${activeComboId === combo.id ? 'true' : 'false'}" title="${escapeHtml(combo.summary)}">${escapeHtml(combo.name)}</button>`).join('')}
-        </div>
-        <label class="errl-browse-style__select-row">
-          <span class="errl-browse-style__sublabel">Bubble Motion</span>
-          <select class="errl-browse-style__select" id="errl-browse-bubble-motion" aria-label="Bubble motion mode">
-            ${LAB_INTERACTION_MODES.map((m) => `<option value="${escapeHtml(m.id)}"${bl.interaction === m.id ? ' selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
-          </select>
+        <label class="errl-browse-toggle-row">
+          <span>Bubble Snake Orbit</span>
+          <input type="checkbox" class="errl-browse-switch" data-errl-snake-toggle${bfx.snakeEnabled ? ' checked' : ''} />
         </label>
+      </div>
+      ${bfx.snakeEnabled ? `
+        <details class="errl-browse-subfold" id="errl-browse-snake-fold"${snakeFoldOpen ? ' open' : ''}>
+          <summary class="errl-browse-subfold__summary">
+            <span>Bubble Snake Orbit</span>
+            <span class="errl-browse-subfold__badge">${escapeHtml(snakeBadge)}</span>
+          </summary>
+          <div class="errl-browse-subfold__body">
+            <div class="errl-browse-style__sublabel">Orbit on</div>
+            <div class="errl-browse-bfx-targets" role="group" aria-label="Bubble Snake targets">
+              ${SNAKE_TARGETS.map((t) => {
+                const checked = Boolean(bfx.snakeTargets?.[t.key]);
+                return `<label class="errl-browse-bfx-target${checked ? ' is-checked' : ''}"><input type="checkbox" data-errl-snake-target="${escapeHtml(t.key)}"${checked ? ' checked' : ''} /><span>${escapeHtml(t.label)}</span></label>`;
+              }).join('')}
+            </div>
+            <div class="errl-browse-style__select-row">
+              <span class="errl-browse-style__sublabel">Orbit head</span>
+              ${buildCustomSelectHtml('errl-browse-snake-head', 'Orbit head', bfx.snakeHead || 'errl', [
+                { value: 'errl', label: 'Errl SVG' },
+                { value: 'bubbles', label: 'Bubbles only' },
+              ])}
+            </div>
+            <label class="errl-browse-slider-row">
+              <span>Speed <b>${Number(bfx.snakeSpeed || 0.25).toFixed(2)}×</b></span>
+              <input type="range" id="errl-browse-snake-speed" min="0.05" max="2.5" step="0.05" value="${Number(bfx.snakeSpeed || 0.25)}" />
+            </label>
+          </div>
+        </details>
+      ` : ''}
+      ${bubblesOn ? `
+        <details class="errl-browse-subfold" id="errl-browse-bubbles-fold"${bubblesFoldOpen ? ' open' : ''}>
+          <summary class="errl-browse-subfold__summary">
+            <span>Background &amp; Bubbles</span>
+            <span class="errl-browse-subfold__badge">${escapeHtml(formMeta)} · ${escapeHtml(motionMeta)}</span>
+          </summary>
+          <div class="errl-browse-subfold__body">
+            <div class="errl-browse-style__select-row">
+              <span class="errl-browse-style__sublabel">Bubble Motion</span>
+              ${buildCustomSelectHtml('errl-browse-bubble-motion', 'Bubble motion mode', bl.interaction, LAB_INTERACTION_MODES.map((m) => ({ value: m.id, label: m.name })))}
+            </div>
+            <div class="errl-browse-select-grid">
+              <div class="errl-browse-style__select-row">
+                <span class="errl-browse-style__sublabel">Form</span>
+                ${buildCustomSelectHtml('errl-browse-bubble-form', 'Bubble form', bl.form, BUBBLE_FORMS.map((f) => ({ value: f.id, label: f.name })))}
+              </div>
+              <div class="errl-browse-style__select-row">
+                <span class="errl-browse-style__sublabel">Fill</span>
+                ${buildCustomSelectHtml('errl-browse-bubble-fill', 'Bubble fill', bl.fillStyle, FILL_STYLES.map((f) => ({ value: f.id, label: f.name })))}
+              </div>
+            </div>
+            <div class="errl-browse-select-grid">
+              <div class="errl-browse-style__select-row">
+                <span class="errl-browse-style__sublabel">Finish</span>
+                ${buildCustomSelectHtml('errl-browse-bubble-finish', 'Bubble finish', bl.finish, BUBBLE_FINISHES.map((f) => ({ value: f.id, label: f.name })))}
+              </div>
+              <div class="errl-browse-style__select-row">
+                <span class="errl-browse-style__sublabel">Palette</span>
+                ${buildCustomSelectHtml('errl-browse-bubble-palette', 'Bubble palette', bl.palette, PALETTE_IDS.map((pid) => ({ value: pid, label: PALETTES[pid].name })))}
+              </div>
+            </div>
+            <div class="errl-browse-style__select-row">
+              <span class="errl-browse-style__sublabel">Backdrop</span>
+              ${buildCustomSelectHtml('errl-browse-bubble-backdrop', 'Backdrop style', bl.backdrop, BACKDROPS.map((b) => ({ value: b.id, label: b.name })))}
+            </div>
+            <div class="errl-browse-select-grid">
+              <label class="errl-browse-slider-row">
+                <span>Count <b>${Math.round(bl.count)}</b></span>
+                <input type="range" id="errl-browse-bubble-count" min="8" max="42" step="1" value="${Math.round(bl.count)}" />
+              </label>
+              <label class="errl-browse-slider-row">
+                <span>Speed <b>${Number(bl.riseSpeed).toFixed(2)}×</b></span>
+                <input type="range" id="errl-browse-bubble-speed" min="0.1" max="2.4" step="0.05" value="${Number(bl.riseSpeed)}" />
+              </label>
+            </div>
+          </div>
+        </details>
       ` : ''}
       <div class="errl-browse-style__footer-row">
         <a class="errl-browse-style__lab-link" href="${escapeHtml(forumOrigin)}/account?tab=ui" title="Open full Themes &amp; UI studio on the Forum">All Theme Settings ↗</a>
@@ -373,7 +494,7 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
   const intensity = readPortalIntensity();
   const intensityLabel = FX_INTENSITY_MODES.find((m) => m.id === intensity)?.label || 'Ambient';
   const bfx = readPortalBorderFx();
-  const hasCustom = mode !== 0 || Boolean(prefs?.invertColors) || intensity !== 'ambient' || !readPortalBubblesEnabled() || bfx.mode !== 'off';
+  const hasCustom = mode !== 0 || Boolean(prefs?.invertColors) || intensity !== 'ambient' || !readPortalBubblesEnabled() || bfx.mode !== 'off' || Boolean(bfx.snakeEnabled);
 
   if (footerWrap) {
     footerWrap.innerHTML = `
@@ -388,7 +509,10 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
         >
           <span>Style</span>${hasCustom ? '<span class="errl-browse-style__dot" aria-hidden="true"></span>' : ''}
         </button>
-        <button type="button" class="errl-browse-changelog-btn" id="errl-browse-changelog-btn" title="View ecosystem changelog &amp; copy as a dev update">Changelog</button>
+        <div class="errl-browse-foot-bar__actions">
+          <button type="button" class="errl-browse-bug-btn" id="errl-browse-bug-btn" aria-label="Spot a Bug" title="Spot a Bug (Alt+Shift+B)">${BUG_ICON_SVG}</button>
+          <button type="button" class="errl-browse-changelog-btn" id="errl-browse-changelog-btn" title="View ecosystem changelog &amp; copy as a dev update">Changelog</button>
+        </div>
       </div>
     `;
 
@@ -402,6 +526,14 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
           } catch (_) {}
         });
       }
+    });
+
+    footerWrap.querySelector('#errl-browse-bug-btn')?.addEventListener('click', () => {
+      const dlg = document.getElementById('errl-browse-drawer');
+      if (dlg && dlg.open) {
+        try { dlg.close(); } catch (_) {}
+      }
+      openSpotABug();
     });
 
     footerWrap.querySelector('#errl-browse-changelog-btn')?.addEventListener('click', () => {
@@ -459,24 +591,86 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
       });
     }
 
-    panelEl.querySelectorAll('[data-errl-bubble-combo]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-errl-bubble-combo');
-        const combo = QUICK_COMBOS.find((c) => c.id === id);
-        if (combo) {
-          writePortalBubbleLab(combo.config);
+    const snakeInput = panelEl.querySelector('[data-errl-snake-toggle]');
+    if (snakeInput) {
+      snakeInput.addEventListener('change', () => {
+        writePortalBorderFx({ snakeEnabled: Boolean(snakeInput.checked) });
+        renderDisplayStyleFooter(footerWrap, panelEl);
+      });
+    }
+
+    const bubblesFold = panelEl.querySelector('#errl-browse-bubbles-fold');
+    if (bubblesFold) {
+      bubblesFold.addEventListener('toggle', () => {
+        bubblesFoldOpen = Boolean(bubblesFold.open);
+      });
+    }
+
+    const snakeFold = panelEl.querySelector('#errl-browse-snake-fold');
+    if (snakeFold) {
+      snakeFold.addEventListener('toggle', () => {
+        snakeFoldOpen = Boolean(snakeFold.open);
+      });
+    }
+
+    wireCustomSelects(panelEl, (id, val) => {
+      if (id === 'errl-browse-snake-head') {
+        writePortalBorderFx({ snakeHead: val });
+      } else if (id === 'errl-browse-bubble-motion') {
+        writePortalBubbleLab({ interaction: val });
+      } else if (id === 'errl-browse-bubble-form') {
+        writePortalBubbleLab({ form: val, activeForms: [val], mixForms: false });
+      } else if (id === 'errl-browse-bubble-fill') {
+        writePortalBubbleLab({ fillStyle: val, activeFills: [val], blendFills: false });
+      } else if (id === 'errl-browse-bubble-finish') {
+        writePortalBubbleLab({ finish: val, activeFinishes: [val], mixFinishes: false });
+      } else if (id === 'errl-browse-bubble-palette') {
+        writePortalBubbleLab({ palette: val, activePalettes: [val], mixPalettes: false });
+      } else if (id === 'errl-browse-bubble-backdrop') {
+        writePortalBubbleLab({ backdrop: val });
+      }
+      renderDisplayStyleFooter(footerWrap, panelEl);
+    });
+
+    const snakeSpeed = panelEl.querySelector('#errl-browse-snake-speed');
+    if (snakeSpeed) {
+      snakeSpeed.addEventListener('input', () => {
+        const v = Number(snakeSpeed.value);
+        const labelB = snakeSpeed.closest('.errl-browse-slider-row')?.querySelector('b');
+        if (labelB) labelB.textContent = `${v.toFixed(2)}×`;
+        writePortalBorderFx({ snakeSpeed: v });
+      });
+    }
+
+    const bubbleCount = panelEl.querySelector('#errl-browse-bubble-count');
+    if (bubbleCount) {
+      bubbleCount.addEventListener('input', () => {
+        const v = Math.round(Number(bubbleCount.value));
+        const labelB = bubbleCount.closest('.errl-browse-slider-row')?.querySelector('b');
+        if (labelB) labelB.textContent = `${v}`;
+        writePortalBubbleLab({ count: v });
+      });
+    }
+
+    const bubbleSpeed = panelEl.querySelector('#errl-browse-bubble-speed');
+    if (bubbleSpeed) {
+      bubbleSpeed.addEventListener('input', () => {
+        const v = Number(bubbleSpeed.value);
+        const labelB = bubbleSpeed.closest('.errl-browse-slider-row')?.querySelector('b');
+        if (labelB) labelB.textContent = `${v.toFixed(2)}×`;
+        writePortalBubbleLab({ riseSpeed: v });
+      });
+    }
+
+    panelEl.querySelectorAll('[data-errl-snake-target]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const key = input.getAttribute('data-errl-snake-target');
+        if (key) {
+          writePortalBorderFx({ snakeTargets: { [key]: Boolean(input.checked) } });
           renderDisplayStyleFooter(footerWrap, panelEl);
         }
       });
     });
-
-    const motionSelect = panelEl.querySelector('#errl-browse-bubble-motion');
-    if (motionSelect) {
-      motionSelect.addEventListener('change', () => {
-        writePortalBubbleLab({ interaction: motionSelect.value });
-        renderDisplayStyleFooter(footerWrap, panelEl);
-      });
-    }
 
     panelEl.querySelectorAll('[data-errl-bfx-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1051,7 +1245,7 @@ function buildMiniGreetingHtml(user) {
           </div>
           <div class="errl-browse-mini__links">
             <a class="errl-browse-mini__chip" href="${escapeHtml(profileHref)}">Profile ↗</a>
-            <a class="errl-browse-mini__chip" href="${escapeHtml(accountHref)}">Account ↗</a>
+            <a class="errl-browse-mini__chip" href="${escapeHtml(accountHref)}">Settings ↗</a>
             <a class="errl-browse-mini__chip" href="/errl-designer/">Edit Errl</a>
           </div>
         </div>
@@ -1261,16 +1455,7 @@ function buildDrawerMarkup(currentPath) {
         </div>
         <div class="errl-browse-drawer__body" id="errl-browse-groups">
           ${sectionsHtml}
-          <div id="errl-browse-admin-dock">${adminHtml}
-            <div class="errl-browse-dev-row" id="errl-browse-dev-row" hidden>
-              <button type="button" class="errl-browse-link errl-browse-link--compact errl-browse-link--dev" id="errl-browse-spot-a-bug-btn" title="Open Spot-a-Bug &amp; UI diagnostics (Alt+Shift+B)">
-                <span class="errl-browse-link__row">
-                  <span class="errl-browse-link__title">Spot a Bug</span>
-                  <span class="errl-browse-link__ext" aria-hidden="true">🪲</span>
-                </span>
-              </button>
-            </div>
-          </div>
+          <div id="errl-browse-admin-dock">${adminHtml}</div>
           <p class="errl-browse-drawer__empty" id="errl-browse-empty" hidden>No matching Errl routes found.</p>
           <div id="errl-browse-style-panel" class="errl-browse-style-panel" hidden></div>
         </div>
@@ -1767,15 +1952,7 @@ export function mountBrowseDrawer() {
       const anyVisible = Array.from(group.querySelectorAll('.errl-browse-item')).some((li) => !li.hidden);
       group.hidden = !anyVisible;
     });
-    const devRow = drawer.querySelector('#errl-browse-dev-row');
-    if (devRow) {
-      devRow.hidden = !isSpotABugAllowed(user);
-    }
   };
-  drawer.querySelector('#errl-browse-spot-a-bug-btn')?.addEventListener('click', () => {
-    closeDrawer();
-    openSpotABug();
-  });
   syncRoleGatedDrawerItems(getCachedSessionSnapshot()?.user || null);
   window.addEventListener('errl:session-changed', (ev) => {
     syncRoleGatedDrawerItems(ev?.detail?.user || null);

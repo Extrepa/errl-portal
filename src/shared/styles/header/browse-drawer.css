@@ -975,6 +975,41 @@
   min-width: 0;
 }
 
+.errl-browse-foot-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.errl-browse-bug-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(210, 228, 246, 0.88);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.errl-browse-bug-btn:hover,
+.errl-browse-bug-btn:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--errl-accent, #34e1ff) 16%, transparent);
+  border-color: color-mix(in srgb, var(--errl-accent, #34e1ff) 60%, transparent);
+  color: #ffffff;
+  box-shadow: 0 0 9px color-mix(in srgb, var(--errl-accent, #34e1ff) 25%, transparent);
+}
+
 .errl-browse-changelog-btn {
   flex-shrink: 0;
   display: inline-flex;
