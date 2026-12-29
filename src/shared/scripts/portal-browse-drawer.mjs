@@ -43,7 +43,10 @@ import {
   BORDER_FX_MODES,
   BORDER_FX_TARGETS,
   SNAKE_TARGETS,
+  VALID_SNAKE_GROWTH_MODES,
+  isSiteStyleIsolated,
   readPortalBorderFx,
+  setSiteStyleIsolated,
   writePortalBorderFx,
 } from './portal-border-fx-host.mjs';
 import { openSpotABug } from './portal-spot-a-bug.mjs';
@@ -153,6 +156,36 @@ function applyPortalIntensity(id) {
 let stylePanelOpen = false;
 let bubblesFoldOpen = false;
 let snakeFoldOpen = false;
+let styleControlsUnlocked = false;
+const MOBILE_SLIDER_LOCK_KEY = 'errl_mobile_slider_lock_v1';
+const MOBILE_LOCK_QUERY = '(max-width: 640px), (pointer: coarse)';
+const SNAKE_GROWTH_MODES = [
+  { value: 'manual', label: 'Manual', title: 'Set a fixed tail length percentage' },
+  { value: 'timeOfDay', label: '24h Clock', title: 'Mirrors progress through the day' },
+  { value: 'hyper60s', label: '60s Cycle', title: 'Smooth 60-second growth cycle' },
+];
+
+function isMobileLockViewport() {
+  try {
+    return Boolean(window.matchMedia?.(MOBILE_LOCK_QUERY).matches);
+  } catch (_) {
+    return window.innerWidth <= 640;
+  }
+}
+
+function readMobileLockEnabled() {
+  try {
+    return localStorage.getItem(MOBILE_SLIDER_LOCK_KEY) !== '0';
+  } catch (_) {
+    return true;
+  }
+}
+
+function writeMobileLockEnabled(next) {
+  try {
+    localStorage.setItem(MOBILE_SLIDER_LOCK_KEY, next ? '1' : '0');
+  } catch (_) {}
+}
 
 const BUG_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5a3 3 0 0 1 6 0"/><path d="M12 10v10"/><path d="M8 10h8a2 2 0 0 1 2 2v3a6 6 0 0 1-12 0v-3a2 2 0 0 1 2-2Z"/><path d="M9 3.5 10.5 5"/><path d="M15 3.5 13.5 5"/><path d="M4 13h2"/><path d="M18 13h2"/><path d="M4.5 9.5 6.5 11"/><path d="M19.5 9.5 17.5 11"/><path d="M4.5 17.5 6.5 16"/><path d="M19.5 17.5 17.5 16"/></svg>`;
 
@@ -244,15 +277,17 @@ function readPortalBubblesEnabled() {
       }
     }
   } catch (_) {}
-  try {
-    const cookieRaw = readCookieRaw('errl_fx_v1');
-    if (cookieRaw) {
-      const obj = JSON.parse(cookieRaw);
-      if (obj && typeof obj === 'object' && obj.rb !== undefined) {
-        return obj.rb !== 0;
+  if (!isSiteStyleIsolated()) {
+    try {
+      const cookieRaw = readCookieRaw('errl_fx_v1');
+      if (cookieRaw) {
+        const obj = JSON.parse(cookieRaw);
+        if (obj && typeof obj === 'object' && obj.rb !== undefined) {
+          return obj.rb !== 0;
+        }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
   return true;
 }
 
@@ -269,16 +304,18 @@ function writePortalBubblesEnabled(nextEnabled) {
       }
     }
   } catch (_) {}
-  try {
-    const existingRaw = readCookieRaw('errl_fx_v1');
-    const obj = existingRaw ? JSON.parse(existingRaw) : {};
-    if (obj && typeof obj === 'object') {
-      obj.rb = on ? 1 : 0;
-      const host = window.location.hostname.toLowerCase();
-      const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
-      document.cookie = `errl_fx_v1=${encodeURIComponent(JSON.stringify(obj))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}`;
-    }
-  } catch (_) {}
+  if (!isSiteStyleIsolated()) {
+    try {
+      const existingRaw = readCookieRaw('errl_fx_v1');
+      const obj = existingRaw ? JSON.parse(existingRaw) : {};
+      if (obj && typeof obj === 'object') {
+        obj.rb = on ? 1 : 0;
+        const host = window.location.hostname.toLowerCase();
+        const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
+        document.cookie = `errl_fx_v1=${encodeURIComponent(JSON.stringify(obj))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}`;
+      }
+    } catch (_) {}
+  }
   window.dispatchEvent(new Event('errl:fx-changed'));
 }
 
@@ -292,15 +329,17 @@ function readPortalBubbleLab() {
       }
     }
   } catch (_) {}
-  try {
-    const cookieRaw = readCookieRaw('errl_fx_v1');
-    if (cookieRaw) {
-      const obj = JSON.parse(cookieRaw);
-      if (obj && typeof obj === 'object') {
-        return deserializeCompactBubbleLab(obj.bl, obj);
+  if (!isSiteStyleIsolated()) {
+    try {
+      const cookieRaw = readCookieRaw('errl_fx_v1');
+      if (cookieRaw) {
+        const obj = JSON.parse(cookieRaw);
+        if (obj && typeof obj === 'object') {
+          return deserializeCompactBubbleLab(obj.bl, obj);
+        }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
   return { ...DEFAULT_BUBBLE_LAB_CONFIG };
 }
 
@@ -315,17 +354,19 @@ function writePortalBubbleLab(patch) {
       localStorage.setItem('errl_portal_settings_v1', JSON.stringify(parsed));
     }
   } catch (_) {}
-  try {
-    const existingRaw = readCookieRaw('errl_fx_v1');
-    const obj = existingRaw ? (JSON.parse(existingRaw) || {}) : {};
-    if (obj && typeof obj === 'object') {
-      obj.bl = serializeCompactBubbleLab(next);
-      const host = window.location.hostname.toLowerCase();
-      const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
-      const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
-      document.cookie = `errl_fx_v1=${encodeURIComponent(JSON.stringify(obj))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}${secureAttr}`;
-    }
-  } catch (_) {}
+  if (!isSiteStyleIsolated()) {
+    try {
+      const existingRaw = readCookieRaw('errl_fx_v1');
+      const obj = existingRaw ? (JSON.parse(existingRaw) || {}) : {};
+      if (obj && typeof obj === 'object') {
+        obj.bl = serializeCompactBubbleLab(next);
+        const host = window.location.hostname.toLowerCase();
+        const domainAttr = host === 'errl.wtf' || host.endsWith('.errl.wtf') ? '; Domain=.errl.wtf' : '';
+        const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `errl_fx_v1=${encodeURIComponent(JSON.stringify(obj))}; Path=/; Max-Age=31536000; SameSite=Lax${domainAttr}${secureAttr}`;
+      }
+    } catch (_) {}
+  }
   try {
     if (typeof window.__errlApplyBubbleLabBundle === 'function') {
       window.__errlApplyBubbleLabBundle(next);
@@ -346,10 +387,16 @@ function buildDisplayStylePanelHtml(prefs) {
   const forumOrigin = getForumOrigin();
   const formMeta = BUBBLE_FORMS.find((f) => f.id === bl.form)?.name || bl.form;
   const motionMeta = LAB_INTERACTION_MODES.find((m) => m.id === bl.interaction)?.name || bl.interaction;
-  const snakeBadge = bfx.snakeEnabled ? (bfx.snakeHead === 'bubbles' ? 'Bubbles' : 'Errl') : 'Off';
+  const snakeGrowthMode = VALID_SNAKE_GROWTH_MODES.has(bfx.snakeGrowthMode) ? bfx.snakeGrowthMode : 'manual';
+  const snakeGrowthLabel = SNAKE_GROWTH_MODES.find((g) => g.value === snakeGrowthMode)?.label || 'Manual';
+  const snakeBadge = bfx.snakeEnabled ? snakeGrowthLabel : 'Off';
+  const isolated = isSiteStyleIsolated();
+  const touchViewport = isMobileLockViewport();
+  const lockEnabled = readMobileLockEnabled();
+  const guardActive = touchViewport && lockEnabled;
+  const isLocked = guardActive && !styleControlsUnlocked;
 
-  return `
-    <div class="errl-browse-style-panel__inner">
+  const controlsHtml = `
       <div class="errl-browse-style__sublabel">Color mode</div>
       <div class="errl-browse-mode-grid" role="group" aria-label="Site color mode">
         <button type="button" class="errl-browse-mode-card errl-browse-mode-card--rainbow${mode === 0 ? ' is-active' : ''}" data-errl-color-mode="0" aria-pressed="${mode === 0 ? 'true' : 'false'}" title="The standard Errl rainbow look (default)">
@@ -377,8 +424,8 @@ function buildDisplayStylePanelHtml(prefs) {
         ${FX_INTENSITY_MODES.map((m) => `<button type="button" class="errl-vibe-pill${intensity === m.id ? ' is-active' : ''}" data-errl-intensity="${m.id}" aria-pressed="${intensity === m.id ? 'true' : 'false'}" title="${escapeHtml(m.title)}">${m.label}</button>`).join('')}
       </div>
       <div class="errl-browse-style__sublabel">Border FX</div>
-      <div class="errl-browse-bfx-grid" role="group" aria-label="Border FX mode">
-        ${BORDER_FX_MODES.map((m) => `<button type="button" class="errl-browse-bfx-chip${bfx.mode === m.id ? ' is-active' : ''}" data-errl-bfx-mode="${escapeHtml(m.id)}" aria-pressed="${bfx.mode === m.id ? 'true' : 'false'}">${escapeHtml(m.label)}</button>`).join('')}
+      <div class="errl-border-chip-row" role="group" aria-label="Border FX mode">
+        ${BORDER_FX_MODES.map((m) => `<button type="button" class="errl-border-chip${bfx.mode === m.id ? ' is-active' : ''}" data-border="${escapeHtml(m.id)}" data-errl-bfx-mode="${escapeHtml(m.id)}" aria-pressed="${bfx.mode === m.id ? 'true' : 'false'}"><span class="errl-border-chip__preview" aria-hidden="true"></span><span class="errl-border-chip__label">${escapeHtml(m.label)}</span></button>`).join('')}
       </div>
       ${bfx.mode !== 'off' ? `
         <div class="errl-browse-style__sublabel">Apply Border FX to</div>
@@ -424,10 +471,26 @@ function buildDisplayStylePanelHtml(prefs) {
                 { value: 'bubbles', label: 'Bubbles only' },
               ])}
             </div>
-            <label class="errl-browse-slider-row">
-              <span>Speed <b>${Number(bfx.snakeSpeed || 0.25).toFixed(2)}×</b></span>
-              <input type="range" id="errl-browse-snake-speed" min="0.05" max="2.5" step="0.05" value="${Number(bfx.snakeSpeed || 0.25)}" />
-            </label>
+            <div class="errl-browse-style__sublabel">Growth / fill</div>
+            <div class="errl-browse-style__pills" role="group" aria-label="Bubble Snake growth mode">
+              ${SNAKE_GROWTH_MODES.map((g) => `<button type="button" class="errl-vibe-pill${snakeGrowthMode === g.value ? ' is-active' : ''}" data-errl-snake-growth="${g.value}" aria-pressed="${snakeGrowthMode === g.value ? 'true' : 'false'}" title="${escapeHtml(g.title)}">${escapeHtml(g.label)}</button>`).join('')}
+            </div>
+            <div class="errl-browse-select-grid">
+              <label class="errl-browse-slider-row">
+                <span>Speed <b>${Number(bfx.snakeSpeed || 0.22).toFixed(2)}×</b></span>
+                <input type="range" id="errl-browse-snake-speed" min="0.05" max="2.5" step="0.05" value="${Number(bfx.snakeSpeed || 0.22)}" />
+              </label>
+              <label class="errl-browse-slider-row">
+                <span>Rail <b>${Number(bfx.snakeRailWidth ?? 1) === 0 ? 'Off' : `${Math.round(Number(bfx.snakeRailWidth ?? 1))}px`}</b></span>
+                <input type="range" id="errl-browse-snake-rail" min="0" max="6" step="1" value="${Math.round(Number(bfx.snakeRailWidth ?? 1))}" />
+              </label>
+            </div>
+            ${snakeGrowthMode === 'manual' ? `
+              <label class="errl-browse-slider-row">
+                <span>Manual fill <b>${Math.round(Number(bfx.snakeCount ?? 25)) === 0 ? 'Solo' : `${Math.round(Number(bfx.snakeCount ?? 25))}%`}</b></span>
+                <input type="range" id="errl-browse-snake-count" min="0" max="100" step="1" value="${Math.round(Number(bfx.snakeCount ?? 25))}" />
+              </label>
+            ` : ''}
           </div>
         </details>
       ` : ''}
@@ -479,9 +542,39 @@ function buildDisplayStylePanelHtml(prefs) {
           </div>
         </details>
       ` : ''}
+      <div class="errl-browse-meta-toggles">
+        <label class="errl-browse-toggle-row">
+          <span class="errl-browse-toggle-row__text">
+            <span>Customize Portal separately</span>
+            <small>Off = synced with Forum</small>
+          </span>
+          <input type="checkbox" class="errl-browse-switch" data-errl-site-isolated${isolated ? ' checked' : ''} />
+        </label>
+        ${touchViewport ? `
+          <label class="errl-browse-toggle-row">
+            <span class="errl-browse-toggle-row__text">
+              <span>Lock controls while scrolling</span>
+              <small>Prevents accidental taps while scrolling</small>
+            </span>
+            <input type="checkbox" class="errl-browse-switch" data-errl-scroll-lock${lockEnabled ? ' checked' : ''} />
+          </label>
+        ` : ''}
+      </div>
       <div class="errl-browse-style__footer-row">
         <a class="errl-browse-style__lab-link" href="${escapeHtml(forumOrigin)}/account?tab=ui" title="Open full Themes &amp; UI studio on the Forum">All Theme Settings ↗</a>
-        <a class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle" href="/fx/hue-examples.html" title="Open Theme Lab sandbox preview">Theme Lab</a>
+        <a class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle" href="/fx/hue-examples.html" title="Open Theme Lab sandbox preview">Theme Lab ↗</a>
+      </div>`;
+
+  return `
+    <div class="errl-browse-style-panel__inner${guardActive ? ' errl-pslider-guard' : ''}${isLocked ? ' is-locked' : ''}${guardActive && !isLocked ? ' is-unlocked' : ''}">
+      ${guardActive ? `
+        <div class="errl-pslider-guard__bar">
+          <span class="errl-pslider-guard__label">${isLocked ? '🔒 Style controls locked' : '🔓 Style controls unlocked'}</span>
+          <button type="button" class="errl-pslider-guard__btn" id="errl-browse-lock-btn">${isLocked ? 'Edit' : 'Lock'}</button>
+        </div>
+      ` : ''}
+      <div class="errl-pslider-guard__body"${isLocked ? ' inert' : ''}>
+        ${controlsHtml}
       </div>
     </div>
   `;
@@ -548,6 +641,81 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
       return;
     }
     panelEl.innerHTML = buildDisplayStylePanelHtml(prefs);
+
+    panelEl.querySelector('#errl-browse-lock-btn')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      styleControlsUnlocked = !styleControlsUnlocked;
+      renderDisplayStyleFooter(footerWrap, panelEl);
+    });
+
+    const guardWrap = panelEl.querySelector('.errl-pslider-guard.is-locked');
+    if (guardWrap) {
+      let downX = 0;
+      let downY = 0;
+      let downAt = 0;
+      guardWrap.addEventListener('pointerdown', (ev) => {
+        if (ev.target.closest?.('#errl-browse-lock-btn')) return;
+        downX = ev.clientX;
+        downY = ev.clientY;
+        downAt = performance.now();
+      });
+      guardWrap.addEventListener('pointerup', (ev) => {
+        if (ev.target.closest?.('#errl-browse-lock-btn')) return;
+        if (Math.hypot(ev.clientX - downX, ev.clientY - downY) <= 8 && performance.now() - downAt <= 350) {
+          styleControlsUnlocked = true;
+          renderDisplayStyleFooter(footerWrap, panelEl);
+        }
+      });
+    }
+
+    panelEl.querySelectorAll('[data-errl-snake-growth]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextGm = btn.getAttribute('data-errl-snake-growth');
+        if (nextGm) {
+          writePortalBorderFx({ snakeGrowthMode: nextGm });
+          renderDisplayStyleFooter(footerWrap, panelEl);
+        }
+      });
+    });
+
+    const snakeRail = panelEl.querySelector('#errl-browse-snake-rail');
+    if (snakeRail) {
+      snakeRail.addEventListener('input', () => {
+        const v = Math.round(Number(snakeRail.value));
+        const labelB = snakeRail.closest('.errl-browse-slider-row')?.querySelector('b');
+        if (labelB) labelB.textContent = v === 0 ? 'Off' : `${v}px`;
+        writePortalBorderFx({ snakeRailWidth: v });
+      });
+    }
+
+    const snakeCount = panelEl.querySelector('#errl-browse-snake-count');
+    if (snakeCount) {
+      snakeCount.addEventListener('input', () => {
+        const v = Math.round(Number(snakeCount.value));
+        const labelB = snakeCount.closest('.errl-browse-slider-row')?.querySelector('b');
+        if (labelB) labelB.textContent = v === 0 ? 'Solo' : `${v}%`;
+        writePortalBorderFx({ snakeCount: v });
+      });
+    }
+
+    const isoToggle = panelEl.querySelector('[data-errl-site-isolated]');
+    if (isoToggle) {
+      isoToggle.addEventListener('change', () => {
+        setSiteStyleIsolated(Boolean(isoToggle.checked));
+        renderDisplayStyleFooter(footerWrap, panelEl);
+      });
+    }
+
+    const scrollLockToggle = panelEl.querySelector('[data-errl-scroll-lock]');
+    if (scrollLockToggle) {
+      scrollLockToggle.addEventListener('change', () => {
+        const on = Boolean(scrollLockToggle.checked);
+        writeMobileLockEnabled(on);
+        if (!on) styleControlsUnlocked = true;
+        else styleControlsUnlocked = false;
+        renderDisplayStyleFooter(footerWrap, panelEl);
+      });
+    }
 
     panelEl.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1666,6 +1834,13 @@ export function mountBrowseDrawer() {
   document.body.appendChild(edgeTab);
 
   let dwellTimer = null;
+  let closeFallbackTimer = null;
+  function clearCloseFallback() {
+    if (closeFallbackTimer) {
+      window.clearTimeout(closeFallbackTimer);
+      closeFallbackTimer = null;
+    }
+  }
   function cancelDwell() {
     if (dwellTimer) {
       window.clearTimeout(dwellTimer);
@@ -1722,6 +1897,7 @@ export function mountBrowseDrawer() {
   async function openDrawer() {
     if (drawer.open) return;
     cancelDwell();
+    clearCloseFallback();
     closeAccountPopover();
     syncRoleGatedDrawerItems(getCachedSessionSnapshot()?.user || null);
     isClosing = false;
@@ -1745,17 +1921,24 @@ export function mountBrowseDrawer() {
   function closeDrawer() {
     if (!drawer.open || isClosing) return;
     isClosing = true;
+    clearCloseFallback();
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
       finishClose();
       return;
     }
     scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
+    closeFallbackTimer = window.setTimeout(() => {
+      closeFallbackTimer = null;
+      if (drawer.open) finishClose();
+    }, 260);
   }
 
   function finishClose() {
+    clearCloseFallback();
     if (drawer.open) drawer.close();
     isClosing = false;
+    styleControlsUnlocked = false;
     lastClosedAt = Date.now();
     document.documentElement.classList.remove('errl-browse-open');
     edgeTab.classList.remove('is-hidden');
@@ -1803,7 +1986,9 @@ export function mountBrowseDrawer() {
   } catch (_) {}
 
   drawer.addEventListener('click', (event) => {
-    if (!sheet.contains(event.target)) {
+    const target = event.target;
+    if (target instanceof Node && !target.isConnected) return;
+    if (!sheet.contains(target)) {
       closeDrawer();
     }
   });

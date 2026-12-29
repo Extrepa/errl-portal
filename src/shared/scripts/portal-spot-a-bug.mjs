@@ -257,6 +257,89 @@ function ensureStyles() {
   font-size: 11.5px;
   color: rgba(152, 228, 255, 0.9);
 }
+.errl-sab__intro {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: rgba(226, 240, 252, 0.88);
+}
+.errl-sab__note-label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(190, 224, 245, 0.9);
+}
+.errl-sab__tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 7px;
+}
+.errl-sab__tool-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(52, 225, 255, 0.24);
+  background: rgba(6, 22, 34, 0.68);
+  color: #eaf7ff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.errl-sab__tool-card:hover {
+  border-color: rgba(52, 225, 255, 0.62);
+  background: rgba(12, 38, 56, 0.86);
+}
+.errl-sab__tool-card strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: #a9f0ff;
+}
+.errl-sab__tool-card span {
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(200, 224, 242, 0.8);
+}
+.errl-sab__picked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 245, 160, 0.42);
+  background: rgba(0, 245, 160, 0.1);
+  color: #9fffe0;
+  font-size: 11px;
+  font-weight: 600;
+}
+.errl-sab__tech {
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(2, 8, 16, 0.65);
+  overflow: hidden;
+}
+.errl-sab__tech > summary {
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(190, 218, 238, 0.84);
+  cursor: pointer;
+  user-select: none;
+}
+.errl-sab__tech .errl-sab__pre {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+}
+.errl-sab__future-note {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(170, 200, 222, 0.72);
+}
 .errl-sab-crop-overlay {
   position: fixed;
   inset: 0;
@@ -479,34 +562,68 @@ async function captureAndCropScreenshot(bboxHint, onResult) {
   }
 }
 
+function isUiMapAllowed() {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('debug') === '1' || q.get('inspect') === '1') return true;
+    const role = String(getCachedSessionSnapshot()?.user?.role || '').toLowerCase();
+    return role === 'admin' || role === 'drip_nomad';
+  } catch (_) {
+    return false;
+  }
+}
+
 function renderDialog() {
   if (!dialogEl) return;
   const ctx = collectContext(pickedElInfo, noteText);
   const report = formatMarkdownReport(ctx);
   const inspectOn = isUiInspectorMounted();
+  const showUiMap = isUiMapAllowed();
 
   dialogEl.innerHTML = `
     <div class="errl-sab__sheet">
       <div class="errl-sab__head">
         <div>
-          <span class="errl-sab__kicker">Dev &amp; Diagnostics · Alt+Shift+B</span>
+          <span class="errl-sab__kicker">Errl Feedback</span>
           <h2 class="errl-sab__title">Spot a Bug</h2>
         </div>
         <button type="button" class="errl-browse-drawer__close" id="errl-sab-close" aria-label="Close Spot a Bug">✕</button>
       </div>
-      <div class="errl-sab__actions">
-        <button type="button" class="errl-sab__btn" id="errl-sab-pick">Pick Element</button>
-        <button type="button" class="errl-sab__btn" id="errl-sab-shot">Capture Screenshot</button>
-        <button type="button" class="errl-sab__btn" id="errl-sab-inspect">${inspectOn ? 'Hide UI Map' : 'Toggle UI Map'}</button>
+      <p class="errl-sab__intro">
+        Hey, see something that you'd like to report? Use the quick tools below to point at the spot, grab a screenshot if helpful, and copy the report to share with us.
+      </p>
+      <div class="errl-sab__tool-grid">
+        <button type="button" class="errl-sab__tool-card" id="errl-sab-pick">
+          <strong>Pick Element</strong>
+          <span>Tap anything on the page that looks weird so we know the exact spot.</span>
+        </button>
+        <button type="button" class="errl-sab__tool-card" id="errl-sab-shot">
+          <strong>Capture Screenshot</strong>
+          <span>Snap &amp; crop the current screen to show what you're seeing (optional).</span>
+        </button>
+        ${showUiMap ? `
+          <button type="button" class="errl-sab__tool-card" id="errl-sab-inspect">
+            <strong>${inspectOn ? 'Hide UI Map' : 'Toggle UI Map'}</strong>
+            <span>Admin/dev overlay showing layout part labels.</span>
+          </button>
+        ` : ''}
       </div>
-      <textarea class="errl-sab__note" id="errl-sab-note" placeholder="What looks wrong or what did you expect?">${noteText.replace(/</g, '&lt;')}</textarea>
+      ${pickedElInfo ? `<div class="errl-sab__picked-pill">Selected: ${String(pickedElInfo.selector || 'element').replace(/</g, '&lt;')}</div>` : ''}
+      <label class="errl-sab__note-label" for="errl-sab-note">
+        <span>What happened, or what did you expect?</span>
+        <textarea class="errl-sab__note" id="errl-sab-note" placeholder="Tell us what looks off or what you were trying to do…">${noteText.replace(/</g, '&lt;')}</textarea>
+      </label>
       ${croppedPngDataUrl ? `<img class="errl-sab__shot-preview" src="${croppedPngDataUrl}" alt="Captured screenshot crop" />` : ''}
-      <p class="errl-sab__status" id="errl-sab-status">PII-safe auto-context (no cookies, tokens, emails, or phone numbers).</p>
-      <pre class="errl-sab__pre" id="errl-sab-pre">${report.replace(/</g, '&lt;')}</pre>
+      <p class="errl-sab__status" id="errl-sab-status"></p>
       <div class="errl-sab__actions">
-        <button type="button" class="errl-sab__btn errl-sab__btn--primary" id="errl-sab-copy">Copy Markdown Report</button>
-        <button type="button" class="errl-sab__btn" id="errl-sab-download"${croppedPngDataUrl ? '' : ' disabled'}>Download PNG</button>
+        <button type="button" class="errl-sab__btn errl-sab__btn--primary" id="errl-sab-copy">Copy Report</button>
+        <button type="button" class="errl-sab__btn" id="errl-sab-download"${croppedPngDataUrl ? '' : ' disabled'}>Download Screenshot</button>
       </div>
+      <details class="errl-sab__tech">
+        <summary>Technical details (auto-collected, no private info)</summary>
+        <pre class="errl-sab__pre" id="errl-sab-pre">${report.replace(/</g, '&lt;')}</pre>
+      </details>
+      <p class="errl-sab__future-note">Direct one-click send to the Errl team is coming next — for now, Copy Report saves everything cleanly for sharing.</p>
     </div>
   `;
 
@@ -545,7 +662,7 @@ function renderDialog() {
     try {
       await navigator.clipboard.writeText(md);
       btn.textContent = 'Copied!';
-      window.setTimeout(() => { btn.textContent = 'Copy Markdown Report'; }, 1600);
+      window.setTimeout(() => { btn.textContent = 'Copy Report'; }, 1600);
     } catch (_) {
       btn.textContent = 'Copy failed';
     }

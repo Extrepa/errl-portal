@@ -6,8 +6,8 @@ html[data-errl-hide-design-nav] [data-errl-nav='design'] {
 }
 
 :root {
-  --errl-header-height: 52px;
-  --errl-header-pad-y: 0.42rem;
+  --errl-header-height: 48px;
+  --errl-header-pad-y: 0.34rem;
   --errl-header-pad-x: 0.9rem;
   --errl-header-gap: 0.75rem;
   --errl-header-btn-h: 2.2rem;
@@ -24,6 +24,8 @@ html[data-errl-hide-design-nav] [data-errl-nav='design'] {
   top: 0;
   width: 100%;
   z-index: 40;
+  display: flex;
+  align-items: center;
   min-height: var(--errl-header-height);
   padding: max(var(--errl-header-pad-y), env(safe-area-inset-top, 0px)) var(--errl-header-pad-x) var(--errl-header-pad-y);
   background: var(--errl-header-fade);
@@ -117,6 +119,7 @@ header.errl-header {
 }
 
 .errl-header-content {
+  width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   display: flex;
@@ -368,12 +371,12 @@ header.errl-header {
 
 @media (max-width: 767px) {
   :root {
-    --errl-header-height: 46px;
-    --errl-header-pad-y: 0.34rem;
+    --errl-header-height: 42px;
+    --errl-header-pad-y: 0.28rem;
     --errl-header-pad-x: 0.65rem;
     --errl-header-btn-h: 2rem;
     --errl-header-font: 0.74rem;
-    --errl-header-home-size: 2.1rem;
+    --errl-header-home-size: 2rem;
     --errl-header-btn-px: 0.52rem;
   }
 

@@ -220,7 +220,7 @@
   margin-top: 0.35rem;
   border-radius: 12px;
   border: 1px solid rgba(52, 225, 255, 0.24);
-  background: rgba(4, 16, 23, 0.88);
+  background: rgba(6, 13, 23, 0.94);
   padding: 0.65rem 0.7rem;
   box-shadow: inset 0 0 18px rgba(52, 225, 255, 0.05);
 }
@@ -751,40 +751,205 @@
   color: #eaf7ff;
 }
 
-.errl-browse-bfx-grid {
+/* Border FX preview tiles — matched 1:1 with forum.errl.wtf */
+.errl-border-chip-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.24rem;
+  gap: 5px;
 }
 
-.errl-browse-bfx-chip {
-  padding: 0.28rem 0.32rem;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.035);
-  color: rgba(226, 240, 252, 0.88);
+.errl-border-chip {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 3px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 58, 74, 0.78);
+  background: rgba(7, 27, 37, 0.45);
+  color: var(--errl-text, #ecf9ff);
   font: inherit;
-  font-size: 0.62rem;
+  font-size: 10px;
   font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.errl-border-chip:hover,
+.errl-border-chip:focus-visible {
+  outline: none;
+  border-color: rgba(52, 225, 255, 0.48);
+  background: rgba(13, 51, 68, 0.56);
+}
+
+.errl-border-chip.is-active {
+  border-color: var(--errl-accent, #34e1ff);
+  background: rgba(52, 225, 255, 0.12);
+  box-shadow: 0 0 10px rgba(52, 225, 255, 0.18);
+}
+
+.errl-border-chip__preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 44px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1.5px solid rgba(142, 183, 199, 0.42);
+  background: #07131c;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.errl-border-chip__preview::before {
+  content: '';
+  position: absolute;
+  inset: -150%;
+  z-index: -2;
+}
+
+.errl-border-chip__preview::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 4px;
+  background: #07131c;
+}
+
+.errl-border-chip[data-border='off'] .errl-border-chip__preview {
+  border-color: rgba(148, 163, 184, 0.55);
+}
+
+.errl-border-chip[data-border='off'] .errl-border-chip__preview::after {
+  display: none;
+}
+
+.errl-border-chip[data-border='diffraction'] .errl-border-chip__preview,
+.errl-border-chip[data-border='jumper'] .errl-border-chip__preview,
+.errl-border-chip[data-border='snake-css'] .errl-border-chip__preview,
+.errl-border-chip[data-border='static'] .errl-border-chip__preview {
+  border-color: transparent;
+}
+
+.errl-border-chip[data-border='diffraction'] .errl-border-chip__preview::before {
+  background: conic-gradient(from 0deg, #ff3b7c, #fbbf24, #4ade80, #22d3ee, #818cf8, #e879f9, #ff3b7c);
+}
+
+.errl-border-chip[data-border='jumper'] .errl-border-chip__preview::before {
+  background: conic-gradient(from 0deg, #0ea5e9 0 25%, #8b5cf6 25% 50%, #ec4899 50% 75%, #facc15 75% 100%);
+}
+
+.errl-border-chip[data-border='static'] .errl-border-chip__preview {
+  background-color: #07131c;
+  background-image:
+    repeating-conic-gradient(from 0deg at 50% 50%, rgba(226, 232, 240, 0.72) 0deg 14deg, rgba(15, 23, 42, 0.25) 14deg 28deg),
+    radial-gradient(circle at 22% 35%, rgba(255, 255, 255, 0.78) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 74% 68%, rgba(186, 230, 253, 0.72) 0 1px, transparent 1.6px);
+  background-size: 16px 16px, 9px 9px, 11px 11px;
+}
+
+.errl-border-chip[data-border='snake-css'] .errl-border-chip__preview::before {
+  background: conic-gradient(from 210deg, rgba(148, 163, 184, 0.2) 0 230deg, rgba(52, 225, 255, 0.25) 265deg, #34e1ff 325deg, #ff34f5 348deg, #ffffff 357deg, rgba(148, 163, 184, 0.2) 360deg);
+}
+
+.errl-border-chip[data-border='audio'] .errl-border-chip__preview {
+  border-color: rgba(52, 225, 255, 0.72);
+  background:
+    radial-gradient(ellipse at 20% 50%, rgba(52, 225, 255, 0.45), transparent 55%),
+    radial-gradient(ellipse at 80% 50%, rgba(255, 52, 245, 0.4), transparent 55%),
+    #07131c;
+}
+
+.errl-border-chip[data-border='audio'] .errl-border-chip__preview::after {
+  background: linear-gradient(90deg, transparent 8%, #34e1ff 28%, #ff34f5 52%, #00f5a0 78%, transparent 92%);
+  inset: 9px 3px;
+  border-radius: 999px;
+}
+
+.errl-border-chip__label {
+  max-width: 100%;
+  font-size: 10px;
+  line-height: 1.15;
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Mobile / touch scroll-lock guard — matches Forum MobileSliderLockGroup */
+.errl-pslider-guard__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  margin-bottom: 4px;
+  border-radius: 9px;
+  border: 1px solid rgba(52, 225, 255, 0.22);
+  background: rgba(8, 22, 34, 0.82);
+}
+
+.errl-pslider-guard.is-unlocked .errl-pslider-guard__bar {
+  border-color: rgba(52, 225, 255, 0.56);
+  background: rgba(12, 36, 52, 0.92);
+}
+
+.errl-pslider-guard__label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: rgba(214, 234, 248, 0.86);
+}
+
+.errl-pslider-guard__btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.48);
+  background: rgba(52, 225, 255, 0.14);
+  color: #aef4ff;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.errl-browse-bfx-chip:hover,
-.errl-browse-bfx-chip:focus-visible {
-  outline: none;
-  border-color: rgba(52, 225, 255, 0.55);
-  color: #ffffff;
+.errl-pslider-guard__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
 }
 
-.errl-browse-bfx-chip.is-active {
-  border-color: var(--errl-accent, #34e1ff);
-  background: color-mix(in srgb, var(--errl-accent, #34e1ff) 14%, rgba(6, 18, 28, 0.9));
-  color: #ffffff;
-  box-shadow: 0 0 9px color-mix(in srgb, var(--errl-accent, #34e1ff) 22%, transparent);
+.errl-pslider-guard.is-locked .errl-pslider-guard__body {
+  opacity: 0.64;
+  pointer-events: none;
+  user-select: none;
+}
+
+.errl-browse-meta-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.22rem;
+  padding-top: 0.42rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.errl-browse-toggle-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.errl-browse-toggle-row__text small {
+  font-size: 0.6rem;
+  font-weight: 400;
+  color: rgba(186, 214, 236, 0.66);
 }
 
 .errl-browse-bfx-targets {

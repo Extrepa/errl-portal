@@ -15,6 +15,7 @@ import {
 } from '../../apps/landing/scripts/landing/bubble-lab-config.js';
 import { createBubbleLabCanvas } from '../../apps/landing/scripts/landing/bubble-lab-canvas.js';
 import { createBubbleAvatarPool } from '../../apps/landing/scripts/landing/bubble-avatar-pool.js';
+import { isSiteStyleIsolated } from './portal-border-fx-host.mjs';
 
 const SETTINGS_STORAGE_KEY = 'errl_portal_settings_v1';
 const FX_COOKIE_NAME = 'errl_fx_v1';
@@ -40,7 +41,7 @@ const DEFAULT_FX = {
 };
 
 function readCookie(name) {
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || isSiteStyleIsolated()) return null;
   const parts = document.cookie ? document.cookie.split('; ') : [];
   for (const part of parts) {
     const idx = part.indexOf('=');
