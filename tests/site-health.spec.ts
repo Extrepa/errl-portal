@@ -13,7 +13,6 @@ const DESKTOP_ROUTES = [
   '/errl-designer/',
   '/errl-designer/?mode=face',
   '/design/',
-  '/fx/hue-examples.html',
   '/assets/',
 ];
 
@@ -154,6 +153,7 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
 
     const drawer = page.locator('#errl-browse-drawer');
     await expect(drawer).toHaveAttribute('open', '');
+    await page.locator('#errl-browse-search-toggle').click();
     await page.fill('#errl-browse-filter', 'Errl Designer');
     const visibleItems = drawer.locator('.errl-browse-item:not([hidden])');
     expect(await visibleItems.count()).toBe(1);
@@ -530,19 +530,21 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(styleToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(stylePanel).toBeVisible();
     await expect(page.locator('[data-errl-invert-toggle]')).toBeVisible();
-    await expect(page.locator('[data-errl-bubbles-toggle]')).toBeVisible();
     await page.locator('[data-errl-color-mode="1"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '1');
-    // Style panel stays open across re-render after a pref change
+    // Style pop-out stays open across re-render after a pref change
     await expect(stylePanel).toBeVisible();
-    // The panel re-renders on each pref change; force past stability checks
-    // (the click still resolves the live element) so slow runners don't spin.
     await expect(page.locator('[data-errl-color-mode="2"]')).toBeVisible();
     await page.locator('[data-errl-color-mode="2"]').click({ force: true });
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '2');
     await expect(page.locator('#errl-browse-neon-color')).toBeVisible();
-    // Restore defaults
+    // Guest sees locked Advanced tab
+    await page.locator('[data-errl-style-tab="advanced"]').click();
+    await expect(page.locator('.errl-style-lock-card')).toBeVisible();
+    // Back to Basic & restore defaults
+    await page.locator('[data-errl-style-tab="basic"]').click();
     await page.locator('[data-errl-color-mode="0"]').click({ force: true });
+    await page.locator('#errl-style-popout-close').click();
 
     // Mock live Forum /api/auth/me and /api/public/pulse on ?pulse=1
     await page.route('https://forum.errl.wtf/api/auth/me', (route) =>

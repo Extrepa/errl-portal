@@ -15,7 +15,6 @@ import {
 } from '../../apps/landing/scripts/landing/bubble-lab-config.js';
 import { createBubbleLabCanvas } from '../../apps/landing/scripts/landing/bubble-lab-canvas.js';
 import { createBubbleAvatarPool } from '../../apps/landing/scripts/landing/bubble-avatar-pool.js';
-import { isSiteStyleIsolated } from './portal-border-fx-host.mjs';
 
 const SETTINGS_STORAGE_KEY = 'errl_portal_settings_v1';
 const FX_COOKIE_NAME = 'errl_fx_v1';
@@ -41,7 +40,7 @@ const DEFAULT_FX = {
 };
 
 function readCookie(name) {
-  if (typeof document === 'undefined' || isSiteStyleIsolated()) return null;
+  if (typeof document === 'undefined') return null;
   const parts = document.cookie ? document.cookie.split('; ') : [];
   for (const part of parts) {
     const idx = part.indexOf('=');
@@ -143,7 +142,7 @@ function isOverInteractiveUi(target) {
       'a, button, input, textarea, select, label, canvas, svg, video, audio, iframe, ' +
         '[contenteditable="true"], [role="button"], [role="dialog"], [role="menu"], [role="slider"], [role="tab"], ' +
         'header, footer, nav, dialog, .box, .card, .errl-static-card, .vault-card, .gallery-lightbox, ' +
-        '.studio-card, .errl-browse-drawer, .designer-stage, .designer-panel, .designer-toolbar, .tool-panel, .controls, .sidebar'
+        '.studio-card, .errl-browse-drawer, .errl-style-popout, .designer-stage, .designer-panel, .designer-toolbar, .tool-panel, .controls, .sidebar'
     )
   );
 }

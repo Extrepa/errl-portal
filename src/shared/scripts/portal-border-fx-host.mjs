@@ -7,6 +7,10 @@
  * and expands Audio Wave SVG viewBoxes by 16px on every side so wave crests never clip.
  */
 
+import { getCachedSessionSnapshot } from './errl-session.mjs';
+
+const ERRL_FACE_SVG_URL = new URL('../assets/portal/L4_Central/errl-face-2.svg', import.meta.url).href;
+
 export const PORTAL_BORDER_FX_KEY = 'errl_portal_border_fx_v1';
 export const BORDER_FX_COOKIE = 'errl_bfx_v1';
 export const PORTAL_BORDER_FX_EVENT = 'errl:border-fx-changed';
@@ -14,22 +18,11 @@ export const SITE_STYLE_ISOLATED_KEY = 'errl_site_style_isolated_v1';
 export const SITE_STYLE_ISOLATED_EVENT = 'errl:site-style-isolated-changed';
 
 export function isSiteStyleIsolated() {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(SITE_STYLE_ISOLATED_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return false;
 }
 
-export function setSiteStyleIsolated(isolated) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(SITE_STYLE_ISOLATED_KEY, isolated ? '1' : '0');
-    window.dispatchEvent(new CustomEvent(SITE_STYLE_ISOLATED_EVENT, { detail: { isolated: Boolean(isolated) } }));
-  } catch {
-    // ignore
-  }
+export function setSiteStyleIsolated() {
+  // Deprecated: Basic theme syncs; Forum pulls Phone bubbles explicitly on demand.
 }
 
 export const BORDER_FX_MODES = [
@@ -76,6 +69,8 @@ const DEFAULT_SNAKE_TARGETS = {
   boombox: false,
 };
 
+export const VALID_SNAKE_HEAD_MODES = new Set(['auto', 'avatar', 'errl', 'both', 'bubbles']);
+
 const DEFAULT_BFX_STATE = {
   mode: 'off',
   targets: { ...DEFAULT_TARGETS },
@@ -87,7 +82,7 @@ const DEFAULT_BFX_STATE = {
   audioWidth: 2.0,
   audioPulseCorners: true,
   snakeEnabled: false,
-  snakeHead: 'errl',
+  snakeHead: 'auto',
   snakeGrowthMode: 'manual',
   snakeCount: 25,
   snakeSpeed: 0.22,
@@ -212,7 +207,7 @@ function normalizeState(raw) {
     audioWidth: Number.isFinite(Number(src.audioWidth)) ? Number(src.audioWidth) : 2.0,
     audioPulseCorners: src.audioPulseCorners !== false,
     snakeEnabled: Boolean(src.snakeEnabled),
-    snakeHead: src.snakeHead || 'errl',
+    snakeHead: VALID_SNAKE_HEAD_MODES.has(src.snakeHead) ? src.snakeHead : 'auto',
     snakeGrowthMode,
     snakeCount: Number.isFinite(Number(src.snakeCount)) ? Math.max(0, Math.min(100, Math.round(Number(src.snakeCount)))) : 25,
     snakeSpeed: Number.isFinite(Number(src.snakeSpeed)) ? Math.max(0.05, Math.min(3.0, Number(src.snakeSpeed))) : 0.22,
@@ -253,7 +248,7 @@ export function readPortalBorderFx() {
       audioWidth: ck.aw?.w,
       audioPulseCorners: ck.aw?.cp !== 0,
       snakeEnabled: Boolean(ck.sk?.on),
-      snakeHead: ck.sk?.hd === 'bubbles' ? 'bubbles' : 'errl',
+      snakeHead: VALID_SNAKE_HEAD_MODES.has(ck.sk?.hd) ? ck.sk.hd : 'auto',
       snakeGrowthMode: VALID_SNAKE_GROWTH_MODES.has(ck.sk?.gm) ? ck.sk.gm : 'manual',
       snakeCount: Number.isFinite(Number(ck.sk?.ct)) ? Number(ck.sk.ct) : 25,
       snakeSpeed: ck.sk?.sp,
@@ -777,11 +772,73 @@ function startAudioWaveOverlay(getState) {
 let snakeLoopDestroy = null;
 const SNAKE_HUES = Array.from({ length: 360 }, (_, h) => `hsl(${h}, 96%, 60%)`);
 
-function makePortalErrlHead() {
+function getPortalAvatarUrl() {
+  try {
+    const snap = getCachedSessionSnapshot?.();
+    if (snap?.user?.avatarUrl) return snap.user.avatarUrl;
+    const img = document.querySelector('#errl-account-btn img, .errl-browse-mini__avatar');
+    if (img && img.getAttribute('src')) return img.getAttribute('src');
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function makeCanonicalErrlHead() {
   const wrap = document.createElement('div');
-  wrap.className = 'errl-portal-snake-head';
-  wrap.innerHTML = `<svg width="15" height="15" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6C19 6 11 16 11 29c0 8 3 13 6 17 2 3 1 9-1 11 2 2 6 0 7-4 2 4 3 8 9 8s7-4 9-8c1 4 5 6 7 4-2-2-3-8-1-11 3-4 6-9 6-17C53 16 45 6 32 6Z" fill="#0d2230" stroke="#34e1ff" stroke-width="3"/><ellipse cx="24" cy="27" rx="4" ry="6" fill="#34e1ff"/><ellipse cx="40" cy="27" rx="4" ry="6" fill="#34e1ff"/><ellipse cx="32" cy="39" rx="6" ry="3.2" fill="#ff34f5"/></svg>`;
+  wrap.className = 'errl-portal-snake-head errl-portal-snake-head--errl';
+  const img = document.createElement('img');
+  img.src = ERRL_FACE_SVG_URL;
+  img.alt = '';
+  img.decoding = 'async';
+  img.draggable = false;
+  img.style.cssText = 'width:100%;height:100%;object-fit:contain;padding:1.5px;display:block;';
+  wrap.appendChild(img);
   return wrap;
+}
+
+function makeAvatarSnakeHead(avatarUrl) {
+  if (!avatarUrl) return makeCanonicalErrlHead();
+  const wrap = document.createElement('div');
+  wrap.className = 'errl-portal-snake-head errl-portal-snake-head--avatar';
+  const img = document.createElement('img');
+  img.src = avatarUrl;
+  img.alt = '';
+  img.decoding = 'async';
+  img.draggable = false;
+  img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+  wrap.appendChild(img);
+  return wrap;
+}
+
+function resolvePortalHeadState(rawMode) {
+  const m = VALID_SNAKE_HEAD_MODES.has(rawMode) ? rawMode : 'auto';
+  const avatarUrl = getPortalAvatarUrl();
+  const effectiveMode = m === 'auto' ? (avatarUrl ? 'avatar' : 'errl') : m;
+  return { rawMode: m, effectiveMode, avatarUrl, key: `${m}|${effectiveMode}|${avatarUrl || ''}` };
+}
+
+function buildEntryHeads(entry, rawMode) {
+  const resolved = resolvePortalHeadState(rawMode);
+  entry.headKey = resolved.key;
+  entry.headsContainer.innerHTML = '';
+  entry.heads = [];
+  if (resolved.effectiveMode === 'errl') {
+    const el = makeCanonicalErrlHead();
+    entry.headsContainer.appendChild(el);
+    entry.heads.push({ el, offsetFrac: 0 });
+  } else if (resolved.effectiveMode === 'avatar') {
+    const el = makeAvatarSnakeHead(resolved.avatarUrl);
+    entry.headsContainer.appendChild(el);
+    entry.heads.push({ el, offsetFrac: 0 });
+  } else if (resolved.effectiveMode === 'both') {
+    const errlEl = makeCanonicalErrlHead();
+    const avEl = makeAvatarSnakeHead(resolved.avatarUrl);
+    entry.headsContainer.appendChild(errlEl);
+    entry.headsContainer.appendChild(avEl);
+    entry.heads.push({ el: errlEl, offsetFrac: 0 });
+    entry.heads.push({ el: avEl, offsetFrac: 0.5 });
+  }
 }
 
 function getRoundedMetrics(w, h, rawR) {
@@ -847,7 +904,7 @@ function startBubbleSnakeOverlay(getState) {
 
   const syncTargets = () => {
     const st = getState();
-    const showHead = st.snakeHead !== 'bubbles';
+    const desiredHeadKey = resolvePortalHeadState(st.snakeHead || 'auto').key;
     const specs = resolveSpecs();
     const wantSet = new Set(specs.map((s) => s.el));
     for (const [el, entry] of entries.entries()) {
@@ -860,7 +917,7 @@ function startBubbleSnakeOverlay(getState) {
     for (const spec of specs) {
       if (entries.has(spec.el)) {
         const ex = entries.get(spec.el);
-        ex.headEl.style.display = showHead ? 'flex' : 'none';
+        if (ex.headKey !== desiredHeadKey) buildEntryHeads(ex, st.snakeHead || 'auto');
         ex.railEl.style.display = ex.kind === 'background' || st.snakeRailWidth <= 0 ? 'none' : 'block';
         ex.railEl.style.borderWidth = `${st.snakeRailWidth || 1}px`;
         continue;
@@ -874,9 +931,9 @@ function startBubbleSnakeOverlay(getState) {
       const canvas = document.createElement('canvas');
       canvas.className = 'errl-portal-snake-canvas';
       layer.appendChild(canvas);
-      const headEl = makePortalErrlHead();
-      headEl.style.display = showHead ? 'flex' : 'none';
-      layer.appendChild(headEl);
+      const headsContainer = document.createElement('div');
+      headsContainer.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
+      layer.appendChild(headsContainer);
       const ctx = canvas.getContext('2d', { alpha: true });
       if (!ctx) continue;
       const entry = {
@@ -888,12 +945,15 @@ function startBubbleSnakeOverlay(getState) {
         railEl,
         canvas,
         ctx,
-        headEl,
+        headsContainer,
+        heads: [],
+        headKey: '',
         metrics: getRoundedMetrics(0, 0, 12),
         w: 0,
         h: 0,
         ro: null,
       };
+      buildEntryHeads(entry, st.snakeHead || 'auto');
       const measure = () => {
         const fw = spec.el.clientWidth;
         const fh = spec.el.clientHeight;
@@ -951,39 +1011,42 @@ function startBubbleSnakeOverlay(getState) {
     }
 
     if (advance) totalDist += effSpeed * (dt / 16.67) * 1.9;
-    const showHead = st.snakeHead !== 'bubbles';
 
     for (const entry of entries.values()) {
       const m = entry.metrics;
       if (m.total <= 0) continue;
-      const { ctx, w, h, inset, pad } = entry;
+      const { ctx, w, h, inset, pad, heads } = entry;
+      const trailCount = heads.length === 2 ? 2 : 1;
       const ox = pad + inset;
       const oy = pad + inset;
-      const targetLenPx = fillFrac * m.total * 0.94;
+      const maxArcFrac = trailCount === 2 ? 0.45 : 0.94;
+      const targetLenPx = fillFrac * m.total * maxArcFrac;
       const spacing = targetLenPx <= 0.5 ? 3.2 : Math.max(3.2, targetLenPx / maxDots);
       const count = targetLenPx <= 0.5 ? 0 : Math.min(maxDots, Math.max(1, Math.round(targetLenPx / spacing)));
-      const emitRel = totalDist - 4.5;
+      const emitRel = totalDist - (heads.length > 0 ? 4.5 : 0);
       const headSlot = Math.floor(emitRel / spacing);
 
       ctx.clearRect(0, 0, w, h);
-      for (let i = count - 1; i >= 0; i -= 1) {
-        const slot = headSlot - i;
-        if (slot < 0) continue;
-        const age = count > 1 ? i / count : 0;
-        const r = Math.max(1.8, 7.2 * (1 - age * 0.72));
-        const alpha = Math.max(0.1, 0.92 - age * 0.72);
-        sampleRect(m, slot * spacing, pt);
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = SNAKE_HUES[((Math.floor(slot * 5) % 360) + 360) % 360];
-        ctx.beginPath();
-        ctx.arc(ox + pt.x, oy + pt.y, r, 0, Math.PI * 2);
-        ctx.fill();
+      for (let hIdx = 0; hIdx < trailCount; hIdx += 1) {
+        const startOff = heads[hIdx] ? heads[hIdx].offsetFrac * m.total : 0;
+        for (let i = count - 1; i >= 0; i -= 1) {
+          const slot = headSlot - i;
+          if (slot < 0) continue;
+          const age = count > 1 ? i / count : 0;
+          const r = Math.max(1.8, 7.2 * (1 - age * 0.72));
+          const alpha = Math.max(0.1, 0.92 - age * 0.72);
+          sampleRect(m, startOff + slot * spacing, pt);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = SNAKE_HUES[((Math.floor(slot * 5 + hIdx * 180) % 360) + 360) % 360];
+          ctx.beginPath();
+          ctx.arc(ox + pt.x, oy + pt.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
-      entry.headEl.style.display = showHead ? 'flex' : 'none';
-      if (showHead) {
-        sampleRect(m, totalDist, pt);
-        entry.headEl.style.transform = `translate3d(${(ox + pt.x).toFixed(1)}px, ${(oy + pt.y).toFixed(1)}px, 0)`;
+      for (let hIdx = 0; hIdx < heads.length; hIdx += 1) {
+        sampleRect(m, heads[hIdx].offsetFrac * m.total + totalDist, pt);
+        heads[hIdx].el.style.transform = `translate3d(${(ox + pt.x).toFixed(1)}px, ${(oy + pt.y).toFixed(1)}px, 0)`;
       }
     }
   };

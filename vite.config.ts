@@ -74,7 +74,6 @@ export default defineConfig(({ command }) => ({
         'studio/limewire-simulator/index': resolve(process.cwd(), 'src/apps/static/pages/studio/limewire-simulator/index.html'),
         'studio/bubble-blitz/index': resolve(process.cwd(), 'src/apps/static/pages/studio/bubble-blitz/index.html'),
         'errl-designer/index': resolve(process.cwd(), 'src/apps/static/pages/errl-designer/index.html'),
-        'fx/hue-examples': resolve(process.cwd(), 'src/apps/landing/fx/hue-examples.html'),
       },
     },
   },

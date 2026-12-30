@@ -28,9 +28,11 @@
 # Portal pages routing - these are static HTML files, no redirect needed
 # They're built at root level (e.g., /about/, /gallery/, /assets/)
 
-# Archived FX lab — redirected to Studio hub
+# Archived FX labs — redirected to Studio / Themes & UI
 /fx/metaball-lab  /studio/  301
 /fx/metaball-lab/*  /studio/  301
+/fx/hue-examples.html  https://forum.errl.wtf/account?tab=ui  301
+/fx/hue-examples  https://forum.errl.wtf/account?tab=ui  301
 
 # Fallback for SPA routes - exclude index.html and files with extensions to prevent infinite loops
 # Cloudflare Pages will only apply this to paths that don't match existing files

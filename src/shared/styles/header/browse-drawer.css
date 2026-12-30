@@ -1,3 +1,19 @@
+.errl-browse-drawer__sheet {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  height: 100svh;
+  background: rgba(5, 10, 18, 0.72);
+  backdrop-filter: blur(26px) saturate(135%);
+  -webkit-backdrop-filter: blur(26px) saturate(135%);
+  border: 0;
+  box-shadow: 18px 0 48px rgba(0, 0, 0, 0.55);
+  color: #edf4fc;
+  overflow: hidden;
+  scroll-snap-align: start;
+  overscroll-behavior: contain;
+}
+
 /* Moving rainbow gradient border around top, right, and bottom of frosted glass Browse drawer */
 .errl-browse-drawer__sheet::before {
   content: '';
@@ -93,7 +109,7 @@
 }
 
 .errl-browse-drawer__search-toggle {
-  display: none;
+  display: inline-flex;
   width: 1.85rem;
   height: 1.85rem;
   border-radius: 999px;
@@ -139,19 +155,27 @@
   padding: 0.42rem 0.65rem 0.3rem;
 }
 
-@media (max-width: 640px) {
-  .errl-browse-drawer__search-toggle {
-    display: inline-flex;
-  }
-  .errl-browse-drawer__sheet:not(.is-search-open) .errl-browse-drawer__search {
-    display: none;
-  }
-  .errl-browse-drawer__sheet:not(.is-search-open) .errl-browse-drawer__search-wrap {
-    padding-top: 0.25rem;
-  }
-  .errl-browse-drawer__sheet:not(.is-search-open) .errl-browse-mini {
-    margin-top: 0;
-  }
+.errl-browse-drawer__sheet:not(.is-search-open) .errl-browse-drawer__search {
+  display: none;
+}
+
+.errl-browse-drawer__sheet:not(.is-search-open) .errl-browse-drawer__search-wrap {
+  padding-top: 0.25rem;
+}
+
+.errl-browse-drawer__sheet:not(.is-search-open) .errl-browse-mini {
+  margin-top: 0;
+}
+
+.errl-browse-group--vault .errl-browse-link__desc,
+.errl-browse-link--vault .errl-browse-link__desc {
+  display: none;
+}
+
+.errl-browse-group--vault .errl-browse-link,
+.errl-browse-link--vault {
+  padding: 0.48rem 0.68rem;
+  min-height: 0;
 }
 
 .errl-browse-drawer__search {
