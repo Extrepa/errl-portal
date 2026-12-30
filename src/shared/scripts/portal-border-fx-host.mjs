@@ -71,6 +71,9 @@ const DEFAULT_SNAKE_TARGETS = {
 };
 
 export const VALID_SNAKE_HEAD_MODES = new Set(['auto', 'avatar', 'errl', 'both', 'bubbles']);
+export const VALID_SNAKE_POSITIONS = new Set(['rail', 'inside', 'outside']);
+const SNAKE_POS_COOKIE_MAP = { rail: 'r', inside: 'i', outside: 'o' };
+const SNAKE_POS_FROM_COOKIE = { r: 'rail', i: 'inside', o: 'outside' };
 
 const DEFAULT_BFX_STATE = {
   mode: 'off',
@@ -79,10 +82,11 @@ const DEFAULT_BFX_STATE = {
   fxSpeed: 1.0,
   fxPaused: false,
   fxReverse: false,
-  staticCrt: true,
-  staticAnimated: true,
+  staticCrt: false,
+  staticAnimated: false,
   staticAnimSpeed: 30,
   staticWidth: 2.0,
+  staticStyle: 'mono',
   staticMono: true,
   staticColor: '#34e1ff',
   audioShape: 'sine',
@@ -100,7 +104,18 @@ const DEFAULT_BFX_STATE = {
   snakeCount: 25,
   snakeSpeed: 0.22,
   snakeRailWidth: 1,
+  snakePosition: 'rail',
+  snakeRideWave: true,
   snakeTargets: { ...DEFAULT_SNAKE_TARGETS },
+};
+
+export const VALID_STATIC_STYLES = new Set(['mono', 'rainbow', 'neon', 'heat', 'cyan', 'magenta', 'color']);
+const STATIC_PALETTES = {
+  rainbow: ['#34e1ff', '#ff34f5', '#f5ffb7', '#00f5a0', '#ff0080', '#ffb800'],
+  neon: ['#34e1ff', '#a855f7', '#ec4899'],
+  heat: ['#f97316', '#ef4444', '#fbbf24'],
+  cyan: ['#34e1ff'],
+  magenta: ['#ff34f5'],
 };
 
 const AUDIO_GRADIENT_STOPS = {
@@ -124,10 +139,25 @@ const AUDIO_GRADIENT_STOPS = {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CANVAS_PAD = 16;
-let cachedNoiseUrl = '';
+const noiseTileCache = new Map();
+const MAX_NOISE_CACHE = 16;
 
-function makeNoiseTileDataUrl() {
-  if (cachedNoiseUrl || typeof document === 'undefined') return cachedNoiseUrl;
+function parseHexRgb(hex) {
+  const clean = (hex || '#34e1ff').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [52, 225, 255];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function makeNoiseTileDataUrl(style = 'mono', customHex = '#34e1ff') {
+  if (typeof document === 'undefined') return '';
+  const effStyle = VALID_STATIC_STYLES.has(style) ? style : 'mono';
+  const key = `${effStyle}:${effStyle === 'color' ? customHex : ''}`;
+  const cached = noiseTileCache.get(key);
+  if (cached) return cached;
   const size = 48;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -136,17 +166,30 @@ function makeNoiseTileDataUrl() {
   if (!ctx) return '';
   const img = ctx.createImageData(size, size);
   const d = img.data;
+  const pal = STATIC_PALETTES[effStyle] ? STATIC_PALETTES[effStyle].map(parseHexRgb) : null;
+  const customRgb = parseHexRgb(customHex);
   for (let i = 0; i < d.length; i += 4) {
     if (Math.random() > 0.48) {
       d[i] = 8; d[i + 1] = 16; d[i + 2] = 22; d[i + 3] = 70;
-    } else {
+    } else if (effStyle === 'mono') {
       const v = Math.floor(140 + Math.random() * 115);
       d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 225;
+    } else {
+      const [tr, tg, tb] = pal ? pal[Math.floor(Math.random() * pal.length)] : customRgb;
+      const k = 0.58 + Math.random() * 0.42;
+      d[i] = Math.min(255, Math.floor(tr * k + Math.random() * 36));
+      d[i + 1] = Math.min(255, Math.floor(tg * k + Math.random() * 36));
+      d[i + 2] = Math.min(255, Math.floor(tb * k + Math.random() * 36));
+      d[i + 3] = 230;
     }
   }
   ctx.putImageData(img, 0, 0);
-  cachedNoiseUrl = canvas.toDataURL('image/png');
-  return cachedNoiseUrl;
+  const url = canvas.toDataURL('image/png');
+  if (noiseTileCache.size >= MAX_NOISE_CACHE) {
+    noiseTileCache.delete(noiseTileCache.keys().next().value);
+  }
+  noiseTileCache.set(key, url);
+  return url;
 }
 
 function readCookie() {
@@ -188,11 +231,12 @@ function writeCookie(state) {
         cp: state.audioPulseCorners === false ? 0 : 1,
       },
       st: {
-        crt: state.staticCrt === false ? 0 : 1,
-        an: state.staticAnimated === false ? 0 : 1,
+        crt: state.staticCrt ? 1 : 0,
+        an: state.staticAnimated ? 1 : 0,
         sp: Math.round(Number(state.staticAnimSpeed ?? 30)),
         w: Math.round(Number(state.staticWidth ?? 2)),
-        m: state.staticMono === false ? 0 : 1,
+        ss: VALID_STATIC_STYLES.has(state.staticStyle) ? state.staticStyle : (state.staticMono === false ? 'color' : 'mono'),
+        m: (state.staticStyle ? state.staticStyle === 'mono' : state.staticMono !== false) ? 1 : 0,
         c: state.staticColor || '#34e1ff',
       },
       sk: {
@@ -202,6 +246,8 @@ function writeCookie(state) {
         ct: Math.max(0, Math.min(100, Math.round(Number(state.snakeCount ?? 25)))),
         sp: Math.round(Number(state.snakeSpeed ?? 0.22) * 100) / 100,
         rw: Math.round(Number(state.snakeRailWidth ?? 1)),
+        pos: SNAKE_POS_COOKIE_MAP[state.snakePosition] || 'r',
+        wv: state.snakeRideWave === false ? 0 : 1,
         t: {
           h: st.header ? 1 : 0,
           c: st.cards ? 1 : 0,
@@ -237,6 +283,10 @@ function normalizeState(raw) {
   }
   const rawGm = src.snakeGrowthMode;
   const snakeGrowthMode = VALID_SNAKE_GROWTH_MODES.has(rawGm) ? rawGm : 'manual';
+  const rawStaticStyle = src.staticStyle;
+  const staticStyle = VALID_STATIC_STYLES.has(rawStaticStyle)
+    ? rawStaticStyle
+    : (src.staticMono === false ? 'color' : 'mono');
   return {
     mode,
     targets,
@@ -244,11 +294,12 @@ function normalizeState(raw) {
     fxSpeed: Number.isFinite(Number(src.fxSpeed)) ? Math.max(0.4, Math.min(8, Number(src.fxSpeed))) : 1.0,
     fxPaused: Boolean(src.fxPaused),
     fxReverse: Boolean(src.fxReverse),
-    staticCrt: src.staticCrt !== false,
-    staticAnimated: src.staticAnimated !== false,
+    staticCrt: Boolean(src.staticCrt),
+    staticAnimated: Boolean(src.staticAnimated),
     staticAnimSpeed: Number.isFinite(Number(src.staticAnimSpeed)) ? Math.max(0, Math.min(100, Math.round(Number(src.staticAnimSpeed)))) : 30,
     staticWidth: Number.isFinite(Number(src.staticWidth)) ? Math.max(1, Math.min(6, Number(src.staticWidth))) : 2.0,
-    staticMono: src.staticMono !== false,
+    staticStyle,
+    staticMono: staticStyle === 'mono',
     staticColor: typeof src.staticColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(src.staticColor) ? src.staticColor : '#34e1ff',
     audioShape: src.audioShape || 'sine',
     audioBand: src.audioBand || 'mid',
@@ -265,6 +316,8 @@ function normalizeState(raw) {
     snakeCount: Number.isFinite(Number(src.snakeCount)) ? Math.max(0, Math.min(100, Math.round(Number(src.snakeCount)))) : 25,
     snakeSpeed: Number.isFinite(Number(src.snakeSpeed)) ? Math.max(0.05, Math.min(3.0, Number(src.snakeSpeed))) : 0.22,
     snakeRailWidth: Number.isFinite(Number(src.snakeRailWidth)) ? Math.max(0, Math.min(6, Math.round(Number(src.snakeRailWidth)))) : 1,
+    snakePosition: VALID_SNAKE_POSITIONS.has(src.snakePosition) ? src.snakePosition : 'rail',
+    snakeRideWave: src.snakeRideWave !== false,
     snakeTargets,
   };
 }
@@ -301,11 +354,12 @@ export function readPortalBorderFx() {
       audioFreq: ck.aw?.f,
       audioWidth: ck.aw?.w,
       audioPulseCorners: ck.aw?.cp !== 0,
-      staticCrt: ck.st?.crt !== 0,
-      staticAnimated: ck.st?.an !== 0,
+      staticCrt: ck.st?.crt === 1,
+      staticAnimated: ck.st?.an === 1,
       staticAnimSpeed: ck.st?.sp,
       staticWidth: ck.st?.w,
-      staticMono: ck.st?.m !== 0,
+      staticStyle: VALID_STATIC_STYLES.has(ck.st?.ss) ? ck.st.ss : (ck.st?.m === 0 ? 'color' : 'mono'),
+      staticMono: ck.st?.ss ? ck.st.ss === 'mono' : ck.st?.m !== 0,
       staticColor: ck.st?.c,
       snakeEnabled: Boolean(ck.sk?.on),
       snakeHead: VALID_SNAKE_HEAD_MODES.has(ck.sk?.hd) ? ck.sk.hd : 'auto',
@@ -313,6 +367,8 @@ export function readPortalBorderFx() {
       snakeCount: Number.isFinite(Number(ck.sk?.ct)) ? Number(ck.sk.ct) : 25,
       snakeSpeed: ck.sk?.sp,
       snakeRailWidth: ck.sk?.rw,
+      snakePosition: SNAKE_POS_FROM_COOKIE[ck.sk?.pos] || 'rail',
+      snakeRideWave: ck.sk?.wv !== 0,
       snakeTargets: ck.sk?.t
         ? {
             header: ck.sk.t.h !== 0,
@@ -400,6 +456,14 @@ function ensureStyles() {
   z-index: 26;
 }
 
+.errl-audio-wave-svg--header {
+  inset: auto 0 -16px 0;
+  width: 100%;
+  height: calc(100% + 16px);
+  overflow: visible;
+  z-index: 26;
+}
+
 .errl-portal-bg-border-frame {
   position: fixed;
   inset: 0;
@@ -412,7 +476,7 @@ function ensureStyles() {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 54;
+  z-index: -1;
   display: none;
   opacity: 0.14;
   background-image:
@@ -453,8 +517,20 @@ html[data-bfx-background="0"][data-snake-bg="1"] .errl-portal-bg-border-frame::b
   z-index: 26;
 }
 
-.errl-portal-snake-layer.errl-snake-target--header,
-.errl-portal-snake-layer.errl-snake-target--drawer,
+.errl-portal-snake-layer.errl-snake-target--header {
+  inset: 0 0 -16px 0;
+  width: 100%;
+  height: calc(100% + 16px);
+  overflow: visible;
+}
+
+.errl-portal-snake-layer.errl-snake-target--drawer {
+  inset: 0 -16px 0 0;
+  width: calc(100% + 16px);
+  height: 100%;
+  overflow: visible;
+}
+
 .errl-portal-snake-layer.errl-snake-target--background {
   inset: 0;
   width: 100%;
@@ -593,21 +669,21 @@ html[data-border-fx="audio"][data-bfx-cards="1"] :is(.errl-static-card, .studio-
 
 /* Browse Drawer sheet perimeter target */
 html[data-border-fx="diffraction"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
-  padding: var(--errl-bfx-width, 2px) !important;
+  padding: var(--errl-bfx-width, 2px) var(--errl-bfx-width, 2px) var(--errl-bfx-width, 2px) 0 !important;
   background: conic-gradient(from var(--errl-bfx-angle), #ff00ff, #00ffff, #ffff00, #00f5a0, #ff00ff) !important;
   background-size: 100% 100% !important;
   animation: errlPortalBfxSpin var(--errl-bfx-dur, 7s) linear infinite var(--errl-bfx-dir, normal) !important;
   animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="jumper"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
-  padding: var(--errl-bfx-width, 2px) !important;
+  padding: var(--errl-bfx-width, 2px) var(--errl-bfx-width, 2px) var(--errl-bfx-width, 2px) 0 !important;
   background: conic-gradient(from var(--errl-bfx-angle), #0ea5e9, #8b5cf6, #ec4899, #34e1ff, #0ea5e9) !important;
   background-size: 100% 100% !important;
   animation: errlPortalBfxSpin var(--errl-bfx-dur, 5.5s) linear infinite var(--errl-bfx-dir, normal) !important;
   animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="static"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
-  padding: var(--errl-bfx-width, 2px) !important;
+  padding: var(--errl-bfx-width, 2px) var(--errl-bfx-width, 2px) var(--errl-bfx-width, 2px) 0 !important;
   background: var(--errl-bfx-noise-url, none) repeat !important;
   background-size: 48px 48px !important;
   animation: none !important;
@@ -617,7 +693,7 @@ html[data-border-fx="static"][data-bfx-anim="1"][data-bfx-drawer="1"] .errl-brow
   animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="snake-css"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
-  padding: var(--errl-bfx-width, 2px) !important;
+  padding: var(--errl-bfx-width, 2px) var(--errl-bfx-width, 2px) var(--errl-bfx-width, 2px) 0 !important;
   background: conic-gradient(from var(--errl-bfx-angle), rgba(139,92,246,0.22) 0deg 250deg, #ff0080 280deg, #00f5a0 325deg, #34e1ff 348deg, #fff 358deg, rgba(139,92,246,0.22) 360deg) !important;
   background-size: 100% 100% !important;
   animation: errlPortalBfxSpin var(--errl-bfx-dur, 3.8s) linear infinite var(--errl-bfx-dir, normal) !important;
@@ -742,37 +818,64 @@ function getWaveY(type, val, amp) {
   return Math.sin(val) * amp;
 }
 
-function buildPerimeter(w, h, r, step) {
+function buildPerimeter(w, h, r, step, shapeMode = 'closed') {
   const pts = [];
   const dists = [0];
   let totalDist = 0;
-  if (w <= 20 || h <= 20) return { pts, dists, totalDist };
+  if (w <= 20 || h <= 20) return { pts, dists, totalDist, closed: shapeMode === 'closed' };
   const er = Math.max(0, Math.min(r, w / 2, h / 2));
-  for (let x = er; x <= w - er; x += step) pts.push({ x, y: 0, nx: 0, ny: -1, c: false });
-  for (let a = -90; a <= 0; a += 24) {
-    const rad = (a * Math.PI) / 180;
-    pts.push({ x: w - er + er * Math.cos(rad), y: er + er * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
-  }
-  for (let y = er; y <= h - er; y += step) pts.push({ x: w, y, nx: 1, ny: 0, c: false });
-  for (let a = 0; a <= 90; a += 24) {
-    const rad = (a * Math.PI) / 180;
-    pts.push({ x: w - er + er * Math.cos(rad), y: h - er + er * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
-  }
-  for (let x = w - er; x >= er; x -= step) pts.push({ x, y: h, nx: 0, ny: 1, c: false });
-  for (let a = 90; a <= 180; a += 24) {
-    const rad = (a * Math.PI) / 180;
-    pts.push({ x: er + er * Math.cos(rad), y: h - er + er * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
-  }
-  for (let y = h - er; y >= er; y -= step) pts.push({ x: 0, y, nx: -1, ny: 0, c: false });
-  for (let a = 180; a < 270; a += 24) {
-    const rad = (a * Math.PI) / 180;
-    pts.push({ x: er + er * Math.cos(rad), y: er + er * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+
+  if (shapeMode === 'bottom') {
+    for (let x = 2; x <= w - 2; x += step) {
+      pts.push({ x, y: h - 1, nx: 0, ny: 1, c: false });
+    }
+    if (pts[pts.length - 1]?.x < w - 2) {
+      pts.push({ x: w - 2, y: h - 1, nx: 0, ny: 1, c: false });
+    }
+  } else if (shapeMode === 'drawer-3side') {
+    // Open U-path: top edge (left->right) -> top-right arc -> right edge -> bottom-right arc -> bottom edge (right->left)
+    const inset = 3;
+    const iw = Math.max(20, w - inset);
+    const ih = Math.max(20, h - inset * 2);
+    const dr = Math.max(0, Math.min(er, iw / 2, ih / 2));
+    for (let x = 0; x <= iw - dr; x += step) pts.push({ x, y: inset, nx: 0, ny: -1, c: false });
+    for (let a = -90; a <= 0; a += 24) {
+      const rad = (a * Math.PI) / 180;
+      pts.push({ x: iw - dr + dr * Math.cos(rad), y: inset + dr + dr * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+    }
+    for (let y = inset + dr; y <= inset + ih - dr; y += step) pts.push({ x: iw, y, nx: 1, ny: 0, c: false });
+    for (let a = 0; a <= 90; a += 24) {
+      const rad = (a * Math.PI) / 180;
+      pts.push({ x: iw - dr + dr * Math.cos(rad), y: inset + ih - dr + dr * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+    }
+    for (let x = iw - dr; x >= 0; x -= step) pts.push({ x, y: inset + ih, nx: 0, ny: 1, c: false });
+  } else {
+    for (let x = er; x <= w - er; x += step) pts.push({ x, y: 0, nx: 0, ny: -1, c: false });
+    for (let a = -90; a <= 0; a += 24) {
+      const rad = (a * Math.PI) / 180;
+      pts.push({ x: w - er + er * Math.cos(rad), y: er + er * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+    }
+    for (let y = er; y <= h - er; y += step) pts.push({ x: w, y, nx: 1, ny: 0, c: false });
+    for (let a = 0; a <= 90; a += 24) {
+      const rad = (a * Math.PI) / 180;
+      pts.push({ x: w - er + er * Math.cos(rad), y: h - er + er * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+    }
+    for (let x = w - er; x >= er; x -= step) pts.push({ x, y: h, nx: 0, ny: 1, c: false });
+    for (let a = 90; a <= 180; a += 24) {
+      const rad = (a * Math.PI) / 180;
+      pts.push({ x: er + er * Math.cos(rad), y: h - er + er * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+    }
+    for (let y = h - er; y >= er; y -= step) pts.push({ x: 0, y, nx: -1, ny: 0, c: false });
+    for (let a = 180; a < 270; a += 24) {
+      const rad = (a * Math.PI) / 180;
+      pts.push({ x: er + er * Math.cos(rad), y: er + er * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+    }
   }
   for (let i = 1; i < pts.length; i += 1) {
     totalDist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
     dists.push(totalDist);
   }
-  return { pts, dists, totalDist };
+  return { pts, dists, totalDist, closed: shapeMode === 'closed' };
 }
 
 let audioLoopDestroy = null;
@@ -897,16 +1000,24 @@ function startAudioWaveOverlay(getState) {
     const w = entry.el.clientWidth;
     const h = entry.el.clientHeight;
     const r = parseFloat(window.getComputedStyle(entry.el).borderTopLeftRadius) || 0;
-    if (entry.inset > 0) {
+    if (entry.shapeMode === 'bottom') {
+      if (w > 20 && h > 20) {
+        entry.svg.setAttribute('viewBox', `0 0 ${w} ${h + CANVAS_PAD}`);
+      }
+      entry.geom = buildPerimeter(w, h, 0, 12, 'bottom');
+    } else if (entry.shapeMode === 'drawer-3side') {
+      if (w > 20 && h > 20) entry.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      entry.geom = buildPerimeter(w, h, r, 12, 'drawer-3side');
+    } else if (entry.inset > 0) {
       const iw = Math.max(20, w - entry.inset * 2);
       const ih = Math.max(20, h - entry.inset * 2);
       if (w > 20 && h > 20) entry.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      entry.geom = buildPerimeter(iw, ih, Math.max(0, r - entry.inset * 0.5), 12);
+      entry.geom = buildPerimeter(iw, ih, Math.max(0, r - entry.inset * 0.5), 12, 'closed');
     } else {
       if (w > 20 && h > 20) {
         entry.svg.setAttribute('viewBox', `${-CANVAS_PAD} ${-CANVAS_PAD} ${w + CANVAS_PAD * 2} ${h + CANVAS_PAD * 2}`);
       }
-      entry.geom = buildPerimeter(w, h, r, 12);
+      entry.geom = buildPerimeter(w, h, r, 12, 'closed');
     }
   };
 
@@ -932,18 +1043,27 @@ function startAudioWaveOverlay(getState) {
         if (entry.ro) entry.ro.disconnect();
         entry.svg.remove();
         entries.delete(el);
+      } else if (!entry.svg.isConnected || !el.contains(entry.svg)) {
+        el.appendChild(entry.svg);
+        measure(entry);
       }
     }
     for (const el of wantSet) {
       if (entries.has(el)) continue;
-      const inset = el.classList?.contains('errl-browse-drawer__sheet')
-        ? 3
-        : el.classList?.contains('errl-portal-bg-border-frame')
-          ? 6
-          : 0;
+      const shapeMode = el.classList?.contains('errl-header')
+        ? 'bottom'
+        : el.classList?.contains('errl-browse-drawer__sheet')
+          ? 'drawer-3side'
+          : 'closed';
+      const inset = shapeMode === 'closed' && el.classList?.contains('errl-portal-bg-border-frame') ? 6 : 0;
       const gradId = `errl-p-aw-${uid++}`;
       const svg = document.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('class', inset > 0 ? 'errl-audio-wave-svg errl-audio-wave-svg--inset' : 'errl-audio-wave-svg');
+      const svgClass = shapeMode === 'bottom'
+        ? 'errl-audio-wave-svg errl-audio-wave-svg--header'
+        : shapeMode === 'drawer-3side' || inset > 0
+          ? 'errl-audio-wave-svg errl-audio-wave-svg--inset'
+          : 'errl-audio-wave-svg';
+      svg.setAttribute('class', svgClass);
       svg.setAttribute('aria-hidden', 'true');
       const defs = document.createElementNS(SVG_NS, 'defs');
       const grad = document.createElementNS(SVG_NS, 'linearGradient');
@@ -963,7 +1083,7 @@ function startAudioWaveOverlay(getState) {
       path.setAttribute('stroke-linecap', 'round');
       svg.appendChild(path);
       el.appendChild(svg);
-      const entry = { el, svg, path, grad, gradId, gradStyle: 'rainbow', inset, geom: { pts: [], dists: [], totalDist: 0 }, ro: null };
+      const entry = { el, svg, path, grad, gradId, gradStyle: 'rainbow', shapeMode, inset, geom: { pts: [], dists: [], totalDist: 0, closed: true }, ro: null };
       measure(entry);
       if (typeof ResizeObserver !== 'undefined') {
         entry.ro = new ResizeObserver(() => measure(entry));
@@ -1014,8 +1134,16 @@ function startAudioWaveOverlay(getState) {
       const amp = Math.min(10, 2.8 * (0.55 + energy * 0.9) * (st.audioGain || 1));
       const baseFreq = (st.audioBand === 'bass' ? 0.032 : st.audioBand === 'treble' ? 0.12 : 0.068) * (st.audioFreq || 1);
       const styleKey = st.audioStyle || 'rainbow';
+      window.__errlAudioWaveLive = {
+        active: !st.audioPaused,
+        time,
+        amp,
+        freq: baseFreq,
+        shape: st.audioShape || 'sine',
+        pulseCorners: st.audioPulseCorners !== false,
+      };
       for (const entry of entries.values()) {
-        const { pts, dists, totalDist } = entry.geom;
+        const { pts, dists, totalDist, closed } = entry.geom;
         if (pts.length < 2) continue;
         entry.path.setAttribute('stroke', resolveStroke(entry, styleKey, st.audioColor));
         entry.path.setAttribute('stroke-width', String(st.audioWidth || 2));
@@ -1031,7 +1159,7 @@ function startAudioWaveOverlay(getState) {
           const w = getWaveY(st.audioShape || 'sine', dists[i] * adj + time, localAmp);
           d += `${i === 0 ? 'M' : 'L'} ${(off + pts[i].x + pts[i].nx * w).toFixed(1)},${(off + pts[i].y + pts[i].ny * w).toFixed(1)} `;
         }
-        entry.path.setAttribute('d', `${d}Z`);
+        entry.path.setAttribute('d', closed === false ? d.trim() : `${d}Z`);
       }
     }
     if (!reduced && !st.audioPaused) rafId = requestAnimationFrame(tick);
@@ -1053,6 +1181,7 @@ function startAudioWaveOverlay(getState) {
   audioLoopDestroy = () => {
     stopped = true;
     stopPortalMic();
+    window.__errlAudioWaveLive = { active: false, time: 0, amp: 0, freq: 0.068, shape: 'sine', pulseCorners: true };
     if (rafId) cancelAnimationFrame(rafId);
     if (obs) obs.disconnect();
     for (const entry of entries.values()) {
@@ -1136,26 +1265,56 @@ function buildEntryHeads(entry, rawMode) {
   }
 }
 
-function getRoundedMetrics(w, h, rawR) {
+function getRoundedMetrics(w, h, rawR, shapeMode = 'closed') {
   const r = Math.min(Math.max(0, rawR || 0), w / 2, h / 2);
+  if (shapeMode === 'bottom') {
+    const len = Math.max(20, w - 4);
+    return { w, h, r: 0, sh: len, sv: 0, arc: 0, total: len, shapeMode: 'bottom', closed: false };
+  }
+  if (shapeMode === 'drawer-3side') {
+    const sh = Math.max(0, w - r);
+    const sv = Math.max(0, h - 2 * r);
+    const arc = (Math.PI / 2) * r;
+    return { w, h, r, sh, sv, arc, total: sh * 2 + sv + arc * 2, shapeMode: 'drawer-3side', closed: false };
+  }
   const sh = Math.max(0, w - 2 * r);
   const sv = Math.max(0, h - 2 * r);
   const arc = (Math.PI / 2) * r;
-  return { w, h, r, sh, sv, arc, total: 2 * (sh + sv) + 4 * arc };
+  return { w, h, r, sh, sv, arc, total: 2 * (sh + sv) + 4 * arc, shapeMode: 'closed', closed: true };
+}
+
+function pingPongDist(d, total) {
+  if (total <= 0) return 0;
+  const span = total * 2;
+  const mod = ((d % span) + span) % span;
+  return mod <= total ? mod : span - mod;
 }
 
 function sampleRect(m, d, out) {
+  out.nx = 0; out.ny = -1; out.c = false;
   if (m.total <= 0) { out.x = 0; out.y = 0; return; }
+  const { w, h, r, sh, sv, arc, shapeMode } = m;
+  if (shapeMode === 'bottom') {
+    const s = Math.max(0, Math.min(m.total, d));
+    out.x = 2 + s; out.y = h - 1; out.nx = 0; out.ny = 1; return;
+  }
+  if (shapeMode === 'drawer-3side') {
+    let s = Math.max(0, Math.min(m.total, d));
+    if (s <= sh) { out.x = s; out.y = 0; out.nx = 0; out.ny = -1; return; } s -= sh;
+    if (s <= arc) { const a = -Math.PI / 2 + s / Math.max(1, r); out.x = w - r + Math.cos(a) * r; out.y = r + Math.sin(a) * r; out.nx = Math.cos(a); out.ny = Math.sin(a); out.c = true; return; } s -= arc;
+    if (s <= sv) { out.x = w; out.y = r + s; out.nx = 1; out.ny = 0; return; } s -= sv;
+    if (s <= arc) { const a = s / Math.max(1, r); out.x = w - r + Math.cos(a) * r; out.y = h - r + Math.sin(a) * r; out.nx = Math.cos(a); out.ny = Math.sin(a); out.c = true; return; } s -= arc;
+    out.x = w - r - s; out.y = h; out.nx = 0; out.ny = 1; return;
+  }
   let s = ((d % m.total) + m.total) % m.total;
-  const { w, h, r, sh, sv, arc } = m;
-  if (s <= sh) { out.x = r + s; out.y = 0; return; } s -= sh;
-  if (s <= arc) { const a = -Math.PI / 2 + s / r; out.x = w - r + Math.cos(a) * r; out.y = r + Math.sin(a) * r; return; } s -= arc;
-  if (s <= sv) { out.x = w; out.y = r + s; return; } s -= sv;
-  if (s <= arc) { const a = s / r; out.x = w - r + Math.cos(a) * r; out.y = h - r + Math.sin(a) * r; return; } s -= arc;
-  if (s <= sh) { out.x = w - r - s; out.y = h; return; } s -= sh;
-  if (s <= arc) { const a = Math.PI / 2 + s / r; out.x = r + Math.cos(a) * r; out.y = h - r + Math.sin(a) * r; return; } s -= arc;
-  if (s <= sv) { out.x = 0; out.y = h - r - s; return; } s -= sv;
-  const a = Math.PI + s / r; out.x = r + Math.cos(a) * r; out.y = r + Math.sin(a) * r;
+  if (s <= sh) { out.x = r + s; out.y = 0; out.nx = 0; out.ny = -1; return; } s -= sh;
+  if (s <= arc) { const a = -Math.PI / 2 + s / r; out.x = w - r + Math.cos(a) * r; out.y = r + Math.sin(a) * r; out.nx = Math.cos(a); out.ny = Math.sin(a); out.c = true; return; } s -= arc;
+  if (s <= sv) { out.x = w; out.y = r + s; out.nx = 1; out.ny = 0; return; } s -= sv;
+  if (s <= arc) { const a = s / r; out.x = w - r + Math.cos(a) * r; out.y = h - r + Math.sin(a) * r; out.nx = Math.cos(a); out.ny = Math.sin(a); out.c = true; return; } s -= arc;
+  if (s <= sh) { out.x = w - r - s; out.y = h; out.nx = 0; out.ny = 1; return; } s -= sh;
+  if (s <= arc) { const a = Math.PI / 2 + s / r; out.x = r + Math.cos(a) * r; out.y = h - r + Math.sin(a) * r; out.nx = Math.cos(a); out.ny = Math.sin(a); out.c = true; return; } s -= arc;
+  if (s <= sv) { out.x = 0; out.y = h - r - s; out.nx = -1; out.ny = 0; return; } s -= sv;
+  const a = Math.PI + s / r; out.x = r + Math.cos(a) * r; out.y = r + Math.sin(a) * r; out.nx = Math.cos(a); out.ny = Math.sin(a); out.c = true;
 }
 
 function startBubbleSnakeOverlay(getState) {
@@ -1179,20 +1338,20 @@ function startBubbleSnakeOverlay(getState) {
     const specs = [];
     if (t.header) {
       const h = document.querySelector('.errl-header');
-      if (h) specs.push({ el: h, kind: 'header', inset: 11, pad: 0 });
+      if (h) specs.push({ el: h, kind: 'header', shapeMode: 'bottom', inset: 0, pad: 0, padBottom: 16 });
     }
     if (t.drawer) {
       const d = document.querySelector('dialog#errl-browse-drawer[open] .errl-browse-drawer__sheet');
-      if (d) specs.push({ el: d, kind: 'drawer', inset: 10, pad: 0 });
+      if (d) specs.push({ el: d, kind: 'drawer', shapeMode: 'drawer-3side', inset: 3, pad: 0, padRight: 16, padBottom: 0 });
     }
     if (t.cards) {
       const card = Array.from(document.querySelectorAll('.errl-static-card, .studio-card, .vault-card, .card, .gallery-card')).find(
         (el) => el.clientWidth > 120 && el.clientHeight > 40 && !el.closest('dialog') && !el.parentElement?.closest('.card')
       );
-      if (card) specs.push({ el: card, kind: 'cards', inset: 0, pad: CANVAS_PAD });
+      if (card) specs.push({ el: card, kind: 'cards', shapeMode: 'closed', inset: 0, pad: CANVAS_PAD, padBottom: CANVAS_PAD });
     }
     if (t.background) {
-      specs.push({ el: ensureBgFrame(), kind: 'background', inset: 6, pad: 0 });
+      specs.push({ el: ensureBgFrame(), kind: 'background', shapeMode: 'closed', inset: 6, pad: 0, padBottom: 0 });
     }
     return specs;
   };
@@ -1213,7 +1372,7 @@ function startBubbleSnakeOverlay(getState) {
       if (entries.has(spec.el)) {
         const ex = entries.get(spec.el);
         if (ex.headKey !== desiredHeadKey) buildEntryHeads(ex, st.snakeHead || 'auto');
-        ex.railEl.style.display = ex.kind === 'background' || st.snakeRailWidth <= 0 ? 'none' : 'block';
+        ex.railEl.style.display = ex.shapeMode !== 'closed' || ex.kind === 'background' || st.snakeRailWidth <= 0 ? 'none' : 'block';
         ex.railEl.style.borderWidth = `${st.snakeRailWidth || 1}px`;
         continue;
       }
@@ -1234,8 +1393,11 @@ function startBubbleSnakeOverlay(getState) {
       const entry = {
         el: spec.el,
         kind: spec.kind,
+        shapeMode: spec.shapeMode || 'closed',
         inset: spec.inset,
         pad: spec.pad,
+        padRight: spec.padRight ?? spec.pad,
+        padBottom: spec.padBottom ?? spec.pad,
         layer,
         railEl,
         canvas,
@@ -1243,7 +1405,7 @@ function startBubbleSnakeOverlay(getState) {
         headsContainer,
         heads: [],
         headKey: '',
-        metrics: getRoundedMetrics(0, 0, 12),
+        metrics: getRoundedMetrics(0, 0, 12, spec.shapeMode || 'closed'),
         w: 0,
         h: 0,
         ro: null,
@@ -1253,22 +1415,24 @@ function startBubbleSnakeOverlay(getState) {
         const fw = spec.el.clientWidth;
         const fh = spec.el.clientHeight;
         if (fw < 40 || fh < 20) return;
-        const iw = Math.max(24, fw - spec.inset * 2);
-        const ih = Math.max(16, fh - spec.inset * 2);
+        const iw = entry.shapeMode === 'drawer-3side' ? Math.max(24, fw - spec.inset) : Math.max(24, fw - spec.inset * 2);
+        const ih = entry.shapeMode === 'bottom' ? fh : Math.max(16, fh - spec.inset * 2);
         const rad = spec.kind === 'background'
           ? 6
-          : Math.max(0, (parseFloat(window.getComputedStyle(spec.el).borderTopLeftRadius) || 14) - (spec.pad === 0 ? spec.inset * 0.5 : 0));
-        entry.w = fw + spec.pad * 2;
-        entry.h = fh + spec.pad * 2;
+          : entry.shapeMode === 'bottom'
+            ? 0
+            : Math.max(0, (parseFloat(window.getComputedStyle(spec.el).borderTopLeftRadius) || 14) - (spec.pad === 0 ? spec.inset * 0.5 : 0));
+        entry.w = fw + spec.pad + entry.padRight;
+        entry.h = fh + spec.pad + entry.padBottom;
         canvas.width = entry.w;
         canvas.height = entry.h;
         canvas.style.width = `${entry.w}px`;
         canvas.style.height = `${entry.h}px`;
-        entry.metrics = getRoundedMetrics(iw, ih, rad);
+        entry.metrics = getRoundedMetrics(iw, ih, rad, entry.shapeMode);
         railEl.style.inset = `${spec.pad + spec.inset}px`;
         railEl.style.borderRadius = `${entry.metrics.r}px`;
         railEl.style.borderWidth = `${getState().snakeRailWidth || 1}px`;
-        railEl.style.display = spec.kind === 'background' || getState().snakeRailWidth <= 0 ? 'none' : 'block';
+        railEl.style.display = entry.shapeMode !== 'closed' || spec.kind === 'background' || getState().snakeRailWidth <= 0 ? 'none' : 'block';
       };
       spec.el.appendChild(layer);
       measure();
@@ -1307,12 +1471,15 @@ function startBubbleSnakeOverlay(getState) {
 
     if (advance) totalDist += effSpeed * (dt / 16.67) * 1.9;
 
+    const awLive = window.__errlAudioWaveLive;
+    const rideEnabled = st.snakeRideWave !== false && st.mode === 'audio' && awLive?.active;
+
     for (const entry of entries.values()) {
       const m = entry.metrics;
       if (m.total <= 0) continue;
-      const { ctx, w, h, inset, pad, heads } = entry;
+      const { ctx, w, h, inset, pad, heads, kind } = entry;
       const trailCount = heads.length === 2 ? 2 : 1;
-      const ox = pad + inset;
+      const ox = m.shapeMode === 'drawer-3side' ? pad : pad + inset;
       const oy = pad + inset;
       const maxArcFrac = trailCount === 2 ? 0.45 : 0.94;
       const targetLenPx = fillFrac * m.total * maxArcFrac;
@@ -1320,8 +1487,50 @@ function startBubbleSnakeOverlay(getState) {
       const count = targetLenPx <= 0.5 ? 0 : Math.min(maxDots, Math.max(1, Math.round(targetLenPx / spacing)));
       const emitRel = totalDist - (heads.length > 0 ? 4.5 : 0);
       const headSlot = Math.floor(emitRel / spacing);
+      const targetAwOn = rideEnabled && (
+        (kind === 'header' && st.targets.header) ||
+        (kind === 'drawer' && st.targets.drawer) ||
+        (kind === 'background' && st.targets.background)
+      );
+      const cycles = targetAwOn ? Math.max(1, Math.round((m.total * awLive.freq) / (2 * Math.PI))) : 1;
+      const adjAwFreq = targetAwOn ? (cycles * 2 * Math.PI) / Math.max(1, m.total) : 0;
+
+      const snakePos = VALID_SNAKE_POSITIONS.has(st.snakePosition) ? st.snakePosition : 'rail';
+      const basePosOff = snakePos === 'inside' ? -8 : snakePos === 'outside' ? 8 : 0;
+      const resolvePt = (rawDist) => {
+        const sDist = m.closed ? (((rawDist % m.total) + m.total) % m.total) : pingPongDist(rawDist, m.total);
+        sampleRect(m, sDist, pt);
+        const effPosOff = kind === 'background' && snakePos === 'outside' ? 0 : basePosOff;
+        let x = ox + pt.x + pt.nx * effPosOff;
+        let y = oy + pt.y + pt.ny * effPosOff;
+        if (targetAwOn) {
+          const localAmp = !awLive.pulseCorners && pt.c ? 0 : awLive.amp;
+          const waveOff = getWaveY(awLive.shape || 'sine', sDist * adjAwFreq + awLive.time, localAmp);
+          x += pt.nx * waveOff;
+          y += pt.ny * waveOff;
+        }
+        return [x, y];
+      };
 
       ctx.clearRect(0, 0, w, h);
+
+      // Draw optional rail directly on canvas for open paths so it matches bottom/3-side geometry
+      if (!m.closed && Number(st.snakeRailWidth ?? 1) > 0 && !targetAwOn) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.42)';
+        ctx.lineWidth = Number(st.snakeRailWidth || 1);
+        ctx.beginPath();
+        const railSteps = Math.max(16, Math.round(m.total / 16));
+        for (let si = 0; si <= railSteps; si += 1) {
+          const d = (si / railSteps) * m.total;
+          sampleRect(m, d, pt);
+          if (si === 0) ctx.moveTo(ox + pt.x, oy + pt.y);
+          else ctx.lineTo(ox + pt.x, oy + pt.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
       for (let hIdx = 0; hIdx < trailCount; hIdx += 1) {
         const startOff = heads[hIdx] ? heads[hIdx].offsetFrac * m.total : 0;
         for (let i = count - 1; i >= 0; i -= 1) {
@@ -1330,18 +1539,18 @@ function startBubbleSnakeOverlay(getState) {
           const age = count > 1 ? i / count : 0;
           const r = Math.max(1.8, 7.2 * (1 - age * 0.72));
           const alpha = Math.max(0.1, 0.92 - age * 0.72);
-          sampleRect(m, startOff + slot * spacing, pt);
+          const [px, py] = resolvePt(startOff + slot * spacing);
           ctx.globalAlpha = alpha;
           ctx.fillStyle = SNAKE_HUES[((Math.floor(slot * 5 + hIdx * 180) % 360) + 360) % 360];
           ctx.beginPath();
-          ctx.arc(ox + pt.x, oy + pt.y, r, 0, Math.PI * 2);
+          ctx.arc(px, py, r, 0, Math.PI * 2);
           ctx.fill();
         }
       }
       ctx.globalAlpha = 1;
       for (let hIdx = 0; hIdx < heads.length; hIdx += 1) {
-        sampleRect(m, heads[hIdx].offsetFrac * m.total + totalDist, pt);
-        heads[hIdx].el.style.transform = `translate3d(${(ox + pt.x).toFixed(1)}px, ${(oy + pt.y).toFixed(1)}px, 0)`;
+        const [px, py] = resolvePt(heads[hIdx].offsetFrac * m.total + totalDist);
+        heads[hIdx].el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
       }
     }
   };
@@ -1414,14 +1623,14 @@ export function initPortalBorderFxHost() {
       if (st.targets.background) ensureBgFrame();
       root.style.setProperty('--errl-bfx-dir', st.fxReverse ? 'reverse' : 'normal');
       if (st.mode === 'static') {
-        const url = makeDynamicNoiseTile(st.staticMono !== false, st.staticColor || '#34e1ff');
+        const url = makeNoiseTileDataUrl(st.staticStyle || 'mono', st.staticColor || '#34e1ff');
         if (url) root.style.setProperty('--errl-bfx-noise-url', `url("${url}")`);
         const dur = Math.max(0.14, 0.56 - (Number(st.staticAnimSpeed ?? 30) / 100) * 0.40);
-        root.setAttribute('data-bfx-crt', st.staticCrt !== false ? '1' : '0');
-        root.setAttribute('data-bfx-anim', st.staticAnimated !== false ? '1' : '0');
+        root.setAttribute('data-bfx-crt', st.staticCrt ? '1' : '0');
+        root.setAttribute('data-bfx-anim', st.staticAnimated ? '1' : '0');
         root.style.setProperty('--errl-bfx-width', `${st.staticWidth || 2}px`);
         root.style.setProperty('--errl-bfx-dur', `${dur.toFixed(2)}s`);
-        root.style.setProperty('--errl-bfx-play', st.staticAnimated === false ? 'paused' : 'running');
+        root.style.setProperty('--errl-bfx-play', st.staticAnimated ? 'running' : 'paused');
         ensureStaticCrt();
       } else {
         root.removeAttribute('data-bfx-crt');

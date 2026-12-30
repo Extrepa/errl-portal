@@ -165,7 +165,7 @@ function renderDrawerPulse(pulse) {
   if (latest.length > 0 && !document.getElementById('errl-browse-live-pulse')) {
     const section = document.createElement('details');
     section.id = 'errl-browse-live-pulse';
-    section.className = 'errl-browse-fold errl-browse-pulse';
+    section.className = 'errl-browse-fold errl-browse-fold--pulse errl-browse-pulse';
 
     const membersBadge = latest.length === 1 ? '1 post' : `${latest.length} posts`;
     const itemsHtml = latest
@@ -235,7 +235,7 @@ function renderDrawerPulse(pulse) {
   if (hasActivityData && !document.getElementById('errl-browse-forum-activity')) {
     const actSection = document.createElement('details');
     actSection.id = 'errl-browse-forum-activity';
-    actSection.className = 'errl-browse-fold errl-browse-pulse errl-browse-activity';
+    actSection.className = 'errl-browse-fold errl-browse-fold--pulse errl-browse-pulse errl-browse-activity';
 
     const recentPosts24h = Number(stats.recentPosts24h || 0);
     const recentReplies24h = Number(stats.recentReplies24h || 0);
@@ -397,7 +397,7 @@ function renderDrawerPulse(pulse) {
   if (events.length > 0 && !document.getElementById('errl-browse-upcoming-events')) {
     const evSection = document.createElement('details');
     evSection.id = 'errl-browse-upcoming-events';
-    evSection.className = 'errl-browse-fold errl-browse-pulse';
+    evSection.className = 'errl-browse-fold errl-browse-fold--events errl-browse-pulse';
 
     const evItems = events
       .map((ev) => {

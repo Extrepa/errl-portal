@@ -139,14 +139,25 @@ const QUICK_THEME_PRESETS = [
 ];
 
 let stylePanelOpen = false;
+let inlineStyleOpen = false;
 let stylePopoutTab = 'basic'; // 'basic' | 'advanced'
 let stylePopoutCollapsed = false;
 let stylePopoutPos = null;
+let drawerPreviewActive = false;
 let bubblesFoldOpen = false;
 let snakeFoldOpen = false;
 let bfxFoldOpen = false;
 let portalMicError = '';
 let styleControlsUnlocked = false;
+const STATIC_STYLE_OPTIONS = [
+  { value: 'mono', label: 'Monochrome' },
+  { value: 'rainbow', label: 'Rainbow' },
+  { value: 'neon', label: 'Neon' },
+  { value: 'heat', label: 'Heat' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: 'magenta', label: 'Magenta' },
+  { value: 'color', label: 'Custom' },
+];
 const AUDIO_WAVE_SHAPES = [
   { value: 'sine', label: 'Sine' },
   { value: 'triangle', label: 'Triangle' },
@@ -181,6 +192,38 @@ const SNAKE_HEAD_OPTIONS = [
   { value: 'both', label: 'Errl + Avatar' },
   { value: 'bubbles', label: 'Bubbles only' },
 ];
+const SNAKE_POS_OPTIONS = [
+  { value: 'rail', label: 'On Rail' },
+  { value: 'inside', label: 'Inside' },
+  { value: 'outside', label: 'Outside' },
+];
+const STYLE_FAB_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9.2" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.2" cy="8.7" r="1.1" fill="currentColor" stroke="none"/><circle cx="16.2" cy="12.5" r="1.1" fill="currentColor" stroke="none"/><path d="M12 21a3 3 0 0 1-2.6-4.5c.7-1.2 2-1.5 3.1-1.5H15"/></svg>`;
+
+function collapseFoldsForInlineStyle() {
+  const root = document.getElementById('errl-browse-groups');
+  if (!root) return;
+  root.querySelectorAll('details.errl-browse-fold[open]').forEach((d) => {
+    d.setAttribute('data-restore-open', '1');
+    d.open = false;
+  });
+}
+
+function restoreFoldsAfterInlineStyle() {
+  const root = document.getElementById('errl-browse-groups');
+  if (!root) return;
+  root.querySelectorAll('details.errl-browse-fold[data-restore-open="1"]').forEach((d) => {
+    d.removeAttribute('data-restore-open');
+    d.open = true;
+  });
+}
+
+function syncFloatingStyleFab() {
+  const fab = document.getElementById('errl-floating-style-fab');
+  if (!fab) return;
+  const dlg = document.getElementById('errl-browse-drawer');
+  const shouldHide = Boolean(stylePanelOpen || dlg?.open);
+  fab.hidden = shouldHide;
+}
 
 function isMobileLockViewport() {
   try {
@@ -448,9 +491,9 @@ function buildDisplayStylePanelHtml(prefs, user) {
           <input type="checkbox" class="errl-browse-switch" data-errl-invert-toggle${invert ? ' checked' : ''} />
         </label>
       </div>
-      <div class="errl-style-popout__actions">
-        <button type="button" class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle" id="errl-style-reset-btn">Reset to Default</button>
+      <div class="errl-style-popout__actions errl-style-popout__actions--basic">
         <a class="errl-browse-style__lab-link" href="/?dev=1">Open Errl Phone ↗</a>
+        <button type="button" class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle errl-style-reset-btn" id="errl-style-reset-btn" data-errl-style-reset aria-label="Reset style to defaults">Reset</button>
       </div>
     </div>`;
 
@@ -535,22 +578,23 @@ function buildDisplayStylePanelHtml(prefs, user) {
               </div>
             `;
           } else if (bfx.mode === 'static') {
+            const stStyle = bfx.staticStyle || (bfx.staticMono === false ? 'color' : 'mono');
             inner = `
               <div class="errl-browse-toggles">
                 <label class="errl-browse-toggle-row">
                   <span>CRT backdrop overlay</span>
-                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-crt${bfx.staticCrt !== false ? ' checked' : ''} />
+                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-crt${bfx.staticCrt ? ' checked' : ''} />
                 </label>
                 <label class="errl-browse-toggle-row">
                   <span>Animate static</span>
-                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-anim${bfx.staticAnimated !== false ? ' checked' : ''} />
-                </label>
-                <label class="errl-browse-toggle-row">
-                  <span>Monochrome grain</span>
-                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-mono${bfx.staticMono !== false ? ' checked' : ''} />
+                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-anim${bfx.staticAnimated ? ' checked' : ''} />
                 </label>
               </div>
-              ${bfx.staticMono === false ? `
+              <div class="errl-browse-style__select-row">
+                <span class="errl-browse-style__sublabel">Color / style</span>
+                ${buildCustomSelectHtml('errl-bfx-static-style', 'Static color style', stStyle, STATIC_STYLE_OPTIONS)}
+              </div>
+              ${stStyle === 'color' ? `
                 <div class="errl-browse-neon-row">
                   <span class="errl-browse-neon-row__label">Tint color</span>
                   <input type="color" class="errl-vibe-color" id="errl-bfx-static-color" value="${escapeHtml(bfx.staticColor || '#34e1ff')}" aria-label="Static grain tint color" />
@@ -558,10 +602,12 @@ function buildDisplayStylePanelHtml(prefs, user) {
                 </div>
               ` : ''}
               <div class="errl-browse-select-grid">
-                <label class="errl-browse-slider-row">
-                  <span>Anim speed <b>${Math.round(Number(bfx.staticAnimSpeed ?? 30))}</b></span>
-                  <input type="range" id="errl-bfx-static-speed" min="0" max="100" step="5" value="${Math.round(Number(bfx.staticAnimSpeed ?? 30))}" />
-                </label>
+                ${bfx.staticAnimated ? `
+                  <label class="errl-browse-slider-row">
+                    <span>Anim speed <b>${Math.round(Number(bfx.staticAnimSpeed ?? 30))}</b></span>
+                    <input type="range" id="errl-bfx-static-speed" min="0" max="100" step="5" value="${Math.round(Number(bfx.staticAnimSpeed ?? 30))}" />
+                  </label>
+                ` : ''}
                 <label class="errl-browse-slider-row">
                   <span>Width <b>${Number(bfx.staticWidth ?? 2).toFixed(0)}px</b></span>
                   <input type="range" id="errl-bfx-static-width" min="1" max="6" step="1" value="${Number(bfx.staticWidth ?? 2)}" />
@@ -650,6 +696,19 @@ function buildDisplayStylePanelHtml(prefs, user) {
                 <input type="range" id="errl-browse-snake-count" min="0" max="100" step="1" value="${Math.round(Number(bfx.snakeCount ?? 25))}" />
               </label>
             ` : ''}
+            <div class="errl-browse-style__sublabel">Track position</div>
+            <div class="errl-browse-style__pills" role="group" aria-label="Bubble Snake track position">
+              ${SNAKE_POS_OPTIONS.map((p) => {
+                const curPos = bfx.snakePosition || 'rail';
+                return `<button type="button" class="errl-vibe-pill${curPos === p.value ? ' is-active' : ''}" data-errl-snake-pos="${p.value}" aria-pressed="${curPos === p.value ? 'true' : 'false'}">${escapeHtml(p.label)}</button>`;
+              }).join('')}
+            </div>
+            <div class="errl-browse-toggles">
+              <label class="errl-browse-toggle-row">
+                <span>Ride Audio Wave</span>
+                <input type="checkbox" class="errl-browse-switch" data-errl-snake-ride-wave${bfx.snakeRideWave !== false ? ' checked' : ''} />
+              </label>
+            </div>
           </div>
         </details>
       ` : ''}
@@ -775,23 +834,225 @@ function buildDisplayStylePanelHtml(prefs, user) {
   `;
 }
 
+function buildPopoutTabsPillHtml(activeTab, isSignedIn, ariaLabel = 'Style mode') {
+  return `
+    <div class="errl-popout-tabs-pill" role="tablist" aria-label="${escapeHtml(ariaLabel)}">
+      <div class="errl-popout-tabs-indicator" aria-hidden="true"></div>
+      <button type="button" role="tab" class="errl-popout-tabs-btn${activeTab === 'basic' ? ' is-active' : ''}" data-errl-style-tab="basic" aria-selected="${activeTab === 'basic' ? 'true' : 'false'}">Basic</button>
+      <button type="button" role="tab" class="errl-popout-tabs-btn${activeTab === 'advanced' ? ' is-active' : ''}" data-errl-style-tab="advanced" aria-selected="${activeTab === 'advanced' ? 'true' : 'false'}">Advanced${isSignedIn ? '' : ' 🔒'}</button>
+    </div>
+  `;
+}
+
+function wirePopoutTabSwitcher(containerEl, activeTab, onSelectTab) {
+  const tabsPill = containerEl.querySelector('.errl-popout-tabs-pill');
+  const tabsInd = containerEl.querySelector('.errl-popout-tabs-indicator');
+  const place = (targetBtn) => {
+    if (!tabsPill || !tabsInd || !targetBtn) return;
+    const pr = tabsPill.getBoundingClientRect();
+    const br = targetBtn.getBoundingClientRect();
+    const color = targetBtn.getAttribute('data-errl-style-tab') === 'advanced' ? '#FF34F5' : '#34E1FF';
+    tabsInd.style.width = `${br.width}px`;
+    tabsInd.style.height = `${br.height}px`;
+    tabsInd.style.transform = `translate3d(${(br.left - pr.left).toFixed(1)}px, ${(br.top - pr.top).toFixed(1)}px, 0)`;
+    tabsInd.style.borderColor = color;
+    tabsInd.style.boxShadow = `0 0 12px ${color}`;
+    tabsInd.style.opacity = br.width ? '1' : '0';
+  };
+  const btns = containerEl.querySelectorAll('.errl-popout-tabs-btn');
+  btns.forEach((btn) => {
+    const isAct = btn.getAttribute('data-errl-style-tab') === activeTab;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    if (onSelectTab) btn.onclick = () => onSelectTab(btn.getAttribute('data-errl-style-tab'));
+    btn.onmouseenter = () => place(btn);
+    btn.onmouseleave = () => place(containerEl.querySelector(`.errl-popout-tabs-btn[data-errl-style-tab="${activeTab}"]`));
+  });
+  const activeBtn = containerEl.querySelector(`.errl-popout-tabs-btn[data-errl-style-tab="${activeTab}"]`);
+  if (tabsPill && tabsInd && activeBtn) {
+    requestAnimationFrame(() => place(activeBtn));
+  }
+}
+
+function wireBasicStyleControls(rootEl, rerender) {
+  rootEl.querySelectorAll('[data-errl-quick-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-errl-quick-theme');
+      const p = QUICK_THEME_PRESETS.find((x) => x.id === id);
+      if (!p) return;
+      const current = readStoredUiPrefs();
+      updateUiPrefs({ ...current, colorMode: p.colorMode, borderColor: p.borderColor, invertColors: p.invertColors });
+    });
+  });
+
+  rootEl.querySelectorAll('[data-errl-style-reset], #errl-style-reset-btn').forEach((btn) => {
+    let resetTimer = null;
+    const defaultLabel = btn.textContent || 'Reset';
+    const disarm = () => {
+      if (resetTimer) {
+        clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+      if (btn.dataset.resetArmed) delete btn.dataset.resetArmed;
+      btn.classList.remove('is-confirming');
+      btn.textContent = defaultLabel;
+      btn.setAttribute('aria-label', 'Reset style to defaults');
+      document.removeEventListener('click', onDocClick, true);
+    };
+    const onDocClick = (ev) => {
+      if (!btn.isConnected) {
+        document.removeEventListener('click', onDocClick, true);
+        return;
+      }
+      if (ev.target !== btn && !btn.contains(ev.target)) disarm();
+    };
+    btn.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (document.activeElement !== btn) disarm();
+      }, 0);
+    });
+    btn.addEventListener('click', () => {
+      if (btn.dataset.resetArmed === '1') {
+        disarm();
+        updateUiPrefs({ colorMode: 0, borderColor: '#34e1ff', invertColors: false });
+        writePortalBorderFx({ mode: 'off', snakeEnabled: false });
+        writePortalBubblesEnabled(true);
+        rerender();
+        return;
+      }
+      btn.dataset.resetArmed = '1';
+      btn.classList.add('is-confirming');
+      btn.textContent = 'Confirm?';
+      btn.setAttribute('aria-label', 'Click again to confirm reset to defaults');
+      document.addEventListener('click', onDocClick, true);
+      resetTimer = setTimeout(disarm, 4000);
+    });
+  });
+
+  rootEl.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
+      const current = readStoredUiPrefs();
+      updateUiPrefs({ ...current, colorMode: nextMode, borderColor: current.borderColor });
+    });
+  });
+
+  rootEl.querySelectorAll('[data-errl-neon-color], #errl-browse-neon-color').forEach((colorInput) => {
+    colorInput.addEventListener('input', () => {
+      const current = readStoredUiPrefs();
+      updateUiPrefs({ ...current, colorMode: 2, borderColor: colorInput.value });
+    });
+  });
+
+  rootEl.querySelectorAll('[data-errl-invert-toggle]').forEach((invertInput) => {
+    invertInput.addEventListener('change', () => {
+      const current = readStoredUiPrefs();
+      updateUiPrefs({ ...current, invertColors: Boolean(invertInput.checked) });
+    });
+  });
+}
+
+function buildDisplayStylePanelParts(prefs, user) {
+  const html = buildDisplayStylePanelHtml(prefs, user);
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  return {
+    basicHtml: tmp.querySelector('.errl-style-popout__section')?.innerHTML || '',
+  };
+}
+
 function renderDisplayStyleFooter(footerWrap, panelEl) {
   const prefs = readStoredUiPrefs();
   const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
   const modeLabel = mode === 1 ? 'Mono' : mode === 2 ? 'Neon' : 'Rainbow';
+  const borderColor = typeof prefs?.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(prefs.borderColor)
+    ? prefs.borderColor
+    : '#34e1ff';
+  const invert = Boolean(prefs?.invertColors);
   const bfx = readPortalBorderFx();
   const user = getCachedSessionSnapshot()?.user || null;
-  const hasCustom = mode !== 0 || Boolean(prefs?.invertColors) || !readPortalBubblesEnabled() || bfx.mode !== 'off' || Boolean(bfx.snakeEnabled);
+  const isSignedIn = Boolean(user?.id);
+  const hasCustom = mode !== 0 || invert || !readPortalBubblesEnabled() || bfx.mode !== 'off' || Boolean(bfx.snakeEnabled);
+
+  const openPopout = (nextTab) => {
+    stylePopoutTab = nextTab === 'advanced' ? 'advanced' : 'basic';
+    stylePanelOpen = true;
+    stylePopoutCollapsed = false;
+    inlineStyleOpen = false;
+    restoreFoldsAfterInlineStyle();
+    const dlg = document.getElementById('errl-browse-drawer');
+    if (dlg && dlg.open && !drawerPreviewActive) {
+      try { dlg.close(); } catch (_) {}
+      document.documentElement.classList.remove('errl-browse-open');
+      document.getElementById('errl-browse-edge-tab')?.classList.remove('is-hidden');
+      document.getElementById('errl-browse-open')?.setAttribute('aria-expanded', 'false');
+    }
+    renderDisplayStyleFooter(footerWrap, panelEl);
+    syncFloatingStyleFab();
+  };
 
   if (footerWrap) {
+    footerWrap.classList.toggle('is-inline-style-open', inlineStyleOpen);
+    const inlineBasicHtml = `
+      <div class="errl-browse-inline-style" id="errl-browse-inline-style"${inlineStyleOpen ? '' : ' hidden'}>
+        <div class="errl-inline-style__head">
+          <div class="errl-style-popout__title-wrap">
+            <span class="errl-style-popout__dot" aria-hidden="true"></span>
+            <span class="errl-style-popout__title">Style</span>
+          </div>
+          <div class="errl-style-popout__head-actions">
+            <button type="button" class="errl-style-popout__icon-btn errl-style-popout__icon-btn--popout" data-errl-style-popout-btn aria-label="Pop out Style panel" title="Pop out">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+            </button>
+            <button type="button" class="errl-style-popout__icon-btn" data-errl-inline-style-close aria-label="Minimize Style" title="Minimize">▾</button>
+          </div>
+        </div>
+        ${buildPopoutTabsPillHtml('basic', isSignedIn, 'Inline style mode')}
+        <div class="errl-browse-mode-grid" role="group" aria-label="Site color mode">
+          <button type="button" class="errl-browse-mode-card errl-browse-mode-card--rainbow${mode === 0 ? ' is-active' : ''}" data-errl-color-mode="0" aria-pressed="${mode === 0 ? 'true' : 'false'}">
+            <span class="errl-browse-mode-card__swatch errl-browse-mode-card__swatch--rainbow" aria-hidden="true"></span><span>Rainbow</span>
+          </button>
+          <button type="button" class="errl-browse-mode-card errl-browse-mode-card--mono${mode === 1 ? ' is-active' : ''}" data-errl-color-mode="1" aria-pressed="${mode === 1 ? 'true' : 'false'}">
+            <span class="errl-browse-mode-card__swatch errl-browse-mode-card__swatch--mono" aria-hidden="true"></span><span>Mono</span>
+          </button>
+          <button type="button" class="errl-browse-mode-card errl-browse-mode-card--neon${mode === 2 ? ' is-active' : ''}" data-errl-color-mode="2" aria-pressed="${mode === 2 ? 'true' : 'false'}">
+            <span class="errl-browse-mode-card__swatch errl-browse-mode-card__swatch--neon" style="--neon-swatch:${escapeHtml(borderColor)}" aria-hidden="true"></span><span>Neon</span>
+          </button>
+        </div>
+        ${mode === 2 ? `
+          <div class="errl-browse-neon-row">
+            <span class="errl-browse-neon-row__label">Neon accent</span>
+            <input type="color" class="errl-vibe-color" data-errl-neon-color value="${escapeHtml(borderColor)}" aria-label="Custom neon accent color" />
+            <span class="errl-browse-neon-row__hex">${escapeHtml(borderColor.toUpperCase())}</span>
+          </div>
+        ` : ''}
+        <div class="errl-theme-preset-grid" role="group" aria-label="Quick themes">
+          ${QUICK_THEME_PRESETS.map((p) => {
+            const active = mode === p.colorMode && invert === p.invertColors && (p.colorMode !== 2 || borderColor.toLowerCase() === p.borderColor.toLowerCase());
+            return `<button type="button" class="errl-theme-preset-chip${active ? ' is-active' : ''}" data-errl-quick-theme="${p.id}" aria-pressed="${active ? 'true' : 'false'}" style="--preset-bar:${p.bar};--preset-accent:${p.borderColor}"><span class="errl-theme-preset-chip__bar" aria-hidden="true"></span><span class="errl-theme-preset-chip__label">${escapeHtml(p.label)}</span></button>`;
+          }).join('')}
+        </div>
+        <div class="errl-browse-toggles">
+          <label class="errl-browse-toggle-row">
+            <span>Invert colors (Light)</span>
+            <input type="checkbox" class="errl-browse-switch" data-errl-invert-toggle${invert ? ' checked' : ''} />
+          </label>
+        </div>
+        <div class="errl-style-popout__actions errl-style-popout__actions--basic">
+          <a class="errl-browse-style__lab-link" href="/?dev=1">Errl Phone ↗</a>
+          <button type="button" class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle errl-style-reset-btn" data-errl-style-reset aria-label="Reset style to defaults">Reset</button>
+        </div>
+      </div>
+    `;
     footerWrap.innerHTML = `
+      ${inlineBasicHtml}
       <div class="errl-browse-foot-bar">
         <button
           type="button"
-          class="errl-browse-style__summary${stylePanelOpen ? ' is-open' : ''}"
+          class="errl-browse-style__summary${inlineStyleOpen || stylePanelOpen ? ' is-open' : ''}"
           id="errl-browse-style-toggle"
-          aria-expanded="${stylePanelOpen ? 'true' : 'false'}"
-          aria-controls="errl-browse-style-panel"
+          aria-expanded="${inlineStyleOpen ? 'true' : 'false'}"
+          aria-controls="errl-browse-inline-style"
           title="Style · ${escapeHtml(modeLabel)}"
         >
           <span>Style</span>${hasCustom ? '<span class="errl-browse-style__dot" aria-hidden="true"></span>' : ''}
@@ -804,17 +1065,29 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
     `;
 
     footerWrap.querySelector('#errl-browse-style-toggle')?.addEventListener('click', () => {
-      stylePanelOpen = true;
-      stylePopoutCollapsed = false;
-      const dlg = document.getElementById('errl-browse-drawer');
-      if (dlg && dlg.open) {
-        try { dlg.close(); } catch (_) {}
-        document.documentElement.classList.remove('errl-browse-open');
-        document.getElementById('errl-browse-edge-tab')?.classList.remove('is-hidden');
-        document.getElementById('errl-browse-open')?.setAttribute('aria-expanded', 'false');
-      }
+      inlineStyleOpen = !inlineStyleOpen;
+      if (inlineStyleOpen) collapseFoldsForInlineStyle();
+      else restoreFoldsAfterInlineStyle();
       renderDisplayStyleFooter(footerWrap, panelEl);
     });
+
+    footerWrap.querySelector('[data-errl-inline-style-close]')?.addEventListener('click', () => {
+      inlineStyleOpen = false;
+      restoreFoldsAfterInlineStyle();
+      renderDisplayStyleFooter(footerWrap, panelEl);
+    });
+
+    footerWrap.querySelector('[data-errl-style-popout-btn]')?.addEventListener('click', () => {
+      openPopout('basic');
+    });
+
+    const inlineWrap = footerWrap.querySelector('#errl-browse-inline-style');
+    if (inlineWrap && inlineStyleOpen) {
+      wirePopoutTabSwitcher(inlineWrap, 'basic', (nextTab) => {
+        if (nextTab === 'advanced') openPopout('advanced');
+      });
+      wireBasicStyleControls(inlineWrap, () => renderDisplayStyleFooter(footerWrap, panelEl));
+    }
 
     footerWrap.querySelector('#errl-browse-bug-btn')?.addEventListener('click', () => {
       const dlg = document.getElementById('errl-browse-drawer');
@@ -833,7 +1106,8 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
     panelEl.hidden = !stylePanelOpen;
     panelEl.classList.toggle('is-collapsed', stylePopoutCollapsed);
     if (!stylePanelOpen) {
-      panelEl.innerHTML = '';
+      const surface = panelEl.querySelector('.errl-style-popout__surface');
+      if (surface) surface.remove();
       return;
     }
     if (stylePopoutPos && window.innerWidth > 640) {
@@ -847,95 +1121,98 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
       panelEl.style.right = '';
       panelEl.style.bottom = '';
     }
-    panelEl.innerHTML = buildDisplayStylePanelHtml(prefs, user);
 
-    // Drag header (desktop only)
-    const dragBar = panelEl.querySelector('#errl-style-popout-drag');
-    if (dragBar && window.innerWidth > 640) {
-      dragBar.addEventListener('pointerdown', (ev) => {
-        if (ev.target.closest?.('button')) return;
-        const rect = panelEl.getBoundingClientRect();
-        const ox = ev.clientX - rect.left;
-        const oy = ev.clientY - rect.top;
-        dragBar.setPointerCapture?.(ev.pointerId);
-        const onMove = (m) => {
-          const x = Math.max(8, Math.min(window.innerWidth - rect.width - 8, m.clientX - ox));
-          const y = Math.max(8, Math.min(window.innerHeight - 60, m.clientY - oy));
-          stylePopoutPos = { x, y };
-          panelEl.style.left = `${x}px`;
-          panelEl.style.top = `${y}px`;
-          panelEl.style.right = 'auto';
-          panelEl.style.bottom = 'auto';
-        };
-        const onUp = () => {
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
-        };
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
+    // Build persistent outer surface ONCE so Audio Wave SVG attached to panelEl is never wiped on state updates
+    let surfaceEl = panelEl.querySelector('.errl-style-popout__surface');
+    if (!surfaceEl) {
+      surfaceEl = document.createElement('div');
+      surfaceEl.className = 'errl-style-popout__surface';
+      surfaceEl.innerHTML = `
+        <div class="errl-style-popout__head" id="errl-style-popout-drag">
+          <div class="errl-style-popout__title-wrap">
+            <span class="errl-style-popout__dot" aria-hidden="true"></span>
+            <span class="errl-style-popout__title">Style</span>
+          </div>
+          <div class="errl-style-popout__head-actions">
+            <button type="button" class="errl-style-popout__icon-btn" id="errl-style-popout-collapse" aria-label="Minimize Style" title="Minimize">▾</button>
+            <button type="button" class="errl-style-popout__icon-btn" id="errl-style-popout-close" aria-label="Close Style panel" title="Close">✕</button>
+          </div>
+        </div>
+        <div class="errl-style-popout__tabs">
+          ${buildPopoutTabsPillHtml(stylePopoutTab, isSignedIn, 'Style mode')}
+        </div>
+        <div class="errl-style-popout__body"></div>
+      `;
+      panelEl.insertBefore(surfaceEl, panelEl.firstChild);
+
+      const dragBar = surfaceEl.querySelector('#errl-style-popout-drag');
+      if (dragBar && window.innerWidth > 640) {
+        dragBar.addEventListener('pointerdown', (ev) => {
+          if (ev.target.closest?.('button')) return;
+          const rect = panelEl.getBoundingClientRect();
+          const ox = ev.clientX - rect.left;
+          const oy = ev.clientY - rect.top;
+          dragBar.setPointerCapture?.(ev.pointerId);
+          const onMove = (m) => {
+            const x = Math.max(8, Math.min(window.innerWidth - rect.width - 8, m.clientX - ox));
+            const y = Math.max(8, Math.min(window.innerHeight - 60, m.clientY - oy));
+            stylePopoutPos = { x, y };
+            panelEl.style.left = `${x}px`;
+            panelEl.style.top = `${y}px`;
+            panelEl.style.right = 'auto';
+            panelEl.style.bottom = 'auto';
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      }
+
+      surfaceEl.querySelector('#errl-style-popout-collapse')?.addEventListener('click', () => {
+        stylePopoutCollapsed = !stylePopoutCollapsed;
+        renderDisplayStyleFooter(footerWrap, panelEl);
+      });
+
+      surfaceEl.querySelector('#errl-style-popout-close')?.addEventListener('click', () => {
+        stylePanelOpen = false;
+        styleControlsUnlocked = false;
+        window.dispatchEvent(new Event('errl:close-browse-drawer-preview'));
+        renderDisplayStyleFooter(footerWrap, panelEl);
+        syncFloatingStyleFab();
       });
     }
 
-    panelEl.querySelector('#errl-style-popout-collapse')?.addEventListener('click', () => {
-      stylePopoutCollapsed = !stylePopoutCollapsed;
-      renderDisplayStyleFooter(footerWrap, panelEl);
-    });
-
-    panelEl.querySelector('#errl-style-popout-close')?.addEventListener('click', () => {
-      stylePanelOpen = false;
-      styleControlsUnlocked = false;
-      renderDisplayStyleFooter(footerWrap, panelEl);
-    });
-
-    panelEl.querySelectorAll('[data-errl-style-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const nextTab = btn.getAttribute('data-errl-style-tab');
-        if (nextTab === 'basic' || nextTab === 'advanced') {
-          stylePopoutTab = nextTab;
-          renderDisplayStyleFooter(footerWrap, panelEl);
-        }
-      });
-    });
-
-    const tabsPill = panelEl.querySelector('.errl-popout-tabs-pill');
-    const tabsInd = panelEl.querySelector('.errl-popout-tabs-indicator');
-    const placePopoutTabIndicator = (targetBtn) => {
-      if (!tabsPill || !tabsInd || !targetBtn) return;
-      const pr = tabsPill.getBoundingClientRect();
-      const br = targetBtn.getBoundingClientRect();
-      const color = targetBtn.getAttribute('data-errl-style-tab') === 'advanced' ? '#FF34F5' : '#34E1FF';
-      tabsInd.style.width = `${br.width}px`;
-      tabsInd.style.height = `${br.height}px`;
-      tabsInd.style.transform = `translate3d(${(br.left - pr.left).toFixed(1)}px, ${(br.top - pr.top).toFixed(1)}px, 0)`;
-      tabsInd.style.borderColor = color;
-      tabsInd.style.boxShadow = `0 0 14px ${color}`;
-      tabsInd.style.opacity = br.width ? '1' : '0';
-    };
-    const activeTabBtn = panelEl.querySelector(`.errl-popout-tabs-btn[data-errl-style-tab="${stylePopoutTab}"]`);
-    if (tabsPill && tabsInd && activeTabBtn) {
-      requestAnimationFrame(() => placePopoutTabIndicator(activeTabBtn));
-      panelEl.querySelectorAll('.errl-popout-tabs-btn').forEach((btn) => {
-        btn.addEventListener('mouseenter', () => placePopoutTabIndicator(btn));
-        btn.addEventListener('mouseleave', () => placePopoutTabIndicator(activeTabBtn));
-      });
+    const collapseBtn = surfaceEl.querySelector('#errl-style-popout-collapse');
+    if (collapseBtn) {
+      collapseBtn.textContent = stylePopoutCollapsed ? '▴' : '▾';
+      collapseBtn.setAttribute('aria-label', stylePopoutCollapsed ? 'Expand Style' : 'Minimize Style');
+      collapseBtn.title = stylePopoutCollapsed ? 'Expand' : 'Minimize';
     }
+    const tabsWrap = surfaceEl.querySelector('.errl-style-popout__tabs');
+    const bodyEl = surfaceEl.querySelector('.errl-style-popout__body');
+    if (tabsWrap) tabsWrap.hidden = stylePopoutCollapsed;
+    if (bodyEl) bodyEl.hidden = stylePopoutCollapsed;
+    if (stylePopoutCollapsed) return;
 
-    panelEl.querySelectorAll('[data-errl-quick-theme]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-errl-quick-theme');
-        const p = QUICK_THEME_PRESETS.find((x) => x.id === id);
-        if (!p) return;
-        const current = readStoredUiPrefs();
-        updateUiPrefs({ ...current, colorMode: p.colorMode, borderColor: p.borderColor, invertColors: p.invertColors });
-      });
+    const advTabBtn = surfaceEl.querySelector('.errl-popout-tabs-btn[data-errl-style-tab="advanced"]');
+    if (advTabBtn) advTabBtn.textContent = isSignedIn ? 'Advanced' : 'Advanced 🔒';
+    wirePopoutTabSwitcher(surfaceEl, stylePopoutTab, (nextTab) => {
+      if (nextTab === 'basic' || nextTab === 'advanced') {
+        stylePopoutTab = nextTab;
+        renderDisplayStyleFooter(footerWrap, panelEl);
+      }
     });
 
-    panelEl.querySelector('#errl-style-reset-btn')?.addEventListener('click', () => {
-      updateUiPrefs({ colorMode: 0, borderColor: '#34e1ff', invertColors: false });
-      writePortalBorderFx({ mode: 'off', snakeEnabled: false });
-      writePortalBubblesEnabled(true);
-      renderDisplayStyleFooter(footerWrap, panelEl);
-    });
+    const freshHtml = buildDisplayStylePanelHtml(prefs, user);
+    const tmp = document.createElement('div');
+    tmp.innerHTML = freshHtml;
+    const nextBodyInner = tmp.querySelector('.errl-style-popout__body')?.innerHTML || '';
+    if (bodyEl) bodyEl.innerHTML = nextBodyInner;
+
+    wireBasicStyleControls(panelEl, () => renderDisplayStyleFooter(footerWrap, panelEl));
 
     panelEl.querySelector('#errl-browse-lock-btn')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -993,6 +1270,23 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
       });
     }
 
+    panelEl.querySelectorAll('[data-errl-snake-pos]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextPos = btn.getAttribute('data-errl-snake-pos');
+        if (nextPos) {
+          writePortalBorderFx({ snakePosition: nextPos });
+          renderDisplayStyleFooter(footerWrap, panelEl);
+        }
+      });
+    });
+
+    const snakeRideWave = panelEl.querySelector('[data-errl-snake-ride-wave]');
+    if (snakeRideWave) {
+      snakeRideWave.addEventListener('change', () => {
+        writePortalBorderFx({ snakeRideWave: Boolean(snakeRideWave.checked) });
+      });
+    }
+
     const scrollLockToggle = panelEl.querySelector('[data-errl-scroll-lock]');
     if (scrollLockToggle) {
       scrollLockToggle.addEventListener('change', () => {
@@ -1000,30 +1294,6 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
         writeMobileLockEnabled(on);
         styleControlsUnlocked = !on;
         renderDisplayStyleFooter(footerWrap, panelEl);
-      });
-    }
-
-    panelEl.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
-        const current = readStoredUiPrefs();
-        updateUiPrefs({ ...current, colorMode: nextMode, borderColor: current.borderColor });
-      });
-    });
-
-    const colorInput = panelEl.querySelector('#errl-browse-neon-color');
-    if (colorInput) {
-      colorInput.addEventListener('input', () => {
-        const current = readStoredUiPrefs();
-        updateUiPrefs({ ...current, colorMode: 2, borderColor: colorInput.value });
-      });
-    }
-
-    const invertInput = panelEl.querySelector('[data-errl-invert-toggle]');
-    if (invertInput) {
-      invertInput.addEventListener('change', () => {
-        const current = readStoredUiPrefs();
-        updateUiPrefs({ ...current, invertColors: Boolean(invertInput.checked) });
       });
     }
 
@@ -1086,7 +1356,7 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
 
     panelEl.querySelector('#errl-bfx-static-color')?.addEventListener('input', (ev) => {
       const val = ev.target.value;
-      writePortalBorderFx({ staticColor: val, staticMono: false });
+      writePortalBorderFx({ staticColor: val, staticStyle: 'color', staticMono: false });
       const hexSpan = ev.target.closest('.errl-browse-neon-row')?.querySelector('.errl-browse-neon-row__hex');
       if (hexSpan) hexSpan.textContent = val.toUpperCase();
     });
@@ -1099,10 +1369,6 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
     });
     panelEl.querySelector('[data-errl-bfx-static-anim]')?.addEventListener('change', (ev) => {
       writePortalBorderFx({ staticAnimated: Boolean(ev.target.checked) });
-      renderDisplayStyleFooter(footerWrap, panelEl);
-    });
-    panelEl.querySelector('[data-errl-bfx-static-mono]')?.addEventListener('change', (ev) => {
-      writePortalBorderFx({ staticMono: Boolean(ev.target.checked) });
       renderDisplayStyleFooter(footerWrap, panelEl);
     });
     panelEl.querySelector('[data-errl-bfx-fx-reverse]')?.addEventListener('change', (ev) => {
@@ -1136,6 +1402,8 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
         writePortalBorderFx({ audioBand: val });
       } else if (id === 'errl-bfx-audio-style') {
         writePortalBorderFx({ audioStyle: val });
+      } else if (id === 'errl-bfx-static-style') {
+        writePortalBorderFx({ staticStyle: val, staticMono: val === 'mono' });
       } else if (id === 'errl-browse-bubble-form') {
         writePortalBubbleLab({ form: val, activeForms: [val], mixForms: false });
       } else if (id === 'errl-browse-bubble-fill') {
@@ -1210,7 +1478,11 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
       input.addEventListener('change', () => {
         const key = input.getAttribute('data-errl-snake-target');
         if (key) {
-          writePortalBorderFx({ snakeTargets: { [key]: Boolean(input.checked) } });
+          const on = Boolean(input.checked);
+          writePortalBorderFx({ snakeTargets: { [key]: on } });
+          if (on && key === 'drawer') {
+            window.dispatchEvent(new Event('errl:open-browse-drawer-preview'));
+          }
           renderDisplayStyleFooter(footerWrap, panelEl);
         }
       });
@@ -1230,7 +1502,11 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
       input.addEventListener('change', () => {
         const key = input.getAttribute('data-errl-bfx-target');
         if (key) {
-          writePortalBorderFx({ targets: { [key]: Boolean(input.checked) } });
+          const on = Boolean(input.checked);
+          writePortalBorderFx({ targets: { [key]: on } });
+          if (on && (key === 'drawer' || key === 'divider')) {
+            window.dispatchEvent(new Event('errl:open-browse-drawer-preview'));
+          }
           renderDisplayStyleFooter(footerWrap, panelEl);
         }
       });
@@ -1905,7 +2181,7 @@ function renderSectionHtml(section, currentPath) {
     : '';
   const foldHtml = Array.isArray(section.foldItems) && section.foldItems.length
     ? `
-      <details class="errl-browse-fold" data-browse-fold="1" open>
+      <details class="errl-browse-fold errl-browse-fold--rooms" data-browse-fold="1" open>
         <summary class="errl-browse-fold__summary">
           <span class="errl-browse-fold__label">${escapeHtml(section.foldTitle || 'Rooms')}</span>
           <span class="errl-browse-fold__count">${section.foldItems.length}</span>
@@ -2123,6 +2399,21 @@ export function mountBrowseDrawer() {
   stylePanel.setAttribute('aria-label', 'Site style controls');
   stylePanel.hidden = true;
   document.body.appendChild(stylePanel);
+
+  // Subtle faded bottom-left Style FAB on Portal subpages (skipped on / where #errl-comfort-trigger sits)
+  if (!document.getElementById('errl-comfort-trigger') && !document.getElementById('errl-floating-style-fab')) {
+    const fab = document.createElement('button');
+    fab.type = 'button';
+    fab.id = 'errl-floating-style-fab';
+    fab.className = 'errl-floating-style-fab';
+    fab.setAttribute('aria-label', 'Open Style controls');
+    fab.title = 'Style';
+    fab.innerHTML = STYLE_FAB_ICON_SVG;
+    fab.addEventListener('click', () => {
+      window.errlOpenBrowseStyle?.('basic');
+    });
+    document.body.appendChild(fab);
+  }
   const miniAccountWrap = drawer.querySelector('#errl-browse-mini-account');
   if (!scroller || !sheet || !closeBtn) return;
 
@@ -2286,6 +2577,7 @@ export function mountBrowseDrawer() {
     document.documentElement.classList.add('errl-browse-open');
     edgeTab.classList.add('is-hidden');
     drawer.showModal();
+    syncFloatingStyleFab();
     drawer.addEventListener('wheel', preventOutsideScroll, { passive: false });
     drawer.addEventListener('touchmove', preventOutsideScroll, { passive: false });
 
@@ -2316,17 +2608,58 @@ export function mountBrowseDrawer() {
     }, 260);
   }
 
+  function openDrawerPreview() {
+    if (drawer.open) return;
+    cancelDwell();
+    clearCloseFallback();
+    closeAccountPopover();
+    syncRoleGatedDrawerItems(getCachedSessionSnapshot()?.user || null);
+    isClosing = false;
+    drawerPreviewActive = true;
+    drawer.classList.add('is-preview-open');
+    edgeTab.classList.add('is-hidden');
+    try {
+      drawer.show();
+    } catch (_) {
+      drawer.setAttribute('open', '');
+    }
+    syncFloatingStyleFab();
+    scroller.scrollTo({ left: 0, behavior: 'instant' });
+    openBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeDrawerPreview() {
+    if (!drawerPreviewActive) return;
+    drawerPreviewActive = false;
+    drawer.classList.remove('is-preview-open');
+    if (drawer.open) {
+      try { drawer.close(); } catch (_) { drawer.removeAttribute('open'); }
+    }
+    edgeTab.classList.remove('is-hidden');
+    openBtn.setAttribute('aria-expanded', 'false');
+    syncFloatingStyleFab();
+  }
+
+  window.addEventListener('errl:open-browse-drawer-preview', openDrawerPreview);
+  window.addEventListener('errl:close-browse-drawer-preview', closeDrawerPreview);
+
   function finishClose() {
     clearCloseFallback();
+    drawerPreviewActive = false;
+    drawer.classList.remove('is-preview-open');
     if (drawer.open) drawer.close();
     isClosing = false;
     styleControlsUnlocked = false;
+    inlineStyleOpen = false;
+    styleWrap?.classList.remove('is-inline-style-open');
+    restoreFoldsAfterInlineStyle();
     lastClosedAt = Date.now();
     document.documentElement.classList.remove('errl-browse-open');
     edgeTab.classList.remove('is-hidden');
     drawer.removeEventListener('wheel', preventOutsideScroll);
     drawer.removeEventListener('touchmove', preventOutsideScroll);
     openBtn.setAttribute('aria-expanded', 'false');
+    syncFloatingStyleFab();
     if (!supportsScrollTimeline) {
       drawer.style.setProperty('--drawer-backdrop', '0');
     }
@@ -2353,16 +2686,21 @@ export function mountBrowseDrawer() {
 
   try {
     window.errlOpenBrowseDrawer = openDrawer;
-    window.errlOpenBrowseStyle = () => {
+    window.errlOpenBrowseDrawerPreview = openDrawerPreview;
+    window.errlOpenBrowseStyle = (nextTab = 'basic') => {
+      stylePopoutTab = nextTab === 'advanced' ? 'advanced' : 'basic';
       stylePanelOpen = true;
       stylePopoutCollapsed = false;
-      if (drawer.open) closeDrawer();
+      inlineStyleOpen = false;
+      if (drawer.open && !drawerPreviewActive) closeDrawer();
       renderDisplayStyleFooter(styleWrap, stylePanel);
+      syncFloatingStyleFab();
     };
     window.errlOpenAccountPopover = openAccountPopover;
   } catch (_) {}
 
   drawer.addEventListener('click', (event) => {
+    if (drawerPreviewActive) return;
     const target = event.target;
     if (target instanceof Node && !target.isConnected) return;
     if (!sheet.contains(target)) {

@@ -522,28 +522,29 @@ test.describe('Errl Phone controls end-to-end', () => {
     await expect(drawer.locator('.errl-browse-item[data-roles*="drip_nomad"]').first()).toBeHidden();
 
     const styleToggle = page.locator('#errl-browse-style-toggle');
+    const inlineStyle = page.locator('#errl-browse-inline-style');
     const stylePanel = page.locator('#errl-browse-style-panel');
     await expect(styleToggle).toBeVisible();
     await expect(styleToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(inlineStyle).toBeHidden();
     await expect(stylePanel).toBeHidden();
     await styleToggle.click();
     await expect(styleToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(stylePanel).toBeVisible();
-    await expect(page.locator('[data-errl-invert-toggle]')).toBeVisible();
-    await page.locator('[data-errl-color-mode="1"]').click();
+    await expect(inlineStyle).toBeVisible();
+    await expect(inlineStyle.locator('[data-errl-invert-toggle]')).toBeVisible();
+    await inlineStyle.locator('[data-errl-color-mode="1"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '1');
-    // Style pop-out stays open across re-render after a pref change
-    await expect(stylePanel).toBeVisible();
-    await expect(page.locator('[data-errl-color-mode="2"]')).toBeVisible();
-    await page.locator('[data-errl-color-mode="2"]').click({ force: true });
+    await expect(inlineStyle).toBeVisible();
+    await inlineStyle.locator('[data-errl-color-mode="2"]').click({ force: true });
     await expect(page.locator('html')).toHaveAttribute('data-ui-color-mode', '2');
-    await expect(page.locator('#errl-browse-neon-color')).toBeVisible();
-    // Guest sees locked Advanced tab
-    await page.locator('[data-errl-style-tab="advanced"]').click();
-    await expect(page.locator('.errl-style-lock-card')).toBeVisible();
-    // Back to Basic & restore defaults
-    await page.locator('[data-errl-style-tab="basic"]').click();
-    await page.locator('[data-errl-color-mode="0"]').click({ force: true });
+    await expect(inlineStyle.locator('[data-errl-neon-color]')).toBeVisible();
+    // Clicking Advanced in inline tray closes drawer and opens floating pop-out on Advanced
+    await inlineStyle.locator('[data-errl-style-tab="advanced"]').click();
+    await expect(stylePanel).toBeVisible();
+    await expect(stylePanel.locator('.errl-style-lock-card')).toBeVisible();
+    // Back to Basic inside floating pop-out & restore defaults
+    await stylePanel.locator('[data-errl-style-tab="basic"]').click();
+    await stylePanel.locator('[data-errl-color-mode="0"]').click({ force: true });
     await page.locator('#errl-style-popout-close').click();
 
     // Mock live Forum /api/auth/me and /api/public/pulse on ?pulse=1

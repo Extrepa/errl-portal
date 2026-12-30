@@ -155,7 +155,7 @@ function ensureBackdropStyles() {
 .errl-subpage-bg {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   overflow: hidden;
   background-color: #04060f;
