@@ -24,7 +24,7 @@ export function copyElementVaultContentPlugin(): Plugin {
         cpSync(manifestSrc, resolve(distAssetsDir, 'manifest.json'));
       }
 
-      for (const sub of ['errl-components', 'forum-elements']) {
+      for (const sub of ['errl-components', 'forum-elements', 'portal-elements']) {
         const srcSub = resolve(srcAssetsDir, sub);
         if (!existsSync(srcSub)) continue;
         copyDir(srcSub, resolve(distAssetsDir, sub));

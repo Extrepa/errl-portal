@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Errl Select Dropdown</title>
+<style>
+  :root {
+    --errl-bg: #040912;
+    --errl-text: #ecf9ff;
+    --errl-muted: #9bc4dc;
+    --errl-accent: #34e1ff;
+    --errl-surface: rgba(4, 16, 23, 0.92);
+    --errl-menu-bg: rgba(4, 15, 24, 0.98);
+    --errl-border: rgba(52, 225, 255, 0.28);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background:
+      radial-gradient(circle at 25% 20%, rgba(52, 225, 255, 0.1), transparent 52%),
+      var(--errl-bg);
+    color: var(--errl-text);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+
+  .demo-card {
+    width: min(400px, 100%);
+    border-radius: 14px;
+    border: 1px solid rgba(52, 225, 255, 0.24);
+    background: rgba(7, 20, 32, 0.86);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .demo-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .demo-row--inline {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .demo-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--errl-muted);
+  }
+
+  /* Shell: Accessible custom combobox/listbox matching ErrlSelect */
+  .errl-select {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+  }
+  .errl-select--compact {
+    width: auto;
+    min-width: 140px;
+  }
+
+  .errl-select__trigger {
+    -webkit-appearance: none;
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--errl-border);
+    background: var(--errl-surface);
+    color: var(--errl-text);
+    font: 500 13px/1.25 inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+  }
+  .errl-select--compact .errl-select__trigger {
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  .errl-select__trigger:hover:not(:disabled),
+  .errl-select.is-open .errl-select__trigger {
+    border-color: var(--errl-accent);
+    background: rgba(7, 25, 36, 0.96);
+    box-shadow: 0 0 0 2px rgba(52, 225, 255, 0.18);
+  }
+  .errl-select__trigger:focus-visible {
+    outline: none;
+    border-color: var(--errl-accent);
+    box-shadow: 0 0 0 2px rgba(52, 225, 255, 0.24);
+  }
+  .errl-select__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .errl-select__chevron {
+    flex-shrink: 0;
+    color: var(--errl-accent);
+    transition: transform 160ms ease;
+  }
+  .errl-select.is-open .errl-select__chevron {
+    transform: rotate(180deg);
+  }
+
+  .errl-select__menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 90;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    max-height: 164px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 11px;
+    border: 1px solid rgba(52, 225, 255, 0.44);
+    background: var(--errl-menu-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 18px rgba(52, 225, 255, 0.12);
+  }
+  .errl-select__menu[hidden] { display: none; }
+  .errl-select.is-up .errl-select__menu {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+  .errl-select__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6.5px 10px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: rgba(226, 242, 252, 0.92);
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .errl-select__option:hover,
+  .errl-select__option.is-active {
+    background: rgba(52, 225, 255, 0.14);
+    color: #fff;
+  }
+  .errl-select__option.is-selected {
+    background: rgba(52, 225, 255, 0.2);
+    color: #fff;
+    font-weight: 600;
+  }
+  .errl-select__check {
+    flex-shrink: 0;
+    color: var(--errl-accent);
+  }
+
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: #dff5ff;
+    background: rgba(52, 225, 255, 0.1);
+    border: 1px solid rgba(52, 225, 255, 0.3);
+  }
+  .status-chip strong { color: var(--errl-accent); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .errl-select__trigger,
+    .errl-select__chevron,
+    .errl-select__option {
+      transition: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="demo-card">
+    <!-- Shell: Standard rounded-rect custom select -->
+    <div class="demo-row">
+      <span class="demo-label" id="lbl-mode">Standard Select</span>
+      <div class="errl-select" data-errl-select data-value="aurora" data-name="Theme">
+        <button type="button" class="errl-select__trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-mode">
+          <span class="errl-select__label">Aurora Glass</span>
+          <svg class="errl-select__chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+            <path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <ul class="errl-select__menu" role="listbox" aria-labelledby="lbl-mode" hidden>
+          <li role="option" class="errl-select__option is-selected" aria-selected="true" data-value="aurora"><span>Aurora Glass</span></li>
+          <li role="option" class="errl-select__option" aria-selected="false" data-value="nebula"><span>Nebula Drift</span></li>
+          <li role="option" class="errl-select__option" aria-selected="false" data-value="mono"><span>Mono Slate</span></li>
+          <li role="option" class="errl-select__option" aria-selected="false" data-value="toxic"><span>Toxic Lime</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Shell: Compact pill variant (auto-flips upward when tight on space) -->
+    <div class="demo-row demo-row--inline">
+      <span class="demo-label" id="lbl-sort">Compact Pill</span>
+      <div class="errl-select errl-select--compact" data-errl-select data-value="recent" data-name="Sort">
+        <button type="button" class="errl-select__trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-sort">
+          <span class="errl-select__label">Recent</span>
+          <svg class="errl-select__chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+            <path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <ul class="errl-select__menu" role="listbox" aria-labelledby="lbl-sort" hidden>
+          <li role="option" class="errl-select__option is-selected" aria-selected="true" data-value="recent"><span>Recent</span></li>
+          <li role="option" class="errl-select__option" aria-selected="false" data-value="popular"><span>Popular</span></li>
+          <li role="option" class="errl-select__option" aria-selected="false" data-value="oldest"><span>Oldest</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="status-chip" id="selectionReadout" aria-live="polite">
+      Selected: <strong>Aurora Glass</strong> · <strong>Recent</strong>
+    </div>
+  </div>
+
+  <script>
+    const CHECK_SVG = '<svg class="errl-select__check" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.2L4.9 8.6L9.5 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const selects = Array.from(document.querySelectorAll('[data-errl-select]'));
+    const readout = document.getElementById('selectionReadout');
+    let idSeq = 1;
+
+    function updateReadout() {
+      const vals = selects.map((s) => s.querySelector('.errl-select__label').textContent);
+      readout.innerHTML = 'Selected: ' + vals.map((v) => `<strong>${v}</strong>`).join(' · ');
+    }
+
+    selects.forEach((wrap) => {
+      const trigger = wrap.querySelector('.errl-select__trigger');
+      const labelEl = wrap.querySelector('.errl-select__label');
+      const menu = wrap.querySelector('.errl-select__menu');
+      const options = Array.from(menu.querySelectorAll('[role="option"]'));
+      const listId = `errl-select-list-${idSeq++}`;
+      menu.id = listId;
+
+      let activeIndex = -1;
+      let isOpen = false;
+
+      function syncChecks() {
+        options.forEach((opt) => {
+          const existing = opt.querySelector('.errl-select__check');
+          const selected = opt.getAttribute('aria-selected') === 'true';
+          opt.classList.toggle('is-selected', selected);
+          if (selected && !existing) opt.insertAdjacentHTML('beforeend', CHECK_SVG);
+          if (!selected && existing) existing.remove();
+        });
+      }
+
+      function setActive(idx) {
+        activeIndex = idx;
+        options.forEach((opt, i) => {
+          opt.classList.toggle('is-active', i === idx);
+          if (i === idx) opt.scrollIntoView({ block: 'nearest' });
+        });
+      }
+
+      function closeMenu(restoreFocus = false) {
+        isOpen = false;
+        wrap.classList.remove('is-open', 'is-up');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.removeAttribute('aria-controls');
+        menu.hidden = true;
+        setActive(-1);
+        if (restoreFocus) trigger.focus();
+      }
+
+      function openMenu() {
+        const rect = trigger.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        wrap.classList.toggle('is-up', spaceBelow < 160 && spaceAbove > 110);
+        isOpen = true;
+        wrap.classList.add('is-open');
+        trigger.setAttribute('aria-expanded', 'true');
+        trigger.setAttribute('aria-controls', listId);
+        menu.hidden = false;
+        const selIdx = Math.max(0, options.findIndex((o) => o.getAttribute('aria-selected') === 'true'));
+        setActive(selIdx);
+      }
+
+      function choose(opt) {
+        if (!opt) return;
+        const val = opt.dataset.value;
+        wrap.dataset.value = val;
+        labelEl.textContent = opt.querySelector('span').textContent;
+        options.forEach((o) => o.setAttribute('aria-selected', o === opt ? 'true' : 'false'));
+        syncChecks();
+        updateReadout();
+        closeMenu(true);
+      }
+
+      trigger.addEventListener('click', () => (isOpen ? closeMenu(false) : openMenu()));
+
+      trigger.addEventListener('keydown', (ev) => {
+        if (!isOpen) {
+          if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(ev.key)) {
+            ev.preventDefault();
+            openMenu();
+          }
+          return;
+        }
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          setActive((activeIndex + 1) % options.length);
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          setActive((activeIndex - 1 + options.length) % options.length);
+        } else if (ev.key === 'Home') {
+          ev.preventDefault();
+          setActive(0);
+        } else if (ev.key === 'End') {
+          ev.preventDefault();
+          setActive(options.length - 1);
+        } else if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          choose(options[activeIndex]);
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeMenu(true);
+        } else if (ev.key === 'Tab') {
+          closeMenu(false);
+        }
+      });
+
+      options.forEach((opt, idx) => {
+        opt.addEventListener('mouseenter', () => setActive(idx));
+        opt.addEventListener('pointerdown', (e) => e.preventDefault());
+        opt.addEventListener('click', () => choose(opt));
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (isOpen && !wrap.contains(e.target)) closeMenu(false);
+      });
+
+      syncChecks();
+    });
+  </script>
+</body>
+</html>

@@ -75,7 +75,108 @@
       "tags": ["halo", "aura", "glow", "errl"]
     }
   ],
+  "portalElements": [
+    {
+      "title": "Draggable Glass Pop-Out Shell",
+      "path": "./portal-elements/floating-style-popout.html",
+      "filename": "Portal_Floating_Glass_Popout.html",
+      "category": "Portal Elements",
+      "access": "nomad",
+      "description": "Translucent draggable panel with animated rainbow bar, collapse toggle, gliding 2-tab switcher, and 2-click Confirm Reset.",
+      "tags": ["portal", "popout", "draggable", "tabs", "shell"]
+    },
+    {
+      "title": "Rainbow Fold Accordion & Fused Tab Tray",
+      "path": "./portal-elements/rainbow-fold-drawer.html",
+      "filename": "Portal_Rainbow_Fold_Drawer.html",
+      "category": "Portal Elements",
+      "access": "nomad",
+      "description": "Drawer column with rainbow-accented collapsible folds, count badges, and a seamlessly fused bottom inline tray.",
+      "tags": ["portal", "drawer", "accordion", "tray", "shell"]
+    },
+    {
+      "title": "Live Border FX Card Shell",
+      "path": "./portal-elements/border-fx-frame.html",
+      "filename": "Portal_Border_FX_Frame.html",
+      "category": "Portal Elements",
+      "access": "nomad",
+      "description": "Content card shell switching live between Rainbow, Diffraction, Jumper, Static, Snake, and SVG Audio Wave borders.",
+      "tags": ["portal", "border-fx", "audio-wave", "card", "shell"]
+    },
+    {
+      "title": "Interactive Glass Nav Bubbles",
+      "path": "./portal-elements/orbiting-glass-bubbles.html",
+      "filename": "Portal_Glass_Nav_Bubbles.html",
+      "category": "Portal Elements",
+      "access": "nomad",
+      "description": "Iridescent circular nav orbs with grab-and-spring-back physics across Orbital, Buoyant, and Grid layouts.",
+      "tags": ["portal", "bubbles", "nav", "physics", "interactive"]
+    },
+    {
+      "title": "Progressive-Reveal Accordion & LFO Slider",
+      "path": "./portal-elements/progressive-reveal-accordion.html",
+      "filename": "Portal_Reveal_Accordion_LFO.html",
+      "category": "Portal Elements",
+      "access": "nomad",
+      "description": "Errl Phone-style single-open accordions with swatch grid and live oscillating Sine/Tri/Bounce slider animation bar.",
+      "tags": ["portal", "accordion", "slider", "lfo", "phone"]
+    },
+    {
+      "title": "Bubble Snake Perimeter Frame",
+      "path": "./portal-elements/bubble-snake-perimeter.html",
+      "filename": "Portal_Bubble_Snake_Frame.html",
+      "category": "Portal Elements",
+      "access": "nomad",
+      "description": "Canvas perimeter trail engine tracing glowing gradient bubbles around any rounded card with length and rail controls.",
+      "tags": ["portal", "bubble-snake", "canvas", "border", "frame"]
+    }
+  ],
   "forumElements": [
+    {
+      "title": "Errl Tab Switcher",
+      "path": "./forum-elements/errl-tab-switcher.html",
+      "filename": "Forum_Errl_Tab_Switcher.html",
+      "category": "Forum Elements",
+      "access": "nomad",
+      "description": "Gliding neon-ring tab switcher shell with 8-color cycle, hover preview, edge auto-scroll, and keyboard ARIA panels.",
+      "tags": ["forum", "tabs", "switcher", "aria", "shell"]
+    },
+    {
+      "title": "Errl Select Dropdown",
+      "path": "./forum-elements/errl-select-dropdown.html",
+      "filename": "Forum_Errl_Select_Dropdown.html",
+      "category": "Forum Elements",
+      "access": "nomad",
+      "description": "Accessible dark-neon custom combobox/listbox in standard and compact pill sizes with keyboard nav and auto-flip.",
+      "tags": ["forum", "select", "dropdown", "aria", "shell"]
+    },
+    {
+      "title": "Section Header & List Utility Bar",
+      "path": "./forum-elements/section-header-toolbar.html",
+      "filename": "Forum_Section_Header_Toolbar.html",
+      "category": "Forum Elements",
+      "access": "nomad",
+      "description": "Slim intro header with + New CTA and alert bell paired with a Limit, Show Hidden, and Sort utility bar.",
+      "tags": ["forum", "header", "toolbar", "sort", "shell"]
+    },
+    {
+      "title": "Glass Confirmation Dialog",
+      "path": "./forum-elements/neon-confirm-dialog.html",
+      "filename": "Forum_Glass_Confirm_Dialog.html",
+      "category": "Forum Elements",
+      "access": "nomad",
+      "description": "Native <dialog> confirmation shell with blurred backdrop, rainbow accent bar, light-dismiss, and danger/action variants.",
+      "tags": ["forum", "dialog", "modal", "confirm", "shell"]
+    },
+    {
+      "title": "Scroll-Safe Slider & Control Guard",
+      "path": "./forum-elements/scroll-safe-slider-guard.html",
+      "filename": "Forum_Scroll_Safe_Slider_Guard.html",
+      "category": "Forum Elements",
+      "access": "nomad",
+      "description": "Touch-safe locked control group with clean-tap or Edit pill unlock, gradient step sliders, and pill switch row.",
+      "tags": ["forum", "slider", "mobile", "guard", "shell"]
+    },
     {
       "title": "Errl Return-to-Top Orb (Arrowless)",
       "path": "./forum-elements/return-to-top-orb.html",

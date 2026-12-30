@@ -98,7 +98,7 @@ export function readStoredUiPrefs() {
   }
 }
 
-export function applyUiPrefsToDocument(prefs) {
+export function previewUiPrefsToDocument(prefs) {
   if (typeof document === 'undefined' || !prefs) return;
   const root = document.documentElement;
   const colorMode = Number.isInteger(prefs.colorMode) ? prefs.colorMode : 0;
@@ -117,6 +117,20 @@ export function applyUiPrefsToDocument(prefs) {
   }
 
   try {
+    window.dispatchEvent(new CustomEvent('errl:ui-prefs-changed', { detail: { ...prefs, colorMode, borderColor, invertColors: invert, previewOnly: true } }));
+  } catch (_) {}
+}
+
+export function applyUiPrefsToDocument(prefs) {
+  if (typeof document === 'undefined' || !prefs) return;
+  const colorMode = Number.isInteger(prefs.colorMode) ? prefs.colorMode : 0;
+  const invert = Boolean(prefs.invertColors);
+  const borderColor =
+    typeof prefs.borderColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(prefs.borderColor)
+      ? prefs.borderColor
+      : null;
+
+  try {
     window.localStorage.setItem(
       UI_PREFS_STORAGE_KEY,
       JSON.stringify({
@@ -128,8 +142,13 @@ export function applyUiPrefsToDocument(prefs) {
     );
   } catch (_) {}
 
+  previewUiPrefsToDocument(prefs);
+}
+
+export function clearStoredUiPrefs() {
+  if (typeof window === 'undefined') return;
   try {
-    window.dispatchEvent(new CustomEvent('errl:ui-prefs-changed', { detail: { ...prefs, colorMode, borderColor, invertColors: invert } }));
+    window.localStorage.removeItem(UI_PREFS_STORAGE_KEY);
   } catch (_) {}
 }
 
@@ -312,6 +331,7 @@ export async function logout() {
     5000
   );
   clearCachedSession();
+  clearStoredUiPrefs();
   currentSession = { loaded: true, connected: true, user: null };
   emitSessionChanged();
   return { ok: true };
@@ -689,7 +709,8 @@ export async function deleteCloudErrlDesign(id) {
 }
 
 // Immediately apply cached UI color preferences on boot (zero flash before /api/auth/me resolves)
-applyUiPrefsToDocument(readStoredUiPrefs());
+// Use previewUiPrefsToDocument so cold guest visits never auto-write defaults into localStorage.
+previewUiPrefsToDocument(readStoredUiPrefs());
 
 // Synchronously pre-hydrate cached user on boot so subpages render signed-in state immediately
 if (typeof window !== 'undefined' && shouldConnectForum()) {
@@ -846,7 +867,9 @@ if (typeof window !== 'undefined') {
     sanitizeForumUrl,
     getForumLoginUrl,
     readStoredUiPrefs,
+    previewUiPrefsToDocument,
     applyUiPrefsToDocument,
+    clearStoredUiPrefs,
     getCachedSessionSnapshot,
     getSession,
     loginWithPassword,

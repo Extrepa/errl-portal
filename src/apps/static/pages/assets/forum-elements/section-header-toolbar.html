@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Section Header &amp; List Utility Bar</title>
+<style>
+  :root {
+    --errl-bg: #040912;
+    --errl-ink: #eaf6ff;
+    --errl-muted: #9bc4dc;
+    --errl-accent: #34e1ff;
+    --errl-accent-2: #ff34f5;
+    --errl-card: rgba(7, 22, 33, 0.9);
+    --errl-border: rgba(52, 225, 255, 0.28);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background:
+      radial-gradient(circle at 18% 12%, rgba(52, 225, 255, 0.1), transparent 50%),
+      var(--errl-bg);
+    color: var(--errl-ink);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 14px;
+  }
+
+  .section-shell {
+    width: min(540px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Shell: Slim SectionIntroCard */
+  .intro-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 14px;
+    background: var(--errl-card);
+    border: 1px solid var(--errl-border);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  }
+  .intro-card__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #f4fbff;
+    line-height: 1.2;
+  }
+  .intro-card__sub {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--errl-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .intro-card__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .cta-pill {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 225, 255, 0.65);
+    background: linear-gradient(135deg, rgba(11, 46, 62, 0.94), rgba(38, 16, 58, 0.94));
+    color: #eaf9ff;
+    font: 600 12px/1 inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+  .cta-pill:hover {
+    border-color: var(--errl-accent);
+    box-shadow: 0 0 14px rgba(52, 225, 255, 0.25);
+    transform: translateY(-1px);
+  }
+
+  .bell-btn {
+    appearance: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(52, 225, 255, 0.28);
+    background: rgba(4, 15, 24, 0.85);
+    color: var(--errl-muted);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+  .bell-btn:hover {
+    border-color: var(--errl-accent);
+    color: #fff;
+  }
+  .bell-btn[aria-pressed="true"] {
+    border-color: rgba(0, 245, 160, 0.72);
+    background: rgba(0, 245, 160, 0.14);
+    color: #7effd4;
+    box-shadow: 0 0 14px rgba(0, 245, 160, 0.3);
+  }
+
+  /* Shell: Feed-style SectionListBar utility row */
+  .list-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 2px;
+  }
+  .list-bar__right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .menu-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+  .util-pill {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 225, 255, 0.26);
+    background: rgba(5, 18, 28, 0.86);
+    color: #d6eefc;
+    font: 600 11.5px/1.1 inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+  .util-pill:hover,
+  .util-pill[aria-expanded="true"] {
+    border-color: var(--errl-accent);
+    background: rgba(12, 42, 60, 0.9);
+    color: #fff;
+  }
+  .util-pill--icon {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .util-pill--icon[aria-pressed="true"] {
+    border-color: rgba(255, 52, 245, 0.65);
+    background: rgba(255, 52, 245, 0.14);
+    color: #ff9af9;
+  }
+  .util-pill__sep { opacity: 0.45; }
+  .util-pill__count { color: var(--errl-accent); font-variant-numeric: tabular-nums; }
+  .util-pill__caret { font-size: 10px; opacity: 0.8; }
+
+  .popover-menu {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    min-width: 136px;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid rgba(52, 225, 255, 0.42);
+    background: rgba(4, 14, 24, 0.98);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.68);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 50;
+  }
+  .popover-menu--right { left: auto; right: 0; }
+  .popover-menu[hidden] { display: none; }
+  .popover-menu button {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #d6eefc;
+    font: 500 12px/1.2 inherit;
+    padding: 6px 9px;
+    border-radius: 7px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .popover-menu button:hover {
+    background: rgba(52, 225, 255, 0.14);
+    color: #fff;
+  }
+  .popover-menu button.is-active {
+    background: rgba(52, 225, 255, 0.2);
+    border-color: rgba(52, 225, 255, 0.4);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* Shell: Sample status line representing your list area */
+  .status-strip {
+    border-radius: 10px;
+    border: 1px dashed rgba(52, 225, 255, 0.22);
+    background: rgba(4, 14, 24, 0.56);
+    padding: 9px 12px;
+    font-size: 11.5px;
+    color: var(--errl-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .status-strip strong { color: #f4fbff; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cta-pill, .bell-btn, .util-pill { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="section-shell">
+    <!-- Shell: Swap title, subtitle, and CTA label for any room or collection -->
+    <header class="intro-card">
+      <div>
+        <h1 class="intro-card__title">Section Title</h1>
+        <p class="intro-card__sub">Short one-line description for posts, projects, or media.</p>
+      </div>
+      <div class="intro-card__actions">
+        <button type="button" class="cta-pill" id="newItemBtn">+ New Item</button>
+        <button type="button" class="bell-btn" id="notifyBell" aria-pressed="false" aria-label="Toggle section alerts" title="Toggle section alerts">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Shell: Utility bar controlling list limit, hidden visibility, and sort order -->
+    <div class="list-bar" role="toolbar" aria-label="List controls">
+      <div class="menu-wrap">
+        <button type="button" class="util-pill" id="limitTrigger" aria-haspopup="menu" aria-expanded="false">
+          <span>Items</span>
+          <span class="util-pill__sep" aria-hidden="true">·</span>
+          <span class="util-pill__count" id="limitCount">10 of 24</span>
+          <span class="util-pill__caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="popover-menu" id="limitMenu" role="menu" aria-label="Items to show" hidden>
+          <button type="button" role="menuitemradio" aria-checked="false" data-limit="5">5 items</button>
+          <button type="button" role="menuitemradio" aria-checked="true" data-limit="10" class="is-active">10 items</button>
+          <button type="button" role="menuitemradio" aria-checked="false" data-limit="20">20 items</button>
+          <button type="button" role="menuitemradio" aria-checked="false" data-limit="24">All (24)</button>
+        </div>
+      </div>
+
+      <div class="list-bar__right">
+        <button type="button" class="util-pill util-pill--icon" id="hiddenToggle" aria-pressed="false" aria-label="Show hidden items" title="Show hidden items">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+
+        <div class="menu-wrap">
+          <button type="button" class="util-pill" id="sortTrigger" aria-haspopup="menu" aria-expanded="false">
+            <span>Sort:</span>
+            <span class="util-pill__count" id="sortValue">Recent</span>
+            <span class="util-pill__caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="popover-menu popover-menu--right" id="sortMenu" role="menu" aria-label="Sort order" hidden>
+            <button type="button" role="menuitemradio" aria-checked="true" data-sort="Recent" class="is-active">Recent</button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-sort="Popular">Popular</button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-sort="Title A–Z">Title A–Z</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-strip" id="statusStrip" aria-live="polite">
+      <span>Showing <strong>10 of 24</strong> · Sorted by <strong>Recent</strong></span>
+      <span id="statusFlags">Hidden: Off · Alerts: Off</span>
+    </div>
+  </div>
+
+  <script>
+    const total = 24;
+    const state = { limit: 10, sort: 'Recent', showHidden: false, alerts: false };
+
+    const limitTrigger = document.getElementById('limitTrigger');
+    const limitMenu = document.getElementById('limitMenu');
+    const limitCount = document.getElementById('limitCount');
+    const sortTrigger = document.getElementById('sortTrigger');
+    const sortMenu = document.getElementById('sortMenu');
+    const sortValue = document.getElementById('sortValue');
+    const hiddenToggle = document.getElementById('hiddenToggle');
+    const notifyBell = document.getElementById('notifyBell');
+    const newItemBtn = document.getElementById('newItemBtn');
+    const statusStrip = document.getElementById('statusStrip');
+
+    function renderStatus(extra) {
+      const countTxt = state.limit < total ? `${state.limit} of ${total}` : `${total}`;
+      limitCount.textContent = countTxt;
+      sortValue.textContent = state.sort;
+      statusStrip.innerHTML =
+        `<span>Showing <strong>${countTxt}</strong> · Sorted by <strong>${state.sort}</strong></span>` +
+        `<span>${extra ? extra : `Hidden: ${state.showHidden ? 'On' : 'Off'} · Alerts: ${state.alerts ? 'On' : 'Off'}`}</span>`;
+    }
+
+    function closeMenus() {
+      limitMenu.hidden = true;
+      sortMenu.hidden = true;
+      limitTrigger.setAttribute('aria-expanded', 'false');
+      sortTrigger.setAttribute('aria-expanded', 'false');
+    }
+
+    limitTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = limitMenu.hidden;
+      closeMenus();
+      limitMenu.hidden = !willOpen;
+      limitTrigger.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    sortTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = sortMenu.hidden;
+      closeMenus();
+      sortMenu.hidden = !willOpen;
+      sortTrigger.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    limitMenu.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-limit]');
+      if (!btn) return;
+      state.limit = Number(btn.dataset.limit);
+      limitMenu.querySelectorAll('button').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-checked', String(active));
+      });
+      closeMenus();
+      renderStatus();
+    });
+
+    sortMenu.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-sort]');
+      if (!btn) return;
+      state.sort = btn.dataset.sort;
+      sortMenu.querySelectorAll('button').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-checked', String(active));
+      });
+      closeMenus();
+      renderStatus();
+    });
+
+    hiddenToggle.addEventListener('click', () => {
+      state.showHidden = !state.showHidden;
+      hiddenToggle.setAttribute('aria-pressed', String(state.showHidden));
+      renderStatus();
+    });
+
+    notifyBell.addEventListener('click', () => {
+      state.alerts = !state.alerts;
+      notifyBell.setAttribute('aria-pressed', String(state.alerts));
+      renderStatus();
+    });
+
+    newItemBtn.addEventListener('click', () => {
+      renderStatus('<strong>+ New Item clicked</strong>');
+      setTimeout(() => renderStatus(), 1400);
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('.menu-wrap')) closeMenus();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMenus();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bubble Snake Perimeter Frame</title>
+<style>
+  :root {
+    --errl-bg: #040912;
+    --errl-ink: #eaf6ff;
+    --errl-muted: #9bc4dc;
+    --errl-cyan: #34e1ff;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--errl-bg);
+    color: var(--errl-ink);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+
+  .snake-demo {
+    width: min(390px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* Shell: Card container wrapped by a live canvas Bubble Snake perimeter */
+  .snake-stage {
+    position: relative;
+    width: min(330px, 100%);
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: rgba(7, 20, 32, 0.92);
+    border: 1px solid rgba(52, 225, 255, 0.24);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
+    overflow: visible;
+  }
+  .snake-canvas {
+    position: absolute;
+    inset: -18px;
+    width: calc(100% + 36px);
+    height: calc(100% + 36px);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .snake-stage__eyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--errl-cyan);
+  }
+  .snake-stage__title {
+    margin: 4px 0 4px;
+    font-size: 15px;
+    color: #f4fbff;
+  }
+  .snake-stage__copy {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--errl-muted);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+  .chip-group {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 225, 255, 0.24);
+    background: rgba(5, 16, 28, 0.88);
+    gap: 2px;
+  }
+  .chip {
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: #9bc4dc;
+    font: 600 10px/1 inherit;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+  .chip:hover { color: #fff; }
+  .chip.is-active {
+    background: rgba(52, 225, 255, 0.2);
+    border-color: rgba(52, 225, 255, 0.56);
+    color: #fff;
+  }
+  .chip--solo {
+    border: 1px solid rgba(52, 225, 255, 0.34);
+    background: rgba(5, 16, 28, 0.88);
+    color: #dff6ff;
+    padding: 5px 10px;
+  }
+</style>
+</head>
+<body>
+  <div class="snake-demo">
+    <!-- Shell: Place any panel, widget, or alert card inside .snake-stage -->
+    <div class="snake-stage" id="snakeStage">
+      <canvas class="snake-canvas" id="snakeCanvas" aria-hidden="true"></canvas>
+      <span class="snake-stage__eyebrow">Bubble Snake Frame</span>
+      <h3 class="snake-stage__title">Perimeter Trail Engine</h3>
+      <p class="snake-stage__copy">Glowing gradient bubbles trace rounded corners cleanly on any container. Adjust length or track position below.</p>
+    </div>
+
+    <div class="controls">
+      <div class="chip-group" role="radiogroup" aria-label="Trail length">
+        <button type="button" class="chip is-active" data-len="0.25" role="radio" aria-checked="true">25%</button>
+        <button type="button" class="chip" data-len="0.5" role="radio" aria-checked="false">50%</button>
+        <button type="button" class="chip" data-len="0.85" role="radio" aria-checked="false">85%</button>
+      </div>
+      <div class="chip-group" role="radiogroup" aria-label="Track position">
+        <button type="button" class="chip is-active" data-pos="rail" role="radio" aria-checked="true">On Rail</button>
+        <button type="button" class="chip" data-pos="inside" role="radio" aria-checked="false">Inside</button>
+        <button type="button" class="chip" data-pos="outside" role="radio" aria-checked="false">Outside</button>
+      </div>
+      <button type="button" class="chip chip--solo" id="playToggleBtn" aria-pressed="false">Pause</button>
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('snakeStage');
+    const canvas = document.getElementById('snakeCanvas');
+    const ctx = canvas.getContext('2d');
+    const playBtn = document.getElementById('playToggleBtn');
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const COLORS = ['#34e1ff', '#ff34f5', '#f5ffb7', '#00f5a0', '#b026ff'];
+    const PAD = 18;
+
+    let trailFrac = 0.25;
+    let trackPos = 'rail';
+    let paused = reduceMotion;
+    let headT = 0.12;
+    let lastTs = 0;
+
+    function pointOnRoundedRect(u, w, h, r) {
+      const top = w - 2 * r;
+      const right = h - 2 * r;
+      const arc = 0.5 * Math.PI * r;
+      const perim = 2 * top + 2 * right + 4 * arc;
+      let d = (((u % 1) + 1) % 1) * perim;
+
+      if (d < top) return { x: r + d, y: 0 };
+      d -= top;
+      if (d < arc) { const a = -Math.PI / 2 + d / r; return { x: w - r + Math.cos(a) * r, y: r + Math.sin(a) * r }; }
+      d -= arc;
+      if (d < right) return { x: w, y: r + d };
+      d -= right;
+      if (d < arc) { const a = d / r; return { x: w - r + Math.cos(a) * r, y: h - r + Math.sin(a) * r }; }
+      d -= arc;
+      if (d < top) return { x: w - r - d, y: h };
+      d -= top;
+      if (d < arc) { const a = Math.PI / 2 + d / r; return { x: r + Math.cos(a) * r, y: h - r + Math.sin(a) * r }; }
+      d -= arc;
+      if (d < right) return { x: 0, y: h - r - d };
+      d -= right;
+      const a = Math.PI + d / r;
+      return { x: r + Math.cos(a) * r, y: r + Math.sin(a) * r };
+    }
+
+    function draw() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = stage.offsetWidth + PAD * 2;
+      const ch = stage.offsetHeight + PAD * 2;
+      if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+
+      const inset = trackPos === 'inside' ? 6 : trackPos === 'outside' ? -9 : 0;
+      const rx = PAD + inset;
+      const ry = PAD + inset;
+      const rw = Math.max(40, stage.offsetWidth - inset * 2);
+      const rh = Math.max(40, stage.offsetHeight - inset * 2);
+      const rr = Math.max(6, Math.min(16 - inset, rw / 2, rh / 2));
+
+      // Subtle guide rail
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, rw, rh, rr);
+      ctx.strokeStyle = 'rgba(52, 225, 255, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const dots = Math.max(10, Math.round(trailFrac * 42));
+      for (let i = dots; i >= 0; i -= 1) {
+        const ratio = 1 - i / dots; // 0 tail -> 1 head
+        const u = headT - (i / dots) * trailFrac;
+        const p = pointOnRoundedRect(u, rw, rh, rr);
+        const radius = i === 0 ? 5.6 : 1.6 + ratio * 3.1;
+        const color = COLORS[Math.floor((ratio * 4 + headT * 5) % COLORS.length)];
+
+        ctx.beginPath();
+        ctx.arc(rx + p.x, ry + p.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.globalAlpha = i === 0 ? 1 : 0.25 + ratio * 0.72;
+        ctx.fill();
+
+        if (i === 0) {
+          ctx.beginPath();
+          ctx.arc(rx + p.x - 1.4, ry + p.y - 1.4, 1.8, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.9;
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function tick(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      if (!paused) headT = (headT + dt * 0.14) % 1;
+      draw();
+      requestAnimationFrame(tick);
+    }
+
+    document.querySelectorAll('[data-len]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        trailFrac = Number(btn.dataset.len);
+        document.querySelectorAll('[data-len]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-checked', String(active));
+        });
+      });
+    });
+
+    document.querySelectorAll('[data-pos]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        trackPos = btn.dataset.pos;
+        document.querySelectorAll('[data-pos]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-checked', String(active));
+        });
+      });
+    });
+
+    playBtn.textContent = paused ? 'Play' : 'Pause';
+    playBtn.setAttribute('aria-pressed', String(paused));
+    playBtn.addEventListener('click', () => {
+      paused = !paused;
+      playBtn.textContent = paused ? 'Play' : 'Pause';
+      playBtn.setAttribute('aria-pressed', String(paused));
+    });
+
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

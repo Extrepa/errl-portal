@@ -390,4 +390,29 @@ test.describe('Portal upgrades: Atmospheric default, Comfort A11y, Rising Bubble
     const desktopPe = await firstSlider.evaluate((el) => getComputedStyle(el).pointerEvents);
     expect(desktopPe).toBe('auto');
   });
+
+  test('Hovering #errl-browse-open opens quick-jump Portal menu and clicking opens full drawer', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/gallery/', { waitUntil: 'domcontentloaded' });
+    const browseBtn = page.locator('#errl-browse-open');
+    await expect(browseBtn).toBeVisible({ timeout: 15000 });
+
+    const quickMenu = page.locator('#errl-browse-quick-menu');
+    await expect(quickMenu).toBeHidden();
+
+    await browseBtn.hover();
+    await expect(quickMenu).toBeVisible({ timeout: 2000 });
+
+    for (const label of ['Home', 'Gallery', 'Studio', 'About', 'Errl Designer']) {
+      await expect(quickMenu.getByRole('link', { name: label, exact: true })).toBeVisible();
+    }
+    for (const label of ['Forum Home ↗', 'Forum Feed ↗']) {
+      await expect(quickMenu.getByRole('link', { name: label, exact: true })).toBeVisible();
+    }
+    await expect(quickMenu.getByRole('link', { name: 'Gallery', exact: true })).toHaveAttribute('aria-current', 'page');
+
+    await browseBtn.click();
+    await expect(quickMenu).toBeHidden();
+    await expect(page.locator('#errl-browse-drawer')).toHaveAttribute('open', '');
+  });
 });

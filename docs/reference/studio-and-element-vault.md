@@ -1,6 +1,6 @@
 # Studio Hub & Element Vault
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-29
 **Routes:** `/studio/` (Studio Hub) · `/assets/` (Element Vault)
 
 This guide documents the two static showcase hubs in `errl-portal`: **Studio** (interactive tools and toys) and **Element Vault** (reusable UI components, loaders, and Forum elements).
@@ -38,7 +38,7 @@ The Studio hub is a static page rendered from shared project data (`src/apps/sta
 The Element Vault catalogs reusable visual elements, animated loaders, CSS UI primitives, and Forum-ready interface components.
 
 - **Entry & catalog:** `src/apps/static/pages/assets/index.html` backed by `src/apps/static/pages/assets/manifest.json`.
-- **Build plugin:** `vite/plugins/copy-assets.ts` (`copyElementVaultContentPlugin`) copies `errl-components/` and `forum-elements/` directly into `dist/assets/`.
+- **Build plugin:** `vite/plugins/copy-assets.ts` (`copyElementVaultContentPlugin`) copies `errl-components/`, `forum-elements/`, and `portal-elements/` directly into `dist/assets/`.
 
 ### Standalone element pages
 
@@ -52,7 +52,8 @@ The Element Vault catalogs reusable visual elements, animated loaders, CSS UI pr
 ### Reusable component folders
 
 - **`src/apps/static/pages/assets/errl-components/`** — `chroma-bloom-button`, `iridescent-goo-card`, `liquid-crystal-text`, `quantum-slime-halo`.
-- **`src/apps/static/pages/assets/forum-elements/`** — `forum-logo-badge.html`, `neon-gradient-card.html`, `neon-nav-pills.html`, `post-action-popover.html`, `return-to-top-orb.html`, `tagline-hover-bar.html`, `user-role-mood-chip.html`, `welcome-profile-mini-card.html`.
+- **`src/apps/static/pages/assets/portal-elements/`** — `floating-style-popout.html`, `rainbow-fold-drawer.html`, `border-fx-frame.html`, `orbiting-glass-bubbles.html`, `progressive-reveal-accordion.html`, `bubble-snake-perimeter.html`.
+- **`src/apps/static/pages/assets/forum-elements/`** — `errl-tab-switcher.html`, `errl-select-dropdown.html`, `section-header-toolbar.html`, `neon-confirm-dialog.html`, `scroll-safe-slider-guard.html`, `forum-logo-badge.html`, `neon-gradient-card.html`, `neon-nav-pills.html`, `post-action-popover.html`, `return-to-top-orb.html`, `tagline-hover-bar.html`, `user-role-mood-chip.html`, `welcome-profile-mini-card.html`.
 
 ---
 

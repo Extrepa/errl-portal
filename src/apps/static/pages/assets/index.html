@@ -449,7 +449,7 @@
         <a class="vault-link-pill" href="/studio/">◀ Back to Studio</a>
       </div>
       <p>
-        Reusable Errl loaders, badges, and Forum UI components.
+        Reusable Errl loaders, Portal shells, and Forum UI components — ready to drop any content into.
       </p>
       <span class="vault-role-pill" id="vaultRolePill" hidden style="display:none !important;"></span>
     </section>
@@ -478,17 +478,21 @@
               <span>All</span>
               <span class="vault-cat-option__count" data-cat-count="all">0</span>
             </button>
-            <button class="vault-cat-option" data-cat="Loaders & Badges" role="menuitemradio" aria-checked="false" type="button">
-              <span>Loaders &amp; Badges</span>
-              <span class="vault-cat-option__count" data-cat-count="Loaders & Badges">0</span>
+            <button class="vault-cat-option" data-cat="Portal Elements" role="menuitemradio" aria-checked="false" type="button">
+              <span>Portal Elements</span>
+              <span class="vault-cat-option__count" data-cat-count="Portal Elements">0</span>
+            </button>
+            <button class="vault-cat-option" data-cat="Forum Elements" role="menuitemradio" aria-checked="false" type="button">
+              <span>Forum Elements</span>
+              <span class="vault-cat-option__count" data-cat-count="Forum Elements">0</span>
             </button>
             <button class="vault-cat-option" data-cat="Errl UI Components" role="menuitemradio" aria-checked="false" type="button">
               <span>Errl UI Components</span>
               <span class="vault-cat-option__count" data-cat-count="Errl UI Components">0</span>
             </button>
-            <button class="vault-cat-option" data-cat="Forum Elements" role="menuitemradio" aria-checked="false" type="button">
-              <span>Forum Elements</span>
-              <span class="vault-cat-option__count" data-cat-count="Forum Elements">0</span>
+            <button class="vault-cat-option" data-cat="Loaders & Badges" role="menuitemradio" aria-checked="false" type="button">
+              <span>Loaders &amp; Badges</span>
+              <span class="vault-cat-option__count" data-cat-count="Loaders & Badges">0</span>
             </button>
           </div>
         </div>
@@ -505,6 +509,7 @@
       <div class="vault-dialog__hdr">
         <h3 id="sourceDialogTitle">Element Source</h3>
         <div class="vault-card__actions">
+          <a class="vault-btn" id="openSourceStandaloneLink" href="#" target="_blank" rel="noopener noreferrer">Open ↗</a>
           <button class="vault-btn" id="copySourceBtn" type="button">Copy HTML</button>
           <button class="vault-btn" id="closeSourceBtn" type="button">Close</button>
         </div>
@@ -538,6 +543,7 @@
     const sourceDialog = document.getElementById('sourceDialog');
     const sourceTitle = document.getElementById('sourceDialogTitle');
     const sourceCode = document.getElementById('sourceDialogCode');
+    const openSourceStandaloneLink = document.getElementById('openSourceStandaloneLink');
     const copySourceBtn = document.getElementById('copySourceBtn');
     const closeSourceBtn = document.getElementById('closeSourceBtn');
 
@@ -557,9 +563,10 @@
       }
 
       allItems = [
-        ...(mainRes.loaders || []),
-        ...(mainRes.errlComponents || []),
+        ...(mainRes.portalElements || []),
         ...(mainRes.forumElements || []),
+        ...(mainRes.errlComponents || []),
+        ...(mainRes.loaders || []),
       ];
 
       if (catMenu) {
@@ -676,6 +683,15 @@
         const actions = document.createElement('div');
         actions.className = 'vault-card__actions';
 
+        const openBtn = document.createElement('a');
+        openBtn.className = 'vault-btn';
+        openBtn.href = item.path;
+        openBtn.target = '_blank';
+        openBtn.rel = 'noopener noreferrer';
+        openBtn.title = 'Open standalone preview';
+        openBtn.setAttribute('aria-label', 'Open standalone preview');
+        openBtn.textContent = '⤢';
+
         const codeBtn = document.createElement('button');
         codeBtn.type = 'button';
         codeBtn.className = 'vault-btn';
@@ -688,7 +704,7 @@
         dl.download = item.filename || 'element.html';
         dl.textContent = 'HTML ↓';
 
-        actions.append(codeBtn, dl);
+        actions.append(openBtn, codeBtn, dl);
         header.append(titleWrap, actions);
 
         const desc = document.createElement('p');
@@ -721,6 +737,7 @@
       sourceTitle.textContent = `${item.title} — Source`;
       sourceCode.textContent = 'Loading source…';
       currentSourceText = '';
+      if (openSourceStandaloneLink) openSourceStandaloneLink.href = item.path;
       copySourceBtn.textContent = 'Copy HTML';
       if (typeof sourceDialog.showModal === 'function') {
         sourceDialog.showModal();

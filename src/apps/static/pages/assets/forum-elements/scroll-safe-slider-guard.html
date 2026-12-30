@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scroll-Safe Slider &amp; Control Guard</title>
+<style>
+  :root {
+    --errl-bg: #040912;
+    --errl-ink: #eaf6ff;
+    --errl-muted: #9bc4dc;
+    --errl-cyan: #34e1ff;
+    --errl-pink: #ff34f5;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background:
+      radial-gradient(circle at 20% 15%, rgba(52, 225, 255, 0.1), transparent 50%),
+      var(--errl-bg);
+    color: var(--errl-ink);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 14px;
+  }
+
+  /* Shell: Guarded control group preventing accidental scrubs while scrolling */
+  .guard-card {
+    width: min(380px, 100%);
+    border-radius: 14px;
+    border: 1px solid rgba(52, 225, 255, 0.28);
+    background: rgba(7, 20, 32, 0.9);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  }
+  .guard-card.is-unlocked {
+    border-color: rgba(0, 245, 160, 0.46);
+  }
+
+  .guard-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .guard-state {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--errl-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .guard-card.is-unlocked .guard-state { color: #7effd4; }
+
+  .guard-btn {
+    appearance: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 225, 255, 0.42);
+    background: rgba(52, 225, 255, 0.12);
+    color: #eaf9ff;
+    font: 600 11px/1.1 inherit;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .guard-btn:hover {
+    border-color: var(--errl-cyan);
+    background: rgba(52, 225, 255, 0.22);
+  }
+  .guard-card.is-unlocked .guard-btn {
+    border-color: rgba(0, 245, 160, 0.65);
+    background: rgba(0, 245, 160, 0.18);
+    color: #d8fff1;
+  }
+
+  .guard-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: opacity 160ms ease;
+  }
+  .guard-card.is-locked .guard-body {
+    opacity: 0.72;
+    cursor: pointer;
+  }
+  .guard-card.is-locked .slider-input,
+  .guard-card.is-locked .step-btn,
+  .guard-card.is-locked .switch-input {
+    pointer-events: none;
+  }
+
+  /* Shell: StudioStepSlider row */
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .slider-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #e4f4ff;
+  }
+  .slider-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .slider-val {
+    font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--errl-cyan);
+    min-width: 34px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .step-btn {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.05);
+    color: #dff4ff;
+    font: 700 12px/1 inherit;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .step-btn:hover { border-color: var(--errl-cyan); }
+
+  .slider-input {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+    background: linear-gradient(
+      90deg,
+      var(--errl-cyan) 0%,
+      var(--errl-pink) var(--slider-progress, 50%),
+      rgba(255, 255, 255, 0.14) var(--slider-progress, 50%),
+      rgba(255, 255, 255, 0.14) 100%
+    );
+  }
+  .slider-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #f8fafc;
+    border: 2px solid #071420;
+    box-shadow: 0 0 8px rgba(52, 225, 255, 0.55);
+  }
+  .slider-input::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #f8fafc;
+    border: 2px solid #071420;
+  }
+
+  /* Shell: StudioToggleRow switch */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(52, 225, 255, 0.18);
+    background: rgba(4, 14, 24, 0.7);
+    cursor: pointer;
+  }
+  .toggle-row__title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #e6f6ff;
+  }
+  .toggle-row__desc {
+    display: block;
+    font-size: 10.5px;
+    color: var(--errl-muted);
+  }
+  .switch-input {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    width: 34px;
+    height: 19px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .switch-input::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #eaf6ff;
+    transition: transform 150ms ease;
+  }
+  .switch-input:checked {
+    background: rgba(52, 225, 255, 0.38);
+    border-color: var(--errl-cyan);
+  }
+  .switch-input:checked::after {
+    transform: translateX(15px);
+    background: #fff;
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 10.5px;
+    color: var(--errl-muted);
+    text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .guard-btn, .guard-body, .switch-input, .switch-input::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <section class="guard-card is-locked" id="guardCard">
+    <div class="guard-head">
+      <span class="guard-state" id="guardState">🔒 Controls locked</span>
+      <button type="button" class="guard-btn" id="guardToggleBtn" aria-pressed="false">Edit</button>
+    </div>
+
+    <!-- Shell: Place any sliders or switches inside .guard-body -->
+    <div class="guard-body" id="guardBody">
+      <div class="slider-row" data-slider-unit="%">
+        <div class="slider-head">
+          <label class="slider-label" for="intensitySlider">Intensity</label>
+          <div class="slider-right">
+            <button type="button" class="step-btn" data-step="-5" data-target="intensitySlider" aria-label="Decrease intensity">−</button>
+            <span class="slider-val" id="intensitySliderVal">65%</span>
+            <button type="button" class="step-btn" data-step="5" data-target="intensitySlider" aria-label="Increase intensity">+</button>
+          </div>
+        </div>
+        <input id="intensitySlider" class="slider-input" type="range" min="0" max="100" step="1" value="65" style="--slider-progress: 65%;" />
+      </div>
+
+      <div class="slider-row" data-slider-unit="x">
+        <div class="slider-head">
+          <label class="slider-label" for="speedSlider">Speed</label>
+          <div class="slider-right">
+            <button type="button" class="step-btn" data-step="-0.1" data-target="speedSlider" aria-label="Decrease speed">−</button>
+            <span class="slider-val" id="speedSliderVal">1.2x</span>
+            <button type="button" class="step-btn" data-step="0.1" data-target="speedSlider" aria-label="Increase speed">+</button>
+          </div>
+        </div>
+        <input id="speedSlider" class="slider-input" type="range" min="0.2" max="3" step="0.1" value="1.2" style="--slider-progress: 35.7%;" />
+      </div>
+
+      <label class="toggle-row" for="autoModeSwitch">
+        <span>
+          <span class="toggle-row__title">Auto smooth</span>
+          <span class="toggle-row__desc">Ease updates while adjusting values</span>
+        </span>
+        <input id="autoModeSwitch" type="checkbox" role="switch" class="switch-input" checked />
+      </label>
+    </div>
+
+    <p class="hint" id="guardHint">Tap any row cleanly or press Edit to unlock controls.</p>
+  </section>
+
+  <script>
+    const card = document.getElementById('guardCard');
+    const stateEl = document.getElementById('guardState');
+    const toggleBtn = document.getElementById('guardToggleBtn');
+    const bodyEl = document.getElementById('guardBody');
+    const hintEl = document.getElementById('guardHint');
+
+    let unlocked = false;
+    let downPt = null;
+    let downAt = 0;
+
+    function setUnlocked(next) {
+      unlocked = next;
+      card.classList.toggle('is-unlocked', unlocked);
+      card.classList.toggle('is-locked', !unlocked);
+      stateEl.textContent = unlocked ? '🔓 Editing unlocked' : '🔒 Controls locked';
+      toggleBtn.textContent = unlocked ? 'Done' : 'Edit';
+      toggleBtn.setAttribute('aria-pressed', String(unlocked));
+      hintEl.textContent = unlocked
+        ? 'Sliders and switches are live. Press Done to re-lock.'
+        : 'Tap any row cleanly or press Edit to unlock controls.';
+    }
+
+    toggleBtn.addEventListener('click', () => setUnlocked(!unlocked));
+
+    // Clean-tap unlock (<= 8px move, < 350ms) matching MobileSliderGuard
+    bodyEl.addEventListener('pointerdown', (e) => {
+      if (unlocked) return;
+      downPt = { x: e.clientX, y: e.clientY };
+      downAt = performance.now();
+    });
+    bodyEl.addEventListener('pointerup', (e) => {
+      if (unlocked || !downPt) return;
+      const dist = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
+      const elapsed = performance.now() - downAt;
+      downPt = null;
+      if (dist <= 8 && elapsed < 350) setUnlocked(true);
+    });
+
+    function syncSlider(input) {
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const val = Number(input.value);
+      const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+      input.style.setProperty('--slider-progress', `${pct.toFixed(1)}%`);
+      const row = input.closest('.slider-row');
+      const unit = row?.dataset.sliderUnit || '';
+      const out = document.getElementById(`${input.id}Val`);
+      if (out) out.textContent = unit === 'x' ? `${val.toFixed(1)}x` : `${Math.round(val)}${unit}`;
+    }
+
+    document.querySelectorAll('.slider-input').forEach((input) => {
+      syncSlider(input);
+      input.addEventListener('input', () => syncSlider(input));
+    });
+
+    document.querySelectorAll('.step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        if (!input) return;
+        const next = Math.max(Number(input.min), Math.min(Number(input.max), Number(input.value) + Number(btn.dataset.step)));
+        input.value = String(Number(next.toFixed(2)));
+        syncSlider(input);
+      });
+    });
+  </script>
+</body>
+</html>

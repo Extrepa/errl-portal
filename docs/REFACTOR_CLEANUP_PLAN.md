@@ -1,5 +1,7 @@
 # Errl Portal — Refactor & Cleanup Plan
 
+> **Completed Dec 2026:** Phases 1–6 finished and merged to `main`. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [PORTAL_MAP.md](./PORTAL_MAP.md) for current live status and module layout; keep this file as historical cleanup rationale.
+
 **Status:** Phases 0–4 executed on 2026-12-23; Phase 5 partial (Vite plugins extracted), Phase 6 done, `portal:test` fully green (branch `refactor/cleanup-2026-12`)
 **Created:** 2026-12-23  
 **Baseline commit:** `7eb9db7` (clean tree, `npm run typecheck` passes)  

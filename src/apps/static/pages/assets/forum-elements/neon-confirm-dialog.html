@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Glass Confirmation Dialog</title>
+<style>
+  :root {
+    --errl-bg: #040912;
+    --errl-ink: #eaf6ff;
+    --errl-muted: #9bc4dc;
+    --errl-cyan: #34e1ff;
+    --errl-danger: #ff6b6b;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background:
+      radial-gradient(circle at 30% 25%, rgba(52, 225, 255, 0.1), transparent 55%),
+      radial-gradient(circle at 75% 80%, rgba(255, 52, 245, 0.08), transparent 55%),
+      var(--errl-bg);
+    color: var(--errl-ink);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+
+  .trigger-card {
+    width: min(360px, 100%);
+    padding: 16px;
+    border-radius: 14px;
+    background: rgba(7, 20, 32, 0.9);
+    border: 1px solid rgba(52, 225, 255, 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  }
+  .trigger-card h2 {
+    margin: 0;
+    font-size: 14px;
+    color: #f4fbff;
+  }
+  .trigger-card p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--errl-muted);
+    line-height: 1.4;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .btn {
+    appearance: none;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(52, 225, 255, 0.34);
+    background: rgba(4, 16, 26, 0.88);
+    color: var(--errl-ink);
+    font: 600 12px/1.1 inherit;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+  }
+  .btn:hover {
+    border-color: var(--errl-cyan);
+    background: rgba(14, 48, 68, 0.9);
+  }
+  .btn--danger {
+    background: rgba(255, 52, 52, 0.16);
+    border-color: rgba(255, 86, 86, 0.5);
+    color: #ff8e8e;
+  }
+  .btn--danger:hover {
+    background: rgba(255, 52, 52, 0.28);
+    border-color: rgba(255, 107, 107, 0.85);
+    color: #ffd6d6;
+  }
+  .btn--primary {
+    background: rgba(52, 225, 255, 0.18);
+    border-color: rgba(52, 225, 255, 0.65);
+    color: #dff8ff;
+  }
+  .btn--primary:hover {
+    background: rgba(52, 225, 255, 0.3);
+    color: #fff;
+  }
+
+  .outcome {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: var(--errl-muted);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .outcome strong { color: var(--errl-ink); margin-left: 4px; }
+
+  /* Shell: Native <dialog> modal with dark-neon glass & rainbow top border */
+  dialog.errl-dialog {
+    width: min(420px, calc(100vw - 28px));
+    padding: 0;
+    border: 1px solid rgba(52, 225, 255, 0.34);
+    border-radius: 16px;
+    background: rgba(6, 16, 28, 0.94);
+    color: var(--errl-ink);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 24px rgba(52, 225, 255, 0.12);
+    overflow: hidden;
+  }
+  dialog.errl-dialog::backdrop {
+    background: rgba(2, 6, 14, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .errl-dialog__accent {
+    height: 3px;
+    background: linear-gradient(90deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0);
+  }
+  .errl-dialog__body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .errl-dialog__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #f4fbff;
+  }
+  .errl-dialog__msg {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--errl-muted);
+  }
+  .errl-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="trigger-card">
+    <h2>Glass Confirmation Dialog</h2>
+    <p>Native <code>&lt;dialog&gt;</code> shell with blurred backdrop, Escape dismiss, and light-dismiss click outside.</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn--danger" id="openDangerBtn">Open Danger Confirm</button>
+      <button type="button" class="btn btn--primary" id="openActionBtn">Open Action Confirm</button>
+    </div>
+    <span class="outcome" id="outcomePill" aria-live="polite">Last result: <strong>Waiting</strong></span>
+  </div>
+
+  <!-- Shell: Reusable confirmation dialog; update title, message, and confirm handler -->
+  <dialog class="errl-dialog" id="confirmDialog" aria-labelledby="dialogTitle" aria-describedby="dialogMessage">
+    <div class="errl-dialog__accent" aria-hidden="true"></div>
+    <div class="errl-dialog__body">
+      <h3 class="errl-dialog__title" id="dialogTitle">Delete item?</h3>
+      <p class="errl-dialog__msg" id="dialogMessage">Are you sure you want to continue?</p>
+      <div class="errl-dialog__actions">
+        <button type="button" class="btn" id="cancelBtn">Cancel</button>
+        <button type="button" class="btn btn--danger" id="confirmBtn">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const dialog = document.getElementById('confirmDialog');
+    const titleEl = document.getElementById('dialogTitle');
+    const msgEl = document.getElementById('dialogMessage');
+    const confirmBtn = document.getElementById('confirmBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const outcomePill = document.getElementById('outcomePill');
+
+    let activeVariant = 'danger';
+
+    function openConfirm({ title, message, confirmLabel, variant }) {
+      activeVariant = variant;
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      confirmBtn.textContent = confirmLabel;
+      confirmBtn.className = variant === 'danger' ? 'btn btn--danger' : 'btn btn--primary';
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+
+    function setResult(text) {
+      outcomePill.innerHTML = `Last result: <strong>${text}</strong>`;
+    }
+
+    document.getElementById('openDangerBtn').addEventListener('click', () => {
+      openConfirm({
+        title: 'Delete this item?',
+        message: 'This will remove the item from the list. This action cannot be undone.',
+        confirmLabel: 'Delete',
+        variant: 'danger',
+      });
+    });
+
+    document.getElementById('openActionBtn').addEventListener('click', () => {
+      openConfirm({
+        title: 'Publish changes?',
+        message: 'Your updated configuration will be applied for everyone viewing this page.',
+        confirmLabel: 'Publish',
+        variant: 'primary',
+      });
+    });
+
+    confirmBtn.addEventListener('click', () => {
+      setResult(activeVariant === 'danger' ? 'Confirmed Delete' : 'Confirmed Publish');
+      if (typeof dialog.close === 'function') dialog.close('confirm');
+      else dialog.removeAttribute('open');
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      setResult('Cancelled');
+      if (typeof dialog.close === 'function') dialog.close('cancel');
+      else dialog.removeAttribute('open');
+    });
+
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) {
+        setResult('Dismissed');
+        if (typeof dialog.close === 'function') dialog.close('dismiss');
+        else dialog.removeAttribute('open');
+      }
+    });
+
+    dialog.addEventListener('cancel', () => {
+      setResult('Dismissed (Esc)');
+    });
+  </script>
+</body>
+</html>

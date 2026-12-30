@@ -719,6 +719,7 @@ html[data-border-fx]:not([data-border-fx="off"]):not([data-border-fx="audio"]) .
   height: auto !important;
   border-radius: inherit !important;
   padding: var(--errl-bfx-width, 2px) !important;
+  opacity: 1 !important;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);

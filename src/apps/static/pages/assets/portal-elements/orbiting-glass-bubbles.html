@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Interactive Glass Nav Bubbles</title>
+<style>
+  :root {
+    --errl-bg: #040912;
+    --errl-ink: #f4fbff;
+    --errl-cyan: #34e1ff;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(123, 92, 255, 0.2), transparent 55%),
+      radial-gradient(circle at 20% 75%, rgba(52, 225, 255, 0.14), transparent 48%),
+      var(--errl-bg);
+    color: var(--errl-ink);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+  }
+
+  .stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* Shell: Iridescent glossy glass bubble orb matching Portal nav-orbit.css */
+  .bubble {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 68px;
+    height: 68px;
+    margin-left: -34px;
+    margin-top: -34px;
+    border-radius: 50%;
+    border: none;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    cursor: grab;
+    touch-action: none;
+    color: #fff;
+    font: 700 10.5px/1.1 inherit;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7);
+    background:
+      radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.52) 18%, rgba(255, 255, 255, 0.12) 60%, transparent 100%),
+      radial-gradient(circle at 70% 72%, rgba(0, 200, 255, 0.34) 0%, rgba(180, 120, 255, 0.24) 38%, transparent 68%),
+      conic-gradient(from var(--hue, 0deg), rgba(255, 0, 255, 0.48), rgba(0, 229, 255, 0.55), rgba(255, 215, 0, 0.42), rgba(255, 0, 255, 0.48));
+    box-shadow:
+      0 0 18px rgba(180, 120, 255, 0.45),
+      0 0 32px rgba(0, 200, 255, 0.3),
+      inset 0 2px 8px rgba(255, 255, 255, 0.34),
+      inset 0 -2px 8px rgba(0, 0, 0, 0.25);
+    will-change: transform;
+  }
+  .bubble::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse at 30% 24%, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.24) 26%, transparent 52%),
+      radial-gradient(ellipse at 70% 76%, rgba(0, 0, 0, 0.12) 0%, transparent 40%);
+    pointer-events: none;
+  }
+  .bubble:active { cursor: grabbing; }
+  .bubble:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+  .bubble span {
+    position: relative;
+    z-index: 1;
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mode-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 225, 255, 0.3);
+    background: rgba(5, 14, 26, 0.86);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 20;
+  }
+  .mode-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: #9bc4dc;
+    font: 600 10.5px/1 inherit;
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+  .mode-btn.is-active {
+    background: rgba(52, 225, 255, 0.2);
+    border-color: rgba(52, 225, 255, 0.56);
+    color: #fff;
+  }
+  .hint {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(155, 196, 220, 0.72);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="hint">Grab &amp; drag any bubble</div>
+    <!-- Shell: Swap button labels or convert to <a> links for site navigation -->
+    <button type="button" class="bubble" style="--hue: 0deg;"><span>Home</span></button>
+    <button type="button" class="bubble" style="--hue: 72deg;"><span>Gallery</span></button>
+    <button type="button" class="bubble" style="--hue: 144deg;"><span>Studio</span></button>
+    <button type="button" class="bubble" style="--hue: 216deg;"><span>Forum</span></button>
+    <button type="button" class="bubble" style="--hue: 288deg;"><span>About</span></button>
+  </div>
+
+  <div class="mode-bar" role="radiogroup" aria-label="Bubble layout mode">
+    <button type="button" class="mode-btn is-active" data-mode="orbital" role="radio" aria-checked="true">Orbital</button>
+    <button type="button" class="mode-btn" data-mode="buoyant" role="radio" aria-checked="false">Buoyant</button>
+    <button type="button" class="mode-btn" data-mode="grid" role="radio" aria-checked="false">Grid</button>
+  </div>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const bubbles = Array.from(stage.querySelectorAll('.bubble'));
+    const modeBtns = Array.from(document.querySelectorAll('.mode-btn'));
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let mode = 'orbital';
+    let t = 0;
+
+    const nodes = bubbles.map((el, i) => ({
+      el,
+      index: i,
+      x: 0,
+      y: 0,
+      dx: 0,
+      dy: 0,
+      vx: 0,
+      vy: 0,
+      dragging: false,
+      grabX: 0,
+      grabY: 0,
+    }));
+
+    function getTarget(node, w, h, time) {
+      const cx = w / 2;
+      const cy = h / 2 - 8;
+      const count = nodes.length;
+      if (mode === 'grid') {
+        const gap = Math.min(82, (w - 40) / count);
+        const startX = cx - ((count - 1) * gap) / 2;
+        return { x: startX + node.index * gap, y: cy + (node.index % 2 === 0 ? -12 : 12) };
+      }
+      if (mode === 'buoyant') {
+        const gap = Math.min(84, (w - 46) / count);
+        const startX = cx - ((count - 1) * gap) / 2;
+        const bobX = reduceMotion ? 0 : Math.sin(time * 0.9 + node.index * 1.4) * 10;
+        const bobY = reduceMotion ? 0 : Math.cos(time * 1.1 + node.index * 1.9) * 18;
+        return { x: startX + node.index * gap + bobX, y: cy + bobY };
+      }
+      // orbital
+      const rx = Math.min(w * 0.36, 150);
+      const ry = Math.min(h * 0.28, 72);
+      const angle = (node.index / count) * Math.PI * 2 + (reduceMotion ? 0 : time * 0.36);
+      return { x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry };
+    }
+
+    function bindDrag(node) {
+      node.el.addEventListener('pointerdown', (e) => {
+        node.dragging = true;
+        node.vx = 0;
+        node.vy = 0;
+        node.grabX = e.clientX - (node.x + node.dx);
+        node.grabY = e.clientY - (node.y + node.dy);
+        node.el.setPointerCapture(e.pointerId);
+        node.el.style.zIndex = '15';
+      });
+      node.el.addEventListener('pointermove', (e) => {
+        if (!node.dragging) return;
+        node.dx = e.clientX - node.grabX - node.x;
+        node.dy = e.clientY - node.grabY - node.y;
+      });
+      const release = () => {
+        if (!node.dragging) return;
+        node.dragging = false;
+        node.el.style.zIndex = '';
+      };
+      node.el.addEventListener('pointerup', release);
+      node.el.addEventListener('pointercancel', release);
+    }
+    nodes.forEach(bindDrag);
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        mode = btn.dataset.mode;
+        modeBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-checked', String(active));
+        });
+      });
+    });
+
+    function tick() {
+      const w = stage.clientWidth || 320;
+      const h = stage.clientHeight || 240;
+      if (!reduceMotion) t += 0.016;
+
+      for (const n of nodes) {
+        const target = getTarget(n, w, h, t);
+        n.x = target.x;
+        n.y = target.y;
+        if (!n.dragging) {
+          // Damped spring-back toward target
+          n.vx = (n.vx + -n.dx * 0.1) * 0.78;
+          n.vy = (n.vy + -n.dy * 0.1) * 0.78;
+          n.dx += n.vx;
+          n.dy += n.vy;
+        }
+        const scale = n.dragging ? 1.09 : 1;
+        n.el.style.transform = `translate3d(${(n.x + n.dx).toFixed(1)}px, ${(n.y + n.dy).toFixed(1)}px, 0) scale(${scale})`;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

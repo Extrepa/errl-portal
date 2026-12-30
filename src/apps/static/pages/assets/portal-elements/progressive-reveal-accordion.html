@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Progressive-Reveal Accordion &amp; LFO Slider</title>
+<style>
+  :root {
+    --errl-bg: #040912;
+    --errl-ink: #e8f6ff;
+    --errl-muted: #8eb7c7;
+    --errl-cyan: #34e1ff;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background:
+      radial-gradient(circle at 25% 15%, rgba(52, 225, 255, 0.12), transparent 50%),
+      var(--errl-bg);
+    color: var(--errl-ink);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+  }
+
+  .phone-stack {
+    width: min(330px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* Shell: Single-open summary accordion matching phone-reveal.css */
+  .acc {
+    border-radius: 10px;
+    border: 1px solid rgba(52, 225, 255, 0.18);
+    background: rgba(4, 14, 24, 0.72);
+    overflow: hidden;
+  }
+  .acc.is-open {
+    border-color: rgba(52, 225, 255, 0.42);
+    background: rgba(4, 16, 26, 0.88);
+  }
+  .acc__head {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    background: transparent;
+    color: var(--errl-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .acc__head:hover { background: rgba(52, 225, 255, 0.06); }
+  .acc__text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .acc__title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #eef8ff;
+  }
+  .acc__summary {
+    font-size: 10px;
+    color: var(--errl-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .acc__chev {
+    color: var(--errl-muted);
+    font-size: 11px;
+    transition: transform 160ms ease, color 160ms ease;
+  }
+  .acc.is-open .acc__chev {
+    transform: rotate(180deg);
+    color: #fff;
+  }
+  .acc__body {
+    border-top: 1px solid rgba(52, 225, 255, 0.14);
+    padding: 8px 10px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .acc__body[hidden] { display: none; }
+
+  /* Panel 1: 2-column visual swatch cards */
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .swatch-card {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 7px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+    color: #cde3f0;
+    font: 600 10.5px/1.1 inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+  .swatch-card:hover { border-color: rgba(52, 225, 255, 0.42); color: #fff; }
+  .swatch-card.is-active {
+    border-color: rgba(52, 225, 255, 0.78);
+    background: rgba(52, 225, 255, 0.15);
+    color: #fff;
+  }
+  .swatch-orb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  /* Panel 2: Animatable gradient LFO slider */
+  .anim-row__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .anim-row__label { font-size: 11px; font-weight: 600; color: #d6edf7; }
+  .anim-row__right { display: inline-flex; align-items: center; gap: 6px; }
+  .anim-row__val {
+    font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--errl-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .anim-btn {
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: #9ec0cf;
+    font-size: 10px;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .anim-btn.is-playing {
+    border-color: rgba(52, 225, 255, 0.85);
+    background: rgba(52, 225, 255, 0.22);
+    color: #e6fbff;
+  }
+  .reveal-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+    background: linear-gradient(90deg, #38bdf8 0%, #c084fc 52%, #f472b6 100%);
+  }
+  .reveal-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #f8fafc;
+    border: 2px solid #08121c;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+  }
+  .reveal-slider.is-playing::-webkit-slider-thumb {
+    box-shadow: 0 0 0 2px rgba(52, 225, 255, 0.85), 0 0 10px rgba(52, 225, 255, 0.65);
+  }
+  .wave-pills {
+    display: flex;
+    gap: 4px;
+  }
+  .wave-pill {
+    appearance: none;
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: #93b4c4;
+    font: 600 10px/1 inherit;
+    cursor: pointer;
+  }
+  .wave-pill.is-active {
+    border-color: rgba(52, 225, 255, 0.72);
+    background: rgba(52, 225, 255, 0.18);
+    color: #fff;
+  }
+
+  /* Conditional active animations summary bar */
+  .anim-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(52, 225, 255, 0.28);
+    background: rgba(52, 225, 255, 0.1);
+    font-size: 10.5px;
+    color: #d8f6ff;
+  }
+  .anim-bar[hidden] { display: none; }
+  .anim-bar__pause {
+    appearance: none;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(52, 225, 255, 0.48);
+    background: rgba(52, 225, 255, 0.18);
+    color: #fff;
+    font: 600 10px/1 inherit;
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .acc__chev { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="phone-stack">
+    <!-- Shell: Accordion 1 with 2-col visual swatch picker -->
+    <section class="acc is-open" data-acc>
+      <button type="button" class="acc__head" aria-expanded="true">
+        <span class="acc__text">
+          <span class="acc__title">Surface Style</span>
+          <span class="acc__summary" id="styleSummary">Aurora Pearl</span>
+        </span>
+        <span class="acc__chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="acc__body">
+        <div class="swatch-grid">
+          <button type="button" class="swatch-card is-active" data-swatch="Aurora Pearl">
+            <span class="swatch-orb" style="background: linear-gradient(135deg, #34e1ff, #ff34f5);"></span>Aurora Pearl
+          </button>
+          <button type="button" class="swatch-card" data-swatch="Neon Lime">
+            <span class="swatch-orb" style="background: linear-gradient(135deg, #00f5a0, #f5ffb7);"></span>Neon Lime
+          </button>
+          <button type="button" class="swatch-card" data-swatch="Prism Haze">
+            <span class="swatch-orb" style="background: linear-gradient(135deg, #818cf8, #f472b6);"></span>Prism Haze
+          </button>
+          <button type="button" class="swatch-card" data-swatch="Deep Void">
+            <span class="swatch-orb" style="background: linear-gradient(135deg, #0f172a, #38bdf8);"></span>Deep Void
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shell: Accordion 2 with live oscillating LFO slider -->
+    <section class="acc" data-acc>
+      <button type="button" class="acc__head" aria-expanded="false">
+        <span class="acc__text">
+          <span class="acc__title">Wave Oscillator</span>
+          <span class="acc__summary" id="lfoSummary">Value: 50% · Sine</span>
+        </span>
+        <span class="acc__chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="acc__body" hidden>
+        <div class="anim-row__top">
+          <span class="anim-row__label">Glow Depth</span>
+          <span class="anim-row__right">
+            <span class="anim-row__val" id="lfoVal">50%</span>
+            <button type="button" class="anim-btn" id="lfoPlayBtn" aria-pressed="false" aria-label="Toggle slider animation">▶</button>
+          </span>
+        </div>
+        <input type="range" class="reveal-slider" id="lfoSlider" min="0" max="100" value="50" />
+        <div class="wave-pills" role="radiogroup" aria-label="LFO wave shape">
+          <button type="button" class="wave-pill is-active" data-wave="sine" role="radio" aria-checked="true">Sine</button>
+          <button type="button" class="wave-pill" data-wave="tri" role="radio" aria-checked="false">Tri</button>
+          <button type="button" class="wave-pill" data-wave="bounce" role="radio" aria-checked="false">Bounce</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shell: Conditional active-animations summary strip -->
+    <div class="anim-bar" id="animBar" hidden aria-live="polite">
+      <span>1 animating · <strong id="animBarWave">Sine</strong></span>
+      <button type="button" class="anim-bar__pause" id="pauseAllBtn">Pause all</button>
+    </div>
+  </div>
+
+  <script>
+    const accs = Array.from(document.querySelectorAll('[data-acc]'));
+    const styleSummary = document.getElementById('styleSummary');
+    const lfoSummary = document.getElementById('lfoSummary');
+    const lfoSlider = document.getElementById('lfoSlider');
+    const lfoVal = document.getElementById('lfoVal');
+    const lfoPlayBtn = document.getElementById('lfoPlayBtn');
+    const animBar = document.getElementById('animBar');
+    const animBarWave = document.getElementById('animBarWave');
+    const pauseAllBtn = document.getElementById('pauseAllBtn');
+    const waveBtns = Array.from(document.querySelectorAll('.wave-pill'));
+
+    // Single-open accordion behavior
+    accs.forEach((acc) => {
+      const head = acc.querySelector('.acc__head');
+      const body = acc.querySelector('.acc__body');
+      head.addEventListener('click', () => {
+        const willOpen = !acc.classList.contains('is-open');
+        accs.forEach((other) => {
+          other.classList.remove('is-open');
+          other.querySelector('.acc__head').setAttribute('aria-expanded', 'false');
+          other.querySelector('.acc__body').hidden = true;
+        });
+        if (willOpen) {
+          acc.classList.add('is-open');
+          head.setAttribute('aria-expanded', 'true');
+          body.hidden = false;
+        }
+      });
+    });
+
+    // Swatch selector
+    document.querySelectorAll('.swatch-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.swatch-card').forEach((c) => c.classList.toggle('is-active', c === card));
+        styleSummary.textContent = card.dataset.swatch;
+      });
+    });
+
+    // LFO Slider
+    let playing = false;
+    let wave = 'sine';
+    let phase = 0;
+    let rafId = null;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function updateReadout(v) {
+      const pct = Math.round(v);
+      lfoSlider.value = String(pct);
+      lfoVal.textContent = `${pct}%`;
+      const waveLabel = wave[0].toUpperCase() + wave.slice(1);
+      lfoSummary.textContent = `Value: ${pct}% · ${waveLabel}${playing ? ' (Live)' : ''}`;
+      animBarWave.textContent = waveLabel;
+    }
+
+    function setPlaying(next) {
+      playing = next;
+      lfoPlayBtn.classList.toggle('is-playing', playing);
+      lfoSlider.classList.toggle('is-playing', playing);
+      lfoPlayBtn.textContent = playing ? '⏸' : '▶';
+      lfoPlayBtn.setAttribute('aria-pressed', String(playing));
+      animBar.hidden = !playing;
+      if (playing && !reduceMotion) {
+        if (rafId === null) rafId = requestAnimationFrame(tick);
+      } else if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      updateReadout(Number(lfoSlider.value));
+    }
+
+    function sampleWave(p) {
+      if (wave === 'tri') return Math.abs((((p / Math.PI) % 2) + 2) % 2 - 1);
+      if (wave === 'bounce') return Math.abs(Math.sin(p * 0.85));
+      return (Math.sin(p) + 1) * 0.5;
+    }
+
+    function tick() {
+      if (!playing) { rafId = null; return; }
+      phase += 0.045;
+      updateReadout(sampleWave(phase) * 100);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    lfoPlayBtn.addEventListener('click', () => setPlaying(!playing));
+    pauseAllBtn.addEventListener('click', () => setPlaying(false));
+    lfoSlider.addEventListener('input', () => {
+      if (playing) setPlaying(false);
+      updateReadout(Number(lfoSlider.value));
+    });
+    waveBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wave = btn.dataset.wave;
+        waveBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-checked', String(active));
+        });
+        updateReadout(Number(lfoSlider.value));
+      });
+    });
+  </script>
+</body>
+</html>

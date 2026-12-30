@@ -61,7 +61,7 @@ Use the `data-ui-part` names below (or open any page with `?inspect=1` to see li
 | **Gallery (`/gallery/`)** | Grid / Orbit / Circles / Lightbox / Floating Hall | `src/apps/static/pages/gallery/index.html` | `src/apps/gallery/gallery.css` | `src/apps/static/pages/gallery/main.tsx`, `src/apps/gallery/*.tsx` |
 | **About (`/about/`)** | 7-Band Lore + Lenis Scroll | `src/apps/static/pages/about/index.html` | `src/shared/styles/errlStaticPage.css` | `src/apps/static/content/about-content.mjs`, `about-scroll.mjs` |
 | **Studio Hub (`/studio/`)** | Interactive Tools & Toys + Vault Cards | `src/apps/static/pages/studio/index.html` | `src/shared/styles/errlStaticPage.css` | `src/apps/static/content/studio-projects-content.mjs` |
-| **Element Vault (`/assets/`)** | Reusable Loaders & Forum Elements (`#vaultCatTrigger`, `#vaultCatMenu`) | `src/apps/static/pages/assets/index.html` | Inline responsive CSS + `src/shared/styles/errlStaticPage.css` | `src/apps/static/pages/assets/manifest.json` |
+| **Element Vault (`/assets/`)** | Reusable Loaders, Portal & Forum UI Shells (`#vaultCatTrigger`, `#vaultCatMenu`) | `src/apps/static/pages/assets/index.html` | Inline responsive CSS + `src/shared/styles/errlStaticPage.css` | `src/apps/static/pages/assets/manifest.json` |
 
 ---
 

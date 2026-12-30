@@ -1,6 +1,7 @@
 /* --- Shared Browse Mega-Drawer (native <dialog> + scroll-snap swipe-to-dismiss) --- */
 .errl-browse-trigger {
   position: relative;
+  anchor-name: --errl-browse-btn;
   cursor: pointer;
   gap: 0.38rem;
   min-height: 34px;
@@ -29,6 +30,209 @@
 .errl-browse-trigger__icon {
   flex-shrink: 0;
   opacity: 0.95;
+}
+
+/* --- Hover Quick-Jump Menu for Browse Button --- */
+.errl-browse-quick {
+  position: fixed;
+  top: calc(var(--errl-header-height, 48px) + 6px);
+  right: max(12px, env(safe-area-inset-right, 12px));
+  left: auto;
+  bottom: auto;
+  margin: 0;
+  padding: 10px;
+  width: min(296px, calc(100vw - 24px));
+  border-radius: 14px;
+  border: 1px solid rgba(52, 225, 255, 0.34);
+  background:
+    radial-gradient(circle at 12% 10%, rgba(52, 225, 255, 0.14), transparent 48%),
+    radial-gradient(circle at 92% 18%, rgba(255, 52, 245, 0.11), transparent 52%),
+    rgba(4, 12, 22, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.62),
+    0 0 22px rgba(52, 225, 255, 0.16);
+  color: #eaf4ff;
+  font-family: 'Space Grotesk', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: visible;
+  z-index: 60;
+}
+
+.errl-browse-quick::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 10px;
+}
+
+.errl-browse-quick:not(:popover-open):not(.is-open) {
+  display: none;
+}
+
+@supports (position-anchor: --errl-browse-btn) and (top: anchor(bottom)) {
+  .errl-browse-quick {
+    position-anchor: --errl-browse-btn;
+    inset: auto;
+    margin: 0;
+    top: calc(anchor(bottom) + 6px);
+    right: anchor(right);
+    position-try-fallbacks: flip-inline;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .errl-browse-quick {
+    opacity: 0;
+    translate: 0 -4px;
+    transition: opacity, translate, display, overlay;
+    transition-duration: 0.14s;
+    transition-behavior: allow-discrete;
+  }
+
+  .errl-browse-quick:is(:popover-open, .is-open) {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 0.12s;
+  }
+
+  @starting-style {
+    .errl-browse-quick:is(:popover-open, .is-open) {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+}
+
+.errl-browse-quick__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.errl-browse-quick__kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(168, 212, 227, 0.9);
+}
+
+.errl-browse-quick__full-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 22px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.42);
+  background: rgba(52, 225, 255, 0.12);
+  color: #dcf7ff;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.errl-browse-quick__full-btn:hover,
+.errl-browse-quick__full-btn:focus-visible {
+  outline: none;
+  border-color: rgba(52, 225, 255, 0.82);
+  background: rgba(52, 225, 255, 0.22);
+  color: #ffffff;
+}
+
+.errl-browse-quick__section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(52, 225, 255, 0.14);
+}
+
+.errl-browse-quick__section--forum {
+  border-top-color: rgba(255, 52, 245, 0.18);
+}
+
+.errl-browse-quick__section-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0 3px;
+  color: var(--errl-accent, #34e1ff);
+}
+
+.errl-browse-quick__section-label--forum {
+  color: rgba(255, 134, 249, 0.95);
+}
+
+.errl-browse-quick__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.errl-browse-quick__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.errl-browse-quick__link {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #eaf6ff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.errl-browse-quick__link:hover,
+.errl-browse-quick__link:focus-visible {
+  outline: none;
+  border-color: rgba(52, 225, 255, 0.65);
+  background: rgba(52, 225, 255, 0.14);
+  color: #ffffff;
+}
+
+.errl-browse-quick__link.is-current {
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(52, 225, 255, 0.18);
+  color: #ffffff;
+}
+
+.errl-browse-quick__link--compact {
+  min-height: 27px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.errl-browse-quick__link--forum:hover,
+.errl-browse-quick__link--forum:focus-visible {
+  border-color: rgba(255, 52, 245, 0.58);
+  background: rgba(255, 52, 245, 0.14);
 }
 
 /* --- Separate Account Trigger + Anchored Mini-Popout --- */

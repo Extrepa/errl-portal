@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Live Border FX Card Shell</title>
+<style>
+  :root {
+    --errl-bg: #040912;
+    --errl-ink: #eaf6ff;
+    --errl-muted: #9bc4dc;
+    --errl-cyan: #34e1ff;
+    --fx-card-bg: rgba(7, 18, 30, 0.94);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--errl-bg);
+    color: var(--errl-ink);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 14px;
+  }
+
+  .fx-demo {
+    width: min(440px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .mode-pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+  .mode-pill {
+    appearance: none;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 225, 255, 0.24);
+    background: rgba(6, 18, 30, 0.85);
+    color: #9bc4dc;
+    font: 600 10.5px/1.1 inherit;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+  .mode-pill:hover { color: #fff; border-color: rgba(52, 225, 255, 0.6); }
+  .mode-pill.is-active {
+    color: #fff;
+    border-color: var(--errl-cyan);
+    background: rgba(52, 225, 255, 0.2);
+  }
+
+  /* Shell: Reusable Border FX Frame wrapping any content inside .fx-frame__body */
+  .fx-frame {
+    position: relative;
+    width: min(360px, 100%);
+    border-radius: 16px;
+    background: var(--fx-card-bg);
+    padding: 16px 18px;
+    isolation: isolate;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+  }
+  .fx-frame::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 2px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Rainbow */
+  .fx-frame[data-fx="rainbow"]::before {
+    background: linear-gradient(120deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0);
+  }
+
+  /* Diffraction (rotating conic shimmer) */
+  @property --fx-angle {
+    syntax: "<angle>";
+    initial-value: 0deg;
+    inherits: false;
+  }
+  .fx-frame[data-fx="diffraction"]::before {
+    background: conic-gradient(from var(--fx-angle), #34e1ff, #b026ff, #ff34f5, #ffe066, #00f5a0, #34e1ff);
+    animation: fxSpin 3.6s linear infinite;
+  }
+  @keyframes fxSpin {
+    to { --fx-angle: 360deg; }
+  }
+
+  /* Jumper (stepped neon corner-to-corner gradient) */
+  .fx-frame[data-fx="jumper"]::before {
+    background: linear-gradient(90deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff);
+    background-size: 300% 300%;
+    animation: fxJump 1.6s steps(4, end) infinite;
+  }
+  @keyframes fxJump {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+  }
+
+  /* Static (Safari-safe CSS speckle noise) */
+  .fx-frame[data-fx="static"]::before {
+    background-image:
+      repeating-radial-gradient(circle at 18% 32%, rgba(255, 255, 255, 0.92) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(90deg, rgba(52, 225, 255, 0.72) 0 2px, rgba(255, 52, 245, 0.65) 2px 4px);
+    background-size: 28px 28px, 16px 16px;
+    animation: fxStatic 0.24s steps(4) infinite;
+  }
+  @keyframes fxStatic {
+    0% { background-position: 0 0, 0 0; }
+    25% { background-position: 9px -6px, -4px 6px; }
+    50% { background-position: -7px 11px, 6px -4px; }
+    75% { background-position: 5px 8px, -8px -2px; }
+    100% { background-position: 0 0, 0 0; }
+  }
+
+  /* Snake (comet-arc neon perimeter tracer) */
+  .fx-frame[data-fx="snake"]::before {
+    background: conic-gradient(
+      from var(--fx-angle),
+      transparent 0deg 230deg,
+      rgba(52, 225, 255, 0.25) 265deg,
+      #34e1ff 315deg,
+      #ff34f5 345deg,
+      #fff 360deg
+    );
+    animation: fxSpin 2.4s linear infinite;
+  }
+
+  /* Audio Wave (16px expanded SVG viewBox prevents crest clipping) */
+  .fx-frame[data-fx="audio"]::before {
+    opacity: 0;
+  }
+  .audio-wave-svg {
+    position: absolute;
+    inset: -16px;
+    width: calc(100% + 32px);
+    height: calc(100% + 32px);
+    pointer-events: none;
+    overflow: visible;
+    display: none;
+  }
+  .fx-frame[data-fx="audio"] .audio-wave-svg {
+    display: block;
+  }
+
+  .fx-frame__eyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--errl-cyan);
+  }
+  .fx-frame__title {
+    margin: 4px 0 4px;
+    font-size: 15px;
+    color: #f5ffb7;
+  }
+  .fx-frame__copy {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--errl-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fx-frame::before { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="fx-demo">
+    <div class="mode-pills" role="radiogroup" aria-label="Border FX mode">
+      <button type="button" class="mode-pill is-active" data-mode="rainbow" aria-checked="true" role="radio">Rainbow</button>
+      <button type="button" class="mode-pill" data-mode="diffraction" aria-checked="false" role="radio">Diffraction</button>
+      <button type="button" class="mode-pill" data-mode="jumper" aria-checked="false" role="radio">Jumper</button>
+      <button type="button" class="mode-pill" data-mode="static" aria-checked="false" role="radio">Static</button>
+      <button type="button" class="mode-pill" data-mode="snake" aria-checked="false" role="radio">Snake</button>
+      <button type="button" class="mode-pill" data-mode="audio" aria-checked="false" role="radio">Audio Wave</button>
+    </div>
+
+    <!-- Shell: Put any card title, copy, image, or actions inside .fx-frame__body -->
+    <article class="fx-frame" id="fxFrame" data-fx="rainbow">
+      <svg class="audio-wave-svg" id="waveSvg" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#34e1ff" />
+            <stop offset="33%" stop-color="#ff34f5" />
+            <stop offset="66%" stop-color="#f5ffb7" />
+            <stop offset="100%" stop-color="#00f5a0" />
+          </linearGradient>
+        </defs>
+        <path id="wavePath" fill="none" stroke="url(#waveGrad)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+      </svg>
+
+      <div class="fx-frame__body">
+        <span class="fx-frame__eyebrow" id="fxEyebrow">Border FX · Rainbow</span>
+        <h3 class="fx-frame__title">Live Border FX Card Shell</h3>
+        <p class="fx-frame__copy" id="fxCopy">Calm static mask-composite rainbow rim. Switch modes above to preview all six ecosystem border effects.</p>
+      </div>
+    </article>
+  </div>
+
+  <script>
+    const frame = document.getElementById('fxFrame');
+    const pills = Array.from(document.querySelectorAll('.mode-pill'));
+    const eyebrow = document.getElementById('fxEyebrow');
+    const copy = document.getElementById('fxCopy');
+    const waveSvg = document.getElementById('waveSvg');
+    const wavePath = document.getElementById('wavePath');
+    const waveGrad = document.getElementById('waveGrad');
+
+    const DESCRIPTIONS = {
+      rainbow: 'Calm static mask-composite rainbow rim. Switch modes above to preview all six ecosystem border effects.',
+      diffraction: 'Smooth rotating conic shimmer around the card perimeter.',
+      jumper: 'Crisp stepped neon gradient jumping across the frame edge.',
+      static: 'Safari-safe animated CSS speckle noise with zero SVG filter lag.',
+      snake: 'Comet-arc neon tracer gliding endlessly around rounded corners.',
+      audio: 'Live SVG perimeter wave using a 16px expanded viewBox so wave crests never clip.',
+    };
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let rafId = null;
+    let t = 0;
+
+    function buildWavePath(w, h, r, time) {
+      const pad = 16;
+      const step = 10;
+      const pts = [];
+      const effR = Math.min(r, w / 2, h / 2);
+
+      for (let x = effR; x <= w - effR; x += step) pts.push({ x, y: 0, nx: 0, ny: -1 });
+      for (let a = -90; a <= 0; a += 22) {
+        const rad = (a * Math.PI) / 180;
+        pts.push({ x: w - effR + effR * Math.cos(rad), y: effR + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+      }
+      for (let y = effR; y <= h - effR; y += step) pts.push({ x: w, y, nx: 1, ny: 0 });
+      for (let a = 0; a <= 90; a += 22) {
+        const rad = (a * Math.PI) / 180;
+        pts.push({ x: w - effR + effR * Math.cos(rad), y: h - effR + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+      }
+      for (let x = w - effR; x >= effR; x -= step) pts.push({ x, y: h, nx: 0, ny: 1 });
+      for (let a = 90; a <= 180; a += 22) {
+        const rad = (a * Math.PI) / 180;
+        pts.push({ x: effR + effR * Math.cos(rad), y: h - effR + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+      }
+      for (let y = h - effR; y >= effR; y -= step) pts.push({ x: 0, y, nx: -1, ny: 0 });
+      for (let a = 180; a < 270; a += 22) {
+        const rad = (a * Math.PI) / 180;
+        pts.push({ x: effR + effR * Math.cos(rad), y: effR + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+      }
+
+      const amp = 2.6 + Math.sin(time * 1.4) * 1.1;
+      const dists = [0];
+      let total = 0;
+      for (let i = 1; i < pts.length; i += 1) {
+        total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        dists.push(total);
+      }
+      const cycles = Math.max(8, Math.round(total / 72));
+      const freq = (cycles * 2 * Math.PI) / Math.max(1, total);
+
+      waveSvg.setAttribute('viewBox', `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`);
+      waveGrad.setAttribute('gradientTransform', `rotate(${((time * 32) % 360).toFixed(1)} 0.5 0.5)`);
+
+      let d = '';
+      for (let i = 0; i < pts.length; i += 1) {
+        const offset = Math.sin(dists[i] * freq + time * 2.4) * amp;
+        const fx = pts[i].x + pts[i].nx * offset;
+        const fy = pts[i].y + pts[i].ny * offset;
+        d += i === 0 ? `M ${fx.toFixed(1)},${fy.toFixed(1)} ` : `L ${fx.toFixed(1)},${fy.toFixed(1)} `;
+      }
+      wavePath.setAttribute('d', d + 'Z');
+    }
+
+    function stopWave() {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tickWave() {
+      if (frame.dataset.fx !== 'audio') return stopWave();
+      t += 0.06;
+      buildWavePath(frame.clientWidth, frame.clientHeight, 16, t);
+      if (!reduceMotion) rafId = requestAnimationFrame(tickWave);
+    }
+
+    pills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const mode = pill.dataset.mode;
+        frame.dataset.fx = mode;
+        eyebrow.textContent = `Border FX · ${pill.textContent}`;
+        copy.textContent = DESCRIPTIONS[mode];
+        pills.forEach((p) => {
+          const active = p === pill;
+          p.classList.toggle('is-active', active);
+          p.setAttribute('aria-checked', String(active));
+        });
+        stopWave();
+        if (mode === 'audio') tickWave();
+      });
+    });
+  </script>
+</body>
+</html>

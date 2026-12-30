@@ -10,7 +10,9 @@
  */
 
 import {
+  applyUiPrefsToDocument,
   clearNotifications,
+  clearStoredUiPrefs,
   deleteNotification,
   fetchNotifications,
   getCachedSessionSnapshot,
@@ -20,6 +22,7 @@ import {
   loginWithPassword,
   logout,
   markNotificationRead,
+  previewUiPrefsToDocument,
   readStoredUiPrefs,
   sanitizeForumUrl,
   updateUiPrefs,
@@ -149,6 +152,180 @@ let snakeFoldOpen = false;
 let bfxFoldOpen = false;
 let portalMicError = '';
 let styleControlsUnlocked = false;
+let basicDraft = null;
+let basicSaving = false;
+let basicSavedFlash = null; // null | 'account' | 'guest'
+let basicSavedTimer = null;
+
+const PORTAL_STYLE_PRESETS_KEY = 'errl_portal_style_presets_v1';
+const MAX_PORTAL_STYLE_PRESETS = 20;
+let selectedStylePresetId = '';
+let presetSaveFormOpen = false;
+let presetNotice = '';
+let presetNoticeTimer = null;
+
+function readPortalStylePresets() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(PORTAL_STYLE_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item === 'object' && typeof item.id === 'string' && typeof item.name === 'string' && item.snapshot && typeof item.snapshot === 'object')
+      .slice(0, MAX_PORTAL_STYLE_PRESETS);
+  } catch (_) {
+    return [];
+  }
+}
+
+function writePortalStylePresets(list) {
+  const next = Array.isArray(list) ? list.slice(0, MAX_PORTAL_STYLE_PRESETS) : [];
+  try {
+    window.localStorage.setItem(PORTAL_STYLE_PRESETS_KEY, JSON.stringify(next));
+  } catch (_) {}
+  return next;
+}
+
+function savePortalStylePreset(rawName, snapshot) {
+  const name = String(rawName || '').trim().slice(0, 32);
+  if (!name || !snapshot || typeof snapshot !== 'object') {
+    return { ok: false, error: 'Enter a preset name.', presets: readPortalStylePresets(), preset: null };
+  }
+  const current = readPortalStylePresets();
+  const norm = name.toLowerCase();
+  const existingIdx = current.findIndex((p) => p.name.toLowerCase() === norm);
+  const now = Date.now();
+  const cleanSnap = {
+    colorMode: Number(snapshot.colorMode ?? 0),
+    borderColor: typeof snapshot.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(snapshot.borderColor) ? snapshot.borderColor : '#34e1ff',
+    invertColors: Boolean(snapshot.invertColors),
+    borderFx: snapshot.borderFx && typeof snapshot.borderFx === 'object' ? { ...snapshot.borderFx } : null,
+    bubblesEnabled: snapshot.bubblesEnabled !== undefined ? Boolean(snapshot.bubblesEnabled) : true,
+    bubbleLab: snapshot.bubbleLab && typeof snapshot.bubbleLab === 'object' ? { ...snapshot.bubbleLab } : null,
+  };
+  let saved;
+  let next;
+  if (existingIdx >= 0) {
+    saved = { ...current[existingIdx], name, snapshot: cleanSnap, updatedAt: now };
+    next = [...current];
+    next[existingIdx] = saved;
+  } else {
+    const id = (typeof crypto !== 'undefined' && crypto?.randomUUID)
+      ? crypto.randomUUID()
+      : `preset-${now}-${Math.random().toString(36).slice(2, 7)}`;
+    saved = { id, name, snapshot: cleanSnap, createdAt: now, updatedAt: now };
+    next = [saved, ...current].slice(0, MAX_PORTAL_STYLE_PRESETS);
+  }
+  return { ok: true, preset: saved, presets: writePortalStylePresets(next) };
+}
+
+function deletePortalStylePreset(id) {
+  if (!id) return readPortalStylePresets();
+  return writePortalStylePresets(readPortalStylePresets().filter((p) => p.id !== id));
+}
+
+function flashPresetNotice(msg, rerender) {
+  presetNotice = msg;
+  if (presetNoticeTimer) {
+    clearTimeout(presetNoticeTimer);
+    presetNoticeTimer = null;
+  }
+  presetNoticeTimer = setTimeout(() => {
+    presetNoticeTimer = null;
+    presetNotice = '';
+    if (typeof rerender === 'function') rerender();
+  }, 2600);
+}
+
+function buildBasicPresetsHtml(isSignedIn, selectId = 'errl-style-preset-select') {
+  if (!isSignedIn) {
+    return `
+      <div class="errl-style-presets-upsell">
+        <div class="errl-style-presets-upsell__row">
+          <span class="errl-style-presets-upsell__title">Want multiple saved presets?</span>
+          <a class="errl-style-presets-upsell__link" href="${escapeHtml(getForumLoginUrl())}">Sign in</a>
+        </div>
+        <p class="errl-style-presets-upsell__note">Save your look locally now, or create an account to save &amp; switch multiple presets.</p>
+      </div>`;
+  }
+  const presets = readPortalStylePresets();
+  const validSelected = presets.some((p) => p.id === selectedStylePresetId) ? selectedStylePresetId : '';
+  const options = [
+    { value: '', label: presets.length > 0 ? 'Saved presets…' : 'No saved presets yet' },
+    ...presets.map((p) => ({ value: p.id, label: p.name })),
+  ];
+  return `
+    <div class="errl-style-presets" data-errl-presets-box>
+      <div class="errl-browse-style__sublabel">My presets</div>
+      <div class="errl-style-presets__bar">
+        ${buildCustomSelectHtml(selectId, 'Saved presets', validSelected, options)}
+        <button type="button" class="errl-style-presets__btn" data-errl-preset-toggle>+ Preset</button>
+        ${validSelected ? '<button type="button" class="errl-style-presets__btn errl-style-presets__btn--danger" data-errl-preset-delete title="Delete selected preset">Delete</button>' : ''}
+      </div>
+      ${presetSaveFormOpen ? `
+        <form class="errl-style-presets__form" data-errl-preset-form>
+          <input type="text" class="errl-style-presets__input" maxlength="32" placeholder="Name this preset…" aria-label="Preset name" data-errl-preset-name />
+          <button type="submit" class="errl-basic-save-btn" data-errl-preset-submit>Save</button>
+          <button type="button" class="errl-basic-discard-btn" data-errl-preset-cancel>Cancel</button>
+        </form>
+      ` : ''}
+      ${presetNotice ? `<div class="errl-style-presets__notice" role="status">${escapeHtml(presetNotice)}</div>` : ''}
+    </div>`;
+}
+
+function getSavedBasicPrefs() {
+  const user = getCachedSessionSnapshot()?.user || null;
+  const stored = readStoredUiPrefs();
+  if (user?.id) {
+    const rawMode = user.uiColorMode ?? stored.colorMode ?? 0;
+    const colorMode = Number.isInteger(Number(rawMode)) && Number(rawMode) >= 0 && Number(rawMode) <= 2 ? Number(rawMode) : 0;
+    const rawBorder = user.uiBorderColor || stored.borderColor || '#34e1ff';
+    const borderColor = typeof rawBorder === 'string' && /^#[0-9A-Fa-f]{6}$/.test(rawBorder) ? rawBorder : '#34e1ff';
+    const invertColors = user.uiInvertColors !== undefined ? Boolean(user.uiInvertColors) : Boolean(stored.invertColors);
+    return { colorMode, borderColor, invertColors, loreEnabled: Boolean(user.uiLoreEnabled ?? stored.loreEnabled) };
+  }
+  return {
+    colorMode: Number.isInteger(Number(stored.colorMode)) ? Number(stored.colorMode) : 0,
+    borderColor: typeof stored.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(stored.borderColor) ? stored.borderColor : '#34e1ff',
+    invertColors: Boolean(stored.invertColors),
+    loreEnabled: Boolean(stored.loreEnabled),
+  };
+}
+
+function isBasicDirty(draft, saved) {
+  if (!draft || !saved) return false;
+  return (
+    Number(draft.colorMode ?? 0) !== Number(saved.colorMode ?? 0) ||
+    String(draft.borderColor || '#34e1ff').toLowerCase() !== String(saved.borderColor || '#34e1ff').toLowerCase() ||
+    Boolean(draft.invertColors) !== Boolean(saved.invertColors)
+  );
+}
+
+function buildBasicSaveBarHtml(dirty, savedFlashMode, saving) {
+  if (savedFlashMode === 'account' && !dirty) {
+    return `<div class="errl-basic-save-bar errl-basic-save-bar--saved" role="status"><span class="errl-basic-save-bar__msg">Saved to your account ✓</span></div>`;
+  }
+  if (savedFlashMode === 'guest' && !dirty) {
+    return `
+      <div class="errl-basic-save-bar errl-basic-save-bar--saved errl-basic-save-bar--guest-upsell" role="status">
+        <div class="errl-basic-save-bar__copy">
+          <span class="errl-basic-save-bar__msg">Saved locally ✓</span>
+          <span class="errl-basic-save-bar__sub">Sign in or make an account to save multiple presets &amp; sync across devices.</span>
+        </div>
+        <a class="errl-basic-save-btn" href="${escapeHtml(getForumLoginUrl())}">Sign in</a>
+      </div>`;
+  }
+  if (!dirty) return '';
+  return `
+    <div class="errl-basic-save-bar" role="status">
+      <span class="errl-basic-save-bar__msg">Unsaved preview</span>
+      <div class="errl-basic-save-bar__btns">
+        <button type="button" class="errl-basic-discard-btn" data-errl-basic-discard${saving ? ' disabled' : ''}>Discard</button>
+        <button type="button" class="errl-basic-save-btn" data-errl-basic-save${saving ? ' disabled' : ''}>${saving ? 'Saving…' : 'Save'}</button>
+      </div>
+    </div>`;
+}
 const STATIC_STYLE_OPTIONS = [
   { value: 'mono', label: 'Monochrome' },
   { value: 'rainbow', label: 'Rainbow' },
@@ -493,6 +670,8 @@ function buildDisplayStylePanelHtml(prefs, user) {
           <input type="checkbox" class="errl-browse-switch" data-errl-invert-toggle${invert ? ' checked' : ''} />
         </label>
       </div>
+      ${buildBasicSaveBarHtml(isBasicDirty(basicDraft, getSavedBasicPrefs()), basicSavedFlash, basicSaving)}
+      ${(!isSignedIn && basicSavedFlash === 'guest' && !isBasicDirty(basicDraft, getSavedBasicPrefs())) ? '' : buildBasicPresetsHtml(isSignedIn, 'errl-style-preset-select')}
       <div class="errl-style-popout__actions errl-style-popout__actions--basic">
         <a class="errl-browse-style__lab-link" href="/?dev=1">Open Errl Phone ↗</a>
         <button type="button" class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle errl-style-reset-btn" id="errl-style-reset-btn" data-errl-style-reset aria-label="Reset style to defaults">Reset</button>
@@ -682,6 +861,12 @@ function buildDisplayStylePanelHtml(prefs, user) {
             <div class="errl-browse-style__pills" role="group" aria-label="Bubble Snake growth mode">
               ${SNAKE_GROWTH_MODES.map((g) => `<button type="button" class="errl-vibe-pill${snakeGrowthMode === g.value ? ' is-active' : ''}" data-errl-snake-growth="${g.value}" aria-pressed="${snakeGrowthMode === g.value ? 'true' : 'false'}" title="${escapeHtml(g.title)}">${escapeHtml(g.label)}</button>`).join('')}
             </div>
+            ${snakeGrowthMode === 'manual' ? `
+              <label class="errl-browse-slider-row">
+                <span>Manual fill <b>${Math.round(Number(bfx.snakeCount ?? 25)) === 0 ? 'Solo' : `${Math.round(Number(bfx.snakeCount ?? 25))}%`}</b></span>
+                <input type="range" id="errl-browse-snake-count" min="0" max="100" step="1" value="${Math.round(Number(bfx.snakeCount ?? 25))}" />
+              </label>
+            ` : ''}
             <div class="errl-browse-select-grid">
               <label class="errl-browse-slider-row">
                 <span>Speed <b>${Number(bfx.snakeSpeed || 0.22).toFixed(2)}×</b></span>
@@ -692,25 +877,23 @@ function buildDisplayStylePanelHtml(prefs, user) {
                 <input type="range" id="errl-browse-snake-rail" min="0" max="6" step="1" value="${Math.round(Number(bfx.snakeRailWidth ?? 1))}" />
               </label>
             </div>
-            ${snakeGrowthMode === 'manual' ? `
-              <label class="errl-browse-slider-row">
-                <span>Manual fill <b>${Math.round(Number(bfx.snakeCount ?? 25)) === 0 ? 'Solo' : `${Math.round(Number(bfx.snakeCount ?? 25))}%`}</b></span>
-                <input type="range" id="errl-browse-snake-count" min="0" max="100" step="1" value="${Math.round(Number(bfx.snakeCount ?? 25))}" />
-              </label>
+            ${bfx.mode === 'audio' ? `
+              <div class="errl-browse-toggles">
+                <label class="errl-browse-toggle-row">
+                  <span>Ride Audio Wave</span>
+                  <input type="checkbox" class="errl-browse-switch" data-errl-snake-ride-wave${bfx.snakeRideWave !== false ? ' checked' : ''} />
+                </label>
+              </div>
+              ${bfx.snakeRideWave !== false ? `
+                <div class="errl-browse-style__sublabel">Track position</div>
+                <div class="errl-browse-style__pills" role="group" aria-label="Bubble Snake track position">
+                  ${SNAKE_POS_OPTIONS.map((p) => {
+                    const curPos = bfx.snakePosition || 'rail';
+                    return `<button type="button" class="errl-vibe-pill${curPos === p.value ? ' is-active' : ''}" data-errl-snake-pos="${p.value}" aria-pressed="${curPos === p.value ? 'true' : 'false'}">${escapeHtml(p.label)}</button>`;
+                  }).join('')}
+                </div>
+              ` : ''}
             ` : ''}
-            <div class="errl-browse-style__sublabel">Track position</div>
-            <div class="errl-browse-style__pills" role="group" aria-label="Bubble Snake track position">
-              ${SNAKE_POS_OPTIONS.map((p) => {
-                const curPos = bfx.snakePosition || 'rail';
-                return `<button type="button" class="errl-vibe-pill${curPos === p.value ? ' is-active' : ''}" data-errl-snake-pos="${p.value}" aria-pressed="${curPos === p.value ? 'true' : 'false'}">${escapeHtml(p.label)}</button>`;
-              }).join('')}
-            </div>
-            <div class="errl-browse-toggles">
-              <label class="errl-browse-toggle-row">
-                <span>Ride Audio Wave</span>
-                <input type="checkbox" class="errl-browse-switch" data-errl-snake-ride-wave${bfx.snakeRideWave !== false ? ' checked' : ''} />
-              </label>
-            </div>
           </div>
         </details>
       ` : ''}
@@ -790,6 +973,7 @@ function buildDisplayStylePanelHtml(prefs, user) {
           </label>
         </div>
       ` : ''}
+      ${buildBasicPresetsHtml(true, 'errl-adv-style-preset-select')}
       <div class="errl-style-popout__actions">
         <a class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle" href="/?dev=1">Open Errl Phone ↗</a>
         <a class="errl-browse-style__lab-link" href="${escapeHtml(forumOrigin)}/account?tab=ui">Full Themes &amp; UI ↗</a>
@@ -816,6 +1000,7 @@ function buildDisplayStylePanelHtml(prefs, user) {
         <span class="errl-style-popout__dot" aria-hidden="true"></span>
         <span class="errl-style-popout__title">Style</span>
       </div>
+      <span class="errl-style-popout__vibe-bar" aria-hidden="true"></span>
       <div class="errl-style-popout__head-actions">
         <button type="button" class="errl-style-popout__icon-btn" id="errl-style-popout-collapse" aria-label="${stylePopoutCollapsed ? 'Expand Style' : 'Collapse Style'}" title="${stylePopoutCollapsed ? 'Expand' : 'Minimize'}">${stylePopoutCollapsed ? '▴' : '▾'}</button>
         <button type="button" class="errl-style-popout__icon-btn" id="errl-style-popout-close" aria-label="Close Style panel" title="Close">✕</button>
@@ -876,16 +1061,171 @@ function wirePopoutTabSwitcher(containerEl, activeTab, onSelectTab) {
   }
 }
 
-function wireBasicStyleControls(rootEl, rerender) {
+function wirePresetControls(rootEl, rerender, applyPresetById) {
+  rootEl.querySelectorAll('[data-errl-preset-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      presetSaveFormOpen = !presetSaveFormOpen;
+      rerender();
+      if (presetSaveFormOpen) {
+        const inp = rootEl.querySelector('[data-errl-preset-name]') || document.querySelector('[data-errl-preset-name]');
+        inp?.focus?.();
+      }
+    });
+  });
+
+  rootEl.querySelectorAll('[data-errl-preset-cancel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      presetSaveFormOpen = false;
+      rerender();
+    });
+  });
+
+  rootEl.querySelectorAll('[data-errl-preset-delete]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!selectedStylePresetId) return;
+      const found = readPortalStylePresets().find((p) => p.id === selectedStylePresetId);
+      deletePortalStylePreset(selectedStylePresetId);
+      selectedStylePresetId = '';
+      flashPresetNotice(found ? `Deleted "${found.name}".` : 'Preset deleted.', rerender);
+      rerender();
+    });
+  });
+
+  rootEl.querySelectorAll('[data-errl-preset-form]').forEach((form) => {
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const inp = form.querySelector('[data-errl-preset-name]');
+      const name = inp ? inp.value : '';
+      const activeBasic = basicDraft ? { ...getSavedBasicPrefs(), ...basicDraft } : getSavedBasicPrefs();
+      const res = savePortalStylePreset(name, {
+        colorMode: activeBasic.colorMode,
+        borderColor: activeBasic.borderColor,
+        invertColors: activeBasic.invertColors,
+        borderFx: readPortalBorderFx(),
+        bubblesEnabled: readPortalBubblesEnabled(),
+        bubbleLab: readPortalBubbleLab(),
+      });
+      if (!res.ok) {
+        flashPresetNotice(res.error || 'Enter a preset name.', rerender);
+        rerender();
+        return;
+      }
+      selectedStylePresetId = res.preset.id;
+      presetSaveFormOpen = false;
+      flashPresetNotice(`Saved preset "${res.preset.name}".`, rerender);
+      rerender();
+    });
+  });
+
+  return applyPresetById;
+}
+
+function applyPortalStylePreset(presetId, applyPreviewPatch, rerender) {
+  if (!presetId) {
+    selectedStylePresetId = '';
+    rerender();
+    return;
+  }
+  const found = readPortalStylePresets().find((p) => p.id === presetId);
+  if (!found?.snapshot) return;
+  selectedStylePresetId = found.id;
+  const snap = found.snapshot;
+  const signedIn = Boolean(getCachedSessionSnapshot()?.user?.id);
+  if (signedIn) {
+    if (snap.borderFx && typeof snap.borderFx === 'object') {
+      writePortalBorderFx(snap.borderFx);
+    }
+    if (snap.bubblesEnabled !== undefined) {
+      writePortalBubblesEnabled(Boolean(snap.bubblesEnabled));
+    }
+    if (snap.bubbleLab && typeof snap.bubbleLab === 'object') {
+      writePortalBubbleLab(snap.bubbleLab);
+    }
+  }
+  applyPreviewPatch({
+    colorMode: Number(snap.colorMode ?? 0),
+    borderColor: typeof snap.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(snap.borderColor) ? snap.borderColor : '#34e1ff',
+    invertColors: Boolean(snap.invertColors),
+  });
+  flashPresetNotice(`Applied "${found.name}".`, rerender);
+  rerender();
+}
+
+function wireBasicStyleControls(rootEl, rerender, { wireSelects = false } = {}) {
+  const applyPreviewPatch = (patch) => {
+    const base = basicDraft ? { ...basicDraft } : { ...getSavedBasicPrefs() };
+    const next = { ...base, ...patch };
+    const saved = getSavedBasicPrefs();
+    basicDraft = isBasicDirty(next, saved) ? next : null;
+    if (basicSavedTimer) {
+      clearTimeout(basicSavedTimer);
+      basicSavedTimer = null;
+    }
+    basicSavedFlash = null;
+    previewUiPrefsToDocument(next);
+  };
+
   rootEl.querySelectorAll('[data-errl-quick-theme]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-errl-quick-theme');
       const p = QUICK_THEME_PRESETS.find((x) => x.id === id);
       if (!p) return;
-      const current = readStoredUiPrefs();
-      updateUiPrefs({ ...current, colorMode: p.colorMode, borderColor: p.borderColor, invertColors: p.invertColors });
+      applyPreviewPatch({ colorMode: p.colorMode, borderColor: p.borderColor, invertColors: p.invertColors });
     });
   });
+
+  rootEl.querySelectorAll('[data-errl-basic-save]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (basicSaving || !basicDraft) return;
+      const toSave = { ...basicDraft };
+      const signedIn = Boolean(getCachedSessionSnapshot()?.user?.id);
+      if (!signedIn) {
+        applyUiPrefsToDocument(toSave);
+        basicDraft = null;
+        basicSavedFlash = 'guest';
+        if (basicSavedTimer) clearTimeout(basicSavedTimer);
+        basicSavedTimer = setTimeout(() => {
+          basicSavedTimer = null;
+          basicSavedFlash = null;
+          rerender();
+        }, 8000);
+        rerender();
+        return;
+      }
+      basicSaving = true;
+      rerender();
+      try {
+        await updateUiPrefs(toSave);
+        basicDraft = null;
+        basicSavedFlash = 'account';
+        if (basicSavedTimer) clearTimeout(basicSavedTimer);
+        basicSavedTimer = setTimeout(() => {
+          basicSavedTimer = null;
+          basicSavedFlash = null;
+          rerender();
+        }, 2500);
+      } finally {
+        basicSaving = false;
+        rerender();
+      }
+    });
+  });
+
+  rootEl.querySelectorAll('[data-errl-basic-discard]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      basicDraft = null;
+      previewUiPrefsToDocument(getSavedBasicPrefs());
+    });
+  });
+
+  wirePresetControls(rootEl, rerender, (id) => applyPortalStylePreset(id, applyPreviewPatch, rerender));
+  if (wireSelects) {
+    wireCustomSelects(rootEl, (id, val) => {
+      if (id === 'errl-style-preset-select' || id === 'errl-inline-style-preset-select' || id === 'errl-adv-style-preset-select') {
+        applyPortalStylePreset(val, applyPreviewPatch, rerender);
+      }
+    });
+  }
 
   rootEl.querySelectorAll('[data-errl-style-reset], #errl-style-reset-btn').forEach((btn) => {
     let resetTimer = null;
@@ -913,12 +1253,27 @@ function wireBasicStyleControls(rootEl, rerender) {
         if (document.activeElement !== btn) disarm();
       }, 0);
     });
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       if (btn.dataset.resetArmed === '1') {
         disarm();
-        updateUiPrefs({ colorMode: 0, borderColor: '#34e1ff', invertColors: false });
+        const defaults = { colorMode: 0, borderColor: '#34e1ff', invertColors: false };
+        basicDraft = null;
+        selectedStylePresetId = '';
         writePortalBorderFx({ mode: 'off', snakeEnabled: false });
         writePortalBubblesEnabled(true);
+        if (getCachedSessionSnapshot()?.user?.id) {
+          await updateUiPrefs(defaults);
+          basicSavedFlash = 'account';
+          if (basicSavedTimer) clearTimeout(basicSavedTimer);
+          basicSavedTimer = setTimeout(() => {
+            basicSavedTimer = null;
+            basicSavedFlash = null;
+            rerender();
+          }, 2500);
+        } else {
+          clearStoredUiPrefs();
+          previewUiPrefsToDocument(defaults);
+        }
         rerender();
         return;
       }
@@ -934,24 +1289,23 @@ function wireBasicStyleControls(rootEl, rerender) {
   rootEl.querySelectorAll('[data-errl-color-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const nextMode = Number(btn.getAttribute('data-errl-color-mode'));
-      const current = readStoredUiPrefs();
-      updateUiPrefs({ ...current, colorMode: nextMode, borderColor: current.borderColor });
+      applyPreviewPatch({ colorMode: nextMode });
     });
   });
 
   rootEl.querySelectorAll('[data-errl-neon-color], #errl-browse-neon-color').forEach((colorInput) => {
     colorInput.addEventListener('input', () => {
-      const current = readStoredUiPrefs();
-      updateUiPrefs({ ...current, colorMode: 2, borderColor: colorInput.value });
+      applyPreviewPatch({ colorMode: 2, borderColor: colorInput.value });
     });
   });
 
   rootEl.querySelectorAll('[data-errl-invert-toggle]').forEach((invertInput) => {
     invertInput.addEventListener('change', () => {
-      const current = readStoredUiPrefs();
-      updateUiPrefs({ ...current, invertColors: Boolean(invertInput.checked) });
+      applyPreviewPatch({ invertColors: Boolean(invertInput.checked) });
     });
   });
+
+  return applyPreviewPatch;
 }
 
 function buildDisplayStylePanelParts(prefs, user) {
@@ -964,7 +1318,9 @@ function buildDisplayStylePanelParts(prefs, user) {
 }
 
 function renderDisplayStyleFooter(footerWrap, panelEl) {
-  const prefs = readStoredUiPrefs();
+  const savedPrefs = getSavedBasicPrefs();
+  const prefs = basicDraft ? { ...savedPrefs, ...basicDraft } : savedPrefs;
+  const dirty = isBasicDirty(basicDraft, savedPrefs);
   const mode = Number.isInteger(prefs?.colorMode) ? prefs.colorMode : 0;
   const modeLabel = mode === 1 ? 'Mono' : mode === 2 ? 'Neon' : 'Rainbow';
   const borderColor = typeof prefs?.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(prefs.borderColor)
@@ -1040,6 +1396,8 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
             <input type="checkbox" class="errl-browse-switch" data-errl-invert-toggle${invert ? ' checked' : ''} />
           </label>
         </div>
+        ${buildBasicSaveBarHtml(dirty, basicSavedFlash, basicSaving)}
+        ${(!isSignedIn && basicSavedFlash === 'guest' && !dirty) ? '' : buildBasicPresetsHtml(isSignedIn, 'errl-inline-style-preset-select')}
         <div class="errl-style-popout__actions errl-style-popout__actions--basic">
           <a class="errl-browse-style__lab-link" href="/?dev=1">Errl Phone ↗</a>
           <button type="button" class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle errl-style-reset-btn" data-errl-style-reset aria-label="Reset style to defaults">Reset</button>
@@ -1088,7 +1446,7 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
       wirePopoutTabSwitcher(inlineWrap, 'basic', (nextTab) => {
         if (nextTab === 'advanced') openPopout('advanced');
       });
-      wireBasicStyleControls(inlineWrap, () => renderDisplayStyleFooter(footerWrap, panelEl));
+      wireBasicStyleControls(inlineWrap, () => renderDisplayStyleFooter(footerWrap, panelEl), { wireSelects: true });
     }
 
     footerWrap.querySelector('#errl-browse-bug-btn')?.addEventListener('click', () => {
@@ -1135,6 +1493,7 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
             <span class="errl-style-popout__dot" aria-hidden="true"></span>
             <span class="errl-style-popout__title">Style</span>
           </div>
+          <span class="errl-style-popout__vibe-bar" aria-hidden="true"></span>
           <div class="errl-style-popout__head-actions">
             <button type="button" class="errl-style-popout__icon-btn" id="errl-style-popout-collapse" aria-label="Minimize Style" title="Minimize">▾</button>
             <button type="button" class="errl-style-popout__icon-btn" id="errl-style-popout-close" aria-label="Close Style panel" title="Close">✕</button>
@@ -1214,7 +1573,7 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
     const nextBodyInner = tmp.querySelector('.errl-style-popout__body')?.innerHTML || '';
     if (bodyEl) bodyEl.innerHTML = nextBodyInner;
 
-    wireBasicStyleControls(panelEl, () => renderDisplayStyleFooter(footerWrap, panelEl));
+    const applyBasicPreviewPatch = wireBasicStyleControls(panelEl, () => renderDisplayStyleFooter(footerWrap, panelEl));
 
     panelEl.querySelector('#errl-browse-lock-btn')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -1286,6 +1645,7 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
     if (snakeRideWave) {
       snakeRideWave.addEventListener('change', () => {
         writePortalBorderFx({ snakeRideWave: Boolean(snakeRideWave.checked) });
+        renderDisplayStyleFooter(footerWrap, panelEl);
       });
     }
 
@@ -1396,7 +1756,10 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
     wireRange('#errl-bfx-fx-speed', 'fxSpeed', (v) => `${v.toFixed(1)}×`);
 
     wireCustomSelects(panelEl, (id, val) => {
-      if (id === 'errl-browse-snake-head') {
+      if (id === 'errl-style-preset-select' || id === 'errl-inline-style-preset-select' || id === 'errl-adv-style-preset-select') {
+        applyPortalStylePreset(val, applyBasicPreviewPatch, () => renderDisplayStyleFooter(footerWrap, panelEl));
+        return;
+      } else if (id === 'errl-browse-snake-head') {
         writePortalBorderFx({ snakeHead: val });
       } else if (id === 'errl-bfx-audio-shape') {
         writePortalBorderFx({ audioShape: val });
@@ -2307,9 +2670,68 @@ export function mountBrowseDrawer() {
   openBtn.setAttribute('aria-label', 'Browse all Errl pages');
   openBtn.setAttribute('aria-expanded', 'false');
   openBtn.setAttribute('aria-controls', 'errl-browse-drawer');
-  openBtn.title = 'Browse all Errl pages, tools & forum rooms';
+  openBtn.title = 'Hover to quick-jump Portal pages · click to open full Browse menu';
   openBtn.innerHTML = MENU_ICON_SVG + '<span class="errl-browse-trigger__label">Browse</span>';
   nav.appendChild(openBtn);
+
+  // 1b. Hover Quick-Jump Menu for Browse (mounted on body so header overflow-x never clips it)
+  const currentNormPath = normalizePath(window.location.href);
+  const quickPortalLinks = [
+    { label: 'Home', href: '/' },
+    { label: 'Gallery', href: '/gallery/' },
+    { label: 'Studio', href: '/studio/' },
+    { label: 'About', href: '/about/' },
+    { label: 'Errl Designer', href: '/errl-designer/' },
+    { label: 'Element Vault', href: '/assets/', roles: ['admin', 'drip_nomad'] },
+  ];
+  const quickStudioToys = [
+    { label: 'Bubble Blitz', href: '/studio/bubble-blitz/' },
+    { label: 'LimeWire', href: '/studio/limewire-simulator/' },
+  ];
+  const quickForumLinks = [
+    { label: 'Forum Home ↗', href: 'https://forum.errl.wtf/?home=1' },
+    { label: 'Forum Feed ↗', href: 'https://forum.errl.wtf/feed' },
+  ];
+  const renderQuickLink = (item, extraClass = '') => {
+    const isExt = /^https?:\/\//i.test(item.href);
+    const isCurrent = !isExt && normalizePath(item.href) === currentNormPath;
+    const roleAttr = item.roles?.length ? ` data-roles="${escapeHtml(item.roles.join(','))}" hidden` : '';
+    const extAttrs = isExt ? ' rel="noopener noreferrer"' : '';
+    const currentAttr = isCurrent ? ' aria-current="page"' : '';
+    const cls = `errl-browse-quick__link${extraClass ? ` ${extraClass}` : ''}${isCurrent ? ' is-current' : ''}`;
+    return `<a href="${escapeHtml(item.href)}" class="${cls}"${roleAttr}${extAttrs}${currentAttr}>${escapeHtml(item.label)}</a>`;
+  };
+  const quickMenu = document.createElement('div');
+  quickMenu.id = 'errl-browse-quick-menu';
+  quickMenu.className = 'errl-browse-quick';
+  quickMenu.setAttribute('popover', 'manual');
+  quickMenu.setAttribute('role', 'region');
+  quickMenu.setAttribute('aria-label', 'Quick portal navigation');
+  quickMenu.innerHTML = `
+    <div class="errl-browse-quick__head">
+      <span class="errl-browse-quick__kicker">Portal Quick Jump</span>
+      <button type="button" class="errl-browse-quick__full-btn" id="errl-browse-quick-full">Full Menu ↗</button>
+    </div>
+    <div class="errl-browse-quick__section">
+      <span class="errl-browse-quick__section-label">Portal</span>
+      <div class="errl-browse-quick__grid">
+        ${quickPortalLinks.map((item) => renderQuickLink(item)).join('')}
+      </div>
+    </div>
+    <div class="errl-browse-quick__section">
+      <span class="errl-browse-quick__section-label">Studio Toys</span>
+      <div class="errl-browse-quick__row">
+        ${quickStudioToys.map((item) => renderQuickLink(item, 'errl-browse-quick__link--compact')).join('')}
+      </div>
+    </div>
+    <div class="errl-browse-quick__section errl-browse-quick__section--forum">
+      <span class="errl-browse-quick__section-label errl-browse-quick__section-label--forum">Forum</span>
+      <div class="errl-browse-quick__row">
+        ${quickForumLinks.map((item) => renderQuickLink(item, 'errl-browse-quick__link--forum')).join('')}
+      </div>
+    </div>
+  `;
+  document.body.appendChild(quickMenu);
 
   // 2. Separate Account trigger button (anchored to its own mini popout)
   const accountBtn = document.createElement('button');
@@ -2331,7 +2753,150 @@ export function mountBrowseDrawer() {
   document.body.appendChild(accountPopover);
 
   const hasNativePopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+  const supportsQuickAnchor =
+    typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    CSS.supports('position-anchor: --errl-browse-btn') &&
+    CSS.supports('top: anchor(bottom)');
+  const canHoverQuick = () =>
+    typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches;
+  let quickOpenTimer = null;
+  let quickCloseTimer = null;
+  const clearQuickTimers = () => {
+    if (quickOpenTimer) {
+      clearTimeout(quickOpenTimer);
+      quickOpenTimer = null;
+    }
+    if (quickCloseTimer) {
+      clearTimeout(quickCloseTimer);
+      quickCloseTimer = null;
+    }
+  };
+  const isQuickMenuOpen = () => {
+    if (hasNativePopover) {
+      try {
+        return quickMenu.matches(':popover-open');
+      } catch (_) {}
+    }
+    return quickMenu.classList.contains('is-open');
+  };
+  const positionQuickMenuFallback = () => {
+    if (supportsQuickAnchor) return;
+    const rect = openBtn.getBoundingClientRect();
+    const menuWidth = Math.min(296, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(window.innerWidth - menuWidth - 12, rect.right - menuWidth));
+    const top = Math.max(8, Math.round(rect.bottom + 6));
+    quickMenu.style.position = 'fixed';
+    quickMenu.style.top = `${top}px`;
+    quickMenu.style.left = `${left}px`;
+    quickMenu.style.right = 'auto';
+    quickMenu.style.bottom = 'auto';
+    quickMenu.style.margin = '0';
+  };
+  function openQuickMenu() {
+    if (drawer.open || isQuickMenuOpen()) return;
+    closeAccountPopover();
+    positionQuickMenuFallback();
+    if (hasNativePopover) {
+      try {
+        quickMenu.showPopover();
+      } catch (_) {
+        quickMenu.classList.add('is-open');
+      }
+    } else {
+      quickMenu.classList.add('is-open');
+    }
+  }
+  function closeQuickMenu() {
+    clearQuickTimers();
+    if (!isQuickMenuOpen()) return;
+    if (hasNativePopover) {
+      try {
+        quickMenu.hidePopover();
+      } catch (_) {
+        quickMenu.classList.remove('is-open');
+      }
+    } else {
+      quickMenu.classList.remove('is-open');
+    }
+  }
+  const scheduleQuickClose = () => {
+    if (quickOpenTimer) {
+      clearTimeout(quickOpenTimer);
+      quickOpenTimer = null;
+    }
+    if (quickCloseTimer) clearTimeout(quickCloseTimer);
+    quickCloseTimer = setTimeout(() => {
+      quickCloseTimer = null;
+      closeQuickMenu();
+    }, 200);
+  };
+
+  openBtn.addEventListener('pointerenter', (ev) => {
+    if (!canHoverQuick() || ev.pointerType === 'touch' || drawer.open) return;
+    if (quickCloseTimer) {
+      clearTimeout(quickCloseTimer);
+      quickCloseTimer = null;
+    }
+    if (isQuickMenuOpen()) return;
+    quickOpenTimer = setTimeout(() => {
+      quickOpenTimer = null;
+      openQuickMenu();
+    }, 80);
+  });
+  openBtn.addEventListener('pointerleave', (ev) => {
+    if (ev.pointerType === 'touch') return;
+    scheduleQuickClose();
+  });
+  quickMenu.addEventListener('pointerenter', () => {
+    if (quickCloseTimer) {
+      clearTimeout(quickCloseTimer);
+      quickCloseTimer = null;
+    }
+  });
+  quickMenu.addEventListener('pointerleave', (ev) => {
+    if (ev.pointerType === 'touch') return;
+    scheduleQuickClose();
+  });
+  openBtn.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown' && !drawer.open) {
+      ev.preventDefault();
+      clearQuickTimers();
+      openQuickMenu();
+      const firstLink = quickMenu.querySelector('a:not([hidden])');
+      if (firstLink) firstLink.focus();
+    } else if (ev.key === 'Escape' && isQuickMenuOpen()) {
+      ev.preventDefault();
+      closeQuickMenu();
+    }
+  });
+  quickMenu.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && isQuickMenuOpen()) {
+      ev.preventDefault();
+      const hadFocusInside = quickMenu.contains(document.activeElement);
+      closeQuickMenu();
+      if (hadFocusInside) openBtn.focus();
+    }
+  });
+  const handleQuickFocusOut = (ev) => {
+    if (!isQuickMenuOpen()) return;
+    const next = ev.relatedTarget;
+    if (next && (quickMenu.contains(next) || openBtn.contains(next))) return;
+    closeQuickMenu();
+  };
+  openBtn.addEventListener('focusout', handleQuickFocusOut);
+  quickMenu.addEventListener('focusout', handleQuickFocusOut);
+  document.addEventListener('pointerdown', (ev) => {
+    if (!isQuickMenuOpen()) return;
+    const target = ev.target;
+    if (target instanceof Node && (quickMenu.contains(target) || openBtn.contains(target))) return;
+    closeQuickMenu();
+  });
+  window.addEventListener('scroll', () => closeQuickMenu(), { passive: true });
+  window.addEventListener('resize', () => closeQuickMenu(), { passive: true });
+
   function openAccountPopover() {
+    closeQuickMenu();
     if (hasNativePopover) {
       try {
         if (!accountPopover.matches(':popover-open')) accountPopover.showPopover();
@@ -2571,6 +3136,7 @@ export function mountBrowseDrawer() {
 
   async function openDrawer() {
     if (drawer.open) return;
+    closeQuickMenu();
     cancelDwell();
     clearCloseFallback();
     closeAccountPopover();
@@ -2612,6 +3178,7 @@ export function mountBrowseDrawer() {
 
   function openDrawerPreview() {
     if (drawer.open) return;
+    closeQuickMenu();
     cancelDwell();
     clearCloseFallback();
     closeAccountPopover();
@@ -2683,8 +3250,18 @@ export function mountBrowseDrawer() {
   );
   observer.observe(sheet);
 
-  openBtn.addEventListener('click', openDrawer);
+  openBtn.addEventListener('click', () => {
+    closeQuickMenu();
+    openDrawer();
+  });
   closeBtn.addEventListener('click', closeDrawer);
+  const quickFullBtn = quickMenu.querySelector('#errl-browse-quick-full');
+  if (quickFullBtn) {
+    quickFullBtn.addEventListener('click', () => {
+      closeQuickMenu();
+      openDrawer();
+    });
+  }
 
   try {
     window.errlOpenBrowseDrawer = openDrawer;
@@ -2826,6 +3403,11 @@ export function mountBrowseDrawer() {
 
   const syncRoleGatedDrawerItems = (user) => {
     const role = String(user?.role || '').toLowerCase();
+    quickMenu.querySelectorAll('[data-roles]').forEach((el) => {
+      const allowed = String(el.getAttribute('data-roles') || '').split(',').map((r) => r.trim().toLowerCase()).filter(Boolean);
+      const ok = Boolean(role && allowed.includes(role));
+      el.hidden = !ok;
+    });
     drawer.querySelectorAll('.errl-browse-item[data-roles]').forEach((li) => {
       const allowed = String(li.getAttribute('data-roles') || '').split(',').map((r) => r.trim().toLowerCase()).filter(Boolean);
       const ok = Boolean(role && allowed.includes(role));

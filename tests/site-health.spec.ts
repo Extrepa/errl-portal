@@ -217,26 +217,50 @@ test.describe('Live Forum bridge, Browse drawer, Gallery search & Studio presets
     await expect(page.locator('a[href="/fx/metaball-lab/"]')).toHaveCount(0);
   });
 
-  test('Element Vault (/assets/) filters reusable loaders, Errl UI components, and Forum Elements for authorized roles', async ({ page }) => {
+  test('Element Vault (/assets/) filters reusable loaders, Errl UI components, Portal Elements, and Forum Elements for authorized roles', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() !== 'error') return;
+      const text = m.text();
+      if (text.includes('forum.errl.wtf/api/avatar/u-admin.svg') || text === 'Failed to load resource: net::ERR_FAILED') return;
+      errors.push(text);
+    });
+
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockAdminSession(page);
     await page.goto('/assets/?pulse=1', { waitUntil: 'networkidle' });
     await page.waitForSelector('#vaultGrid .vault-card', { timeout: 15000 });
 
     const totalCards = await page.locator('#vaultGrid .vault-card').count();
-    expect(totalCards).toBe(16);
+    expect(totalCards).toBe(27);
 
     await page.locator('#vaultCatTrigger').click();
-    await page.locator('#vaultCatMenu button[data-cat="Loaders & Badges"]').click();
-    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(4);
+    await page.locator('#vaultCatMenu button[data-cat="Portal Elements"]').click();
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(6);
+
+    await page.locator('#vaultCatTrigger').click();
+    await page.locator('#vaultCatMenu button[data-cat="Forum Elements"]').click();
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(13);
+    await expect(page.locator('#vaultGrid .vault-card__title', { hasText: 'Errl Tab Switcher' })).toBeVisible();
 
     await page.locator('#vaultCatTrigger').click();
     await page.locator('#vaultCatMenu button[data-cat="Errl UI Components"]').click();
     expect(await page.locator('#vaultGrid .vault-card').count()).toBe(4);
 
     await page.locator('#vaultCatTrigger').click();
-    await page.locator('#vaultCatMenu button[data-cat="Forum Elements"]').click();
-    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(8);
+    await page.locator('#vaultCatMenu button[data-cat="Loaders & Badges"]').click();
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(4);
+
+    await page.locator('#vaultCatTrigger').click();
+    await page.locator('#vaultCatMenu button[data-cat="all"]').click();
+    await page.locator('#vaultSearch').fill('Errl Tab Switcher');
+    expect(await page.locator('#vaultGrid .vault-card').count()).toBe(1);
+    await expect(page.locator('#vaultGrid .vault-card__title')).toHaveText('Errl Tab Switcher');
+    const iframe = page.locator('#vaultGrid .vault-card iframe').first();
+    await expect(iframe).toBeVisible();
+    await expect(iframe.contentFrame().getByRole('tablist')).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test('Element Vault shows the sign-in gate to signed-out visitors', async ({ page }) => {
