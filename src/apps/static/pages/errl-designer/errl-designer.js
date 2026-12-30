@@ -38,6 +38,8 @@ function pinFormatTimestamp(value){
 const ERRL_LIBRARY_STORAGE_KEY = 'errl_designer_library_v1';
 const ERRL_PREV_HOME_KEY = 'errlDesignerPrevHomeSvg';
 const ERRL_PREV_FORUM_KEY = 'errlDesignerPrevForumSvg';
+const ACCESSORIES_ENABLED = false;
+const FORUM_FACE_CENTER = { cx: 561.5, cy: 682.5 };
 
 const BUILTIN_LIBRARY_EXAMPLES = [
   {
@@ -1142,12 +1144,19 @@ window.addEventListener('DOMContentLoaded',()=>{
     const localOnly = assets.filter((a) => !a.builtIn && a.local && !a.cloud);
 
     const status = document.createElement('span');
+    const libSub = document.getElementById('pinLibrarySub');
     if (cloudMeta && cloudMeta.signedIn) {
       const handle = cloudMeta.user?.username ? `@${cloudMeta.user.username}` : 'Account';
       status.textContent = `☁ Signed in as ${handle} · ${cloudMeta.cloudCount} / ${cloudMeta.cloudLimit} Cloud Errls`;
       if (cloudMeta.error) status.textContent += ` (${cloudMeta.error})`;
+      if (libSub) {
+        libSub.textContent = `Signed in as ${handle} — Cloud Errls sync automatically with forum.errl.wtf.`;
+      }
     } else {
       status.textContent = 'Sign in to view, pull, and sync your Cloud Errls across devices.';
+      if (libSub) {
+        libSub.textContent = 'Saved locally in this browser — sign in to sync Cloud Errls with forum.errl.wtf.';
+      }
     }
     libCloudBar.appendChild(status);
 
@@ -1198,14 +1207,6 @@ window.addEventListener('DOMContentLoaded',()=>{
     if (!libraryBody) return;
     libraryBody.innerHTML = '';
     renderLibraryCloudBar(assets, cloudMeta);
-
-    const lpSubEl = document.querySelector('#pinLibraryDialog .lp-sub');
-    if (lpSubEl) {
-      const signedIn = Boolean((cloudMeta && cloudMeta.signedIn) || getDesignerSessionApi()?.getCachedSessionSnapshot?.()?.user);
-      lpSubEl.textContent = signedIn
-        ? 'Synced to your Errl account & Forum Profile Gallery — load, rename, pull faces, or delete anytime.'
-        : 'Saved locally in this browser — sign in to sync Cloud Errls with forum.errl.wtf.';
-    }
 
     if (libFilterTabs) {
       libFilterTabs.querySelectorAll('[data-lib-filter]').forEach((btn) => {
@@ -1399,7 +1400,8 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   openLibraryBtn?.addEventListener('click', async ()=>{
     openLibraryModal();
-    await refreshLibrary();
+    const signedIn = Boolean(pinAssetBridge.getLastMeta?.()?.signedIn);
+    await refreshLibrary({ forceRefresh: !signedIn });
   });
   openCloudLibraryBtn?.addEventListener('click', async ()=>{
     activeLibraryFilter = 'cloud';
@@ -1638,6 +1640,52 @@ window.addEventListener('DOMContentLoaded',()=>{
     const sx = (Number.isFinite(Number(t.scale)) ? Number(t.scale) : 1) * (Number(t.flipX) === -1 ? -1 : 1);
     const sy = (Number.isFinite(Number(t.scale)) ? Number(t.scale) : 1) * (Number(t.flipY) === -1 ? -1 : 1);
     return `translate(${roundNum(t.x)} ${roundNum(t.y)}) translate(${roundNum(cx)} ${roundNum(cy)}) rotate(${roundNum(t.rotate)}) scale(${roundNum(sx)} ${roundNum(sy)}) translate(${roundNum(-cx)} ${roundNum(-cy)})`;
+  }
+  function convertForumTransformToDesigner(st, bx, by){
+    const tx = Number(st?.x) || 0;
+    const ty = Number(st?.y) || 0;
+    const sc = Number.isFinite(Number(st?.scale)) && Number(st.scale) > 0 ? Number(st.scale) : 1;
+    const rot = Number(st?.rotation) || 0;
+    const fx = Number(st?.flipX) === -1 ? -1 : 1;
+    const fy = Number(st?.flipY) === -1 ? -1 : 1;
+    const rad = (rot * Math.PI) / 180;
+    const vx = bx - FORUM_FACE_CENTER.cx;
+    const vy = by - FORUM_FACE_CENTER.cy;
+    const rx = vx * Math.cos(rad) - vy * Math.sin(rad);
+    const ry = vx * Math.sin(rad) + vy * Math.cos(rad);
+    const dx = roundNum(rx * (sc * fx) + FORUM_FACE_CENTER.cx + tx - bx);
+    const dy = roundNum(ry * (sc * fy) + FORUM_FACE_CENTER.cy + ty - by);
+    return {
+      x: dx,
+      y: dy,
+      scale: sc,
+      rotate: roundNum((fx * fy) * rot),
+      flipX: fx,
+      flipY: fy,
+    };
+  }
+  function convertDesignerTransformToForum(t, bx, by){
+    const dx = Number(t?.x) || 0;
+    const dy = Number(t?.y) || 0;
+    const sc = Number.isFinite(Number(t?.scale)) && Number(t.scale) > 0 ? Number(t.scale) : 1;
+    const fx = Number(t?.flipX) === -1 ? -1 : 1;
+    const fy = Number(t?.flipY) === -1 ? -1 : 1;
+    const rot = (fx * fy) * (Number(t?.rotate) || 0);
+    const rad = (rot * Math.PI) / 180;
+    const vx = bx - FORUM_FACE_CENTER.cx;
+    const vy = by - FORUM_FACE_CENTER.cy;
+    const rx = vx * Math.cos(rad) - vy * Math.sin(rad);
+    const ry = vx * Math.sin(rad) + vy * Math.cos(rad);
+    const tx = roundNum((bx + dx) - (rx * (sc * fx) + FORUM_FACE_CENTER.cx));
+    const ty = roundNum((by + dy) - (ry * (sc * fy) + FORUM_FACE_CENTER.cy));
+    return {
+      x: tx,
+      y: ty,
+      scale: sc,
+      rotation: roundNum(rot),
+      flipX: fx,
+      flipY: fy,
+    };
   }
   function captureBaseBBox(key, el){
     if (!el || typeof el.getBBox !== 'function') return;
@@ -1947,7 +1995,9 @@ window.addEventListener('DOMContentLoaded',()=>{
     });
     applyOutlineFx();
     const fx = getDesignerFxApi();
-    if (fx && fx.renderAccessoryLayer) fx.renderAccessoryLayer(svgEl, state.accessory || 'none');
+    if (fx && fx.renderAccessoryLayer) {
+      fx.renderAccessoryLayer(svgEl, ACCESSORIES_ENABLED ? (state.accessory || 'none') : 'none');
+    }
     updateBubbleFills();
   }
 
@@ -3471,6 +3521,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
 
   function renderAccessoryControls(){
+    if (!ACCESSORIES_ENABLED) {
+      if (accessoriesRow) accessoriesRow.innerHTML = '';
+      return;
+    }
     const fx = getDesignerFxApi();
     if (!accessoriesRow || !fx || !Array.isArray(fx.ACCESSORIES)) return;
     accessoriesRow.innerHTML = '';
@@ -4397,9 +4451,74 @@ window.addEventListener('DOMContentLoaded',()=>{
       const fullSvg = buildFullSvgRestoringHidden();
       const extracted = syncApi ? syncApi.extractFaceFromFullSvg(fullSvg, { source: 'errl-designer' }) : null;
       const svgPayload = (hasCustomTransformsOrExtras() || !extracted) ? buildFaceOnlySVG() : extracted.svg;
-      const statePayload = extracted
-        ? { ...extracted.avatarState, accessory: state.accessory || extracted.avatarState.accessory || 'none' }
-        : { source: 'errl-designer', accessory: state.accessory || 'none' };
+      const pushLayers = [];
+      ['face', 'eyeL', 'eyeR', 'mouth'].forEach((k) => {
+        const el = getPartElement(k);
+        const st = state.regions[k] || {};
+        if (!el) return;
+        const d = el.getAttribute('d') || '';
+        if (!d) return;
+        if (!baseBBoxes[k]) captureBaseBBox(k, el);
+        const box = baseBBoxes[k] || FORUM_FACE_CENTER;
+        const forumT = convertDesignerTransformToForum(getPartTransform(k), box.cx, box.cy);
+        const type = k === 'face' ? 'face' : k === 'mouth' ? 'mouth' : 'eye';
+        pushLayers.push({
+          id: k,
+          type,
+          d,
+          color: st.color || defaultRegionColors[k] || '#ffffff',
+          finish: st.finish || 'solid',
+          gradientId: st.gradientId || undefined,
+          gradientDirection: st.gradientDirection || undefined,
+          gradientUrl: st.finish === 'gradient' && st.gradientId ? `url(#${st.gradientId}-${st.gradientDirection || 'lr'})` : undefined,
+          glowIntensity: st.glowIntensity ?? 14,
+          staticRoughness: st.staticRoughness ?? (k === 'face' ? 45 : k === 'mouth' ? 25 : 35),
+          chromeReflectiveness: st.chromeReflectiveness ?? (k === 'face' ? 60 : k === 'mouth' ? 35 : 45),
+          imageUrl: st.finish === 'image' ? (st.imageUrl || undefined) : undefined,
+          stroke: state.strokes[k] || state.plating || '#e5eef7',
+          strokeWidth: Math.max(1, Math.min(25, Math.round(Number(toSvgStrokeWidth(state.wires[k] || 6)) || 4))),
+          strokeFinish: st.strokeFinish || 'solid',
+          strokeGradientId: st.strokeGradientId || undefined,
+          strokeGradientDirection: st.strokeGradientDirection || undefined,
+          strokeGradientUrl: st.strokeFinish === 'gradient' && st.strokeGradientId ? `url(#${st.strokeGradientId}-${st.strokeGradientDirection || 'lr'})` : undefined,
+          ...forumT,
+        });
+      });
+      state.extraParts.forEach((p) => {
+        if (p.visible === false || p.sourceRegion === 'body' || !p.d) return;
+        const el = getPartElement(p.id);
+        if (el && !baseBBoxes[p.id]) captureBaseBBox(p.id, el);
+        const box = baseBBoxes[p.id] || FORUM_FACE_CENTER;
+        const forumT = convertDesignerTransformToForum(getPartTransform(p.id), box.cx, box.cy);
+        const type = p.sourceRegion === 'mouth' ? 'mouth' : p.sourceRegion === 'face' ? 'face' : 'eye';
+        pushLayers.push({
+          id: `${type}-${p.id}`,
+          type,
+          d: p.d,
+          color: p.color || '#0a0a0a',
+          finish: p.finish || 'solid',
+          gradientId: p.gradientId || undefined,
+          gradientDirection: p.gradientDirection || undefined,
+          gradientUrl: p.finish === 'gradient' && p.gradientId ? `url(#${p.gradientId}-${p.gradientDirection || 'lr'})` : undefined,
+          glowIntensity: p.glowIntensity ?? 14,
+          staticRoughness: p.staticRoughness ?? 35,
+          chromeReflectiveness: p.chromeReflectiveness ?? 45,
+          imageUrl: p.finish === 'image' ? (p.imageUrl || undefined) : undefined,
+          stroke: p.stroke || state.plating || '#e5eef7',
+          strokeWidth: Math.max(1, Math.min(25, Math.round(Number(toSvgStrokeWidth(p.wire || 6)) || 4))),
+          strokeFinish: p.strokeFinish || 'solid',
+          strokeGradientId: p.strokeGradientId || undefined,
+          strokeGradientDirection: p.strokeGradientDirection || undefined,
+          strokeGradientUrl: p.strokeFinish === 'gradient' && p.strokeGradientId ? `url(#${p.strokeGradientId}-${p.strokeGradientDirection || 'lr'})` : undefined,
+          ...forumT,
+        });
+      });
+      const statePayload = {
+        ...(extracted?.avatarState || {}),
+        layers: pushLayers.length >= 4 ? pushLayers : (extracted?.avatarState?.layers || []),
+        accessory: ACCESSORIES_ENABLED ? (state.accessory || extracted?.avatarState?.accessory || 'none') : 'none',
+        source: 'errl-designer',
+      };
       const res = await sessionApi.uploadForumAvatar({ svg: svgPayload, state: statePayload });
       setSyncMsg(res.ok ? 'Forum Avatar updated ✓ (previous backed up)' : (res.error || 'Upload failed.'));
       return Boolean(res.ok);
@@ -4505,7 +4624,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   });
 
   function applyMergedFaceStyles(merged){
-    if (!merged || !merged.faceStyles) return;
+    if (!merged || !merged.faceStyles) return 0;
     ['face','eyeL','eyeR','mouth'].forEach((k)=>{
       const st = merged.faceStyles[k];
       if(!st) return;
@@ -4531,33 +4650,101 @@ window.addEventListener('DOMContentLoaded',()=>{
       if (st.strokeWidth) {
         applyRegionStrokeWidth(k, fromSvgStrokeWidth(st.strokeWidth, false, 2, 16, state.wires[k] || 6));
       }
-      if (Number.isFinite(st.x) || Number.isFinite(st.y) || Number.isFinite(st.scale) || Number.isFinite(st.rotation)) {
-        state.transforms[k] = {
-          x: Number(st.x) || 0,
-          y: Number(st.y) || 0,
-          scale: Number.isFinite(Number(st.scale)) ? Number(st.scale) : 1,
-          rotate: Number(st.rotation) || 0,
-          flipX: Number(st.flipX) === -1 ? -1 : 1,
-          flipY: Number(st.flipY) === -1 ? -1 : 1,
-        };
-        applyPartTransform(k);
-      }
+      const el = getPartElement(k);
+      if (el && !baseBBoxes[k]) captureBaseBBox(k, el);
+      const box = baseBBoxes[k] || FORUM_FACE_CENTER;
+      const hasT =
+        (Number(st.x) || 0) !== 0 ||
+        (Number(st.y) || 0) !== 0 ||
+        (Number.isFinite(Number(st.scale)) && Number(st.scale) !== 1) ||
+        (Number(st.rotation) || 0) !== 0 ||
+        Number(st.flipX) === -1 ||
+        Number(st.flipY) === -1;
+      state.transforms[k] = hasT
+        ? convertForumTransformToDesigner(st, box.cx, box.cy)
+        : defTransform();
+      applyPartTransform(k);
     });
+
+    // Replace previously pulled face-sourced extra parts while preserving body copies
+    state.extraParts = state.extraParts.filter((p) => p.sourceRegion === 'body');
+    const incomingExtras = Array.isArray(merged.extraLayers) ? merged.extraLayers : [];
+    const addedParts = [];
+    incomingExtras.forEach((extra) => {
+      if (!extra) return;
+      const dTrim = String(extra.d || '').trim();
+      const sourceRegion = extra.type === 'mouth'
+        ? 'mouth'
+        : extra.type === 'face'
+          ? 'face'
+          : (/^M\s*726\s+396/i.test(dTrim) ? 'eyeR' : 'eyeL');
+      const baseEl = getPartElement(sourceRegion);
+      const d = dTrim || (baseEl ? baseEl.getAttribute('d') : '') || '';
+      if (!d) return;
+      const id = `copy-${sourceRegion}-${++copyCounter}-${Date.now().toString(36).slice(-3)}`;
+      const part = {
+        id,
+        sourceRegion,
+        label: makeNextLabel(sourceRegion),
+        d,
+        visible: true,
+        finish: extra.finish || 'solid',
+        color: extra.color || defaultRegionColors[sourceRegion] || '#0a0a0a',
+        stroke: (extra.stroke && extra.stroke !== 'none' && !String(extra.stroke).startsWith('url('))
+          ? extra.stroke
+          : state.plating,
+        wire: extra.strokeWidth
+          ? fromSvgStrokeWidth(extra.strokeWidth, false, 2, 16, 6)
+          : 6,
+        glitterGrad: null,
+        glowIntensity: Number.isFinite(Number(extra.glowIntensity)) ? Number(extra.glowIntensity) : 14,
+        staticRoughness: Number.isFinite(Number(extra.staticRoughness)) ? Number(extra.staticRoughness) : 35,
+        chromeReflectiveness: Number.isFinite(Number(extra.chromeReflectiveness)) ? Number(extra.chromeReflectiveness) : 45,
+        gradientId: extra.gradientId || 'rainbow',
+        gradientDirection: extra.gradientDirection || 'lr',
+        imageUrl: extra.finish === 'image' ? (extra.imageUrl || null) : null,
+        strokeFinish: extra.strokeFinish || 'solid',
+        strokeGradientId: extra.strokeGradientId || 'rainbow',
+        strokeGradientDirection: extra.strokeGradientDirection || 'lr',
+        transform: defTransform(),
+        _forumTransform: extra,
+      };
+      state.extraParts.push(part);
+      addedParts.push(part);
+    });
+
     if (merged.accessory !== undefined) {
-      state.accessory = merged.accessory || 'none';
+      state.accessory = ACCESSORIES_ENABLED ? (merged.accessory || 'none') : 'none';
       syncAccessoryButtons();
     }
+
+    renderExtraParts();
+    addedParts.forEach((part) => {
+      const box = baseBBoxes[part.id] || FORUM_FACE_CENTER;
+      part.transform = convertForumTransformToDesigner(part._forumTransform, box.cx, box.cy);
+      delete part._forumTransform;
+      applyPartTransform(part.id);
+    });
+
     applyAll();
+    renderPiecesTracker();
+    renderSelectionOverlay();
     selectRegion(state.selected || 'body');
     updateBubbleFills();
+    return addedParts.length;
   }
 
   document.getElementById('syncPullForum')?.addEventListener('click', async ()=>{
     const sessionApi = getHostSession();
     const syncApi = getHostSync();
-    let snap = sessionApi?.getCachedSessionSnapshot?.() || null;
-    if(!snap?.user && sessionApi?.getSession){
-      snap = await sessionApi.getSession({ forceRefresh: !snap?.connected });
+    let snap = null;
+    if (sessionApi?.getSession) {
+      try {
+        snap = await sessionApi.getSession({ forceRefresh: true });
+      } catch (_) {}
+    }
+    if (!snap?.user && sessionApi?.getCachedSessionSnapshot) {
+      snap = sessionApi.getCachedSessionSnapshot();
     }
     if(!sessionApi || !snap?.user){
       setSyncMsg('Sign in via the header Sign in menu first.');
@@ -4569,7 +4756,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       const user = snap.user;
       let avatarSvg = null;
       if(user.avatarUrl){
-        const r = await fetch(user.avatarUrl);
+        const r = await fetch(user.avatarUrl, { cache: 'no-store' });
         if(r.ok) avatarSvg = await r.text();
       }
       const fullSvg = buildFullSvgRestoringHidden();
@@ -4582,8 +4769,12 @@ window.addEventListener('DOMContentLoaded',()=>{
         return;
       }
       pushUndoHistory();
-      applyMergedFaceStyles(merged);
-      setSyncMsg('Forum face & FX applied (body preserved) ✓');
+      const extraCount = applyMergedFaceStyles(merged);
+      const msg = extraCount > 0
+        ? `Forum face & ${extraCount} extra piece${extraCount === 1 ? '' : 's'} pulled ✓`
+        : 'Forum face & FX applied (body preserved) ✓';
+      setSyncMsg(msg);
+      showToast(msg);
     } catch(_) {
       setSyncMsg('Could not pull Forum avatar.');
     }

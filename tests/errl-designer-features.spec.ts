@@ -249,13 +249,12 @@ test('errl designer: numeric wire/outline width readouts and steppers stay synce
   await expect(frame.locator('#outlineW')).toHaveValue('11');
 });
 
-test('errl designer: Avatar FX (gradient, static, outline finish) and accessories round-trip', async ({ page }) => {
+test('errl designer: Avatar FX (gradient, static, outline finish) round-trips with accessories disabled', async ({ page }) => {
   const frame = await loadDesigner(page);
   await page.evaluate(() => localStorage.removeItem('errl_designer_library_v1'));
 
-  // Select Crown accessory
-  await frame.locator('#accessoriesRow [data-accessory="crown"]').click();
-  await expect(frame.locator('#errl-accessory-crown')).toBeVisible();
+  // Accessories section should be hidden while disabled
+  await expect(frame.locator('[data-ui-part="designer-accessories"]')).toBeHidden();
 
   // Apply Rainbow gradient on Body
   await frame.locator('#finishRow [data-finish="gradient"]').click();
@@ -278,7 +277,7 @@ test('errl designer: Avatar FX (gradient, static, outline finish) and accessorie
   await expect(frame.locator('#staticRoughnessSection')).toBeVisible();
   expect(await frame.locator('#region-eyeL path').first().getAttribute('filter')).toContain('static-fx-eyeL');
 
-  // Save, Reset, Reload from Library and confirm Crown + Gradient + Outline FX persist
+  // Save, Reset, Reload from Library and confirm Gradient + Outline FX + Static persist
   await frame.locator('#saveDesign').click();
   await frame.locator('#saveDesignName').fill('FX Crown Errl');
   await frame.locator('#saveNewBtn').click();
@@ -286,12 +285,11 @@ test('errl designer: Avatar FX (gradient, static, outline finish) and accessorie
 
   page.once('dialog', (d) => d.accept());
   await frame.locator('#resetAll').click();
-  await expect(frame.locator('#errl-accessory-crown')).toHaveCount(0);
 
   await frame.locator('#openLibrary').click();
   await frame.locator('#pinLibraryBody .pin-library-item').first().getByRole('button', { name: 'Load' }).click();
   await expect(frame.locator('#pinLibraryDialog')).toBeHidden();
-  await expect(frame.locator('#errl-accessory-crown')).toBeVisible();
+  await expect(frame.locator('#errl-accessory-crown')).toHaveCount(0);
   expect(await frame.locator('#region-body path').first().getAttribute('fill')).toBe('url(#rainbow-diag1)');
   expect(await frame.locator('#outline-plating').getAttribute('filter')).toContain('glow-fx-outer-outline');
   expect(await frame.locator('#region-eyeL path').first().getAttribute('filter')).toContain('static-fx-eyeL');
@@ -369,6 +367,7 @@ test('errl designer: Cloud Errls library shows badges, loads compact v3 state, a
   await frame.locator('#openCloudLibraryBtn').click();
   await expect(frame.locator('#pinLibraryDialog')).toBeVisible();
   await expect(frame.locator('#libCloudBar')).toContainText('@test_errl');
+  await expect(frame.locator('#pinLibrarySub')).toContainText('Signed in as @test_errl');
   await expect(frame.locator('#pinLibraryBody')).toContainText('Cloud Galaxy');
   await expect(frame.locator('#pinLibraryBody')).toContainText('☁ Cloud');
   await expect(frame.locator('#pinLibraryBody')).toContainText('★ Cover');
@@ -376,7 +375,7 @@ test('errl designer: Cloud Errls library shows badges, loads compact v3 state, a
   await frame.locator('#pinLibraryBody .pin-library-item').first().getByRole('button', { name: 'Load' }).click();
   await expect(frame.locator('#pinLibraryDialog')).toBeHidden();
   await expect(frame.locator('#activeDesignBadge')).toContainText('☁ Cloud Galaxy');
-  await expect(frame.locator('#errl-accessory-halo')).toBeVisible();
+  await expect(frame.locator('#errl-accessory-halo')).toHaveCount(0);
   await expect(frame.locator('#outlineWNum')).toHaveValue('10');
 
   // Re-save and verify compact v3 state payload (no redundant svg string, < 50 KB)
@@ -390,4 +389,113 @@ test('errl designer: Cloud Errls library shows badges, loads compact v3 state, a
   expect(savedCalls[0].state.version).toBe(3);
   expect(savedCalls[0].state.svg).toBeUndefined();
   expect(JSON.stringify(savedCalls[0].state).length).toBeLessThan(50000);
+});
+
+test('errl designer: Pull Forum Face imports 4 extra eyes with exact pivot-converted transforms', async ({ page }) => {
+  await page.route('https://forum.errl.wtf/**', (route) => route.abort());
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const eyeLD = 'M318 405 L390 405 L390 600 L318 600 Z';
+    const eyeRD = 'M726 396 L800 396 L800 600 L726 600 Z';
+    const faceD = 'M541 197 L900 197 L900 900 L300 900 Z';
+    const mouthD = 'M467 932 L600 932 L600 1000 L467 1000 Z';
+    const getSessionCalls: any[] = [];
+    (window as any).__getSessionCalls = getSessionCalls;
+    const mockUser = {
+      id: 'u1',
+      username: 'multi_eye_errl',
+      avatarUrl: '',
+      avatarState: {
+        accessory: 'crown',
+        layers: [
+          { id: 'face', type: 'face', d: faceD, color: '#ffffff', stroke: '#0a0a0c', strokeWidth: 8, x: 0, y: 0, scale: 1, rotation: 0 },
+          { id: 'eyeL', type: 'eye', d: eyeLD, color: '#34e1ff', stroke: '#0a0a0c', strokeWidth: 6, x: 0, y: 0, scale: 1, rotation: 0 },
+          { id: 'eyeR', type: 'eye', d: eyeRD, color: '#ff34f5', stroke: '#0a0a0c', strokeWidth: 6, x: 0, y: 0, scale: 1, rotation: 0 },
+          { id: 'mouth', type: 'mouth', d: mouthD, color: '#000000', stroke: '#0a0a0c', strokeWidth: 6, x: 0, y: 0, scale: 1, rotation: 0 },
+          { id: 'eye-1', type: 'eye', d: eyeLD, color: '#ff1744', stroke: '#ffffff', strokeWidth: 4, x: 40, y: -60, scale: 0.7, rotation: 15, flipX: -1, flipY: 1 },
+          { id: 'eye-2', type: 'eye', d: eyeRD, color: '#00e676', stroke: '#ffffff', strokeWidth: 4, x: -35, y: 80, scale: 0.65, rotation: -20, flipX: 1, flipY: 1 },
+          { id: 'eye-3', type: 'eye', d: eyeLD, color: '#ffea00', stroke: '#0a0a0c', strokeWidth: 4, x: 110, y: 20, scale: 0.5, rotation: 0, flipX: 1, flipY: 1 },
+          { id: 'eye-4', type: 'eye', d: eyeRD, color: '#7c4dff', stroke: '#0a0a0c', strokeWidth: 4, x: -95, y: -45, scale: 0.8, rotation: 30, flipX: -1, flipY: 1 },
+        ],
+      },
+    };
+    const mockSession = {
+      shouldConnectForum: () => true,
+      getForumOrigin: () => 'https://forum.errl.wtf',
+      getForumLoginUrl: () => 'https://forum.errl.wtf/?mode=login',
+      getCachedSessionSnapshot: () => ({ loaded: true, connected: true, user: mockUser }),
+      getSession: async (opts: any) => {
+        getSessionCalls.push(opts || {});
+        return { loaded: true, connected: true, user: mockUser };
+      },
+      listCloudErrlDesigns: async () => ({ ok: true, designs: [], limit: 30 }),
+      saveCloudErrlDesign: async () => ({ ok: true }),
+    };
+    Object.defineProperty(window, 'errlSession', {
+      get: () => mockSession,
+      set: () => {},
+      configurable: true,
+    });
+  });
+
+  const frame = await loadDesigner(page);
+  await frame.locator('#syncPullForum').click();
+  await expect(frame.locator('#syncStatusMsg')).toContainText('4 extra pieces pulled');
+  await expect(frame.locator('#region-extras path')).toHaveCount(4);
+  await expect(frame.locator('#piecesCountBadge')).toHaveText('9');
+  await expect(frame.locator('#extraPartsCount')).toHaveText('4');
+
+  // Verify getSession was called with forceRefresh: true
+  const calls = await page.evaluate(() => (window as any).__getSessionCalls);
+  expect(calls.some((c: any) => c && c.forceRefresh === true)).toBe(true);
+
+  // Verify exact pivot-converted bounding-box center for all 4 extra eyes against Forum FACE_CENTER math
+  const checks = await frame.locator('#region-extras g').evaluateAll((groups: Element[]) => {
+    const fcX = 561.5;
+    const fcY = 682.5;
+    const expected = [
+      { x: 40, y: -60, scale: 0.7, rotation: 15, flipX: -1, flipY: 1, color: '#ff1744' },
+      { x: -35, y: 80, scale: 0.65, rotation: -20, flipX: 1, flipY: 1, color: '#00e676' },
+      { x: 110, y: 20, scale: 0.5, rotation: 0, flipX: 1, flipY: 1, color: '#ffea00' },
+      { x: -95, y: -45, scale: 0.8, rotation: 30, flipX: -1, flipY: 1, color: '#7c4dff' },
+    ];
+    return groups.map((g, idx) => {
+      const p = g.querySelector('path') as SVGPathElement;
+      const b = p.getBBox();
+      const bx = b.x + b.width / 2;
+      const by = b.y + b.height / 2;
+      const t = expected[idx];
+      // Forum transform applied to bbox center (bx, by)
+      const rad = (t.rotation * Math.PI) / 180;
+      const vx = bx - fcX;
+      const vy = by - fcY;
+      const rx = vx * Math.cos(rad) - vy * Math.sin(rad);
+      const ry = vx * Math.sin(rad) + vy * Math.cos(rad);
+      const expX = rx * (t.scale * t.flipX) + fcX + t.x;
+      const expY = ry * (t.scale * t.flipY) + fcY + t.y;
+
+      // Actual transformed point via group's SVGMatrix
+      const svg = g.ownerSVGElement!;
+      const pt = svg.createSVGPoint();
+      pt.x = bx;
+      pt.y = by;
+      const mat = (g as SVGGraphicsElement).getCTM();
+      const rootMat = (svg.querySelector('#errl-stage-root') as SVGGraphicsElement).getCTM();
+      const relMat = rootMat!.inverse().multiply(mat!);
+      const actual = pt.matrixTransform(relMat);
+      return {
+        color: p.getAttribute('fill'),
+        expectedColor: t.color,
+        dx: Math.abs(actual.x - expX),
+        dy: Math.abs(actual.y - expY),
+      };
+    });
+  });
+
+  expect(checks.length).toBe(4);
+  for (const c of checks) {
+    expect(c.color).toBe(c.expectedColor);
+    expect(c.dx).toBeLessThan(1.5);
+    expect(c.dy).toBeLessThan(1.5);
+  }
 });

@@ -14,6 +14,7 @@ const ERRL_FACE_SVG_URL = new URL('../assets/portal/L4_Central/errl-face-2.svg',
 export const PORTAL_BORDER_FX_KEY = 'errl_portal_border_fx_v1';
 export const BORDER_FX_COOKIE = 'errl_bfx_v1';
 export const PORTAL_BORDER_FX_EVENT = 'errl:border-fx-changed';
+export const PORTAL_MIC_STATUS_EVENT = 'errl:border-fx-mic-status';
 export const SITE_STYLE_ISOLATED_KEY = 'errl_site_style_isolated_v1';
 export const SITE_STYLE_ISOLATED_EVENT = 'errl:site-style-isolated-changed';
 
@@ -39,24 +40,24 @@ export const BORDER_FX_TARGETS = [
   { key: 'cards', label: 'Cards' },
   { key: 'drawer', label: 'Drawer' },
   { key: 'divider', label: 'Divider' },
-  { key: 'background', label: 'Background' },
+  { key: 'background', label: 'Screen Edge' },
 ];
 
 export const SNAKE_TARGETS = [
   { key: 'header', label: 'Header' },
   { key: 'cards', label: 'Cards' },
   { key: 'drawer', label: 'Drawer' },
-  { key: 'background', label: 'Viewport' },
+  { key: 'background', label: 'Screen Edge' },
 ];
 
 const VALID_MODES = new Set(BORDER_FX_MODES.map((m) => m.id));
 const DEFAULT_TARGETS = {
   header: true,
-  cards: true,
-  drawer: true,
-  divider: true,
+  cards: false,
+  drawer: false,
+  divider: false,
   background: false,
-  boombox: true,
+  boombox: false,
 };
 
 export const VALID_SNAKE_GROWTH_MODES = new Set(['manual', 'timeOfDay', 'hyper60s']);
@@ -74,13 +75,25 @@ export const VALID_SNAKE_HEAD_MODES = new Set(['auto', 'avatar', 'errl', 'both',
 const DEFAULT_BFX_STATE = {
   mode: 'off',
   targets: { ...DEFAULT_TARGETS },
+  fxWidth: 2.0,
+  fxSpeed: 1.0,
+  fxPaused: false,
+  fxReverse: false,
+  staticCrt: true,
+  staticAnimated: true,
+  staticAnimSpeed: 30,
+  staticWidth: 2.0,
+  staticMono: true,
+  staticColor: '#34e1ff',
   audioShape: 'sine',
   audioBand: 'mid',
   audioStyle: 'rainbow',
+  audioColor: '#ec4899',
   audioGain: 1.0,
   audioFreq: 1.0,
   audioWidth: 2.0,
   audioPulseCorners: true,
+  audioPaused: false,
   snakeEnabled: false,
   snakeHead: 'auto',
   snakeGrowthMode: 'manual',
@@ -88,6 +101,25 @@ const DEFAULT_BFX_STATE = {
   snakeSpeed: 0.22,
   snakeRailWidth: 1,
   snakeTargets: { ...DEFAULT_SNAKE_TARGETS },
+};
+
+const AUDIO_GRADIENT_STOPS = {
+  rainbow: [
+    ['0%', '#34e1ff'],
+    ['33%', '#ff34f5'],
+    ['66%', '#f5ffb7'],
+    ['100%', '#00f5a0'],
+  ],
+  neon: [
+    ['0%', '#00f5d4'],
+    ['50%', '#818cf8'],
+    ['100%', '#ff2e97'],
+  ],
+  heat: [
+    ['0%', '#f97316'],
+    ['50%', '#ef4444'],
+    ['100%', '#fbbf24'],
+  ],
 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -149,10 +181,19 @@ function writeCookie(state) {
         sh: state.audioShape || 'sine',
         bd: state.audioBand || 'mid',
         st: state.audioStyle || 'rainbow',
+        col: state.audioColor || '#ec4899',
         g: Math.round(Number(state.audioGain ?? 1) * 100) / 100,
         f: Math.round(Number(state.audioFreq ?? 1) * 100) / 100,
         w: Math.round(Number(state.audioWidth ?? 2) * 10) / 10,
         cp: state.audioPulseCorners === false ? 0 : 1,
+      },
+      st: {
+        crt: state.staticCrt === false ? 0 : 1,
+        an: state.staticAnimated === false ? 0 : 1,
+        sp: Math.round(Number(state.staticAnimSpeed ?? 30)),
+        w: Math.round(Number(state.staticWidth ?? 2)),
+        m: state.staticMono === false ? 0 : 1,
+        c: state.staticColor || '#34e1ff',
       },
       sk: {
         on: state.snakeEnabled ? 1 : 0,
@@ -199,13 +240,25 @@ function normalizeState(raw) {
   return {
     mode,
     targets,
+    fxWidth: Number.isFinite(Number(src.fxWidth)) ? Math.max(1, Math.min(8, Number(src.fxWidth))) : 2.0,
+    fxSpeed: Number.isFinite(Number(src.fxSpeed)) ? Math.max(0.4, Math.min(8, Number(src.fxSpeed))) : 1.0,
+    fxPaused: Boolean(src.fxPaused),
+    fxReverse: Boolean(src.fxReverse),
+    staticCrt: src.staticCrt !== false,
+    staticAnimated: src.staticAnimated !== false,
+    staticAnimSpeed: Number.isFinite(Number(src.staticAnimSpeed)) ? Math.max(0, Math.min(100, Math.round(Number(src.staticAnimSpeed)))) : 30,
+    staticWidth: Number.isFinite(Number(src.staticWidth)) ? Math.max(1, Math.min(6, Number(src.staticWidth))) : 2.0,
+    staticMono: src.staticMono !== false,
+    staticColor: typeof src.staticColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(src.staticColor) ? src.staticColor : '#34e1ff',
     audioShape: src.audioShape || 'sine',
     audioBand: src.audioBand || 'mid',
     audioStyle: src.audioStyle || 'rainbow',
+    audioColor: typeof src.audioColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(src.audioColor) ? src.audioColor : '#ec4899',
     audioGain: Number.isFinite(Number(src.audioGain)) ? Number(src.audioGain) : 1.0,
     audioFreq: Number.isFinite(Number(src.audioFreq)) ? Number(src.audioFreq) : 1.0,
     audioWidth: Number.isFinite(Number(src.audioWidth)) ? Number(src.audioWidth) : 2.0,
     audioPulseCorners: src.audioPulseCorners !== false,
+    audioPaused: Boolean(src.audioPaused),
     snakeEnabled: Boolean(src.snakeEnabled),
     snakeHead: VALID_SNAKE_HEAD_MODES.has(src.snakeHead) ? src.snakeHead : 'auto',
     snakeGrowthMode,
@@ -243,10 +296,17 @@ export function readPortalBorderFx() {
       audioShape: ck.aw?.sh,
       audioBand: ck.aw?.bd,
       audioStyle: ck.aw?.st,
+      audioColor: ck.aw?.col,
       audioGain: ck.aw?.g,
       audioFreq: ck.aw?.f,
       audioWidth: ck.aw?.w,
       audioPulseCorners: ck.aw?.cp !== 0,
+      staticCrt: ck.st?.crt !== 0,
+      staticAnimated: ck.st?.an !== 0,
+      staticAnimSpeed: ck.st?.sp,
+      staticWidth: ck.st?.w,
+      staticMono: ck.st?.m !== 0,
+      staticColor: ck.st?.c,
       snakeEnabled: Boolean(ck.sk?.on),
       snakeHead: VALID_SNAKE_HEAD_MODES.has(ck.sk?.hd) ? ck.sk.hd : 'auto',
       snakeGrowthMode: VALID_SNAKE_GROWTH_MODES.has(ck.sk?.gm) ? ck.sk.gm : 'manual',
@@ -314,9 +374,11 @@ function ensureStyles() {
 }
 @keyframes errlPortalBfxStatic {
   0% { background-position: 0 0; }
-  25% { background-position: 16px -12px; }
-  50% { background-position: -14px 18px; }
-  75% { background-position: 22px 8px; }
+  16% { background-position: 19px -13px; }
+  33% { background-position: -17px 21px; }
+  50% { background-position: 27px 9px; }
+  66% { background-position: -23px -19px; }
+  83% { background-position: 11px 29px; }
   100% { background-position: 0 0; }
 }
 
@@ -342,8 +404,32 @@ function ensureStyles() {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 55;
+  z-index: 65;
   display: none;
+}
+
+.errl-portal-static-crt {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 54;
+  display: none;
+  opacity: 0.14;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0px, rgba(0, 0, 0, 0.28) 1px, transparent 1px, transparent 3px),
+    var(--errl-bfx-noise-url, none);
+  background-repeat: repeat, repeat;
+  background-size: 100% 3px, 48px 48px;
+  mix-blend-mode: screen;
+}
+
+html[data-border-fx="static"][data-bfx-crt="1"] .errl-portal-static-crt {
+  display: block;
+}
+
+html[data-border-fx="static"][data-bfx-crt="1"][data-bfx-anim="1"] .errl-portal-static-crt {
+  animation: errlPortalBfxStatic var(--errl-bfx-dur, 0.36s) steps(6) infinite;
+  animation-play-state: var(--errl-bfx-play, running);
 }
 
 html[data-border-fx]:not([data-border-fx="off"])[data-bfx-background="1"] .errl-portal-bg-border-frame,
@@ -367,6 +453,7 @@ html[data-bfx-background="0"][data-snake-bg="1"] .errl-portal-bg-border-frame::b
   z-index: 26;
 }
 
+.errl-portal-snake-layer.errl-snake-target--header,
 .errl-portal-snake-layer.errl-snake-target--drawer,
 .errl-portal-snake-layer.errl-snake-target--background {
   inset: 0;
@@ -394,10 +481,10 @@ html[data-bfx-background="0"][data-snake-bg="1"] .errl-portal-bg-border-frame::b
   position: absolute;
   left: 0;
   top: 0;
-  width: 19px;
-  height: 19px;
-  margin-left: -9.5px;
-  margin-top: -9.5px;
+  width: 21px;
+  height: 21px;
+  margin-left: -10.5px;
+  margin-top: -10.5px;
   border-radius: 50%;
   border: 1.7px solid #34e1ff;
   background: #06131c;
@@ -414,7 +501,7 @@ html[data-bfx-background="0"][data-snake-bg="1"] .errl-portal-bg-border-frame::b
   content: '';
   position: absolute;
   inset: 0;
-  padding: 2.5px;
+  padding: max(3px, var(--errl-bfx-width, 3px));
   background: linear-gradient(120deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff);
   background-size: 300% 300%;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -426,23 +513,30 @@ html[data-bfx-background="0"][data-snake-bg="1"] .errl-portal-bg-border-frame::b
 
 html[data-border-fx="diffraction"][data-bfx-background="1"] .errl-portal-bg-border-frame::before {
   background: conic-gradient(from var(--errl-bfx-angle), #ff00ff, #00ffff, #ffff00, #00f5a0, #ff00ff);
-  animation: errlPortalBfxSpin 8s linear infinite;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 8s) linear infinite var(--errl-bfx-dir, normal);
+  animation-play-state: var(--errl-bfx-play, running);
 }
 html[data-border-fx="jumper"][data-bfx-background="1"] .errl-portal-bg-border-frame::before {
   background: conic-gradient(from var(--errl-bfx-angle), #0ea5e9, #8b5cf6, #ec4899, #34e1ff, #0ea5e9);
-  animation: errlPortalBfxSpin 6s linear infinite;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 6s) linear infinite var(--errl-bfx-dir, normal);
+  animation-play-state: var(--errl-bfx-play, running);
 }
 html[data-border-fx="static"][data-bfx-background="1"] .errl-portal-bg-border-frame::before {
   background: var(--errl-bfx-noise-url, none) repeat;
   background-size: 48px 48px;
-  animation: errlPortalBfxStatic 1.3s steps(4) infinite;
+  animation: none;
+}
+html[data-border-fx="static"][data-bfx-anim="1"][data-bfx-background="1"] .errl-portal-bg-border-frame::before {
+  animation: errlPortalBfxStatic var(--errl-bfx-dur, 0.36s) steps(6) infinite;
+  animation-play-state: var(--errl-bfx-play, running);
 }
 html[data-border-fx="snake-css"][data-bfx-background="1"] .errl-portal-bg-border-frame::before {
   background: conic-gradient(from var(--errl-bfx-angle), rgba(139,92,246,0.2) 0deg 250deg, #ff0080 280deg, #00f5a0 325deg, #34e1ff 348deg, #fff 358deg, rgba(139,92,246,0.2) 360deg);
-  animation: errlPortalBfxSpin 4.2s linear infinite;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 4.2s) linear infinite var(--errl-bfx-dir, normal);
+  animation-play-state: var(--errl-bfx-play, running);
 }
 html[data-border-fx="audio"][data-bfx-background="1"] .errl-portal-bg-border-frame::before {
-  opacity: calc(0.4 + var(--audio-wave-energy, 0.45) * 0.55);
+  opacity: 0 !important;
 }
 
 /* Header target */
@@ -450,24 +544,29 @@ html[data-border-fx="diffraction"][data-bfx-header="1"] .errl-header::after,
 html[data-border-fx="jumper"][data-bfx-header="1"] .errl-header::after {
   background: linear-gradient(90deg, #ff00ff, #00ffff, #ffff00, #00f5a0, #ff00ff);
   background-size: 260% 100%;
-  animation: errlPortalBfxShuttle 5s ease-in-out infinite;
-  height: 2px;
+  animation: errlPortalBfxShuttle var(--errl-bfx-dur, 5s) ease-in-out infinite var(--errl-bfx-dir, normal);
+  animation-play-state: var(--errl-bfx-play, running);
+  height: var(--errl-bfx-width, 2px);
 }
 html[data-border-fx="static"][data-bfx-header="1"] .errl-header::after {
   background: var(--errl-bfx-noise-url, none) repeat;
   background-size: 48px 48px;
-  animation: errlPortalBfxStatic 1.3s steps(4) infinite;
-  height: 2.5px;
+  animation: none;
+  height: var(--errl-bfx-width, 2.5px);
+}
+html[data-border-fx="static"][data-bfx-anim="1"][data-bfx-header="1"] .errl-header::after {
+  animation: errlPortalBfxStatic var(--errl-bfx-dur, 0.36s) steps(6) infinite;
+  animation-play-state: var(--errl-bfx-play, running);
 }
 html[data-border-fx="snake-css"][data-bfx-header="1"] .errl-header::after {
   background: linear-gradient(90deg, rgba(139,92,246,0.18) 0%, #ff0080 35%, #00f5a0 48%, #34e1ff 55%, #fff 58%, rgba(139,92,246,0.18) 72%);
   background-size: 220% 100%;
-  animation: errlPortalBfxComet 3.6s ease-in-out infinite;
-  height: 2.5px;
+  animation: errlPortalBfxComet var(--errl-bfx-dur, 3.6s) ease-in-out infinite var(--errl-bfx-dir, normal);
+  animation-play-state: var(--errl-bfx-play, running);
+  height: var(--errl-bfx-width, 2.5px);
 }
 html[data-border-fx="audio"][data-bfx-header="1"] .errl-header::after {
-  height: calc(1.5px + var(--audio-wave-energy, 0.45) * 2px);
-  box-shadow: 0 0 calc(4px + var(--audio-wave-energy, 0.45) * 10px) rgba(52, 225, 255, 0.55);
+  opacity: 0 !important;
 }
 
 /* Cards target */
@@ -493,56 +592,111 @@ html[data-border-fx="audio"][data-bfx-cards="1"] :is(.errl-static-card, .studio-
 }
 
 /* Browse Drawer sheet perimeter target */
-html[data-border-fx][data-bfx-drawer="0"] .errl-browse-drawer__sheet::before {
-  background: rgba(255, 255, 255, 0.14) !important;
-  animation: none !important;
-  opacity: 0.45;
-}
 html[data-border-fx="diffraction"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
+  padding: var(--errl-bfx-width, 2px) !important;
   background: conic-gradient(from var(--errl-bfx-angle), #ff00ff, #00ffff, #ffff00, #00f5a0, #ff00ff) !important;
   background-size: 100% 100% !important;
-  animation: errlPortalBfxSpin 7s linear infinite !important;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 7s) linear infinite var(--errl-bfx-dir, normal) !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="jumper"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
+  padding: var(--errl-bfx-width, 2px) !important;
   background: conic-gradient(from var(--errl-bfx-angle), #0ea5e9, #8b5cf6, #ec4899, #34e1ff, #0ea5e9) !important;
   background-size: 100% 100% !important;
-  animation: errlPortalBfxSpin 5.5s linear infinite !important;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 5.5s) linear infinite var(--errl-bfx-dir, normal) !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="static"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
+  padding: var(--errl-bfx-width, 2px) !important;
   background: var(--errl-bfx-noise-url, none) repeat !important;
   background-size: 48px 48px !important;
-  animation: errlPortalBfxStatic 1.3s steps(4) infinite !important;
+  animation: none !important;
+}
+html[data-border-fx="static"][data-bfx-anim="1"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
+  animation: errlPortalBfxStatic var(--errl-bfx-dur, 0.36s) steps(6) infinite !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="snake-css"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
+  padding: var(--errl-bfx-width, 2px) !important;
   background: conic-gradient(from var(--errl-bfx-angle), rgba(139,92,246,0.22) 0deg 250deg, #ff0080 280deg, #00f5a0 325deg, #34e1ff 348deg, #fff 358deg, rgba(139,92,246,0.22) 360deg) !important;
   background-size: 100% 100% !important;
-  animation: errlPortalBfxSpin 3.8s linear infinite !important;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 3.8s) linear infinite var(--errl-bfx-dir, normal) !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="audio"][data-bfx-drawer="1"] .errl-browse-drawer__sheet::before {
-  opacity: calc(0.45 + var(--audio-wave-energy, 0.45) * 0.52) !important;
+  opacity: 0 !important;
+}
+
+/* Style Pop-Out live self-preview */
+html[data-border-fx="audio"] .errl-style-popout {
+  border-color: transparent !important;
+}
+html[data-border-fx="audio"] .errl-style-popout::before {
+  opacity: 0 !important;
+}
+html[data-border-fx]:not([data-border-fx="off"]):not([data-border-fx="audio"]) .errl-style-popout {
+  border-color: transparent !important;
+  overflow: visible !important;
+}
+html[data-border-fx]:not([data-border-fx="off"]):not([data-border-fx="audio"]) .errl-style-popout::before {
+  inset: 0 !important;
+  height: auto !important;
+  border-radius: inherit !important;
+  padding: var(--errl-bfx-width, 2px) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  z-index: 5;
+}
+html[data-border-fx="diffraction"] .errl-style-popout::before {
+  background: conic-gradient(from var(--errl-bfx-angle), #ff00ff, #00ffff, #ffff00, #00f5a0, #ff00ff) !important;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 7s) linear infinite var(--errl-bfx-dir, normal) !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
+}
+html[data-border-fx="jumper"] .errl-style-popout::before {
+  background: conic-gradient(from var(--errl-bfx-angle), #0ea5e9, #8b5cf6, #ec4899, #34e1ff, #0ea5e9) !important;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 5.5s) linear infinite var(--errl-bfx-dir, normal) !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
+}
+html[data-border-fx="static"] .errl-style-popout::before {
+  background: var(--errl-bfx-noise-url, none) repeat !important;
+  background-size: 48px 48px !important;
+  animation: none !important;
+}
+html[data-border-fx="static"][data-bfx-anim="1"] .errl-style-popout::before {
+  animation: errlPortalBfxStatic var(--errl-bfx-dur, 0.36s) steps(6) infinite !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
+}
+html[data-border-fx="snake-css"] .errl-style-popout::before {
+  background: conic-gradient(from var(--errl-bfx-angle), rgba(139,92,246,0.22) 0deg 250deg, #ff0080 280deg, #00f5a0 325deg, #34e1ff 348deg, #fff 358deg, rgba(139,92,246,0.22) 360deg) !important;
+  animation: errlPortalBfxSpin var(--errl-bfx-dur, 3.8s) linear infinite var(--errl-bfx-dir, normal) !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
 }
 
 /* Browse Drawer community divider target */
-html[data-border-fx][data-bfx-divider="0"] .errl-browse-group--community::before {
-  animation: none !important;
-  opacity: 0.35;
-}
 html[data-border-fx="diffraction"][data-bfx-divider="1"] .errl-browse-group--community::before {
   background: linear-gradient(90deg, #ff00ff, #00ffff, #ffff00, #00f5a0, #ff00ff) !important;
   background-size: 260% 100% !important;
-  animation: errlPortalBfxShuttle 4.2s ease-in-out infinite !important;
+  animation: errlPortalBfxShuttle var(--errl-bfx-dur, 4.2s) ease-in-out infinite var(--errl-bfx-dir, normal) !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
   box-shadow: 0 0 8px rgba(52, 225, 255, 0.45);
 }
 html[data-border-fx="jumper"][data-bfx-divider="1"] .errl-browse-group--community::before {
   background: linear-gradient(90deg, #0ea5e9, #8b5cf6, #ec4899, #34e1ff, #0ea5e9) !important;
   background-size: 280% 100% !important;
-  animation: errlPortalBfxShuttle 5s steps(6) infinite !important;
+  animation: errlPortalBfxShuttle var(--errl-bfx-dur, 5s) steps(6) infinite var(--errl-bfx-dir, normal) !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="static"][data-bfx-divider="1"] .errl-browse-group--community::before {
   height: 3px;
   background: var(--errl-bfx-noise-url, none) repeat !important;
   background-size: 48px 48px !important;
-  animation: errlPortalBfxStatic 1.3s steps(4) infinite !important;
+  animation: none !important;
+}
+html[data-border-fx="static"][data-bfx-anim="1"][data-bfx-divider="1"] .errl-browse-group--community::before {
+  animation: errlPortalBfxStatic var(--errl-bfx-dur, 0.36s) steps(6) infinite !important;
+  animation-play-state: var(--errl-bfx-play, running) !important;
 }
 html[data-border-fx="snake-css"][data-bfx-divider="1"] .errl-browse-group--community::before {
   height: 2.5px;
@@ -562,6 +716,8 @@ html[data-border-fx="audio"][data-bfx-divider="1"] .errl-browse-group--community
 
 @media (prefers-reduced-motion: reduce) {
   .errl-portal-bg-border-frame::before,
+  .errl-portal-static-crt,
+  .errl-style-popout::before,
   .errl-browse-group--community::before,
   .errl-browse-drawer__sheet::before {
     animation: none !important;
@@ -578,6 +734,10 @@ function getWaveY(type, val, amp) {
     const t = Math.tan(val / 2);
     if (Math.abs(t) < 1e-4) return 0;
     return (-2 / Math.PI) * Math.atan(1.0 / t) * amp;
+  }
+  if (type === 'pulse') {
+    const s = Math.sin(val);
+    return (s > 0.45 ? 1 : -0.35) * amp;
   }
   return Math.sin(val) * amp;
 }
@@ -617,6 +777,61 @@ function buildPerimeter(w, h, r, step) {
 
 let audioLoopDestroy = null;
 let bgFrameEl = null;
+let staticCrtEl = null;
+const portalMic = { active: false, ctx: null, analyser: null, stream: null, data: null };
+
+function stopPortalMic() {
+  try {
+    if (portalMic.stream) portalMic.stream.getTracks().forEach((tr) => tr.stop());
+    if (portalMic.ctx) portalMic.ctx.close().catch(() => {});
+  } catch {
+    // ignore
+  }
+  portalMic.active = false;
+  portalMic.ctx = null;
+  portalMic.analyser = null;
+  portalMic.stream = null;
+  portalMic.data = null;
+}
+
+export function isPortalAudioMicActive() {
+  return Boolean(portalMic.active);
+}
+
+export async function togglePortalAudioMic() {
+  if (portalMic.active) {
+    stopPortalMic();
+    window.dispatchEvent(new CustomEvent(PORTAL_MIC_STATUS_EVENT, { detail: { active: false, error: null } }));
+    return { active: false, error: null };
+  }
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    const res = { active: false, error: 'Mic API unavailable — using ambient wave.' };
+    window.dispatchEvent(new CustomEvent(PORTAL_MIC_STATUS_EVENT, { detail: res }));
+    return res;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioContextCtor();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    const source = ctx.createMediaStreamSource(stream);
+    source.connect(analyser);
+    portalMic.active = true;
+    portalMic.ctx = ctx;
+    portalMic.analyser = analyser;
+    portalMic.stream = stream;
+    portalMic.data = new Uint8Array(analyser.frequencyBinCount);
+    const res = { active: true, error: null };
+    window.dispatchEvent(new CustomEvent(PORTAL_MIC_STATUS_EVENT, { detail: res }));
+    return res;
+  } catch {
+    stopPortalMic();
+    const res = { active: false, error: 'Mic declined — using ambient wave.' };
+    window.dispatchEvent(new CustomEvent(PORTAL_MIC_STATUS_EVENT, { detail: res }));
+    return res;
+  }
+}
 
 function ensureBgFrame() {
   if (!bgFrameEl || !bgFrameEl.isConnected) {
@@ -626,6 +841,46 @@ function ensureBgFrame() {
     document.body.appendChild(bgFrameEl);
   }
   return bgFrameEl;
+}
+
+function ensureStaticCrt() {
+  if (!staticCrtEl || !staticCrtEl.isConnected) {
+    staticCrtEl = document.createElement('div');
+    staticCrtEl.className = 'errl-portal-static-crt';
+    staticCrtEl.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(staticCrtEl);
+  }
+  return staticCrtEl;
+}
+
+function makeDynamicNoiseTile(mono = true, tintHex = '#34e1ff') {
+  if (typeof document === 'undefined') return '';
+  if (mono) return makeNoiseTileDataUrl();
+  const size = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  const hex = (tintHex || '#34e1ff').replace('#', '');
+  const tr = parseInt(hex.slice(0, 2), 16) || 52;
+  const tg = parseInt(hex.slice(2, 4), 16) || 225;
+  const tb = parseInt(hex.slice(4, 6), 16) || 255;
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (Math.random() > 0.48) {
+      d[i] = 8; d[i + 1] = 16; d[i + 2] = 22; d[i + 3] = 70;
+    } else {
+      const k = 0.55 + Math.random() * 0.45;
+      d[i] = Math.min(255, Math.floor(tr * k + Math.random() * 45));
+      d[i + 1] = Math.min(255, Math.floor(tg * k + Math.random() * 45));
+      d[i + 2] = Math.min(255, Math.floor(tb * k + Math.random() * 45));
+      d[i + 3] = 225;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL('image/png');
 }
 
 function startAudioWaveOverlay(getState) {
@@ -669,6 +924,8 @@ function startAudioWaveOverlay(getState) {
     if (st.targets.background) {
       want.push(ensureBgFrame());
     }
+    const popout = document.querySelector('.errl-style-popout:not(.is-collapsed)');
+    if (popout) want.push(popout);
     const wantSet = new Set(want);
     for (const [el, entry] of entries.entries()) {
       if (!wantSet.has(el) || !el.isConnected) {
@@ -679,7 +936,11 @@ function startAudioWaveOverlay(getState) {
     }
     for (const el of wantSet) {
       if (entries.has(el)) continue;
-      const inset = el.classList?.contains('errl-browse-drawer__sheet') ? 8 : 0;
+      const inset = el.classList?.contains('errl-browse-drawer__sheet')
+        ? 3
+        : el.classList?.contains('errl-portal-bg-border-frame')
+          ? 6
+          : 0;
       const gradId = `errl-p-aw-${uid++}`;
       const svg = document.createElementNS(SVG_NS, 'svg');
       svg.setAttribute('class', inset > 0 ? 'errl-audio-wave-svg errl-audio-wave-svg--inset' : 'errl-audio-wave-svg');
@@ -687,7 +948,7 @@ function startAudioWaveOverlay(getState) {
       const defs = document.createElementNS(SVG_NS, 'defs');
       const grad = document.createElementNS(SVG_NS, 'linearGradient');
       grad.setAttribute('id', gradId);
-      [['0%', '#34e1ff'], ['33%', '#ff34f5'], ['66%', '#f5ffb7'], ['100%', '#00f5a0']].forEach(([o, c]) => {
+      AUDIO_GRADIENT_STOPS.rainbow.forEach(([o, c]) => {
         const stop = document.createElementNS(SVG_NS, 'stop');
         stop.setAttribute('offset', o);
         stop.setAttribute('stop-color', c);
@@ -699,9 +960,10 @@ function startAudioWaveOverlay(getState) {
       path.setAttribute('fill', 'none');
       path.setAttribute('stroke', `url(#${gradId})`);
       path.setAttribute('stroke-linejoin', 'round');
+      path.setAttribute('stroke-linecap', 'round');
       svg.appendChild(path);
       el.appendChild(svg);
-      const entry = { el, svg, path, grad, inset, geom: { pts: [], dists: [], totalDist: 0 }, ro: null };
+      const entry = { el, svg, path, grad, gradId, gradStyle: 'rainbow', inset, geom: { pts: [], dists: [], totalDist: 0 }, ro: null };
       measure(entry);
       if (typeof ResizeObserver !== 'undefined') {
         entry.ro = new ResizeObserver(() => measure(entry));
@@ -711,23 +973,55 @@ function startAudioWaveOverlay(getState) {
     }
   };
 
+  const resolveStroke = (entry, style, customColor) => {
+    if (style === 'cyan') return '#34e1ff';
+    if (style === 'magenta') return '#ff34f5';
+    if (style === 'color') return customColor || '#ec4899';
+    if (AUDIO_GRADIENT_STOPS[style] && entry.gradStyle !== style) {
+      entry.gradStyle = style;
+      while (entry.grad.firstChild) entry.grad.removeChild(entry.grad.firstChild);
+      AUDIO_GRADIENT_STOPS[style].forEach(([o, c]) => {
+        const stop = document.createElementNS(SVG_NS, 'stop');
+        stop.setAttribute('offset', o);
+        stop.setAttribute('stop-color', c);
+        entry.grad.appendChild(stop);
+      });
+    }
+    return `url(#${entry.gradId})`;
+  };
+
   const tick = (now) => {
     rafId = null;
     if (stopped || document.hidden) return;
+    const st = getState();
     if (now - lastDraw >= 33) {
       lastDraw = now;
-      const st = getState();
-      time += st.audioBand === 'bass' ? 0.08 : st.audioBand === 'treble' ? 0.28 : 0.16;
-      const energy = Math.max(0.1, Math.min(1, 0.48 + Math.sin(time * 0.7) * 0.28 + Math.sin(time * 1.9) * 0.14));
+      if (!st.audioPaused) {
+        time += st.audioBand === 'bass' ? 0.08 : st.audioBand === 'treble' ? 0.28 : 0.16;
+      }
+      let energy = st.audioPaused
+        ? 0.35
+        : 0.48 + Math.sin(time * 0.7) * 0.28 + Math.sin(time * 1.9) * 0.14;
+      if (!st.audioPaused && portalMic.active && portalMic.analyser && portalMic.data) {
+        portalMic.analyser.getByteFrequencyData(portalMic.data);
+        let sum = 0;
+        for (let i = 0; i < portalMic.data.length; i += 1) sum += portalMic.data[i];
+        energy = Math.min(1, (sum / portalMic.data.length / 255) * 2.2);
+      }
+      energy = Math.max(0.1, Math.min(1, energy));
       document.documentElement.style.setProperty('--audio-wave-energy', energy.toFixed(2));
       syncTargets();
       const amp = Math.min(10, 2.8 * (0.55 + energy * 0.9) * (st.audioGain || 1));
       const baseFreq = (st.audioBand === 'bass' ? 0.032 : st.audioBand === 'treble' ? 0.12 : 0.068) * (st.audioFreq || 1);
+      const styleKey = st.audioStyle || 'rainbow';
       for (const entry of entries.values()) {
         const { pts, dists, totalDist } = entry.geom;
         if (pts.length < 2) continue;
+        entry.path.setAttribute('stroke', resolveStroke(entry, styleKey, st.audioColor));
         entry.path.setAttribute('stroke-width', String(st.audioWidth || 2));
-        entry.grad.setAttribute('gradientTransform', `rotate(${((time * 30) % 360).toFixed(1)} 0.5 0.5)`);
+        if (AUDIO_GRADIENT_STOPS[styleKey]) {
+          entry.grad.setAttribute('gradientTransform', `rotate(${((time * 30) % 360).toFixed(1)} 0.5 0.5)`);
+        }
         const cycles = Math.max(1, Math.round((totalDist * baseFreq) / (2 * Math.PI)));
         const adj = (cycles * 2 * Math.PI) / Math.max(1, totalDist);
         const off = entry.inset || 0;
@@ -740,7 +1034,7 @@ function startAudioWaveOverlay(getState) {
         entry.path.setAttribute('d', `${d}Z`);
       }
     }
-    if (!reduced) rafId = requestAnimationFrame(tick);
+    if (!reduced && !st.audioPaused) rafId = requestAnimationFrame(tick);
   };
 
   syncTargets();
@@ -758,6 +1052,7 @@ function startAudioWaveOverlay(getState) {
 
   audioLoopDestroy = () => {
     stopped = true;
+    stopPortalMic();
     if (rafId) cancelAnimationFrame(rafId);
     if (obs) obs.disconnect();
     for (const entry of entries.values()) {
@@ -792,7 +1087,7 @@ function makeCanonicalErrlHead() {
   img.alt = '';
   img.decoding = 'async';
   img.draggable = false;
-  img.style.cssText = 'width:100%;height:100%;object-fit:contain;padding:1.5px;display:block;';
+  img.style.cssText = 'width:100%;height:100%;object-fit:cover;transform:scale(1.28);display:block;';
   wrap.appendChild(img);
   return wrap;
 }
@@ -884,7 +1179,7 @@ function startBubbleSnakeOverlay(getState) {
     const specs = [];
     if (t.header) {
       const h = document.querySelector('.errl-header');
-      if (h) specs.push({ el: h, kind: 'header', inset: 0, pad: CANVAS_PAD });
+      if (h) specs.push({ el: h, kind: 'header', inset: 11, pad: 0 });
     }
     if (t.drawer) {
       const d = document.querySelector('dialog#errl-browse-drawer[open] .errl-browse-drawer__sheet');
@@ -1102,8 +1397,12 @@ export function initPortalBorderFxHost() {
     const root = document.documentElement;
     if (st.mode === 'off') {
       root.removeAttribute('data-border-fx');
-      ['header', 'cards', 'drawer', 'divider', 'background'].forEach((k) => root.removeAttribute(`data-bfx-${k}`));
+      ['header', 'cards', 'drawer', 'divider', 'background', 'crt', 'anim'].forEach((k) => root.removeAttribute(`data-bfx-${k}`));
       root.style.removeProperty('--audio-wave-energy');
+      root.style.removeProperty('--errl-bfx-width');
+      root.style.removeProperty('--errl-bfx-dur');
+      root.style.removeProperty('--errl-bfx-dir');
+      root.style.removeProperty('--errl-bfx-play');
       if (audioLoopDestroy) audioLoopDestroy();
     } else {
       root.setAttribute('data-border-fx', st.mode);
@@ -1113,9 +1412,25 @@ export function initPortalBorderFxHost() {
       root.setAttribute('data-bfx-divider', st.targets.divider ? '1' : '0');
       root.setAttribute('data-bfx-background', st.targets.background ? '1' : '0');
       if (st.targets.background) ensureBgFrame();
+      root.style.setProperty('--errl-bfx-dir', st.fxReverse ? 'reverse' : 'normal');
       if (st.mode === 'static') {
-        const url = makeNoiseTileDataUrl();
+        const url = makeDynamicNoiseTile(st.staticMono !== false, st.staticColor || '#34e1ff');
         if (url) root.style.setProperty('--errl-bfx-noise-url', `url("${url}")`);
+        const dur = Math.max(0.14, 0.56 - (Number(st.staticAnimSpeed ?? 30) / 100) * 0.40);
+        root.setAttribute('data-bfx-crt', st.staticCrt !== false ? '1' : '0');
+        root.setAttribute('data-bfx-anim', st.staticAnimated !== false ? '1' : '0');
+        root.style.setProperty('--errl-bfx-width', `${st.staticWidth || 2}px`);
+        root.style.setProperty('--errl-bfx-dur', `${dur.toFixed(2)}s`);
+        root.style.setProperty('--errl-bfx-play', st.staticAnimated === false ? 'paused' : 'running');
+        ensureStaticCrt();
+      } else {
+        root.removeAttribute('data-bfx-crt');
+        root.removeAttribute('data-bfx-anim');
+        const speedBase = st.mode === 'snake-css' ? 12 : st.mode === 'jumper' ? 14 : 16;
+        const dur = Math.max(1.2, speedBase / Math.max(0.4, Number(st.fxSpeed || 1)));
+        root.style.setProperty('--errl-bfx-width', `${st.fxWidth || 2}px`);
+        root.style.setProperty('--errl-bfx-dur', `${dur.toFixed(2)}s`);
+        root.style.setProperty('--errl-bfx-play', st.fxPaused ? 'paused' : 'running');
       }
       if (st.mode === 'audio') {
         root.style.setProperty('--audio-wave-energy', '0.45');

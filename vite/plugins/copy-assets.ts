@@ -1,5 +1,6 @@
 import { resolve, dirname } from 'node:path';
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 
 function copyDir(source: string, dest: string) {
@@ -124,6 +125,48 @@ export function copyIframeHtmlFilesPlugin(): Plugin {
             mkdirSync(destDir, { recursive: true });
           }
           cpSync(src, dest);
+        }
+      }
+
+      // Stamp content hashes onto errl-designer assets & iframe src to prevent stale caches on deploy
+      const hashFile = (filePath: string) =>
+        createHash('sha256').update(readFileSync(filePath)).digest('hex').slice(0, 8);
+
+      const designerDistDir = resolve(distDir, 'errl-designer');
+      const designerHtmlPath = resolve(designerDistDir, 'errl-designer.html');
+      if (existsSync(designerHtmlPath)) {
+        let html = readFileSync(designerHtmlPath, 'utf8');
+        const assetFiles = [
+          'errl-designer.css',
+          'errl-designer-fx.js',
+          'errl-designer-backdrop.js',
+          'errl-designer-cloud.js',
+          'errl-designer.js',
+        ];
+        for (const name of assetFiles) {
+          const assetPath = resolve(designerDistDir, name);
+          if (!existsSync(assetPath)) continue;
+          const v = hashFile(assetPath);
+          const escaped = name.replace(/\./g, '\\.');
+          html = html.replace(new RegExp(`\\./${escaped}(?:\\?v=[a-f0-9]+)?`, 'g'), `./${name}?v=${v}`);
+        }
+        writeFileSync(designerHtmlPath, html, 'utf8');
+
+        const htmlHash = hashFile(designerHtmlPath);
+        const indexCandidates = [
+          resolve(designerDistDir, 'index.html'),
+          resolve(distDir, 'apps/static/pages/errl-designer/index.html'),
+        ];
+        for (const idxPath of indexCandidates) {
+          if (!existsSync(idxPath)) continue;
+          const idxHtml = readFileSync(idxPath, 'utf8');
+          const nextIdx = idxHtml.replace(
+            /src="\.\/errl-designer\.html(?:\?v=[a-f0-9]+)?"/g,
+            `src="./errl-designer.html?v=${htmlHash}"`,
+          );
+          if (nextIdx !== idxHtml) {
+            writeFileSync(idxPath, nextIdx, 'utf8');
+          }
         }
       }
     },

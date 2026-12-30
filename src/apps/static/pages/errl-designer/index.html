@@ -70,7 +70,9 @@ body{font-family:Inter,system-ui,sans-serif; background:#0a0f18; color:var(--ink
   const box = document.getElementById('errlDesignerBox');
   const fsBtn = document.getElementById('errlDesignerFsBtn');
   if (frame && window.location.search) {
-    frame.src = `./errl-designer.html${window.location.search}`;
+    const baseSrc = frame.getAttribute('src') || './errl-designer.html';
+    const sep = baseSrc.includes('?') ? '&' : '?';
+    frame.src = `${baseSrc}${sep}${window.location.search.slice(1)}`;
   }
 
   function updateFsUi(active) {

@@ -19,7 +19,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  padding: 2px 2px 2px 0;
+  padding: 2px;
   z-index: 6;
   background: var(--errl-neon-chase, linear-gradient(120deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff));
   background-size: 300% 300%;

@@ -44,7 +44,9 @@ import {
   BORDER_FX_TARGETS,
   SNAKE_TARGETS,
   VALID_SNAKE_GROWTH_MODES,
+  isPortalAudioMicActive,
   readPortalBorderFx,
+  togglePortalAudioMic,
   writePortalBorderFx,
 } from './portal-border-fx-host.mjs';
 import { openSpotABug } from './portal-spot-a-bug.mjs';
@@ -142,7 +144,29 @@ let stylePopoutCollapsed = false;
 let stylePopoutPos = null;
 let bubblesFoldOpen = false;
 let snakeFoldOpen = false;
+let bfxFoldOpen = false;
+let portalMicError = '';
 let styleControlsUnlocked = false;
+const AUDIO_WAVE_SHAPES = [
+  { value: 'sine', label: 'Sine' },
+  { value: 'triangle', label: 'Triangle' },
+  { value: 'sawtooth', label: 'Sawtooth' },
+  { value: 'square', label: 'Square' },
+  { value: 'pulse', label: 'Pulse' },
+];
+const AUDIO_WAVE_BANDS = [
+  { value: 'bass', label: 'Bass (slow)' },
+  { value: 'mid', label: 'Mid' },
+  { value: 'treble', label: 'Treble (fast)' },
+];
+const AUDIO_WAVE_STYLES = [
+  { value: 'rainbow', label: 'Rainbow' },
+  { value: 'neon', label: 'Neon' },
+  { value: 'heat', label: 'Heat' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: 'magenta', label: 'Magenta' },
+  { value: 'color', label: 'Custom' },
+];
 const MOBILE_SLIDER_LOCK_KEY = 'errl_mobile_slider_lock_v1';
 const MOBILE_LOCK_QUERY = '(max-width: 640px), (pointer: coarse)';
 const SNAKE_GROWTH_MODES = [
@@ -454,6 +478,129 @@ function buildDisplayStylePanelHtml(prefs, user) {
             return `<label class="errl-browse-bfx-target${checked ? ' is-checked' : ''}"><input type="checkbox" data-errl-bfx-target="${escapeHtml(t.key)}"${checked ? ' checked' : ''} /><span>${escapeHtml(t.label)}</span></label>`;
           }).join('')}
         </div>
+        ${(() => {
+          const modeName = BORDER_FX_MODES.find((m) => m.id === bfx.mode)?.label || bfx.mode;
+          const isPaused = bfx.mode === 'audio' ? Boolean(bfx.audioPaused) : bfx.mode === 'static' ? !bfx.staticAnimated : Boolean(bfx.fxPaused);
+          const micOn = isPortalAudioMicActive();
+          let inner = '';
+          if (bfx.mode === 'audio') {
+            inner = `
+              <div class="errl-browse-style__select-row">
+                <button type="button" class="errl-vibe-pill${isPaused ? '' : ' is-active'}" id="errl-bfx-pause-btn">${isPaused ? '▶ Play' : '⏸ Pause'}</button>
+              </div>
+              <div class="errl-browse-select-grid">
+                <div class="errl-browse-style__select-row">
+                  <span class="errl-browse-style__sublabel">Wave shape</span>
+                  ${buildCustomSelectHtml('errl-bfx-audio-shape', 'Wave shape', bfx.audioShape || 'sine', AUDIO_WAVE_SHAPES)}
+                </div>
+                <div class="errl-browse-style__select-row">
+                  <span class="errl-browse-style__sublabel">Band</span>
+                  ${buildCustomSelectHtml('errl-bfx-audio-band', 'Wave band', bfx.audioBand || 'mid', AUDIO_WAVE_BANDS)}
+                </div>
+              </div>
+              <div class="errl-browse-style__select-row">
+                <span class="errl-browse-style__sublabel">Color / style</span>
+                ${buildCustomSelectHtml('errl-bfx-audio-style', 'Wave style', bfx.audioStyle || 'rainbow', AUDIO_WAVE_STYLES)}
+              </div>
+              ${bfx.audioStyle === 'color' ? `
+                <div class="errl-browse-neon-row">
+                  <span class="errl-browse-neon-row__label">Wave color</span>
+                  <input type="color" class="errl-vibe-color" id="errl-bfx-audio-color" value="${escapeHtml(bfx.audioColor || '#ec4899')}" aria-label="Custom wave color" />
+                  <span class="errl-browse-neon-row__hex">${escapeHtml((bfx.audioColor || '#ec4899').toUpperCase())}</span>
+                </div>
+              ` : ''}
+              <div class="errl-browse-select-grid">
+                <label class="errl-browse-slider-row">
+                  <span>Gain <b>${Number(bfx.audioGain ?? 1).toFixed(1)}×</b></span>
+                  <input type="range" id="errl-bfx-audio-gain" min="0.3" max="2.2" step="0.1" value="${Number(bfx.audioGain ?? 1)}" />
+                </label>
+                <label class="errl-browse-slider-row">
+                  <span>Freq <b>${Number(bfx.audioFreq ?? 1).toFixed(1)}×</b></span>
+                  <input type="range" id="errl-bfx-audio-freq" min="0.4" max="2.4" step="0.1" value="${Number(bfx.audioFreq ?? 1)}" />
+                </label>
+              </div>
+              <label class="errl-browse-slider-row">
+                <span>Width <b>${Number(bfx.audioWidth ?? 2).toFixed(1)}px</b></span>
+                <input type="range" id="errl-bfx-audio-width" min="1" max="5" step="0.5" value="${Number(bfx.audioWidth ?? 2)}" />
+              </label>
+              <div class="errl-browse-toggles">
+                <label class="errl-browse-toggle-row">
+                  <span>Pulse corners</span>
+                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-audio-corners${bfx.audioPulseCorners !== false ? ' checked' : ''} />
+                </label>
+              </div>
+              <div class="errl-bfx-mic-row">
+                <button type="button" class="errl-vibe-pill${micOn ? ' is-active' : ''}" id="errl-bfx-mic-btn">${micOn ? 'Stop Mic' : 'Use Mic'}</button>
+                <span class="errl-bfx-mic-note">${escapeHtml(portalMicError || (micOn ? 'Reacting live to mic input.' : 'Ambient wave by default — optionally react to mic.'))}</span>
+              </div>
+            `;
+          } else if (bfx.mode === 'static') {
+            inner = `
+              <div class="errl-browse-toggles">
+                <label class="errl-browse-toggle-row">
+                  <span>CRT backdrop overlay</span>
+                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-crt${bfx.staticCrt !== false ? ' checked' : ''} />
+                </label>
+                <label class="errl-browse-toggle-row">
+                  <span>Animate static</span>
+                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-anim${bfx.staticAnimated !== false ? ' checked' : ''} />
+                </label>
+                <label class="errl-browse-toggle-row">
+                  <span>Monochrome grain</span>
+                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-mono${bfx.staticMono !== false ? ' checked' : ''} />
+                </label>
+              </div>
+              ${bfx.staticMono === false ? `
+                <div class="errl-browse-neon-row">
+                  <span class="errl-browse-neon-row__label">Tint color</span>
+                  <input type="color" class="errl-vibe-color" id="errl-bfx-static-color" value="${escapeHtml(bfx.staticColor || '#34e1ff')}" aria-label="Static grain tint color" />
+                  <span class="errl-browse-neon-row__hex">${escapeHtml((bfx.staticColor || '#34e1ff').toUpperCase())}</span>
+                </div>
+              ` : ''}
+              <div class="errl-browse-select-grid">
+                <label class="errl-browse-slider-row">
+                  <span>Anim speed <b>${Math.round(Number(bfx.staticAnimSpeed ?? 30))}</b></span>
+                  <input type="range" id="errl-bfx-static-speed" min="0" max="100" step="5" value="${Math.round(Number(bfx.staticAnimSpeed ?? 30))}" />
+                </label>
+                <label class="errl-browse-slider-row">
+                  <span>Width <b>${Number(bfx.staticWidth ?? 2).toFixed(0)}px</b></span>
+                  <input type="range" id="errl-bfx-static-width" min="1" max="6" step="1" value="${Number(bfx.staticWidth ?? 2)}" />
+                </label>
+              </div>
+            `;
+          } else {
+            inner = `
+              <div class="errl-browse-style__select-row">
+                <button type="button" class="errl-vibe-pill${isPaused ? '' : ' is-active'}" id="errl-bfx-pause-btn">${isPaused ? '▶ Play' : '⏸ Pause'}</button>
+              </div>
+              <div class="errl-browse-select-grid">
+                <label class="errl-browse-slider-row">
+                  <span>Width <b>${Number(bfx.fxWidth ?? 2).toFixed(1)}px</b></span>
+                  <input type="range" id="errl-bfx-fx-width" min="1" max="8" step="0.5" value="${Number(bfx.fxWidth ?? 2)}" />
+                </label>
+                <label class="errl-browse-slider-row">
+                  <span>Speed <b>${Number(bfx.fxSpeed ?? 1).toFixed(1)}×</b></span>
+                  <input type="range" id="errl-bfx-fx-speed" min="0.4" max="8" step="0.2" value="${Number(bfx.fxSpeed ?? 1)}" />
+                </label>
+              </div>
+              <div class="errl-browse-toggles">
+                <label class="errl-browse-toggle-row">
+                  <span>Reverse direction</span>
+                  <input type="checkbox" class="errl-browse-switch" data-errl-bfx-fx-reverse${bfx.fxReverse ? ' checked' : ''} />
+                </label>
+              </div>
+            `;
+          }
+          return `
+            <details class="errl-browse-subfold" id="errl-browse-bfx-fold"${bfxFoldOpen ? ' open' : ''}>
+              <summary class="errl-browse-subfold__summary">
+                <span>Customize ${escapeHtml(modeName)}</span>
+                <span class="errl-browse-subfold__badge">${isPaused ? 'Paused' : 'Live'}</span>
+              </summary>
+              <div class="errl-browse-subfold__body">${inner}</div>
+            </details>
+          `;
+        })()}
       ` : ''}
       <div class="errl-browse-toggles">
         <label class="errl-browse-toggle-row">
@@ -614,9 +761,12 @@ function buildDisplayStylePanelHtml(prefs, user) {
       </div>
     </div>
     ${stylePopoutCollapsed ? '' : `
-      <div class="errl-style-popout__tabs" role="tablist" aria-label="Style mode">
-        <button type="button" role="tab" class="errl-style-popout__tab${stylePopoutTab === 'basic' ? ' is-active' : ''}" data-errl-style-tab="basic" aria-selected="${stylePopoutTab === 'basic' ? 'true' : 'false'}">Basic</button>
-        <button type="button" role="tab" class="errl-style-popout__tab${stylePopoutTab === 'advanced' ? ' is-active' : ''}" data-errl-style-tab="advanced" aria-selected="${stylePopoutTab === 'advanced' ? 'true' : 'false'}">Advanced${isSignedIn ? '' : ' 🔒'}</button>
+      <div class="errl-style-popout__tabs">
+        <div class="errl-popout-tabs-pill" role="tablist" aria-label="Style mode">
+          <div class="errl-popout-tabs-indicator" aria-hidden="true"></div>
+          <button type="button" role="tab" class="errl-popout-tabs-btn${stylePopoutTab === 'basic' ? ' is-active' : ''}" data-errl-style-tab="basic" aria-selected="${stylePopoutTab === 'basic' ? 'true' : 'false'}">Basic</button>
+          <button type="button" role="tab" class="errl-popout-tabs-btn${stylePopoutTab === 'advanced' ? ' is-active' : ''}" data-errl-style-tab="advanced" aria-selected="${stylePopoutTab === 'advanced' ? 'true' : 'false'}">Advanced${isSignedIn ? '' : ' 🔒'}</button>
+        </div>
       </div>
       <div class="errl-style-popout__body">
         ${stylePopoutTab === 'basic' ? basicHtml : advancedHtml}
@@ -746,6 +896,29 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
         }
       });
     });
+
+    const tabsPill = panelEl.querySelector('.errl-popout-tabs-pill');
+    const tabsInd = panelEl.querySelector('.errl-popout-tabs-indicator');
+    const placePopoutTabIndicator = (targetBtn) => {
+      if (!tabsPill || !tabsInd || !targetBtn) return;
+      const pr = tabsPill.getBoundingClientRect();
+      const br = targetBtn.getBoundingClientRect();
+      const color = targetBtn.getAttribute('data-errl-style-tab') === 'advanced' ? '#FF34F5' : '#34E1FF';
+      tabsInd.style.width = `${br.width}px`;
+      tabsInd.style.height = `${br.height}px`;
+      tabsInd.style.transform = `translate3d(${(br.left - pr.left).toFixed(1)}px, ${(br.top - pr.top).toFixed(1)}px, 0)`;
+      tabsInd.style.borderColor = color;
+      tabsInd.style.boxShadow = `0 0 14px ${color}`;
+      tabsInd.style.opacity = br.width ? '1' : '0';
+    };
+    const activeTabBtn = panelEl.querySelector(`.errl-popout-tabs-btn[data-errl-style-tab="${stylePopoutTab}"]`);
+    if (tabsPill && tabsInd && activeTabBtn) {
+      requestAnimationFrame(() => placePopoutTabIndicator(activeTabBtn));
+      panelEl.querySelectorAll('.errl-popout-tabs-btn').forEach((btn) => {
+        btn.addEventListener('mouseenter', () => placePopoutTabIndicator(btn));
+        btn.addEventListener('mouseleave', () => placePopoutTabIndicator(activeTabBtn));
+      });
+    }
 
     panelEl.querySelectorAll('[data-errl-quick-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -884,9 +1057,85 @@ function renderDisplayStyleFooter(footerWrap, panelEl) {
       });
     }
 
+    const bfxFold = panelEl.querySelector('#errl-browse-bfx-fold');
+    if (bfxFold) {
+      bfxFold.addEventListener('toggle', () => {
+        bfxFoldOpen = Boolean(bfxFold.open);
+      });
+    }
+
+    panelEl.querySelector('#errl-bfx-pause-btn')?.addEventListener('click', () => {
+      const cur = readPortalBorderFx();
+      if (cur.mode === 'audio') writePortalBorderFx({ audioPaused: !cur.audioPaused });
+      else writePortalBorderFx({ fxPaused: !cur.fxPaused });
+      renderDisplayStyleFooter(footerWrap, panelEl);
+    });
+
+    panelEl.querySelector('#errl-bfx-mic-btn')?.addEventListener('click', async () => {
+      const res = await togglePortalAudioMic();
+      portalMicError = res?.error || '';
+      renderDisplayStyleFooter(footerWrap, panelEl);
+    });
+
+    panelEl.querySelector('#errl-bfx-audio-color')?.addEventListener('input', (ev) => {
+      const val = ev.target.value;
+      writePortalBorderFx({ audioColor: val, audioStyle: 'color' });
+      const hexSpan = ev.target.closest('.errl-browse-neon-row')?.querySelector('.errl-browse-neon-row__hex');
+      if (hexSpan) hexSpan.textContent = val.toUpperCase();
+    });
+
+    panelEl.querySelector('#errl-bfx-static-color')?.addEventListener('input', (ev) => {
+      const val = ev.target.value;
+      writePortalBorderFx({ staticColor: val, staticMono: false });
+      const hexSpan = ev.target.closest('.errl-browse-neon-row')?.querySelector('.errl-browse-neon-row__hex');
+      if (hexSpan) hexSpan.textContent = val.toUpperCase();
+    });
+
+    panelEl.querySelector('[data-errl-bfx-audio-corners]')?.addEventListener('change', (ev) => {
+      writePortalBorderFx({ audioPulseCorners: Boolean(ev.target.checked) });
+    });
+    panelEl.querySelector('[data-errl-bfx-static-crt]')?.addEventListener('change', (ev) => {
+      writePortalBorderFx({ staticCrt: Boolean(ev.target.checked) });
+    });
+    panelEl.querySelector('[data-errl-bfx-static-anim]')?.addEventListener('change', (ev) => {
+      writePortalBorderFx({ staticAnimated: Boolean(ev.target.checked) });
+      renderDisplayStyleFooter(footerWrap, panelEl);
+    });
+    panelEl.querySelector('[data-errl-bfx-static-mono]')?.addEventListener('change', (ev) => {
+      writePortalBorderFx({ staticMono: Boolean(ev.target.checked) });
+      renderDisplayStyleFooter(footerWrap, panelEl);
+    });
+    panelEl.querySelector('[data-errl-bfx-fx-reverse]')?.addEventListener('change', (ev) => {
+      writePortalBorderFx({ fxReverse: Boolean(ev.target.checked) });
+    });
+
+    const wireRange = (sel, key, fmt) => {
+      const el = panelEl.querySelector(sel);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const v = Number(el.value);
+        const labelB = el.closest('.errl-browse-slider-row')?.querySelector('b');
+        if (labelB) labelB.textContent = fmt(v);
+        writePortalBorderFx({ [key]: v });
+      });
+    };
+    wireRange('#errl-bfx-audio-gain', 'audioGain', (v) => `${v.toFixed(1)}×`);
+    wireRange('#errl-bfx-audio-freq', 'audioFreq', (v) => `${v.toFixed(1)}×`);
+    wireRange('#errl-bfx-audio-width', 'audioWidth', (v) => `${v.toFixed(1)}px`);
+    wireRange('#errl-bfx-static-speed', 'staticAnimSpeed', (v) => `${Math.round(v)}`);
+    wireRange('#errl-bfx-static-width', 'staticWidth', (v) => `${Math.round(v)}px`);
+    wireRange('#errl-bfx-fx-width', 'fxWidth', (v) => `${v.toFixed(1)}px`);
+    wireRange('#errl-bfx-fx-speed', 'fxSpeed', (v) => `${v.toFixed(1)}×`);
+
     wireCustomSelects(panelEl, (id, val) => {
       if (id === 'errl-browse-snake-head') {
         writePortalBorderFx({ snakeHead: val });
+      } else if (id === 'errl-bfx-audio-shape') {
+        writePortalBorderFx({ audioShape: val });
+      } else if (id === 'errl-bfx-audio-band') {
+        writePortalBorderFx({ audioBand: val });
+      } else if (id === 'errl-bfx-audio-style') {
+        writePortalBorderFx({ audioStyle: val });
       } else if (id === 'errl-browse-bubble-form') {
         writePortalBubbleLab({ form: val, activeForms: [val], mixForms: false });
       } else if (id === 'errl-browse-bubble-fill') {
@@ -1525,6 +1774,7 @@ function buildMiniGreetingHtml(user) {
     const avatarSrc = sanitizeForumUrl(user.avatarUrl, '');
     const initial = String(user.username).charAt(0).toUpperCase() || 'E';
     const profileHref = `${forumOrigin}/profile/${encodeURIComponent(user.username)}`;
+    const profileEditHref = `${forumOrigin}/account?tab=profile`;
     const accountHref = `${forumOrigin}/account?tab=account`;
     const avatarHtml = avatarSrc
       ? `<img class="errl-browse-mini__avatar" src="${escapeHtml(avatarSrc)}" alt="" width="38" height="38" />`
@@ -1539,9 +1789,9 @@ function buildMiniGreetingHtml(user) {
             <button type="button" class="errl-browse-mini__signout" id="errl-browse-mini-signout">Sign out</button>
           </div>
           <div class="errl-browse-mini__links">
-            <a class="errl-browse-mini__chip" href="${escapeHtml(profileHref)}">Profile ↗</a>
+            <a class="errl-browse-mini__chip" href="${escapeHtml(profileEditHref)}">Profile ↗</a>
+            <a class="errl-browse-mini__chip" href="${escapeHtml(profileHref)}">View Profile ↗</a>
             <a class="errl-browse-mini__chip" href="${escapeHtml(accountHref)}">Settings ↗</a>
-            <a class="errl-browse-mini__chip" href="/errl-designer/">Edit Errl</a>
           </div>
         </div>
       </div>

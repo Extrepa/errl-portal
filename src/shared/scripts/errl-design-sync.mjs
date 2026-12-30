@@ -176,6 +176,41 @@ function normalizeHexOrColor(raw, fallback) {
   return raw;
 }
 
+function parseAvatarTransform(transformStr) {
+  const def = { x: 0, y: 0, scale: 1, rotation: 0, flipX: 1, flipY: 1 };
+  if (!transformStr || typeof transformStr !== 'string') return def;
+  const txMatch = transformStr.match(/translate\(\s*([-\d.]+)[,\s]+([-\d.]+)\s*\)/);
+  if (txMatch) {
+    def.x = Number(txMatch[1]) || 0;
+    def.y = Number(txMatch[2]) || 0;
+  }
+  const scMatch = transformStr.match(/scale\(\s*([-\d.]+)(?:[,\s]+([-\d.]+))?\s*\)/);
+  if (scMatch) {
+    const sx = Number(scMatch[1]);
+    const sy = scMatch[2] !== undefined ? Number(scMatch[2]) : sx;
+    if (Number.isFinite(sx) && sx !== 0) {
+      def.flipX = sx < 0 ? -1 : 1;
+      def.scale = Math.abs(sx);
+    }
+    if (Number.isFinite(sy) && sy !== 0) {
+      def.flipY = sy < 0 ? -1 : 1;
+      if (!Number.isFinite(def.scale) || def.scale <= 0) def.scale = Math.abs(sy);
+    }
+  }
+  const rotMatch = transformStr.match(/rotate\(\s*([-\d.]+)/);
+  if (rotMatch) {
+    def.rotation = Number(rotMatch[1]) || 0;
+  }
+  return def;
+}
+
+function inferLayerTypeFromPath(d) {
+  const trimmed = String(d || '').trim();
+  if (/^M\s*467\s+932/i.test(trimmed)) return 'mouth';
+  if (/^M\s*541\s+197/i.test(trimmed)) return 'face';
+  return 'eye';
+}
+
 /**
  * Inspect a Full Errl SVG (or Face SVG) and extract structured face region styles.
  */
@@ -253,16 +288,22 @@ export function extractFaceStylesFromSvg(svgText) {
 
   // Fallback for AvatarCustomizer SVGs (which use `<g>` wrappers containing fill + stroke `<path>` pairs without IDs)
   if (layers.length < 4) {
-    const gNodes = Array.from(svg.children).filter((n) => n.tagName && n.tagName.toLowerCase() === 'g' && !String(n.id || '').startsWith('errl-accessory'));
+    const gNodes = Array.from(svg.children).filter(
+      (n) => n.tagName && n.tagName.toLowerCase() === 'g' && !String(n.id || '').startsWith('errl-accessory'),
+    );
     const fallbackLayers = [];
-    for (let i = 0; i < Math.min(4, gNodes.length); i++) {
-      const key = FACE_REGION_IDS[i];
-      const def = DEFAULT_FACE_DEFAULTS[key];
+    for (let i = 0; i < gNodes.length; i++) {
       const g = gNodes[i];
       const paths = g.querySelectorAll('path');
       const fillPath = paths[0];
       const strokePath = paths[1] || paths[0];
       if (!fillPath) continue;
+      const d = fillPath.getAttribute('d') || '';
+      const isBase = i < 4;
+      const key = isBase ? FACE_REGION_IDS[i] : null;
+      const inferredType = isBase ? DEFAULT_FACE_DEFAULTS[key].type : inferLayerTypeFromPath(d);
+      const id = isBase ? key : `${inferredType}-extra-${i - 3}`;
+      const def = DEFAULT_FACE_DEFAULTS[key] || DEFAULT_FACE_DEFAULTS.eyeL;
       const fillAttr = fillPath.getAttribute('fill') || def.color;
       const strokeAttr = (strokePath && strokePath.getAttribute('stroke')) || def.stroke;
       const strokeWidthRaw = strokePath && strokePath.getAttribute('stroke-width');
@@ -270,14 +311,15 @@ export function extractFaceStylesFromSvg(svgText) {
       const grad = extractGradientMeta(fillAttr);
       const strokeFinish = detectStrokeFinishFromElement(g, strokePath);
       const strokeGrad = extractGradientMeta((strokePath && strokePath.getAttribute('stroke')) || '');
-      const imageUrl = finish === 'image' ? extractImageHrefFromSvg(svg, key) : null;
-      const glowIntensity = extractGlowIntensityFromSvg(svg, key);
-      const staticRoughness = extractStaticRoughnessFromSvg(svg, key);
-      const chromeReflectiveness = extractChromeReflectFromSvg(svg, key);
+      const imageUrl = finish === 'image' ? extractImageHrefFromSvg(svg, id) : null;
+      const glowIntensity = extractGlowIntensityFromSvg(svg, id);
+      const staticRoughness = extractStaticRoughnessFromSvg(svg, id);
+      const chromeReflectiveness = extractChromeReflectFromSvg(svg, id);
+      const parsedT = parseAvatarTransform(g.getAttribute('transform') || '');
       fallbackLayers.push({
-        id: key,
-        type: def.type,
-        d: fillPath.getAttribute('d') || '',
+        id,
+        type: inferredType,
+        d,
         color: normalizeHexOrColor(fillAttr, def.color),
         finish,
         stroke: normalizeHexOrColor(strokeAttr, def.stroke),
@@ -286,12 +328,14 @@ export function extractFaceStylesFromSvg(svgText) {
           : def.strokeWidth,
         strokeFinish,
         glowIntensity: glowIntensity ?? 14,
-        staticRoughness: staticRoughness ?? (key === 'face' ? 45 : key === 'mouth' ? 25 : 35),
-        chromeReflectiveness: chromeReflectiveness ?? (key === 'face' ? 60 : key === 'mouth' ? 35 : 45),
-        x: 0,
-        y: 0,
-        scale: 1,
-        rotation: 0,
+        staticRoughness: staticRoughness ?? (id === 'face' ? 45 : inferredType === 'mouth' ? 25 : 35),
+        chromeReflectiveness: chromeReflectiveness ?? (id === 'face' ? 60 : inferredType === 'mouth' ? 35 : 45),
+        x: parsedT.x,
+        y: parsedT.y,
+        scale: parsedT.scale,
+        rotation: parsedT.rotation,
+        flipX: parsedT.flipX,
+        flipY: parsedT.flipY,
         ...(imageUrl ? { imageUrl } : {}),
         ...(grad || {}),
         ...(strokeGrad ? {
@@ -484,15 +528,11 @@ export function mergeFaceIntoFullSvg(fullSvgString, { avatarSvg = null, avatarSt
   }
 
   const faceStyles = {};
+  const extraLayers = [];
 
-  for (const layer of layers) {
-    if (!layer || !FACE_REGION_IDS.includes(layer.id)) continue;
-    const container = findRegionContainer(svg, layer.id);
-    const pathEl = getPrimaryPath(container);
-    if (!pathEl) continue;
-
-    // Resolve fill
-    let fillVal = layer.color || DEFAULT_FACE_DEFAULTS[layer.id].color;
+  const normalizeLayerStyle = (layer, fallbackDef) => {
+    const def = fallbackDef || DEFAULT_FACE_DEFAULTS.eyeL;
+    let fillVal = layer.color || def.color;
     if (layer.finish === 'image' && layer.imageUrl && svg.querySelector(`#img-fill-${layer.id}`)) {
       fillVal = `url(#img-fill-${layer.id})`;
     } else if (layer.finish === 'gradient') {
@@ -504,8 +544,7 @@ export function mergeFaceIntoFullSvg(fullSvgString, { avatarSvg = null, avatarSt
       }
     }
 
-    // Resolve stroke
-    let strokeVal = layer.stroke || DEFAULT_FACE_DEFAULTS[layer.id].stroke;
+    let strokeVal = layer.stroke || def.stroke;
     if (layer.strokeFinish === 'gradient') {
       const sGrad =
         layer.strokeGradientUrl ||
@@ -519,16 +558,77 @@ export function mergeFaceIntoFullSvg(fullSvgString, { avatarSvg = null, avatarSt
 
     const strokeW = Number.isFinite(Number(layer.strokeWidth))
       ? Math.max(1, Math.min(60, Number(layer.strokeWidth)))
-      : DEFAULT_FACE_DEFAULTS[layer.id].strokeWidth;
+      : def.strokeWidth;
+    const tx = Number(layer.x) || 0;
+    const ty = Number(layer.y) || 0;
+    const sc = Number.isFinite(Number(layer.scale)) ? Number(layer.scale) : 1;
+    const rot = Number(layer.rotation) || 0;
+    const fx = Number(layer.flipX) === -1 ? -1 : 1;
+    const fy = Number(layer.flipY) === -1 ? -1 : 1;
+    const hasTransform = tx !== 0 || ty !== 0 || sc !== 1 || rot !== 0 || fx !== 1 || fy !== 1;
+    const rawStrokeHex = normalizeHexOrColor(strokeVal, def.stroke);
 
-    pathEl.setAttribute('fill', fillVal);
-    pathEl.setAttribute('stroke', strokeVal);
-    pathEl.setAttribute('stroke-width', String(strokeW));
+    return {
+      fillVal,
+      strokeVal,
+      strokeW,
+      hasTransform,
+      tx,
+      ty,
+      sc,
+      rot,
+      fx,
+      fy,
+      style: {
+        id: layer.id,
+        type: layer.type || def.type || inferLayerTypeFromPath(layer.d),
+        d: layer.d || '',
+        color: normalizeHexOrColor(layer.color, def.color),
+        finish: layer.finish || 'solid',
+        gradientId: layer.gradientId || extractGradientMeta(layer.gradientUrl)?.gradientId || null,
+        gradientDirection: layer.gradientDirection || extractGradientMeta(layer.gradientUrl)?.gradientDirection || 'lr',
+        glowIntensity: Number.isFinite(Number(layer.glowIntensity)) ? Number(layer.glowIntensity) : 14,
+        staticRoughness: Number.isFinite(Number(layer.staticRoughness)) ? Number(layer.staticRoughness) : 45,
+        chromeReflectiveness: Number.isFinite(Number(layer.chromeReflectiveness)) ? Number(layer.chromeReflectiveness) : 55,
+        imageUrl: layer.finish === 'image' && layer.imageUrl ? layer.imageUrl : null,
+        stroke: rawStrokeHex,
+        strokeWidth: strokeW,
+        strokeFinish: layer.strokeFinish || 'solid',
+        strokeGradientId: layer.strokeGradientId || extractGradientMeta(layer.strokeGradientUrl)?.gradientId || null,
+        strokeGradientDirection: layer.strokeGradientDirection || extractGradientMeta(layer.strokeGradientUrl)?.gradientDirection || 'lr',
+        x: tx,
+        y: ty,
+        scale: sc,
+        rotation: rot,
+        flipX: fx,
+        flipY: fy,
+      },
+    };
+  };
+
+  for (const layer of layers) {
+    if (!layer || layer.type === 'import') continue;
+    const isBase = FACE_REGION_IDS.includes(layer.id);
+    if (!isBase) {
+      const normalized = normalizeLayerStyle(layer, DEFAULT_FACE_DEFAULTS.eyeL);
+      if (normalized.style.d) {
+        extraLayers.push(normalized);
+      }
+      continue;
+    }
+
+    const container = findRegionContainer(svg, layer.id);
+    const pathEl = getPrimaryPath(container);
+    if (!pathEl) continue;
+
+    const n = normalizeLayerStyle(layer, DEFAULT_FACE_DEFAULTS[layer.id]);
+    pathEl.setAttribute('fill', n.fillVal);
+    pathEl.setAttribute('stroke', n.strokeVal);
+    pathEl.setAttribute('stroke-width', String(n.strokeW));
     pathEl.removeAttribute('vector-effect');
     pathEl.setAttribute('stroke-linejoin', 'round');
     pathEl.setAttribute('stroke-linecap', 'round');
 
-    // Finish filter
     if (layer.finish === 'glow') {
       const customGlow = svg.querySelector(`#glow-fx-${layer.id}`);
       pathEl.setAttribute('filter', customGlow ? `url(#glow-fx-${layer.id})` : 'url(#gitd)');
@@ -541,46 +641,63 @@ export function mergeFaceIntoFullSvg(fullSvgString, { avatarSvg = null, avatarSt
       pathEl.removeAttribute('filter');
     }
 
-    // Apply optional Forum AvatarCustomizer transforms (drag/scale/rotate/flip) onto the region group
-    const tx = Number(layer.x) || 0;
-    const ty = Number(layer.y) || 0;
-    const sc = Number.isFinite(Number(layer.scale)) ? Number(layer.scale) : 1;
-    const rot = Number(layer.rotation) || 0;
-    const fx = Number(layer.flipX) === -1 ? -1 : 1;
-    const fy = Number(layer.flipY) === -1 ? -1 : 1;
-    const hasTransform = tx !== 0 || ty !== 0 || sc !== 1 || rot !== 0 || fx !== 1 || fy !== 1;
     if (container && container.tagName.toLowerCase() === 'g') {
-      if (hasTransform) {
+      if (n.hasTransform) {
         container.setAttribute(
           'transform',
-          `translate(${tx}, ${ty}) translate(${FACE_CENTER.cx}, ${FACE_CENTER.cy}) scale(${sc * fx}, ${sc * fy}) rotate(${rot}) translate(${-FACE_CENTER.cx}, ${-FACE_CENTER.cy})`,
+          `translate(${n.tx}, ${n.ty}) translate(${FACE_CENTER.cx}, ${FACE_CENTER.cy}) scale(${n.sc * n.fx}, ${n.sc * n.fy}) rotate(${n.rot}) translate(${-FACE_CENTER.cx}, ${-FACE_CENTER.cy})`,
         );
       } else {
         container.removeAttribute('transform');
       }
     }
 
-    faceStyles[layer.id] = {
-      color: layer.color || DEFAULT_FACE_DEFAULTS[layer.id].color,
-      finish: layer.finish || 'solid',
-      gradientId: layer.gradientId || extractGradientMeta(layer.gradientUrl)?.gradientId || null,
-      gradientDirection: layer.gradientDirection || extractGradientMeta(layer.gradientUrl)?.gradientDirection || 'lr',
-      glowIntensity: Number.isFinite(Number(layer.glowIntensity)) ? Number(layer.glowIntensity) : 14,
-      staticRoughness: Number.isFinite(Number(layer.staticRoughness)) ? Number(layer.staticRoughness) : 45,
-      chromeReflectiveness: Number.isFinite(Number(layer.chromeReflectiveness)) ? Number(layer.chromeReflectiveness) : 55,
-      imageUrl: layer.finish === 'image' && layer.imageUrl ? layer.imageUrl : null,
-      stroke: strokeVal,
-      strokeWidth: strokeW,
-      strokeFinish: layer.strokeFinish || 'solid',
-      strokeGradientId: layer.strokeGradientId || extractGradientMeta(layer.strokeGradientUrl)?.gradientId || null,
-      strokeGradientDirection: layer.strokeGradientDirection || extractGradientMeta(layer.strokeGradientUrl)?.gradientDirection || 'lr',
-      x: tx,
-      y: ty,
-      scale: sc,
-      rotation: rot,
-      flipX: fx,
-      flipY: fy,
-    };
+    faceStyles[layer.id] = n.style;
+  }
+
+  // Render extra duplicated Forum layers (e.g. extra eyes/mouths) into #region-extras
+  let extrasGroup = svg.querySelector('#region-extras');
+  if (extraLayers.length > 0 && !extrasGroup) {
+    extrasGroup = doc.createElementNS(SVG_NS, 'g');
+    extrasGroup.setAttribute('id', 'region-extras');
+    const mouthGroup = findRegionContainer(svg, 'mouth');
+    if (mouthGroup && mouthGroup.parentNode) {
+      mouthGroup.parentNode.insertBefore(extrasGroup, mouthGroup.nextSibling);
+    } else {
+      svg.appendChild(extrasGroup);
+    }
+  }
+  if (extrasGroup) {
+    extrasGroup.querySelectorAll('[data-forum-extra="1"]').forEach((el) => el.remove());
+    extraLayers.forEach((n, idx) => {
+      const g = doc.createElementNS(SVG_NS, 'g');
+      g.setAttribute('data-forum-extra', '1');
+      g.setAttribute('id', `forum-extra-${idx + 1}`);
+      if (n.hasTransform) {
+        g.setAttribute(
+          'transform',
+          `translate(${n.tx}, ${n.ty}) translate(${FACE_CENTER.cx}, ${FACE_CENTER.cy}) scale(${n.sc * n.fx}, ${n.sc * n.fy}) rotate(${n.rot}) translate(${-FACE_CENTER.cx}, ${-FACE_CENTER.cy})`,
+        );
+      }
+      const p = doc.createElementNS(SVG_NS, 'path');
+      p.setAttribute('d', n.style.d);
+      p.setAttribute('fill', n.fillVal);
+      p.setAttribute('stroke', n.strokeVal);
+      p.setAttribute('stroke-width', String(n.strokeW));
+      p.setAttribute('stroke-linejoin', 'round');
+      p.setAttribute('stroke-linecap', 'round');
+      if (n.style.finish === 'glow') {
+        const customGlow = svg.querySelector(`#glow-fx-${n.style.id}`);
+        p.setAttribute('filter', customGlow ? `url(#glow-fx-${n.style.id})` : 'url(#gitd)');
+      } else if (n.style.finish === 'glitter') {
+        const customGlitter = svg.querySelector('#glitter-fx');
+        p.setAttribute('filter', customGlitter ? 'url(#glitter-fx)' : 'url(#glitterSparkle)');
+      } else if (n.style.finish === 'static' && svg.querySelector(`#static-fx-${n.style.id}`)) {
+        p.setAttribute('filter', `url(#static-fx-${n.style.id})`);
+      }
+      g.appendChild(p);
+      extrasGroup.appendChild(g);
+    });
   }
 
   // Replace or inject Forum accessory overlay
@@ -596,6 +713,7 @@ export function mergeFaceIntoFullSvg(fullSvgString, { avatarSvg = null, avatarSt
   return {
     svg: serializeSvg(svg),
     faceStyles,
+    extraLayers: extraLayers.map((n) => n.style),
     accessory,
   };
 }
