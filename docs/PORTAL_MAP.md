@@ -56,7 +56,7 @@ Use the `data-ui-part` names below (or open any page with `?inspect=1` to see li
 | Page / Route | Visual Part | Entry / Markup | Styles | Logic |
 |---|---|---|---|---|
 | **Errl Designer (`/errl-designer/`)** | Shell iframe | `src/apps/static/pages/errl-designer/index.html` | `src/shared/styles/errlPortalHeader.css` | `portal-nav-visibility.mjs` |
-| **Errl Designer (App)** | Stage (left) + Controls (right) (`data-ui-part="designer-app"`) | `src/apps/static/pages/errl-designer/errl-designer.html` | `src/apps/static/pages/errl-designer/errl-designer.css` | `src/apps/static/pages/errl-designer/errl-designer.js`, `errl-design-sync.mjs` |
+| **Errl Designer (App)** | Stage (left) + Backdrop Dock (`designer-stage-backdrop`) + Controls (right: `designer-appearance`, `designer-accessories`, `designer-transform-pieces`, `designer-app`) | `src/apps/static/pages/errl-designer/errl-designer.html` | `src/apps/static/pages/errl-designer/errl-designer.css` | `errl-designer.js`, `errl-designer-fx.js`, `errl-designer-backdrop.js`, `errl-designer-cloud.js`, `errl-design-sync.mjs` |
 | **Pin Widget Designer (`/studio/pin-widget/...`)** | Split Stage + Right Region Sheet | `src/apps/static/pages/studio/pin-widget/ErrlPin.Widget/designer.html` | Inline in `designer.html` | Inline in `designer.html` |
 | **Gallery (`/gallery/`)** | Grid / Orbit / Circles / Lightbox / Floating Hall | `src/apps/static/pages/gallery/index.html` | `src/apps/gallery/gallery.css` | `src/apps/static/pages/gallery/main.tsx`, `src/apps/gallery/*.tsx` |
 | **About (`/about/`)** | 7-Band Lore + Lenis Scroll | `src/apps/static/pages/about/index.html` | `src/shared/styles/errlStaticPage.css` | `src/apps/static/content/about-content.mjs`, `about-scroll.mjs` |

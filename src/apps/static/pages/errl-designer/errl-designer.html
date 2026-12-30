@@ -53,15 +53,34 @@
         <button class="btn" id="redoBtn" title="Redo style change (Ctrl/Cmd+Shift+Z)" disabled>↷ Redo</button>
         <button class="btn" id="openLivePreview" title="Preview how this looks on Portal Home, Forum Avatar &amp; corner orb before saving">Preview Live</button>
         <button class="btn brand" id="saveDesign" title="Save this design into your Library">Save Design</button>
-        <button class="btn" id="openLibrary" title="Browse your saved designs and built-in starter examples">Library <span class="lib-count-badge" id="libraryCountBadge" hidden>0</span></button>
+        <button class="btn" id="openLibrary" title="Browse your local &amp; Cloud Errl designs and built-in starter examples">Library <span class="lib-count-badge" id="libraryCountBadge" hidden>0</span></button>
+        <button class="btn ghost shortcuts-btn" id="helpShortcutsBtn" type="button" aria-expanded="false" aria-controls="shortcutsPopover" title="Keyboard &amp; touch shortcuts">?</button>
       </div>
     </div>
   </div>
 </header>
 
+<div id="shortcutsPopover" class="shortcuts-popover" hidden role="dialog" aria-label="Errl Designer shortcuts">
+  <div class="shortcuts-popover__head">
+    <strong>Shortcuts &amp; Tips</strong>
+    <button type="button" class="pin-library-close" id="closeShortcutsPopover" aria-label="Close shortcuts">×</button>
+  </div>
+  <div class="shortcuts-popover__grid">
+    <span><kbd>Click</kbd> / <kbd>Tap</kbd></span><span>Select part</span>
+    <span><kbd>Shift</kbd>+Click / <kbd>+Multi</kbd></span><span>Multi-select parts</span>
+    <span><kbd>Drag</kbd> / <kbd>Arrows</kbd></span><span>Move selected part</span>
+    <span><kbd>[</kbd> / <kbd>]</kbd></span><span>Scale part down / up</span>
+    <span><kbd>{</kbd> / <kbd>}</kbd></span><span>Rotate part left / right</span>
+    <span><kbd>R</kbd></span><span>Randomize selected part</span>
+    <span><kbd>⌘/Ctrl+D</kbd></span><span>Duplicate selected part</span>
+    <span><kbd>⌘/Ctrl+Z</kbd> / <kbd>Y</kbd></span><span>Undo / Redo</span>
+    <span><kbd>Del</kbd></span><span>Delete copied piece</span>
+  </div>
+</div>
+
 <div class="content">
   <div class="panel" id="leftPanel">
-    <h2><span>Style</span></h2>
+    <h2><span>Style</span><span class="active-design-badge" id="activeDesignBadge" hidden title="Currently loaded design"></span></h2>
     <div class="region-dock" id="regionDock">
       <div class="mode-switch" id="designerModeRow" role="group" aria-label="Designer view mode" style="margin-top:0">
         <button type="button" class="chip active" id="modeFullErrl" aria-pressed="true" title="Edit full Errl body and face">Full Errl</button>
@@ -85,10 +104,11 @@
         <button type="button" class="bubble" data-region="eyeR" aria-pressed="false" title="Right eye (Shift/⌘-click or + Multi to multi-select)">Eye R</button>
         <button type="button" class="bubble" data-region="mouth" aria-pressed="false" title="Mouth (Shift/⌘-click or + Multi to multi-select)">Mouth</button>
       </div>
-      <div class="part-quickbar" data-ui-part="designer-part-actions" role="group" aria-label="Selected part actions">
+      <div class="part-quickbar part-quickbar--five" data-ui-part="designer-part-actions" role="group" aria-label="Selected part actions">
         <button type="button" class="region-tool" id="dupPartBtn" title="Duplicate selected part(s) (⌘/Ctrl+D)">⧉ Copy</button>
         <button type="button" class="region-tool" id="flipPartHBtn" title="Flip selected part(s) horizontally">↔ Flip</button>
         <button type="button" class="region-tool" id="flipPartVBtn" title="Flip selected part(s) vertically">↕ Flip</button>
+        <button type="button" class="region-tool" id="randPartBtn" title="Randomize selected part(s) (R)">🎲 Rand</button>
         <button type="button" class="region-tool region-tool--danger" id="delPartBtn" title="Delete selected copied piece(s)" disabled>✕ Del</button>
       </div>
       <div class="extra-parts-bar" id="extraPartsBar" hidden>
@@ -100,55 +120,164 @@
       <div class="region-hint" id="regionSelectHint">Click Errl or a pill to pick 1 · Shift/⌘-click or tap <strong>+ Multi</strong> for several</div>
     </div>
     <div class="controls">
-      <div class="ctrl-group">
-        <div>
-          <div class="mini">Fill Color</div>
-          <div id="colorSwatches" class="swatches-grid swatches-grid--colors"></div>
-          <div class="color-bar">
-            <div class="color-bar__left">
-              <input type="color" id="wheel" value="#7b5cff" title="Pick any custom hex color"/>
-              <span>Custom color</span>
+      <div class="ctrl-group" data-ui-part="designer-appearance">
+        <div class="mode-switch appearance-tabs" role="tablist" aria-label="Appearance section">
+          <button type="button" role="tab" class="chip active" id="tabFillBtn" aria-selected="true" aria-controls="appearanceFillPane">Fill</button>
+          <button type="button" role="tab" class="chip" id="tabOutlineBtn" aria-selected="false" aria-controls="appearanceOutlinePane">Outline</button>
+        </div>
+
+        <div id="appearanceFillPane" class="appearance-pane" role="tabpanel" aria-labelledby="tabFillBtn">
+          <div>
+            <div class="mini">Fill Color</div>
+            <div id="colorSwatches" class="swatches-grid swatches-grid--colors"></div>
+            <div class="color-bar">
+              <div class="color-bar__left">
+                <input type="color" id="wheel" value="#7b5cff" title="Pick any custom hex color"/>
+                <span>Custom color</span>
+              </div>
+              <span class="color-hex" id="wheelHex">#7B5CFF</span>
             </div>
-            <span class="color-hex" id="wheelHex">#7B5CFF</span>
+          </div>
+          <div>
+            <div class="mini">Finish</div>
+            <div class="finish-bubbles finish-bubbles--fx" id="finishRow">
+              <div class="finish" data-finish="solid" title="Opaque solid enamel fill"><span class="ico solid"></span> Solid</div>
+              <div class="finish" data-finish="glow" title="Glow-in-the-dark neon halo"><span class="ico glow"></span> Glow</div>
+              <div class="finish" data-finish="glitter" title="Animated sparkle glitter enamel"><span class="ico glitter"></span> Glitter</div>
+              <div class="finish" data-finish="static" title="Fractal TV static noise texture"><span class="ico static"></span> Static</div>
+              <div class="finish" data-finish="gradient" title="Animated multi-color SVG gradient"><span class="ico gradient"></span> Gradient</div>
+              <div class="finish" data-finish="image" title="Custom image, WebP, or GIF fill"><span class="ico image"></span> Image</div>
+              <div class="finish" data-finish="none" title="Unfilled outline / bare metal plating" style="grid-column:span 2"><span class="ico none"></span> Metal / none</div>
+            </div>
+          </div>
+          <div id="glowIntensitySection" class="fx-subpanel" style="display:none">
+            <div class="slider-head">
+              <label for="glowIntensity">Glow intensity</label>
+              <div class="num-stepper">
+                <button type="button" class="step-btn" id="glowDec" aria-label="Decrease glow intensity">−</button>
+                <span id="glowIntensityVal" class="range-val">14</span>
+                <button type="button" class="step-btn" id="glowInc" aria-label="Increase glow intensity">+</button>
+              </div>
+            </div>
+            <input id="glowIntensity" type="range" min="4" max="48" step="2" value="14"/>
+          </div>
+          <div id="glitterStyleSection" class="fx-subpanel" style="display:none">
+            <div class="mini">Glitter Style</div>
+            <div class="finish-bubbles" id="glitterChips">
+              <div class="finish" data-grad="glitterGoldPink" title="Gold and pink shimmer gradient">Gold + Pink</div>
+              <div class="finish" data-grad="glitterSilver" title="Metallic silver sparkle gradient">Silver</div>
+              <div class="finish" data-grad="glitterRainbow" title="Full rainbow sparkle gradient">Rainbow</div>
+            </div>
+          </div>
+          <div id="staticRoughnessSection" class="fx-subpanel" style="display:none">
+            <div class="slider-head">
+              <label for="staticRoughness">Static roughness</label>
+              <div class="num-stepper">
+                <button type="button" class="step-btn" id="staticDec" aria-label="Decrease static roughness">−</button>
+                <span id="staticRoughnessVal" class="range-val">45%</span>
+                <button type="button" class="step-btn" id="staticInc" aria-label="Increase static roughness">+</button>
+              </div>
+            </div>
+            <input id="staticRoughness" type="range" min="10" max="80" step="1" value="45"/>
+          </div>
+          <div id="fillGradientSection" class="fx-subpanel" style="display:none">
+            <div class="mini">Gradient Style</div>
+            <div class="grad-grid" id="fillGradientGrid" role="group" aria-label="Fill gradient style"></div>
+            <div class="grad-dir-row">
+              <span class="mini" style="margin:0">Direction</span>
+              <div class="grad-dir-btns" id="fillGradientDirs" role="group" aria-label="Fill gradient direction"></div>
+            </div>
+            <div id="chromeReflectSection" style="display:none;margin-top:4px">
+              <div class="slider-head">
+                <label for="chromeReflect">Chrome reflect</label>
+                <div class="num-stepper">
+                  <button type="button" class="step-btn" id="chromeDec" aria-label="Decrease chrome reflectiveness">−</button>
+                  <span id="chromeReflectVal" class="range-val">55%</span>
+                  <button type="button" class="step-btn" id="chromeInc" aria-label="Increase chrome reflectiveness">+</button>
+                </div>
+              </div>
+              <input id="chromeReflect" type="range" min="10" max="100" step="5" value="55"/>
+            </div>
+          </div>
+          <div id="imageFillSection" class="fx-subpanel" style="display:none">
+            <input id="imageFillInput" type="file" accept="image/*,.gif,.webp" style="display:none"/>
+            <div class="img-fill-row">
+              <button type="button" class="btn brand" id="uploadImageFillBtn">Upload Image / GIF</button>
+              <button type="button" class="btn" id="clearImageFillBtn">Clear</button>
+            </div>
+            <div class="region-hint" id="imageFillHint" style="text-align:left">PNG/JPG/WebP auto-resized for Cloud Errls (256 KB max SVG).</div>
           </div>
         </div>
-        <div>
-          <div class="mini">Finish</div>
-          <div class="finish-bubbles" id="finishRow">
-            <div class="finish" data-finish="solid" title="Opaque solid enamel fill"><span class="ico solid"></span> Solid</div>
-            <div class="finish" data-finish="glitter" title="Animated sparkle glitter enamel"><span class="ico glitter"></span> Glitter</div>
-            <div class="finish" data-finish="glow" title="Glow-in-the-dark neon halo"><span class="ico glow"></span> Glow</div>
-            <div class="finish" data-finish="none" title="Unfilled outline / bare metal plating"><span class="ico none"></span> Metal / none</div>
+
+        <div id="appearanceOutlinePane" class="appearance-pane" role="tabpanel" aria-labelledby="tabOutlineBtn" hidden>
+          <div>
+            <div class="mini">Plating &amp; Outlines</div>
+            <div id="platingSwatches" class="swatches-grid swatches-grid--plating"></div>
+            <div class="color-bar">
+              <div class="color-bar__left">
+                <input type="color" id="outlineColorWheel" value="#0a0a0c" title="Pick any custom outline hex color"/>
+                <span>Custom outline</span>
+              </div>
+              <span class="color-hex" id="outlineColorHex">#0A0A0C</span>
+            </div>
+          </div>
+          <div>
+            <div class="mini">Outline Finish</div>
+            <div class="outline-finish-row" id="outlineFinishRow" role="group" aria-label="Outline finish">
+              <button type="button" class="chip active" data-outline-finish="solid">Solid</button>
+              <button type="button" class="chip" data-outline-finish="glow">Glow</button>
+              <button type="button" class="chip" data-outline-finish="glitter">Glitter</button>
+              <button type="button" class="chip" data-outline-finish="static">Static</button>
+              <button type="button" class="chip" data-outline-finish="gradient">Grad</button>
+            </div>
+          </div>
+          <div id="outlineGradientSection" class="fx-subpanel" style="display:none">
+            <div class="mini">Outline Gradient</div>
+            <div class="grad-grid" id="outlineGradientGrid" role="group" aria-label="Outline gradient style"></div>
+            <div class="grad-dir-row">
+              <span class="mini" style="margin:0">Direction</span>
+              <div class="grad-dir-btns" id="outlineGradientDirs" role="group" aria-label="Outline gradient direction"></div>
+            </div>
           </div>
         </div>
-        <div id="glitterStyleSection" style="display:none">
-          <div class="mini">Glitter Style</div>
-          <div class="finish-bubbles" id="glitterChips">
-            <div class="finish" data-grad="glitterGoldPink" title="Gold and pink shimmer gradient">Gold + Pink</div>
-            <div class="finish" data-grad="glitterSilver" title="Metallic silver sparkle gradient">Silver</div>
-            <div class="finish" data-grad="glitterRainbow" title="Full rainbow sparkle gradient">Rainbow</div>
+
+        <div class="width-controls-footer">
+          <div class="row width-row">
+            <div>
+              <div class="slider-head">
+                <label for="wireW">Wire width</label>
+                <div class="num-stepper">
+                  <button type="button" class="step-btn" id="wireWDec" aria-label="Decrease wire width">−</button>
+                  <input id="wireWNum" class="num-readout" type="number" min="2" max="16" step="1" value="6" aria-label="Wire width value"/>
+                  <button type="button" class="step-btn" id="wireWInc" aria-label="Increase wire width">+</button>
+                </div>
+              </div>
+              <input id="wireW" type="range" min="2" max="16" step="1" value="6"/>
+            </div>
+            <div>
+              <div class="slider-head">
+                <label for="outlineW">Outline width</label>
+                <div class="num-stepper">
+                  <button type="button" class="step-btn" id="outlineWDec" aria-label="Decrease outline width">−</button>
+                  <input id="outlineWNum" class="num-readout" type="number" min="2" max="20" step="1" value="8" aria-label="Outline width value"/>
+                  <button type="button" class="step-btn" id="outlineWInc" aria-label="Increase outline width">+</button>
+                </div>
+              </div>
+              <input id="outlineW" type="range" min="2" max="20" step="1" value="8"/>
+            </div>
+          </div>
+          <div class="wires-actions">
+            <button type="button" class="btn" id="resetWires" style="width:100%" title="Reset all inner wires and outer outline to minimums">Reset wire &amp; outline widths</button>
           </div>
         </div>
       </div>
 
-      <div class="ctrl-group">
-        <div>
-          <div class="mini">Plating &amp; Outlines</div>
-          <div id="platingSwatches" class="swatches-grid swatches-grid--plating"></div>
+      <div class="ctrl-group" data-ui-part="designer-accessories">
+        <div class="ctrl-group__head">
+          <span class="mini" style="margin:0">Accessories</span>
+          <span class="region-hint" style="text-align:right">Syncs with Forum Avatar</span>
         </div>
-        <div class="row">
-          <div>
-            <label for="wireW">Wire width</label>
-            <input id="wireW" type="range" min="2" max="16" step="1" value="6"/>
-          </div>
-          <div>
-            <label for="outlineW">Outline width</label>
-            <input id="outlineW" type="range" min="2" max="20" step="1" value="8"/>
-          </div>
-        </div>
-        <div class="wires-actions">
-          <button type="button" class="btn" id="resetWires" style="width:100%" title="Reset all inner wires and outer outline to minimums">Reset wire &amp; outline widths</button>
-        </div>
+        <div class="accessories-row" id="accessoriesRow" role="group" aria-label="Errl accessories"></div>
       </div>
 
       <div class="ctrl-group" data-ui-part="designer-transform-pieces">
@@ -168,11 +297,25 @@
         </div>
         <div class="row">
           <div>
-            <label for="partScale">Scale <span id="partScaleVal" class="range-val">100%</span></label>
+            <div class="slider-head">
+              <label for="partScale">Scale</label>
+              <div class="num-stepper">
+                <button type="button" class="step-btn" id="partScaleDec" aria-label="Decrease scale">−</button>
+                <span id="partScaleVal" class="range-val">100%</span>
+                <button type="button" class="step-btn" id="partScaleInc" aria-label="Increase scale">+</button>
+              </div>
+            </div>
             <input id="partScale" type="range" min="25" max="250" step="5" value="100"/>
           </div>
           <div>
-            <label for="partRotate">Rotate <span id="partRotateVal" class="range-val">0°</span></label>
+            <div class="slider-head">
+              <label for="partRotate">Rotate</label>
+              <div class="num-stepper">
+                <button type="button" class="step-btn" id="partRotateDec" aria-label="Rotate left">−</button>
+                <span id="partRotateVal" class="range-val">0°</span>
+                <button type="button" class="step-btn" id="partRotateInc" aria-label="Rotate right">+</button>
+              </div>
+            </div>
             <input id="partRotate" type="range" min="-180" max="180" step="5" value="0"/>
           </div>
         </div>
@@ -187,12 +330,12 @@
         </div>
       </div>
 
-      <div class="ctrl-group">
-        <div class="ctrl-group__head">
+      <details class="ctrl-group ctrl-group--collapsible">
+        <summary class="ctrl-group__head ctrl-group__summary">
           <span class="mini" style="margin:0">Quick Starters &amp; Presets</span>
           <button type="button" class="btn" id="randomizeDesign" title="Generate a fresh random palette">Randomize</button>
-        </div>
-        <div class="row" id="presetsRow">
+        </summary>
+        <div class="row" id="presetsRow" style="margin-top:6px">
           <button class="chip" id="presetNight">Night Market</button>
           <button class="chip" id="presetGlowGhost">Glow Ghost</button>
           <button class="chip" id="presetWhiteOut">White Out</button>
@@ -204,12 +347,14 @@
           <button class="chip" id="presetRetroWave">Retro Wave</button>
           <button class="chip" id="presetFrostbite">Frostbite</button>
         </div>
-      </div>
+      </details>
 
       <div class="sync-card">
         <div class="sync-card__head">
-          <span class="mini" style="color:#c8dcff;font-weight:600;margin:0">Portal &amp; Forum Sync</span>
+          <span class="mini" style="color:#c8dcff;font-weight:600;margin:0">Cloud, Portal &amp; Forum Sync</span>
+          <button type="button" class="region-tool" id="openCloudLibraryBtn" title="Browse &amp; pull your Cloud Errls">☁ Cloud Errls</button>
         </div>
+        <div class="cloud-account-bar" id="cloudSyncStatusBar">Checking Errl account…</div>
         <div class="sync-grid">
           <button type="button" class="sync-btn" id="syncUseHome" title="Save this full-body Errl to Portal Home">Use on Home</button>
           <button type="button" class="sync-btn" id="syncLoadHome" title="Load your currently saved Portal Home Errl">Load Home</button>
@@ -277,6 +422,7 @@
         <g id="region-extras"></g>
         <g id="glitter-layer" pointer-events="none"></g>
         <path id="outline-plating" fill="none" stroke="#0a0a0c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+        <g id="errl-accessories-layer" pointer-events="none"></g>
       </g>
       <g id="selection-overlay" pointer-events="none"></g>
     </svg>
@@ -313,6 +459,7 @@
       })();
     </script>
     <div id="designerToast" class="designer-toast" role="status" aria-live="polite" hidden></div>
+    <div id="stageBackdropDock" class="stage-backdrop-dock" data-ui-part="designer-stage-backdrop"></div>
     <div class="zoombar">
       <button class="btn" id="zoomOut" title="Zoom out">−</button>
       <button class="btn" id="zoomIn" title="Zoom in">+</button>
@@ -397,12 +544,19 @@
   <div class="lp-head">
     <div>
       <h1 id="pinLibraryTitle">Design Library</h1>
-      <p class="lp-sub">Saved locally in this browser — load, rename, or delete your Errl designs anytime.</p>
+      <p class="lp-sub" id="pinLibrarySub">Saved locally in this browser — sign in to sync Cloud Errls with forum.errl.wtf.</p>
     </div>
     <div class="lib-head-actions">
       <button type="button" class="btn brand" id="libSaveCurrentBtn">+ Save Current</button>
       <button type="button" class="pin-library-close" id="closeLibrary" aria-label="Close library" autofocus>×</button>
     </div>
+  </div>
+  <div class="lib-cloud-bar" id="libCloudBar"></div>
+  <div class="lib-filter-tabs" id="libFilterTabs" role="tablist" aria-label="Filter designs">
+    <button type="button" role="tab" class="chip active" data-lib-filter="all" aria-selected="true">All</button>
+    <button type="button" role="tab" class="chip" data-lib-filter="cloud" aria-selected="false">☁ Cloud Errls</button>
+    <button type="button" role="tab" class="chip" data-lib-filter="local" aria-selected="false">Local Only</button>
+    <button type="button" role="tab" class="chip" data-lib-filter="examples" aria-selected="false">Examples</button>
   </div>
   <div class="pin-library-body" id="pinLibraryBody">
     <p class="pin-library-empty">Loading…</p>
@@ -436,6 +590,9 @@
   </form>
 </dialog>
 
+  <script src="./errl-designer-fx.js"></script>
+  <script src="./errl-designer-backdrop.js"></script>
+  <script src="./errl-designer-cloud.js"></script>
   <script src="./errl-designer.js"></script>
 
 <!-- Embedded default mold -->

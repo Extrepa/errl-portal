@@ -112,11 +112,52 @@ function detectFinishFromElement(container, pathEl) {
     (pathEl && pathEl.getAttribute('fill')) ||
     (container && container.getAttribute('fill')) ||
     '';
+  if (/url\(#img-fill-/i.test(fillAttr)) return 'image';
   if (/glitter/i.test(filterAttr) || /glitter/i.test(fillAttr)) return 'glitter';
   if (/gitd|glow/i.test(filterAttr)) return 'glow';
   if (/static/i.test(filterAttr)) return 'static';
   if (/url\(#(rainbow|fire|ocean|toxic|chrome)-/i.test(fillAttr)) return 'gradient';
   return 'solid';
+}
+
+function detectStrokeFinishFromElement(container, pathEl) {
+  const filterAttr = (pathEl && pathEl.getAttribute('filter')) || '';
+  const strokeAttr = (pathEl && pathEl.getAttribute('stroke')) || '';
+  if (/glitter/i.test(filterAttr)) return 'glitter';
+  if (/gitd|glow/i.test(filterAttr)) return 'glow';
+  if (/static/i.test(filterAttr)) return 'static';
+  if (/url\(#(rainbow|fire|ocean|toxic|chrome)-/i.test(strokeAttr)) return 'gradient';
+  return 'solid';
+}
+
+function extractImageHrefFromSvg(svg, regionId) {
+  if (!svg || !regionId) return null;
+  const img = svg.querySelector(`#img-fill-${regionId} image`);
+  if (!img) return null;
+  return img.getAttribute('href') || img.getAttribute('xlink:href') || null;
+}
+
+function extractGlowIntensityFromSvg(svg, regionId) {
+  if (!svg || !regionId) return null;
+  const blur = svg.querySelector(`#glow-fx-${regionId} feGaussianBlur`);
+  const val = blur && parseFloat(blur.getAttribute('stdDeviation'));
+  return Number.isFinite(val) ? Math.max(4, Math.min(48, Math.round(val))) : null;
+}
+
+function extractStaticRoughnessFromSvg(svg, regionId) {
+  if (!svg || !regionId) return null;
+  const turb = svg.querySelector(`#static-fx-${regionId} feTurbulence`);
+  const bf = turb && parseFloat(turb.getAttribute('baseFrequency'));
+  if (!Number.isFinite(bf)) return null;
+  return Math.max(10, Math.min(80, Math.round(((bf - 0.03) / 0.25) * 100)));
+}
+
+function extractChromeReflectFromSvg(svg, regionId) {
+  if (!svg || !regionId) return null;
+  const flood = svg.querySelector(`#chrome-reflect-${regionId} feFlood`);
+  const op = flood && parseFloat(flood.getAttribute('flood-opacity'));
+  if (!Number.isFinite(op)) return null;
+  return Math.max(10, Math.min(100, Math.round(((op - 0.1) / 0.45) * 100)));
 }
 
 function extractGradientMeta(fillAttr) {
@@ -165,16 +206,24 @@ export function extractFaceStylesFromSvg(svgText) {
     const pathEl = getPrimaryPath(container);
     if (!pathEl) continue;
 
+    const strokePath =
+      (container && container.querySelector && container.querySelector('path[data-stroke-overlay="1"]')) || pathEl;
     const d = pathEl.getAttribute('d') || '';
     const fillAttr = pathEl.getAttribute('fill') || container?.getAttribute('fill') || def.color;
-    const strokeAttr = pathEl.getAttribute('stroke') || container?.getAttribute('stroke') || def.stroke;
+    const strokeAttr = strokePath.getAttribute('stroke') || pathEl.getAttribute('stroke') || container?.getAttribute('stroke') || def.stroke;
     const strokeWidthRaw =
-      pathEl.getAttribute('stroke-width') || container?.getAttribute('stroke-width');
+      strokePath.getAttribute('stroke-width') || pathEl.getAttribute('stroke-width') || container?.getAttribute('stroke-width');
     const strokeWidth = Number.isFinite(parseFloat(strokeWidthRaw))
       ? Math.max(1, Math.min(60, Math.round(parseFloat(strokeWidthRaw))))
       : def.strokeWidth;
     const finish = detectFinishFromElement(container, pathEl);
     const grad = extractGradientMeta(fillAttr);
+    const strokeFinish = detectStrokeFinishFromElement(container, strokePath);
+    const strokeGrad = extractGradientMeta(strokeAttr);
+    const imageUrl = finish === 'image' ? extractImageHrefFromSvg(svg, key) : null;
+    const glowIntensity = extractGlowIntensityFromSvg(svg, key);
+    const staticRoughness = extractStaticRoughnessFromSvg(svg, key);
+    const chromeReflectiveness = extractChromeReflectFromSvg(svg, key);
 
     layers.push({
       id: key,
@@ -184,13 +233,21 @@ export function extractFaceStylesFromSvg(svgText) {
       finish,
       stroke: normalizeHexOrColor(strokeAttr, def.stroke),
       strokeWidth,
-      staticRoughness: key === 'face' ? 45 : key === 'mouth' ? 25 : 35,
-      chromeReflectiveness: key === 'face' ? 60 : key === 'mouth' ? 35 : 45,
+      strokeFinish,
+      glowIntensity: glowIntensity ?? 14,
+      staticRoughness: staticRoughness ?? (key === 'face' ? 45 : key === 'mouth' ? 25 : 35),
+      chromeReflectiveness: chromeReflectiveness ?? (key === 'face' ? 60 : key === 'mouth' ? 35 : 45),
       x: 0,
       y: 0,
       scale: 1,
       rotation: 0,
+      ...(imageUrl ? { imageUrl } : {}),
       ...(grad || {}),
+      ...(strokeGrad ? {
+        strokeGradientId: strokeGrad.gradientId,
+        strokeGradientDirection: strokeGrad.gradientDirection,
+        strokeGradientUrl: strokeGrad.gradientUrl,
+      } : {}),
     });
   }
 
@@ -211,6 +268,12 @@ export function extractFaceStylesFromSvg(svgText) {
       const strokeWidthRaw = strokePath && strokePath.getAttribute('stroke-width');
       const finish = detectFinishFromElement(g, fillPath);
       const grad = extractGradientMeta(fillAttr);
+      const strokeFinish = detectStrokeFinishFromElement(g, strokePath);
+      const strokeGrad = extractGradientMeta((strokePath && strokePath.getAttribute('stroke')) || '');
+      const imageUrl = finish === 'image' ? extractImageHrefFromSvg(svg, key) : null;
+      const glowIntensity = extractGlowIntensityFromSvg(svg, key);
+      const staticRoughness = extractStaticRoughnessFromSvg(svg, key);
+      const chromeReflectiveness = extractChromeReflectFromSvg(svg, key);
       fallbackLayers.push({
         id: key,
         type: def.type,
@@ -221,13 +284,21 @@ export function extractFaceStylesFromSvg(svgText) {
         strokeWidth: Number.isFinite(parseFloat(strokeWidthRaw))
           ? Math.max(1, Math.min(25, Math.round(parseFloat(strokeWidthRaw))))
           : def.strokeWidth,
-        staticRoughness: key === 'face' ? 45 : key === 'mouth' ? 25 : 35,
-        chromeReflectiveness: key === 'face' ? 60 : key === 'mouth' ? 35 : 45,
+        strokeFinish,
+        glowIntensity: glowIntensity ?? 14,
+        staticRoughness: staticRoughness ?? (key === 'face' ? 45 : key === 'mouth' ? 25 : 35),
+        chromeReflectiveness: chromeReflectiveness ?? (key === 'face' ? 60 : key === 'mouth' ? 35 : 45),
         x: 0,
         y: 0,
         scale: 1,
         rotation: 0,
+        ...(imageUrl ? { imageUrl } : {}),
         ...(grad || {}),
+        ...(strokeGrad ? {
+          strokeGradientId: strokeGrad.gradientId,
+          strokeGradientDirection: strokeGrad.gradientDirection,
+          strokeGradientUrl: strokeGrad.gradientUrl,
+        } : {}),
       });
     }
     if (fallbackLayers.length >= 4) {
@@ -491,9 +562,24 @@ export function mergeFaceIntoFullSvg(fullSvgString, { avatarSvg = null, avatarSt
 
     faceStyles[layer.id] = {
       color: layer.color || DEFAULT_FACE_DEFAULTS[layer.id].color,
-      finish: layer.finish === 'glow' || layer.finish === 'glitter' ? layer.finish : 'solid',
+      finish: layer.finish || 'solid',
+      gradientId: layer.gradientId || extractGradientMeta(layer.gradientUrl)?.gradientId || null,
+      gradientDirection: layer.gradientDirection || extractGradientMeta(layer.gradientUrl)?.gradientDirection || 'lr',
+      glowIntensity: Number.isFinite(Number(layer.glowIntensity)) ? Number(layer.glowIntensity) : 14,
+      staticRoughness: Number.isFinite(Number(layer.staticRoughness)) ? Number(layer.staticRoughness) : 45,
+      chromeReflectiveness: Number.isFinite(Number(layer.chromeReflectiveness)) ? Number(layer.chromeReflectiveness) : 55,
+      imageUrl: layer.finish === 'image' && layer.imageUrl ? layer.imageUrl : null,
       stroke: strokeVal,
       strokeWidth: strokeW,
+      strokeFinish: layer.strokeFinish || 'solid',
+      strokeGradientId: layer.strokeGradientId || extractGradientMeta(layer.strokeGradientUrl)?.gradientId || null,
+      strokeGradientDirection: layer.strokeGradientDirection || extractGradientMeta(layer.strokeGradientUrl)?.gradientDirection || 'lr',
+      x: tx,
+      y: ty,
+      scale: sc,
+      rotation: rot,
+      flipX: fx,
+      flipY: fy,
     };
   }
 

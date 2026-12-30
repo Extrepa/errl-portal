@@ -112,6 +112,9 @@ export function copyIframeHtmlFilesPlugin(): Plugin {
         { src: resolve(srcPagesDir, 'errl-designer/errl-designer.html'), dest: resolve(distDir, 'errl-designer/errl-designer.html') },
         { src: resolve(srcPagesDir, 'errl-designer/errl-designer.css'), dest: resolve(distDir, 'errl-designer/errl-designer.css') },
         { src: resolve(srcPagesDir, 'errl-designer/errl-designer.js'), dest: resolve(distDir, 'errl-designer/errl-designer.js') },
+        { src: resolve(srcPagesDir, 'errl-designer/errl-designer-fx.js'), dest: resolve(distDir, 'errl-designer/errl-designer-fx.js') },
+        { src: resolve(srcPagesDir, 'errl-designer/errl-designer-backdrop.js'), dest: resolve(distDir, 'errl-designer/errl-designer-backdrop.js') },
+        { src: resolve(srcPagesDir, 'errl-designer/errl-designer-cloud.js'), dest: resolve(distDir, 'errl-designer/errl-designer-cloud.js') },
       ];
 
       for (const { src, dest } of iframeHtmlFiles) {

@@ -132,3 +132,262 @@ test('errl designer: Save Design dialog, toast, Library modal, and full state re
   await expect(frame.locator('#stageFlipH')).toHaveAttribute('aria-pressed', 'true');
   expect(await frame.locator('#errl-stage-root').getAttribute('transform')).toContain('scale(-1 1)');
 });
+
+test('errl designer: outline uses full body silhouette (not legacy leftArm) and auto-heals corrupted snapshots', async ({ page }) => {
+  const frame = await loadDesigner(page);
+
+  const outlineInfo = await frame.locator('#outline-plating').evaluate((el: Element) => {
+    const d = el.getAttribute('d') || '';
+    const bbox = (el as SVGGraphicsElement).getBBox();
+    return { startsWithBody: d.startsWith('M717 0'), startsWithArm: /^M\s*103\.60\s+1227\.30/i.test(d.trim()), width: bbox.width, height: bbox.height };
+  });
+  expect(outlineInfo.startsWithArm).toBe(false);
+  expect(outlineInfo.startsWithBody).toBe(true);
+  expect(outlineInfo.width).toBeGreaterThan(1000);
+  expect(outlineInfo.height).toBeGreaterThan(1500);
+
+  // Inject a corrupted localStorage snapshot whose outline.d is the old #leftArm path
+  await page.evaluate(() => {
+    const badArmD = 'M 103.60 1227.30 L103.60 1555.97 L253.08 1227.30 Z';
+    const badSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 2100">
+      <g id="region-body"><path data-region="body" d="M717 0 L1400 0 L1400 2000 L0 2000 Z" fill="#7b5cff" stroke="#0a0a0c"/></g>
+      <g id="region-face"><path data-region="face" d="M541 197 L900 197 L900 900 L300 900 Z" fill="#ffffff" stroke="#0a0a0c"/></g>
+      <g id="region-eyeL"><path data-region="eyeL" d="M318 405 L390 405 L390 600 L318 600 Z" fill="#000000" stroke="#0a0a0c"/></g>
+      <g id="region-eyeR"><path data-region="eyeR" d="M726 396 L800 396 L800 600 L726 600 Z" fill="#000000" stroke="#0a0a0c"/></g>
+      <g id="region-mouth"><path data-region="mouth" d="M467 932 L600 932 L600 1000 L467 1000 Z" fill="#000000" stroke="#0a0a0c"/></g>
+      <path id="outline-plating" fill="none" stroke="#0a0a0c" d="${badArmD}"/>
+    </svg>`;
+    const entries = [{
+      id: 'corrupt-arm-test',
+      name: 'Corrupt Arm Test',
+      updatedAt: new Date().toISOString(),
+      pieceCount: 5,
+      previewSvg: badSvg,
+      snapshot: {
+        version: 2,
+        svg: badSvg,
+        outline: { d: badArmD, stroke: '#0a0a0c', strokeWidth: '8' },
+        state: {
+          plating: '#0a0a0c',
+          outlineW: 8,
+          selected: 'body',
+          regions: {
+            body: { finish: 'solid', color: '#7b5cff' },
+            face: { finish: 'solid', color: '#ffffff' },
+            eyeL: { finish: 'solid', color: '#000000' },
+            eyeR: { finish: 'solid', color: '#000000' },
+            mouth: { finish: 'solid', color: '#000000' },
+          },
+        },
+      },
+    }];
+    localStorage.setItem('errl_designer_library_v1', JSON.stringify(entries));
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(frame.locator('#openLibrary')).toBeVisible({ timeout: 15000 });
+  await frame.locator('#openLibrary').click();
+  await frame.locator('#pinLibraryBody .pin-library-item').first().getByRole('button', { name: 'Load' }).click();
+  await expect(frame.locator('#pinLibraryDialog')).toBeHidden();
+
+  const healedD = await frame.locator('#outline-plating').getAttribute('d');
+  expect(healedD?.startsWith('M717 0')).toBe(true);
+  expect(/^M\s*103\.60\s+1227\.30/i.test((healedD || '').trim())).toBe(false);
+});
+
+test('errl designer: stage backdrop switcher persists and never pollutes exported SVG', async ({ page }) => {
+  const frame = await loadDesigner(page);
+
+  await frame.locator('[data-stage-bg-btn="none"]').click();
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-bg', 'none');
+
+  await frame.locator('[data-stage-bg-btn="white"]').click();
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-bg', 'white');
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-theme', 'light');
+
+  await frame.locator('[data-stage-bg-btn="rgb"]').click();
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-bg', 'rgb');
+  await expect(frame.locator('.stage-bg-popover')).toBeVisible();
+
+  await frame.locator('[data-stage-bg-btn="scenery"]').click();
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-bg', 'scenery');
+  await frame.locator('[data-scenery-btn="daylight"]').click();
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-scenery', 'daylight');
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-theme', 'light');
+
+  // Ensure #pinSVG itself has no injected background rect
+  const hasBgRect = await frame.locator('#pinSVG').evaluate((svg: Element) => {
+    return Array.from(svg.children).some((c) => c.tagName.toLowerCase() === 'rect');
+  });
+  expect(hasBgRect).toBe(false);
+
+  // Persists across reload
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-bg', 'scenery', { timeout: 15000 });
+  await expect(frame.locator('.stage')).toHaveAttribute('data-stage-scenery', 'daylight');
+});
+
+test('errl designer: numeric wire/outline width readouts and steppers stay synced', async ({ page }) => {
+  const frame = await loadDesigner(page);
+
+  const initialWire = await frame.locator('#wireW').inputValue();
+  const initialOutline = await frame.locator('#outlineW').inputValue();
+  await expect(frame.locator('#wireWNum')).toHaveValue(initialWire);
+  await expect(frame.locator('#outlineWNum')).toHaveValue(initialOutline);
+
+  const expectedNextWire = String(Math.min(16, Number(initialWire) + 1));
+  await frame.locator('#wireWInc').click();
+  await expect(frame.locator('#wireWNum')).toHaveValue(expectedNextWire);
+  await expect(frame.locator('#wireW')).toHaveValue(expectedNextWire);
+
+  await frame.locator('#outlineWNum').fill('12');
+  await frame.locator('#outlineWNum').dispatchEvent('change');
+  await expect(frame.locator('#outlineW')).toHaveValue('12');
+  expect(await frame.locator('#outline-plating').getAttribute('stroke-width')).toBe('42');
+
+  await frame.locator('#outlineWDec').click();
+  await expect(frame.locator('#outlineWNum')).toHaveValue('11');
+  await expect(frame.locator('#outlineW')).toHaveValue('11');
+});
+
+test('errl designer: Avatar FX (gradient, static, outline finish) and accessories round-trip', async ({ page }) => {
+  const frame = await loadDesigner(page);
+  await page.evaluate(() => localStorage.removeItem('errl_designer_library_v1'));
+
+  // Select Crown accessory
+  await frame.locator('#accessoriesRow [data-accessory="crown"]').click();
+  await expect(frame.locator('#errl-accessory-crown')).toBeVisible();
+
+  // Apply Rainbow gradient on Body
+  await frame.locator('#finishRow [data-finish="gradient"]').click();
+  await expect(frame.locator('#fillGradientSection')).toBeVisible();
+  await frame.locator('#fillGradientGrid [data-fill-grad="rainbow"]').click();
+  await frame.locator('#fillGradientDirs [data-fill-grad-dir="diag1"]').click();
+  expect(await frame.locator('#region-body path').first().getAttribute('fill')).toBe('url(#rainbow-diag1)');
+
+  // Switch to Outline tab and apply Glow outline finish
+  await frame.locator('#tabOutlineBtn').click();
+  await expect(frame.locator('#appearanceOutlinePane')).toBeVisible();
+  await frame.locator('#outlineFinishRow [data-outline-finish="glow"]').click();
+  expect(await frame.locator('#outline-plating').getAttribute('filter')).toContain('glow-fx-outer-outline');
+  await expect(frame.locator('#region-body path[data-stroke-overlay="1"]')).toHaveCount(1);
+
+  // Switch back to Fill tab and test Static on Eye L
+  await frame.locator('#tabFillBtn').click();
+  await frame.locator('#region-eyeL path').first().click();
+  await frame.locator('#finishRow [data-finish="static"]').click();
+  await expect(frame.locator('#staticRoughnessSection')).toBeVisible();
+  expect(await frame.locator('#region-eyeL path').first().getAttribute('filter')).toContain('static-fx-eyeL');
+
+  // Save, Reset, Reload from Library and confirm Crown + Gradient + Outline FX persist
+  await frame.locator('#saveDesign').click();
+  await frame.locator('#saveDesignName').fill('FX Crown Errl');
+  await frame.locator('#saveNewBtn').click();
+  await expect(frame.locator('#saveDesignDialog')).toBeHidden();
+
+  page.once('dialog', (d) => d.accept());
+  await frame.locator('#resetAll').click();
+  await expect(frame.locator('#errl-accessory-crown')).toHaveCount(0);
+
+  await frame.locator('#openLibrary').click();
+  await frame.locator('#pinLibraryBody .pin-library-item').first().getByRole('button', { name: 'Load' }).click();
+  await expect(frame.locator('#pinLibraryDialog')).toBeHidden();
+  await expect(frame.locator('#errl-accessory-crown')).toBeVisible();
+  expect(await frame.locator('#region-body path').first().getAttribute('fill')).toBe('url(#rainbow-diag1)');
+  expect(await frame.locator('#outline-plating').getAttribute('filter')).toContain('glow-fx-outer-outline');
+  expect(await frame.locator('#region-eyeL path').first().getAttribute('filter')).toContain('static-fx-eyeL');
+});
+
+test('errl designer: Cloud Errls library shows badges, loads compact v3 state, and saves compact state', async ({ page }) => {
+  await page.route('https://forum.errl.wtf/**', (route) => route.abort());
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const savedCalls: any[] = [];
+    (window as any).__cloudSaveCalls = savedCalls;
+    const sampleSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 2100">
+      <g id="region-body"><path data-region="body" d="M717 0 L1400 0 L1400 2000 L0 2000 Z" fill="#06b6d4" stroke="#0a0a0c"/></g>
+      <g id="region-face"><path data-region="face" d="M541 197 L900 197 L900 900 L300 900 Z" fill="#ffffff" stroke="#0a0a0c"/></g>
+      <g id="region-eyeL"><path data-region="eyeL" d="M318 405 L390 405 L390 600 L318 600 Z" fill="#ff34f5" stroke="#0a0a0c"/></g>
+      <g id="region-eyeR"><path data-region="eyeR" d="M726 396 L800 396 L800 600 L726 600 Z" fill="#ff34f5" stroke="#0a0a0c"/></g>
+      <g id="region-mouth"><path data-region="mouth" d="M467 932 L600 932 L600 1000 L467 1000 Z" fill="#000000" stroke="#0a0a0c"/></g>
+      <path id="outline-plating" fill="none" stroke="#0a0a0c" d="M717 0 L1400 0 L1400 2000 L0 2000 Z"/>
+    </svg>`;
+    const mockUser = { id: 'u1', username: 'test_errl', avatarUrl: '' };
+    const mockDesigns = [{
+      id: 'cloud-errl-1',
+      name: 'Cloud Galaxy',
+      url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sampleSvg)}`,
+      piece_count: 5,
+      updated_at: Date.now(),
+      in_gallery: true,
+      is_cover: true,
+    }];
+    const mockSession = {
+      shouldConnectForum: () => true,
+      getForumOrigin: () => 'https://forum.errl.wtf',
+      getForumLoginUrl: () => 'https://forum.errl.wtf/?mode=login',
+      getCachedSessionSnapshot: () => ({ loaded: true, connected: true, user: mockUser }),
+      getSession: async () => ({ loaded: true, connected: true, user: mockUser }),
+      listCloudErrlDesigns: async () => ({ ok: true, designs: mockDesigns, limit: 30 }),
+      getCloudErrlDesign: async () => ({
+        ok: true,
+        design: {
+          ...mockDesigns[0],
+          state_json: JSON.stringify({
+            version: 3,
+            state: {
+              plating: '#0a0a0c',
+              outlineW: 10,
+              accessory: 'halo',
+              regions: {
+                body: { finish: 'solid', color: '#06b6d4' },
+                face: { finish: 'solid', color: '#ffffff' },
+                eyeL: { finish: 'solid', color: '#ff34f5' },
+                eyeR: { finish: 'solid', color: '#ff34f5' },
+                mouth: { finish: 'solid', color: '#000000' },
+              },
+            },
+            outline: { stroke: '#0a0a0c', strokeWidth: '10' },
+            meta: { name: 'Cloud Galaxy' },
+          }),
+        },
+      }),
+      saveCloudErrlDesign: async (payload: any) => {
+        savedCalls.push(payload);
+        return { ok: true, design: { id: payload.id, name: payload.name, url: 'https://forum.errl.wtf/api/media/errl-designs/mock.svg' } };
+      },
+      renameCloudErrlDesign: async () => ({ ok: true }),
+      deleteCloudErrlDesign: async () => ({ ok: true }),
+    };
+    Object.defineProperty(window, 'errlSession', {
+      get: () => mockSession,
+      set: () => {},
+      configurable: true,
+    });
+  });
+
+  const frame = await loadDesigner(page);
+  await frame.locator('#openCloudLibraryBtn').click();
+  await expect(frame.locator('#pinLibraryDialog')).toBeVisible();
+  await expect(frame.locator('#libCloudBar')).toContainText('@test_errl');
+  await expect(frame.locator('#pinLibraryBody')).toContainText('Cloud Galaxy');
+  await expect(frame.locator('#pinLibraryBody')).toContainText('☁ Cloud');
+  await expect(frame.locator('#pinLibraryBody')).toContainText('★ Cover');
+
+  await frame.locator('#pinLibraryBody .pin-library-item').first().getByRole('button', { name: 'Load' }).click();
+  await expect(frame.locator('#pinLibraryDialog')).toBeHidden();
+  await expect(frame.locator('#activeDesignBadge')).toContainText('☁ Cloud Galaxy');
+  await expect(frame.locator('#errl-accessory-halo')).toBeVisible();
+  await expect(frame.locator('#outlineWNum')).toHaveValue('10');
+
+  // Re-save and verify compact v3 state payload (no redundant svg string, < 50 KB)
+  await frame.locator('#saveDesign').click();
+  await expect(frame.locator('#saveDialogDest')).toContainText('Cloud Errls');
+  await frame.locator('#saveOverwriteBtn').click();
+  await expect(frame.locator('#saveDesignDialog')).toBeHidden();
+
+  const savedCalls = await page.evaluate(() => (window as any).__cloudSaveCalls);
+  expect(savedCalls.length).toBe(1);
+  expect(savedCalls[0].state.version).toBe(3);
+  expect(savedCalls[0].state.svg).toBeUndefined();
+  expect(JSON.stringify(savedCalls[0].state).length).toBeLessThan(50000);
+});

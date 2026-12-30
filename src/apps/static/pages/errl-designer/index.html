@@ -115,6 +115,18 @@ body{font-family:Inter,system-ui,sans-serif; background:#0a0f18; color:var(--ink
     }
   });
 
+  function notifyDesignerSession() {
+    if (!frame || !frame.contentWindow) return;
+    try {
+      frame.contentWindow.postMessage({ type: 'errl-designer:session-updated' }, window.location.origin);
+    } catch {}
+  }
+  frame?.addEventListener('load', notifyDesignerSession);
+  window.addEventListener('errl:session-changed', notifyDesignerSession);
+  // Notify once modules finish evaluating on initial load
+  window.setTimeout(notifyDesignerSession, 0);
+  window.setTimeout(notifyDesignerSession, 400);
+
   // Hide header when embedded in iframe (e.g., in React Studio shell)
   if (window.self !== window.top) {
     const header = document.querySelector('.errl-header');

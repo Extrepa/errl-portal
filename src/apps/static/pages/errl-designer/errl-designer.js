@@ -118,7 +118,17 @@ const BUILTIN_LIBRARY_EXAMPLES = [
   },
 ];
 
+function getDesignerCloudApi() {
+  return (typeof window !== 'undefined' && window.ErrlDesignerCloud) || null;
+}
+
+function getDesignerFxApi() {
+  return (typeof window !== 'undefined' && window.ErrlDesignerFx) || null;
+}
+
 function getDesignerSessionApi() {
+  const cloud = getDesignerCloudApi();
+  if (cloud && typeof cloud.getSessionApi === 'function') return cloud.getSessionApi();
   if (typeof window === 'undefined') return null;
   if (window.errlSession) return window.errlSession;
   try {
@@ -129,23 +139,38 @@ function getDesignerSessionApi() {
   return null;
 }
 
-async function resolveSignedInSession() {
+async function resolveSignedInSession(opts = {}) {
+  const cloud = getDesignerCloudApi();
+  if (cloud && typeof cloud.resolveSignedInUser === 'function') {
+    const res = await cloud.resolveSignedInUser(opts);
+    return res && res.user ? res.api : null;
+  }
   const api = getDesignerSessionApi();
   if (!api || typeof api.shouldConnectForum !== 'function' || !api.shouldConnectForum()) {
     return null;
   }
   try {
     const cached = typeof api.getCachedSessionSnapshot === 'function' ? api.getCachedSessionSnapshot() : null;
-    if (cached?.user) return api;
+    if (cached?.user && !opts.forceRefresh) return api;
     if (typeof api.getSession === 'function') {
-      const fresh = await api.getSession();
+      const fresh = await api.getSession({ forceRefresh: Boolean(opts.forceRefresh) });
       if (fresh?.user) return api;
     }
   } catch (_) {}
   return null;
 }
 
+function getDefaultBodyPathD() {
+  try {
+    const p = document.querySelector('#region-body path');
+    return (p && p.getAttribute('d')) || '';
+  } catch (_) {
+    return '';
+  }
+}
+
 function createPinAssetBridge(){
+  let lastCloudMeta = { signedIn: false, user: null, cloudCount: 0, cloudLimit: 30, error: '' };
   function readSaved() {
     try {
       const raw = localStorage.getItem(ERRL_LIBRARY_STORAGE_KEY);
@@ -182,82 +207,129 @@ function createPinAssetBridge(){
     return { previewSvg, pieceCount };
   }
 
+  async function listInternal(opts = {}) {
+    const localItems = readSaved().map((item) => {
+      const { previewSvg, pieceCount } = extractMetaFromEntry(item);
+      const rawSize = item.dataUrl ? item.dataUrl.length : (item.snapshot ? JSON.stringify(item.snapshot).length : 0);
+      return {
+        id: item.id,
+        name: item.name,
+        size: rawSize,
+        updatedAt: item.updatedAt,
+        builtIn: false,
+        previewSvg,
+        pieceCount,
+        local: true,
+        cloud: Boolean(item.cloud && item.cloudUrl),
+        cloudUrl: item.cloudUrl || '',
+        in_gallery: false,
+        is_cover: false,
+      };
+    });
+
+    const mergedById = new Map();
+    localItems.forEach((item) => mergedById.set(item.id, item));
+
+    const cloudHelper = getDesignerCloudApi();
+    let user = null;
+    let api = null;
+    let cloudCount = 0;
+    let cloudLimit = (cloudHelper && cloudHelper.CLOUD_LIMIT_DEFAULT) || 30;
+    let cloudError = '';
+
+    if (cloudHelper && typeof cloudHelper.resolveSignedInUser === 'function') {
+      const auth = await cloudHelper.resolveSignedInUser({ forceRefresh: Boolean(opts.forceRefresh) });
+      api = auth.api;
+      user = auth.user;
+    } else {
+      api = await resolveSignedInSession({ forceRefresh: Boolean(opts.forceRefresh) });
+      user = api?.getCachedSessionSnapshot?.()?.user || null;
+    }
+
+    if (api && user && typeof api.listCloudErrlDesigns === 'function') {
+      try {
+        const res = await api.listCloudErrlDesigns();
+        if (res?.ok && Array.isArray(res.designs)) {
+          cloudCount = res.designs.length;
+          if (Number.isFinite(Number(res.limit))) cloudLimit = Number(res.limit);
+          res.designs.forEach((d) => {
+            const cloudUpdated = d.updated_at ? new Date(Number(d.updated_at)).toISOString() : '';
+            const existing = mergedById.get(d.id);
+            if (existing) {
+              const localMs = existing.updatedAt ? Date.parse(existing.updatedAt) || 0 : 0;
+              const cloudMs = Number(d.updated_at) || 0;
+              mergedById.set(d.id, {
+                ...existing,
+                name: cloudMs >= localMs ? (d.name || existing.name) : existing.name,
+                updatedAt: cloudMs >= localMs ? (cloudUpdated || existing.updatedAt) : existing.updatedAt,
+                pieceCount: cloudMs >= localMs ? (Number(d.piece_count) || existing.pieceCount) : existing.pieceCount,
+                cloud: true,
+                cloudUrl: d.url || existing.cloudUrl || '',
+                in_gallery: Boolean(d.in_gallery),
+                is_cover: Boolean(d.is_cover),
+                gallery_id: d.gallery_id || null,
+              });
+            } else {
+              mergedById.set(d.id, {
+                id: d.id,
+                name: d.name || 'Untitled Errl',
+                size: 0,
+                updatedAt: cloudUpdated,
+                builtIn: false,
+                previewSvg: '',
+                pieceCount: Number(d.piece_count) || 5,
+                local: false,
+                cloud: true,
+                cloudUrl: d.url || '',
+                in_gallery: Boolean(d.in_gallery),
+                is_cover: Boolean(d.is_cover),
+                gallery_id: d.gallery_id || null,
+              });
+            }
+          });
+        } else {
+          cloudError = res?.error || '';
+        }
+      } catch (err) {
+        cloudError = (err && err.message) || 'Could not reach Cloud Errls.';
+      }
+    }
+
+    const saved = Array.from(mergedById.values()).sort((a, b) => {
+      const ta = a.updatedAt ? Date.parse(a.updatedAt) || 0 : 0;
+      const tb = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
+      return tb - ta;
+    });
+    const examples = BUILTIN_LIBRARY_EXAMPLES.map((ex) => ({
+      id: ex.id,
+      name: ex.name,
+      size: 0,
+      updatedAt: '',
+      builtIn: true,
+      local: false,
+      cloud: false,
+      presetState: ex.presetState,
+      pieceCount: 5,
+    }));
+
+    lastCloudMeta = {
+      signedIn: Boolean(user),
+      user,
+      cloudCount,
+      cloudLimit,
+      savedCount: saved.length,
+      error: cloudError,
+    };
+
+    return { items: [...saved, ...examples], meta: lastCloudMeta };
+  }
+
   return {
     available: true,
     countSaved: () => readSaved().length,
-    list: async () => {
-      const localItems = readSaved().map((item) => {
-        const { previewSvg, pieceCount } = extractMetaFromEntry(item);
-        const rawSize = item.dataUrl ? item.dataUrl.length : (item.snapshot ? JSON.stringify(item.snapshot).length : 0);
-        return {
-          id: item.id,
-          name: item.name,
-          size: rawSize,
-          updatedAt: item.updatedAt,
-          builtIn: false,
-          previewSvg,
-          pieceCount,
-          cloud: false,
-          cloudUrl: item.cloudUrl || '',
-        };
-      });
-
-      const mergedById = new Map();
-      localItems.forEach((item) => mergedById.set(item.id, item));
-
-      const api = await resolveSignedInSession();
-      if (api && typeof api.listCloudErrlDesigns === 'function') {
-        try {
-          const res = await api.listCloudErrlDesigns();
-          if (res?.ok && Array.isArray(res.designs)) {
-            res.designs.forEach((d) => {
-              const cloudUpdated = d.updated_at ? new Date(Number(d.updated_at)).toISOString() : '';
-              const existing = mergedById.get(d.id);
-              if (existing) {
-                const localMs = existing.updatedAt ? Date.parse(existing.updatedAt) || 0 : 0;
-                const cloudMs = Number(d.updated_at) || 0;
-                mergedById.set(d.id, {
-                  ...existing,
-                  name: cloudMs >= localMs ? (d.name || existing.name) : existing.name,
-                  updatedAt: cloudMs >= localMs ? (cloudUpdated || existing.updatedAt) : existing.updatedAt,
-                  pieceCount: cloudMs >= localMs ? (Number(d.piece_count) || existing.pieceCount) : existing.pieceCount,
-                  cloud: true,
-                  cloudUrl: d.url || existing.cloudUrl || '',
-                });
-              } else {
-                mergedById.set(d.id, {
-                  id: d.id,
-                  name: d.name || 'Untitled Errl',
-                  size: 0,
-                  updatedAt: cloudUpdated,
-                  builtIn: false,
-                  previewSvg: '',
-                  pieceCount: Number(d.piece_count) || 5,
-                  cloud: true,
-                  cloudUrl: d.url || '',
-                });
-              }
-            });
-          }
-        } catch (_) {}
-      }
-
-      const saved = Array.from(mergedById.values()).sort((a, b) => {
-        const ta = a.updatedAt ? Date.parse(a.updatedAt) || 0 : 0;
-        const tb = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
-        return tb - ta;
-      });
-      const examples = BUILTIN_LIBRARY_EXAMPLES.map((ex) => ({
-        id: ex.id,
-        name: ex.name,
-        size: 0,
-        updatedAt: '',
-        builtIn: true,
-        presetState: ex.presetState,
-        pieceCount: 5,
-      }));
-      return [...saved, ...examples];
-    },
+    getLastMeta: () => lastCloudMeta,
+    list: async (opts) => (await listInternal(opts)).items,
+    listWithMeta: listInternal,
     get: async (id) => {
       const example = BUILTIN_LIBRARY_EXAMPLES.find((ex) => ex.id === id);
       if (example) return { id: example.id, name: example.name, builtIn: true, presetState: example.presetState };
@@ -269,27 +341,33 @@ function createPinAssetBridge(){
         const res = await api.getCloudErrlDesign(id);
         if (res?.ok && res.design) {
           const d = res.design;
+          const cloudHelper = getDesignerCloudApi();
           let snapshot = null;
-          if (d.state_json) {
-            try {
-              const parsed = JSON.parse(d.state_json);
-              if (parsed && (parsed.svg || parsed.state)) snapshot = parsed;
-            } catch (_) {}
-          }
-          if (!snapshot && d.url) {
-            try {
-              const svgRes = await fetch(d.url);
-              if (svgRes.ok) {
-                const svgText = await svgRes.text();
-                if (svgText && svgText.includes('<svg')) snapshot = { svg: svgText };
-              }
-            } catch (_) {}
+          if (cloudHelper && typeof cloudHelper.hydrateCloudDesign === 'function') {
+            snapshot = await cloudHelper.hydrateCloudDesign(d);
+          } else {
+            if (d.state_json) {
+              try {
+                const parsed = JSON.parse(d.state_json);
+                if (parsed && (parsed.svg || parsed.state)) snapshot = parsed;
+              } catch (_) {}
+            }
+            if (!snapshot && d.url) {
+              try {
+                const svgRes = await fetch(d.url);
+                if (svgRes.ok) {
+                  const svgText = await svgRes.text();
+                  if (svgText && svgText.includes('<svg')) snapshot = { svg: svgText };
+                }
+              } catch (_) {}
+            }
           }
           if (snapshot) {
             return {
               id: d.id,
               name: d.name || 'Untitled Errl',
               snapshot,
+              cloud: true,
               cloudUrl: d.url || '',
               pieceCount: Number(d.piece_count) || 5,
             };
@@ -314,38 +392,92 @@ function createPinAssetBridge(){
         ...(payload.previewSvg ? { previewSvg: payload.previewSvg } : {}),
         pieceCount: Number.isFinite(payload.pieceCount) ? payload.pieceCount : 5,
         updatedAt: now,
+        cloud: false,
+        cloudUrl: '',
       };
       const idx = items.findIndex((i) => i.id === id);
-      if (idx >= 0) items[idx] = entry;
-      else items.unshift(entry);
+      if (idx >= 0) {
+        entry.cloud = Boolean(items[idx].cloud && items[idx].cloudUrl);
+        entry.cloudUrl = items[idx].cloudUrl || '';
+        items[idx] = entry;
+      } else {
+        items.unshift(entry);
+      }
       writeSaved(items.slice(0, 30));
+      if (lastCloudMeta && Number.isFinite(lastCloudMeta.savedCount)) {
+        lastCloudMeta.savedCount = Math.max(lastCloudMeta.savedCount, items.length);
+      }
 
+      let cloudSynced = false;
+      let cloudError = '';
       const api = await resolveSignedInSession();
       if (api && typeof api.saveCloudErrlDesign === 'function') {
         try {
           const svgToSave = entry.previewSvg || payload.snapshot?.svg || '';
+          const cloudHelper = getDesignerCloudApi();
+          const compactState = (cloudHelper && typeof cloudHelper.buildCompactCloudState === 'function')
+            ? cloudHelper.buildCompactCloudState(payload.snapshot, getDefaultBodyPathD())
+            : payload.snapshot || null;
           if (svgToSave && svgToSave.includes('<svg')) {
             const cloudRes = await api.saveCloudErrlDesign({
               id: entry.id,
               name: entry.name,
               svg: svgToSave,
-              state: payload.snapshot || null,
+              state: compactState,
               pieceCount: entry.pieceCount,
             });
             if (cloudRes?.ok && cloudRes.design?.url) {
               entry.cloudUrl = cloudRes.design.url;
               entry.cloud = true;
+              cloudSynced = true;
               const refreshItems = readSaved();
               const rIdx = refreshItems.findIndex((i) => i.id === id);
               if (rIdx >= 0) {
                 refreshItems[rIdx] = { ...refreshItems[rIdx], cloudUrl: entry.cloudUrl, cloud: true };
                 writeSaved(refreshItems);
               }
+            } else {
+              cloudError = cloudRes?.error || 'Could not sync to Cloud Errls.';
             }
           }
-        } catch (_) {}
+        } catch (err) {
+          cloudError = (err && err.message) || 'Could not sync to Cloud Errls.';
+        }
       }
-      return entry;
+      return { ...entry, cloudSynced, cloudError };
+    },
+    syncLocalToCloud: async (id) => {
+      const items = readSaved();
+      const idx = items.findIndex((i) => i.id === id);
+      if (idx < 0) return { ok: false, error: 'Local design not found.' };
+      const item = items[idx];
+      const api = await resolveSignedInSession();
+      if (!api || typeof api.saveCloudErrlDesign !== 'function') {
+        return { ok: false, error: 'Sign in first to sync to Cloud Errls.' };
+      }
+      const { previewSvg, pieceCount } = extractMetaFromEntry(item);
+      const snap = item.snapshot || (item.dataUrl ? pinDecodeSnapshot(item.dataUrl) : null);
+      const svgToSave = previewSvg || snap?.svg || '';
+      if (!svgToSave || !svgToSave.includes('<svg')) {
+        return { ok: false, error: 'Missing SVG preview for this design.' };
+      }
+      const cloudHelper = getDesignerCloudApi();
+      const compactState = (cloudHelper && typeof cloudHelper.buildCompactCloudState === 'function' && snap)
+        ? cloudHelper.buildCompactCloudState(snap, getDefaultBodyPathD())
+        : snap;
+      const res = await api.saveCloudErrlDesign({
+        id: item.id,
+        name: item.name || 'Untitled Errl',
+        svg: svgToSave,
+        state: compactState,
+        pieceCount,
+      });
+      if (!res?.ok || !res.design?.url) {
+        return { ok: false, error: res?.error || 'Cloud sync failed.' };
+      }
+      items[idx] = { ...items[idx], cloud: true, cloudUrl: res.design.url };
+      writeSaved(items);
+      return { ok: true, design: res.design };
     },
     rename: async (id, newName) => {
       const clean = String(newName || '').trim();
@@ -365,6 +497,9 @@ function createPinAssetBridge(){
     remove: async (id) => {
       const items = readSaved().filter((i) => i.id !== id);
       writeSaved(items);
+      if (lastCloudMeta && Number.isFinite(lastCloudMeta.savedCount)) {
+        lastCloudMeta.savedCount = Math.max(0, lastCloudMeta.savedCount - 1);
+      }
       const api = await resolveSignedInSession();
       if (api && typeof api.deleteCloudErrlDesign === 'function') {
         try { await api.deleteCloudErrlDesign(id); } catch (_) {}
@@ -472,10 +607,75 @@ window.addEventListener('DOMContentLoaded',()=>{
   const saveDesignForm = document.getElementById('saveDesignForm');
   const saveDesignNameInput = document.getElementById('saveDesignName');
   const savePreviewImg = document.getElementById('savePreviewImg');
+  const saveDialogDest = document.getElementById('saveDialogDest');
   const closeSaveDialogBtn = document.getElementById('closeSaveDialog');
   const cancelSaveDialogBtn = document.getElementById('cancelSaveDialog');
   const saveOverwriteBtn = document.getElementById('saveOverwriteBtn');
   const saveNewBtn = document.getElementById('saveNewBtn');
+  const activeDesignBadge = document.getElementById('activeDesignBadge');
+  const libCloudBar = document.getElementById('libCloudBar');
+  const libFilterTabs = document.getElementById('libFilterTabs');
+  const cloudSyncStatusBar = document.getElementById('cloudSyncStatusBar');
+  const openCloudLibraryBtn = document.getElementById('openCloudLibraryBtn');
+  const helpShortcutsBtn = document.getElementById('helpShortcutsBtn');
+  const shortcutsPopover = document.getElementById('shortcutsPopover');
+  const closeShortcutsPopover = document.getElementById('closeShortcutsPopover');
+  const randPartBtn = document.getElementById('randPartBtn');
+
+  const tabFillBtn = document.getElementById('tabFillBtn');
+  const tabOutlineBtn = document.getElementById('tabOutlineBtn');
+  const appearanceFillPane = document.getElementById('appearanceFillPane');
+  const appearanceOutlinePane = document.getElementById('appearanceOutlinePane');
+
+  const glowIntensitySection = document.getElementById('glowIntensitySection');
+  const glowIntensityInput = document.getElementById('glowIntensity');
+  const glowIntensityVal = document.getElementById('glowIntensityVal');
+  const glowDecBtn = document.getElementById('glowDec');
+  const glowIncBtn = document.getElementById('glowInc');
+
+  const staticRoughnessSection = document.getElementById('staticRoughnessSection');
+  const staticRoughnessInput = document.getElementById('staticRoughness');
+  const staticRoughnessVal = document.getElementById('staticRoughnessVal');
+  const staticDecBtn = document.getElementById('staticDec');
+  const staticIncBtn = document.getElementById('staticInc');
+
+  const fillGradientSection = document.getElementById('fillGradientSection');
+  const fillGradientGrid = document.getElementById('fillGradientGrid');
+  const fillGradientDirs = document.getElementById('fillGradientDirs');
+  const chromeReflectSection = document.getElementById('chromeReflectSection');
+  const chromeReflectInput = document.getElementById('chromeReflect');
+  const chromeReflectVal = document.getElementById('chromeReflectVal');
+  const chromeDecBtn = document.getElementById('chromeDec');
+  const chromeIncBtn = document.getElementById('chromeInc');
+
+  const imageFillSection = document.getElementById('imageFillSection');
+  const imageFillInput = document.getElementById('imageFillInput');
+  const uploadImageFillBtn = document.getElementById('uploadImageFillBtn');
+  const clearImageFillBtn = document.getElementById('clearImageFillBtn');
+  const imageFillHint = document.getElementById('imageFillHint');
+
+  const outlineColorWheel = document.getElementById('outlineColorWheel');
+  const outlineColorHex = document.getElementById('outlineColorHex');
+  const outlineFinishRow = document.getElementById('outlineFinishRow');
+  const outlineGradientSection = document.getElementById('outlineGradientSection');
+  const outlineGradientGrid = document.getElementById('outlineGradientGrid');
+  const outlineGradientDirs = document.getElementById('outlineGradientDirs');
+
+  const wireWNum = document.getElementById('wireWNum');
+  const wireWDec = document.getElementById('wireWDec');
+  const wireWInc = document.getElementById('wireWInc');
+  const outlineWNum = document.getElementById('outlineWNum');
+  const outlineWDec = document.getElementById('outlineWDec');
+  const outlineWInc = document.getElementById('outlineWInc');
+  const partScaleDec = document.getElementById('partScaleDec');
+  const partScaleInc = document.getElementById('partScaleInc');
+  const partRotateDec = document.getElementById('partRotateDec');
+  const partRotateInc = document.getElementById('partRotateInc');
+
+  const accessoriesRow = document.getElementById('accessoriesRow');
+
+  let activeLibraryFilter = 'all';
+  let currentAssetIsCloud = false;
 
   const dupPartBtn = document.getElementById('dupPartBtn');
   const flipPartHBtn = document.getElementById('flipPartHBtn');
@@ -518,11 +718,68 @@ window.addEventListener('DOMContentLoaded',()=>{
     libBlobUrls = [];
   }
 
-  function updateLibraryCountBadge(){
+  function updateActiveDesignBadge(){
+    if (!activeDesignBadge) return;
+    if (!currentAssetName) {
+      activeDesignBadge.hidden = true;
+      activeDesignBadge.textContent = '';
+      return;
+    }
+    const prefix = currentAssetIsCloud ? '☁ ' : '';
+    activeDesignBadge.textContent = `${prefix}${currentAssetName}`;
+    activeDesignBadge.title = currentAssetIsCloud
+      ? `Editing Cloud Errl: ${currentAssetName}`
+      : `Editing: ${currentAssetName}`;
+    activeDesignBadge.hidden = false;
+  }
+
+  function updateLibraryCountBadge(totalOverride){
     if (!libraryCountBadge || !pinAssetBridge.countSaved) return;
-    const count = pinAssetBridge.countSaved();
+    const localCount = pinAssetBridge.countSaved();
+    const meta = pinAssetBridge.getLastMeta ? pinAssetBridge.getLastMeta() : null;
+    const count = Number.isFinite(totalOverride)
+      ? totalOverride
+      : Math.max(localCount, (meta && Number.isFinite(meta.savedCount)) ? meta.savedCount : 0);
     libraryCountBadge.textContent = String(count);
     libraryCountBadge.hidden = count === 0;
+  }
+
+  async function refreshCloudStatusBar(opts = {}){
+    const cloudHelper = getDesignerCloudApi();
+    let auth = { api: null, user: null, connected: false };
+    try {
+      if (cloudHelper && typeof cloudHelper.resolveSignedInUser === 'function') {
+        auth = await cloudHelper.resolveSignedInUser({ forceRefresh: Boolean(opts.forceRefresh) });
+      }
+    } catch (_) {}
+    const forumOrigin = cloudHelper ? cloudHelper.getForumOrigin(auth.api) : 'https://forum.errl.wtf';
+    if (!cloudSyncStatusBar) return auth;
+    cloudSyncStatusBar.innerHTML = '';
+    if (auth.user) {
+      const span = document.createElement('span');
+      const handle = auth.user.username ? `@${auth.user.username}` : 'Signed in';
+      const meta = pinAssetBridge.getLastMeta ? pinAssetBridge.getLastMeta() : null;
+      const countText = meta && meta.signedIn ? ` · ${meta.cloudCount}/${meta.cloudLimit} Cloud` : ' · Cloud sync ready';
+      span.textContent = `☁ ${handle}${countText}`;
+      cloudSyncStatusBar.appendChild(span);
+      const galLink = document.createElement('a');
+      galLink.href = `${forumOrigin}/account`;
+      galLink.target = '_blank';
+      galLink.rel = 'noopener';
+      galLink.textContent = 'Profile ↗';
+      cloudSyncStatusBar.appendChild(galLink);
+    } else {
+      const span = document.createElement('span');
+      span.textContent = 'Local browser mode — sign in to sync Cloud Errls';
+      cloudSyncStatusBar.appendChild(span);
+      if (auth.api && typeof auth.api.getForumLoginUrl === 'function') {
+        const signInLink = document.createElement('a');
+        signInLink.href = auth.api.getForumLoginUrl('login');
+        signInLink.textContent = 'Sign in ↗';
+        cloudSyncStatusBar.appendChild(signInLink);
+      }
+    }
+    return auth;
   }
 
   function isLibraryOpen(){
@@ -609,13 +866,18 @@ window.addEventListener('DOMContentLoaded',()=>{
     }
   }
 
-  async function refreshLibrary(){
+  async function refreshLibrary(opts = {}){
     if (!libraryBody) return;
     clearLibBlobUrls();
     libraryBody.innerHTML = '<p class="pin-library-empty">Loading…</p>';
     try {
-      const assets = await pinAssetBridge.list();
-      renderLibrary(Array.isArray(assets) ? assets : []);
+      const result = pinAssetBridge.listWithMeta
+        ? await pinAssetBridge.listWithMeta({ forceRefresh: Boolean(opts.forceRefresh) })
+        : { items: await pinAssetBridge.list(), meta: null };
+      const assets = Array.isArray(result.items) ? result.items : [];
+      if (result.meta) updateLibraryCountBadge(result.meta.savedCount);
+      renderLibrary(assets, result.meta);
+      refreshCloudStatusBar();
     } catch (error) {
       console.error(error);
       libraryBody.innerHTML = `<p class="pin-library-empty">${(error && error.message) || 'Could not load saved designs.'}</p>`;
@@ -663,6 +925,22 @@ window.addEventListener('DOMContentLoaded',()=>{
       badge.className = 'pin-library-badge';
       badge.textContent = 'Example';
       title.appendChild(badge);
+    } else if (asset.cloud) {
+      const cBadge = document.createElement('span');
+      cBadge.className = 'pin-library-badge pin-library-badge--cloud';
+      cBadge.textContent = '☁ Cloud';
+      title.appendChild(cBadge);
+      if (asset.in_gallery) {
+        const gBadge = document.createElement('span');
+        gBadge.className = 'pin-library-badge pin-library-badge--profile';
+        gBadge.textContent = asset.is_cover ? '★ Cover' : '★ Profile';
+        title.appendChild(gBadge);
+      }
+    } else if (asset.local) {
+      const lBadge = document.createElement('span');
+      lBadge.className = 'pin-library-badge pin-library-badge--local';
+      lBadge.textContent = 'Local';
+      title.appendChild(lBadge);
     }
     const meta = document.createElement('div');
     meta.className = 'pin-library-meta';
@@ -687,23 +965,28 @@ window.addEventListener('DOMContentLoaded',()=>{
           const ps = payload.presetState;
           state.wholeFlip = { flipX: 1, flipY: 1 };
           state.extraParts = [];
+          state.accessory = 'none';
+          state.outlineFx = { finish: 'solid', gradientId: null, gradientDirection: 'lr' };
           BASE_REGION_KEYS.forEach((k) => { state.transforms[k] = defTransform(); });
           renderExtraParts();
           setAllPlating(ps.plating || '#0a0a0c');
           if (ps.outlineW) applyOutlineWidth(ps.outlineW);
           BASE_REGION_KEYS.forEach((k) => {
             state.glitterGrads[k] = null;
-            if (ps.regions && ps.regions[k]) state.regions[k] = { ...ps.regions[k] };
+            if (ps.regions && ps.regions[k]) state.regions[k] = { ...defaultRegionFx(k), ...ps.regions[k] };
             if (ps.wires && ps.wires[k]) applyRegionStrokeWidth(k, ps.wires[k]);
             applyPaint(k);
             applyPartTransform(k);
           });
+          applyAll();
           applyWholeFlip();
           selectRegion(ps.selected || 'body');
           updateBubbleFills();
           renderPiecesTracker();
           currentAssetId = asset.id;
           currentAssetName = asset.name || '';
+          currentAssetIsCloud = false;
+          updateActiveDesignBadge();
           setSyncMsg(`Loaded "${asset.name}" ✓`);
           showToast(`Loaded "${asset.name}"`);
           closeLibraryModal();
@@ -717,6 +1000,8 @@ window.addEventListener('DOMContentLoaded',()=>{
         await applyDesignSnapshot(snapshot);
         currentAssetId = asset.id;
         currentAssetName = asset.name || '';
+        currentAssetIsCloud = Boolean(asset.cloud || payload?.cloud);
+        updateActiveDesignBadge();
         setSyncMsg(`Loaded "${asset.name}" ✓`);
         showToast(`Loaded "${asset.name}"`);
         closeLibraryModal();
@@ -732,6 +1017,61 @@ window.addEventListener('DOMContentLoaded',()=>{
     buttons.appendChild(loadBtnEl);
 
     if (!asset.builtIn) {
+      if (asset.local && !asset.cloud) {
+        const syncBtn = document.createElement('button');
+        syncBtn.type = 'button';
+        syncBtn.textContent = 'Sync ☁';
+        syncBtn.title = 'Upload this local design to Cloud Errls';
+        syncBtn.addEventListener('click', async () => {
+          syncBtn.disabled = true;
+          syncBtn.textContent = 'Syncing…';
+          try {
+            const res = await pinAssetBridge.syncLocalToCloud(asset.id);
+            if (res.ok) {
+              showToast(`Synced "${asset.name}" to Cloud Errls ☁`);
+              await refreshLibrary({ forceRefresh: false });
+            } else {
+              showToast(res.error || 'Could not sync to Cloud.');
+            }
+          } catch (err) {
+            showToast(`Sync failed: ${(err && err.message) || err}`);
+          } finally {
+            syncBtn.disabled = false;
+            syncBtn.textContent = 'Sync ☁';
+          }
+        });
+        buttons.appendChild(syncBtn);
+      }
+
+      const pullFaceBtn = document.createElement('button');
+      pullFaceBtn.type = 'button';
+      pullFaceBtn.textContent = 'Pull Face';
+      pullFaceBtn.title = 'Apply only the face from this design onto your current body';
+      pullFaceBtn.addEventListener('click', async () => {
+        pullFaceBtn.disabled = true;
+        try {
+          const payload = await pinAssetBridge.get(asset.id);
+          const snap = payload && payload.snapshot
+            ? payload.snapshot
+            : (payload && payload.dataUrl ? pinDecodeSnapshot(payload.dataUrl) : null);
+          if (!snap) throw new Error('Could not read design');
+          const syncApi = getHostSync();
+          const merged = syncApi && syncApi.mergeFaceIntoFullSvg
+            ? syncApi.mergeFaceIntoFullSvg(buildFullSvgRestoringHidden(), { avatarSvg: snap.svg || null, avatarState: null })
+            : null;
+          if (!merged || !merged.faceStyles) throw new Error('No face layers found');
+          pushUndoHistory();
+          applyMergedFaceStyles(merged);
+          showToast(`Pulled face from "${asset.name}" ✓`);
+          closeLibraryModal();
+        } catch (err) {
+          showToast(`Pull face failed: ${(err && err.message) || err}`);
+        } finally {
+          pullFaceBtn.disabled = false;
+        }
+      });
+      buttons.appendChild(pullFaceBtn);
+
       const renameBtnEl = document.createElement('button');
       renameBtnEl.type = 'button';
       renameBtnEl.textContent = 'Rename';
@@ -740,7 +1080,10 @@ window.addEventListener('DOMContentLoaded',()=>{
         if (!nextName || !nextName.trim()) return;
         try {
           await pinAssetBridge.rename(asset.id, nextName.trim());
-          if (asset.id === currentAssetId) currentAssetName = nextName.trim();
+          if (asset.id === currentAssetId) {
+            currentAssetName = nextName.trim();
+            updateActiveDesignBadge();
+          }
           showToast(`Renamed to "${nextName.trim()}"`);
           await refreshLibrary();
         } catch (error) {
@@ -755,13 +1098,20 @@ window.addEventListener('DOMContentLoaded',()=>{
       deleteBtnEl.textContent = 'Delete';
       deleteBtnEl.addEventListener('click', async ()=>{
         if (!asset.id) return;
-        if (!confirm(`Delete "${asset.name || 'this design'}" from your library?`)) return;
+        const msg = asset.cloud && asset.in_gallery
+          ? `Delete "${asset.name || 'this design'}" from your Cloud Errls and Profile Gallery?`
+          : asset.cloud
+            ? `Delete "${asset.name || 'this design'}" from your browser and Cloud Errls?`
+            : `Delete "${asset.name || 'this design'}" from your library?`;
+        if (!confirm(msg)) return;
         deleteBtnEl.disabled = true;
         try {
           await pinAssetBridge.remove(asset.id);
           if (asset.id === currentAssetId) {
             currentAssetId = null;
             currentAssetName = '';
+            currentAssetIsCloud = false;
+            updateActiveDesignBadge();
           }
           updateLibraryCountBadge();
           showToast(`Deleted "${asset.name || 'design'}"`);
@@ -783,39 +1133,170 @@ window.addEventListener('DOMContentLoaded',()=>{
     return item;
   }
 
-  function renderLibrary(assets){
+  function renderLibraryCloudBar(assets, cloudMeta){
+    if (!libCloudBar) return;
+    libCloudBar.innerHTML = '';
+    const cloudHelper = getDesignerCloudApi();
+    const api = getDesignerSessionApi();
+    const forumOrigin = cloudHelper ? cloudHelper.getForumOrigin(api) : 'https://forum.errl.wtf';
+    const localOnly = assets.filter((a) => !a.builtIn && a.local && !a.cloud);
+
+    const status = document.createElement('span');
+    if (cloudMeta && cloudMeta.signedIn) {
+      const handle = cloudMeta.user?.username ? `@${cloudMeta.user.username}` : 'Account';
+      status.textContent = `☁ Signed in as ${handle} · ${cloudMeta.cloudCount} / ${cloudMeta.cloudLimit} Cloud Errls`;
+      if (cloudMeta.error) status.textContent += ` (${cloudMeta.error})`;
+    } else {
+      status.textContent = 'Sign in to view, pull, and sync your Cloud Errls across devices.';
+    }
+    libCloudBar.appendChild(status);
+
+    const actions = document.createElement('div');
+    actions.className = 'lib-cloud-bar__actions';
+    if (cloudMeta && cloudMeta.signedIn) {
+      const refreshBtn = document.createElement('button');
+      refreshBtn.type = 'button';
+      refreshBtn.className = 'region-tool';
+      refreshBtn.textContent = '↻ Refresh';
+      refreshBtn.addEventListener('click', () => refreshLibrary({ forceRefresh: true }));
+      actions.appendChild(refreshBtn);
+
+      if (localOnly.length > 0) {
+        const pushAllBtn = document.createElement('button');
+        pushAllBtn.type = 'button';
+        pushAllBtn.className = 'region-tool active';
+        pushAllBtn.textContent = `Sync ${localOnly.length} Local → Cloud`;
+        pushAllBtn.addEventListener('click', async () => {
+          pushAllBtn.disabled = true;
+          let okCount = 0;
+          for (const item of localOnly) {
+            const res = await pinAssetBridge.syncLocalToCloud(item.id);
+            if (res.ok) okCount += 1;
+          }
+          showToast(`Synced ${okCount}/${localOnly.length} design(s) to Cloud ☁`);
+          await refreshLibrary({ forceRefresh: true });
+        });
+        actions.appendChild(pushAllBtn);
+      }
+
+      const galLink = document.createElement('a');
+      galLink.href = `${forumOrigin}/account`;
+      galLink.target = '_blank';
+      galLink.rel = 'noopener';
+      galLink.textContent = 'Forum Gallery ↗';
+      actions.appendChild(galLink);
+    } else if (api && typeof api.getForumLoginUrl === 'function') {
+      const loginLink = document.createElement('a');
+      loginLink.href = api.getForumLoginUrl('login');
+      loginLink.textContent = 'Sign in to Forum ↗';
+      actions.appendChild(loginLink);
+    }
+    libCloudBar.appendChild(actions);
+  }
+
+  function renderLibrary(assets, cloudMeta){
     if (!libraryBody) return;
     libraryBody.innerHTML = '';
+    renderLibraryCloudBar(assets, cloudMeta);
+
+    const lpSubEl = document.querySelector('#pinLibraryDialog .lp-sub');
+    if (lpSubEl) {
+      const signedIn = Boolean((cloudMeta && cloudMeta.signedIn) || getDesignerSessionApi()?.getCachedSessionSnapshot?.()?.user);
+      lpSubEl.textContent = signedIn
+        ? 'Synced to your Errl account & Forum Profile Gallery — load, rename, pull faces, or delete anytime.'
+        : 'Saved locally in this browser — sign in to sync Cloud Errls with forum.errl.wtf.';
+    }
+
+    if (libFilterTabs) {
+      libFilterTabs.querySelectorAll('[data-lib-filter]').forEach((btn) => {
+        const active = btn.dataset.libFilter === activeLibraryFilter;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+
     const saved = assets.filter((a) => !a.builtIn);
+    const cloudItems = saved.filter((a) => a.cloud);
+    const localItems = saved.filter((a) => a.local && !a.cloud);
     const examples = assets.filter((a) => a.builtIn);
 
-    const savedSec = document.createElement('section');
-    savedSec.className = 'pin-library-section';
-    const savedTitle = document.createElement('h2');
-    savedTitle.className = 'pin-library-section__title';
-    savedTitle.textContent = `Your Saved Designs (${saved.length})`;
-    savedSec.appendChild(savedTitle);
-    if (!saved.length) {
-      const empty = document.createElement('p');
-      empty.className = 'pin-library-empty';
-      empty.textContent = 'No saved designs yet. Click Save Design to save your Errl here!';
-      savedSec.appendChild(empty);
-    } else {
-      const grid = document.createElement('div');
-      grid.className = 'pin-library-grid';
-      saved.forEach((a) => grid.appendChild(buildLibraryCard(a)));
-      savedSec.appendChild(grid);
-    }
-    const lpSubEl = document.querySelector('#libraryDialog .lp-sub');
-    if (lpSubEl) {
-      const hasCloud = saved.some((a) => a.cloud);
-      if (hasCloud || getDesignerSessionApi()?.getCachedSessionSnapshot?.()?.user) {
-        lpSubEl.textContent = 'Synced to your Errl account & Forum Profile Gallery — load, rename, or delete anytime.';
-      }
-    }
-    libraryBody.appendChild(savedSec);
+    const showSaved = activeLibraryFilter !== 'examples';
+    const filteredSaved = activeLibraryFilter === 'cloud'
+      ? cloudItems
+      : activeLibraryFilter === 'local'
+        ? localItems
+        : saved;
 
-    if (examples.length) {
+    if (showSaved) {
+      const savedSec = document.createElement('section');
+      savedSec.className = 'pin-library-section';
+      const savedTitle = document.createElement('h2');
+      savedTitle.className = 'pin-library-section__title';
+      savedTitle.textContent = activeLibraryFilter === 'cloud'
+        ? `Cloud Errls (${filteredSaved.length})`
+        : activeLibraryFilter === 'local'
+          ? `Local Only (${filteredSaved.length})`
+          : `Your Saved Designs (${filteredSaved.length})`;
+      savedSec.appendChild(savedTitle);
+
+      // Show active Forum Avatar quick-pull tile inside All/Cloud tabs when signed in
+      const showAvatarTile = (activeLibraryFilter === 'all' || activeLibraryFilter === 'cloud')
+        && cloudMeta && cloudMeta.signedIn && cloudMeta.user && cloudMeta.user.avatarUrl;
+
+      if (!filteredSaved.length && !showAvatarTile) {
+        const empty = document.createElement('p');
+        empty.className = 'pin-library-empty';
+        empty.textContent = activeLibraryFilter === 'cloud'
+          ? (cloudMeta && cloudMeta.signedIn ? 'No Cloud Errls yet. Save a design while signed in to sync it here!' : 'Sign in to view your Cloud Errls.')
+          : activeLibraryFilter === 'local'
+            ? 'All saved designs are synced to Cloud!'
+            : 'No saved designs yet. Click Save Design to save your Errl here!';
+        savedSec.appendChild(empty);
+      } else {
+        const grid = document.createElement('div');
+        grid.className = 'pin-library-grid';
+        if (showAvatarTile) {
+          const avItem = document.createElement('div');
+          avItem.className = 'pin-library-item';
+          const thumb = document.createElement('div');
+          thumb.className = 'pin-library-thumb';
+          const img = document.createElement('img');
+          img.src = cloudMeta.user.avatarUrl;
+          img.alt = 'Current Forum Avatar';
+          thumb.appendChild(img);
+          const info = document.createElement('div');
+          info.className = 'pin-library-info';
+          const t = document.createElement('div');
+          t.className = 'pin-library-title';
+          t.innerHTML = '<span class="pin-library-title-text">Active Forum Avatar</span><span class="pin-library-badge pin-library-badge--cloud">Live</span>';
+          const m = document.createElement('div');
+          m.className = 'pin-library-meta';
+          m.textContent = 'Pull face & accessories onto current body';
+          const bs = document.createElement('div');
+          bs.className = 'pin-library-buttons';
+          const pb = document.createElement('button');
+          pb.type = 'button';
+          pb.className = 'primary';
+          pb.textContent = 'Pull Face';
+          pb.addEventListener('click', () => {
+            closeLibraryModal();
+            document.getElementById('syncPullForum')?.click();
+          });
+          bs.appendChild(pb);
+          info.appendChild(t);
+          info.appendChild(m);
+          info.appendChild(bs);
+          avItem.appendChild(thumb);
+          avItem.appendChild(info);
+          grid.appendChild(avItem);
+        }
+        filteredSaved.forEach((a) => grid.appendChild(buildLibraryCard(a)));
+        savedSec.appendChild(grid);
+      }
+      libraryBody.appendChild(savedSec);
+    }
+
+    if ((activeLibraryFilter === 'all' || activeLibraryFilter === 'examples') && examples.length) {
       const exSec = document.createElement('section');
       exSec.className = 'pin-library-section';
       const exTitle = document.createElement('h2');
@@ -851,11 +1332,24 @@ window.addEventListener('DOMContentLoaded',()=>{
       });
       currentAssetId = (payload && payload.id) || currentAssetId;
       currentAssetName = cleanName;
+      currentAssetIsCloud = Boolean(payload && (payload.cloud || payload.cloudSynced));
+      updateActiveDesignBadge();
       updateLibraryCountBadge();
-      setSyncMsg(`Saved "${currentAssetName}" to Library ✓`);
+      if (payload && payload.cloudSynced) {
+        setSyncMsg(`Saved "${currentAssetName}" to Library + ☁ Cloud ✓`);
+      } else if (payload && payload.cloudError) {
+        setSyncMsg(`Saved locally (Cloud sync warning: ${payload.cloudError})`);
+      } else {
+        setSyncMsg(`Saved "${currentAssetName}" to Library ✓`);
+      }
       closeSaveModal();
       await refreshLibraryIfOpen();
-      showToast(`Saved "${currentAssetName}" to Library`, {
+      const toastMsg = payload && payload.cloudSynced
+        ? `Saved "${currentAssetName}" to Library + ☁ Cloud`
+        : payload && payload.cloudError
+          ? `Saved locally — Cloud: ${payload.cloudError}`
+          : `Saved "${currentAssetName}" to Library`;
+      showToast(toastMsg, {
         actionLabel: 'Open Library',
         onAction: async () => { openLibraryModal(); await refreshLibrary(); },
       });
@@ -865,7 +1359,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     }
   }
 
-  function openSaveDesignModal(){
+  async function openSaveDesignModal(){
     if (!saveDialog) return;
     if (savePreviewBlobUrl) { try { URL.revokeObjectURL(savePreviewBlobUrl); } catch {} savePreviewBlobUrl = null; }
     const previewSvg = buildStandaloneSVG();
@@ -877,10 +1371,23 @@ window.addEventListener('DOMContentLoaded',()=>{
     }
     if (saveOverwriteBtn) {
       saveOverwriteBtn.hidden = !isExisting;
-      saveOverwriteBtn.textContent = isExisting ? `Update "${currentAssetName || 'Existing'}"` : 'Update Existing';
+      saveOverwriteBtn.textContent = isExisting
+        ? (currentAssetIsCloud ? `Update Cloud "${currentAssetName || 'Existing'}"` : `Update "${currentAssetName || 'Existing'}"`)
+        : 'Update Existing';
     }
     if (saveNewBtn) {
       saveNewBtn.textContent = isExisting ? 'Save as New' : 'Save to Library';
+    }
+    if (saveDialogDest) {
+      const api = getDesignerSessionApi();
+      const user = api?.getCachedSessionSnapshot?.()?.user || null;
+      const meta = pinAssetBridge.getLastMeta ? pinAssetBridge.getLastMeta() : null;
+      if (user) {
+        const countInfo = meta && meta.signedIn ? ` (${meta.cloudCount}/${meta.cloudLimit} used)` : '';
+        saveDialogDest.innerHTML = `Destination: Browser Library + <strong>☁ Cloud Errls</strong> (@${user.username || 'account'})${countInfo}`;
+      } else {
+        saveDialogDest.innerHTML = 'Destination: Browser Design Library (<code>errl_designer_library_v1</code>)';
+      }
     }
     if (typeof saveDialog.showModal === 'function') {
       if (!saveDialog.open) saveDialog.showModal();
@@ -893,6 +1400,34 @@ window.addEventListener('DOMContentLoaded',()=>{
   openLibraryBtn?.addEventListener('click', async ()=>{
     openLibraryModal();
     await refreshLibrary();
+  });
+  openCloudLibraryBtn?.addEventListener('click', async ()=>{
+    activeLibraryFilter = 'cloud';
+    openLibraryModal();
+    await refreshLibrary({ forceRefresh: true });
+  });
+  libFilterTabs?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-lib-filter]');
+    if (!btn) return;
+    activeLibraryFilter = btn.dataset.libFilter || 'all';
+    refreshLibrary();
+  });
+  helpShortcutsBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!shortcutsPopover) return;
+    const nextHidden = !shortcutsPopover.hidden;
+    shortcutsPopover.hidden = nextHidden;
+    helpShortcutsBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+  });
+  closeShortcutsPopover?.addEventListener('click', () => {
+    if (shortcutsPopover) shortcutsPopover.hidden = true;
+    helpShortcutsBtn?.setAttribute('aria-expanded', 'false');
+  });
+  document.addEventListener('click', (e) => {
+    if (shortcutsPopover && !shortcutsPopover.hidden && !shortcutsPopover.contains(e.target) && e.target !== helpShortcutsBtn) {
+      shortcutsPopover.hidden = true;
+      helpShortcutsBtn?.setAttribute('aria-expanded', 'false');
+    }
   });
   libSaveCurrentBtn?.addEventListener('click', ()=>{
     closeLibraryModal();
@@ -966,11 +1501,27 @@ window.addEventListener('DOMContentLoaded',()=>{
     });
   }
 
+  function defaultRegionFx(key){
+    return {
+      glowIntensity: 14,
+      staticRoughness: key === 'face' ? 45 : key === 'mouth' ? 25 : 35,
+      chromeReflectiveness: key === 'face' ? 60 : key === 'mouth' ? 35 : 50,
+      gradientId: 'rainbow',
+      gradientDirection: 'lr',
+      imageUrl: null,
+      strokeFinish: 'solid',
+      strokeGradientId: 'rainbow',
+      strokeGradientDirection: 'lr',
+    };
+  }
+
   const state = {
     selected: 'body',
     selectedRegions: ['body'],
     plating: '#0a0a0c',
     outlineW: 8,
+    outlineFx: { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr' },
+    accessory: 'none',
     wholeFlip: { flipX: 1, flipY: 1 },
     transforms: {
       body: defTransform(),
@@ -984,11 +1535,11 @@ window.addEventListener('DOMContentLoaded',()=>{
     wires: { body:6, face:6, eyeL:6, eyeR:6, mouth:6 },
     glitterGrads: { body:null, face:null, eyeL:null, eyeR:null, mouth:null },
     regions: {
-      body:  { finish:'solid',  color:'#7b5cff' },
-      face:  { finish:'none',   color:'#ffffff' },
-      eyeL:  { finish:'solid',  color:'#000000' },
-      eyeR:  { finish:'solid',  color:'#000000' },
-      mouth: { finish:'solid',  color:'#000000' }
+      body:  { finish:'solid',  color:'#7b5cff', ...defaultRegionFx('body') },
+      face:  { finish:'none',   color:'#ffffff', ...defaultRegionFx('face') },
+      eyeL:  { finish:'solid',  color:'#000000', ...defaultRegionFx('eyeL') },
+      eyeR:  { finish:'solid',  color:'#000000', ...defaultRegionFx('eyeR') },
+      mouth: { finish:'solid',  color:'#000000', ...defaultRegionFx('mouth') }
     }
   };
 
@@ -1223,6 +1774,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     const v = Math.max(2, Math.min(20, Math.round(Number(sliderVal) || 8)));
     state.outlineW = v;
     if (outlineW) outlineW.value = String(v);
+    if (outlineWNum) outlineWNum.value = String(v);
     if (outline) {
       outline.removeAttribute('vector-effect');
       outline.setAttribute('stroke-width', toSvgStrokeWidth(v));
@@ -1241,6 +1793,13 @@ window.addEventListener('DOMContentLoaded',()=>{
       el.removeAttribute('vector-effect');
       el.setAttribute('stroke-width', toSvgStrokeWidth(v));
     }
+    const g = getPartGroup(regionKey);
+    const ov = g && g.querySelector('path[data-stroke-overlay="1"]');
+    if (ov) ov.setAttribute('stroke-width', toSvgStrokeWidth(v));
+    if (regionKey === state.selected) {
+      if (wireW) wireW.value = String(v);
+      if (wireWNum) wireWNum.value = String(v);
+    }
   }
 
   function targetsFor(region){
@@ -1251,25 +1810,124 @@ window.addEventListener('DOMContentLoaded',()=>{
     return [region || state.selected || 'body'];
   }
 
+  function syncDynamicDefsForStage(){
+    const fx = getDesignerFxApi();
+    if (!fx || !fx.syncDynamicDefs) return;
+    const parts = [];
+    BASE_REGION_KEYS.forEach((k) => {
+      parts.push({ key: k, ...(state.regions[k] || {}) });
+    });
+    state.extraParts.forEach((p) => {
+      parts.push({ key: p.id, ...p });
+    });
+    if (state.outlineFx) {
+      parts.push({
+        key: 'outer-outline',
+        finish: 'none',
+        strokeFinish: state.outlineFx.finish || 'solid',
+        strokeGradientId: state.outlineFx.gradientId || 'rainbow',
+        strokeGradientDirection: state.outlineFx.gradientDirection || 'lr',
+        glowIntensity: 14,
+        staticRoughness: 45,
+        chromeReflectiveness: 60,
+      });
+    }
+    fx.syncDynamicDefs(svgEl, parts);
+  }
+
+  function applyOutlineFx(){
+    if (!outline) return;
+    const fx = getDesignerFxApi();
+    const oFx = state.outlineFx || { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr' };
+    syncDynamicDefsForStage();
+    if (oFx.finish === 'gradient' && fx) {
+      outline.setAttribute('stroke', fx.resolveGradientUrl(oFx.gradientId, oFx.gradientDirection));
+    } else {
+      outline.setAttribute('stroke', state.plating);
+    }
+    const fUrl = fx ? fx.resolveFilterUrl('outer-outline', oFx.finish, oFx.gradientId) : '';
+    if (fUrl) outline.setAttribute('filter', fUrl);
+    else outline.removeAttribute('filter');
+  }
+
   function applyFinishTo(el, finish, color, regionKey){
     if(!el) return;
+    const fx = getDesignerFxApi();
+    const st = regionKey ? getPartStyle(regionKey) : null;
+    const safeKey = fx ? fx.sanitizeIdPart(regionKey || 'part') : String(regionKey || 'part');
     el.removeAttribute('filter');
     if (regionKey && finish !== 'glitter' && window.removeGlitter) {
       window.removeGlitter('region-' + regionKey);
     }
-    if(finish==='none'){ el.setAttribute('fill','none'); return; }
-    el.setAttribute('fill', color);
-    if(finish==='glow')    el.setAttribute('filter','url(#gitd)');
-    if(finish==='glitter') {
-      el.setAttribute('filter','url(#glitterSparkle)');
-      const grad = regionKey ? getPartGlitterGrad(regionKey) : null;
-      if (regionKey && grad && window.applyGlitter) {
-        window.applyGlitter('region-' + regionKey, grad, 'glitterOverlay');
+    if(finish==='none'){
+      el.setAttribute('fill','none');
+    } else if (finish === 'image' && st && st.imageUrl) {
+      el.setAttribute('fill', `url(#img-fill-${safeKey})`);
+    } else if (finish === 'gradient' && fx) {
+      const gradId = st?.gradientId || 'rainbow';
+      const gradDir = st?.gradientDirection || 'lr';
+      el.setAttribute('fill', fx.resolveGradientUrl(gradId, gradDir));
+      const cFilter = fx.resolveFilterUrl(regionKey, 'gradient', gradId);
+      if (cFilter) el.setAttribute('filter', cFilter);
+    } else {
+      el.setAttribute('fill', color);
+      if (finish === 'glow') {
+        const gUrl = fx ? fx.resolveFilterUrl(regionKey, 'glow') : 'url(#gitd)';
+        el.setAttribute('filter', gUrl || 'url(#gitd)');
+      } else if (finish === 'static') {
+        const sUrl = fx ? fx.resolveFilterUrl(regionKey, 'static') : '';
+        if (sUrl) el.setAttribute('filter', sUrl);
+      } else if (finish === 'glitter') {
+        el.setAttribute('filter', fx ? 'url(#glitter-fx)' : 'url(#glitterSparkle)');
+        const grad = regionKey ? getPartGlitterGrad(regionKey) : null;
+        if (regionKey && grad && window.applyGlitter) {
+          window.applyGlitter('region-' + regionKey, grad, 'glitterOverlay');
+        }
       }
+    }
+
+    // Handle independent stroke finish via sibling overlay path so fill + stroke filters never collide
+    if (!regionKey) return;
+    const g = getPartGroup(regionKey);
+    if (!g) return;
+    const existingOverlay = g.querySelector('path[data-stroke-overlay="1"]');
+    const strokeFinish = (st && st.strokeFinish) || 'solid';
+    const baseStrokeColor = getPartStroke(regionKey) || state.plating;
+    const strokeWAttr = toSvgStrokeWidth(getPartWire(regionKey));
+    if (strokeFinish === 'solid' || !fx) {
+      if (existingOverlay) existingOverlay.remove();
+      el.setAttribute('stroke', baseStrokeColor);
+      el.setAttribute('stroke-width', strokeWAttr);
+    } else {
+      el.setAttribute('stroke', 'none');
+      let ov = existingOverlay;
+      if (!ov) {
+        ov = document.createElementNS(SVG_NS, 'path');
+        ov.setAttribute('data-stroke-overlay', '1');
+        ov.setAttribute('fill', 'none');
+        ov.setAttribute('pointer-events', 'none');
+        ov.setAttribute('stroke-linejoin', 'round');
+        ov.setAttribute('stroke-linecap', 'round');
+        g.appendChild(ov);
+      }
+      const dAttr = el.getAttribute('d') || '';
+      ov.setAttribute('d', dAttr);
+      ov.setAttribute('stroke-width', strokeWAttr);
+      const sGradId = st?.strokeGradientId || 'rainbow';
+      const sGradDir = st?.strokeGradientDirection || 'lr';
+      if (strokeFinish === 'gradient') {
+        ov.setAttribute('stroke', fx.resolveGradientUrl(sGradId, sGradDir));
+      } else {
+        ov.setAttribute('stroke', baseStrokeColor);
+      }
+      const sFilter = fx.resolveFilterUrl(regionKey, strokeFinish, sGradId);
+      if (sFilter) ov.setAttribute('filter', sFilter);
+      else ov.removeAttribute('filter');
     }
   }
 
   function applyPaint(region){
+    syncDynamicDefsForStage();
     const st = getPartStyle(region);
     const el = getPartElement(region);
     if (!st || !el) return;
@@ -1277,8 +1935,19 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
 
   function applyAll(){
-    BASE_REGION_KEYS.forEach(applyPaint);
-    state.extraParts.forEach((p) => applyPaint(p.id));
+    syncDynamicDefsForStage();
+    BASE_REGION_KEYS.forEach((k) => {
+      const st = getPartStyle(k);
+      const el = getPartElement(k);
+      if (st && el) applyFinishTo(el, st.finish, st.color, k);
+    });
+    state.extraParts.forEach((p) => {
+      const el = getPartElement(p.id);
+      if (el) applyFinishTo(el, p.finish, p.color, p.id);
+    });
+    applyOutlineFx();
+    const fx = getDesignerFxApi();
+    if (fx && fx.renderAccessoryLayer) fx.renderAccessoryLayer(svgEl, state.accessory || 'none');
     updateBubbleFills();
   }
 
@@ -1309,6 +1978,8 @@ window.addEventListener('DOMContentLoaded',()=>{
     platingSwatches.querySelectorAll('.swatch--plating').forEach(sw => {
       sw.classList.toggle('selected', String(sw.dataset.stroke || '').toLowerCase() === norm);
     });
+    if (outlineColorWheel && /^#[0-9a-f]{6}$/i.test(norm)) outlineColorWheel.value = norm;
+    if (outlineColorHex && /^#[0-9a-f]{6}$/i.test(norm)) outlineColorHex.textContent = norm.toUpperCase();
   }
 
   function setAllPlating(color){
@@ -1324,6 +1995,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       const g = getPartGroup(p.id);
       if (g) g.querySelectorAll('*').forEach(el=>{ el.setAttribute('stroke', color); });
     });
+    applyOutlineFx();
     syncPlatingSwatchSelection(color);
   }
 
@@ -1331,14 +2003,17 @@ window.addEventListener('DOMContentLoaded',()=>{
     const targets = targetsFor(state.selected);
     targets.forEach((k)=>{
       setPartStroke(k, color);
-      const g = getPartGroup(k);
-      if (g) g.querySelectorAll('*').forEach(el=>{ el.setAttribute('stroke', color); });
+      const st = getPartStyle(k);
+      if (st && st.strokeFinish === 'gradient') st.strokeFinish = 'solid';
+      applyPaint(k);
     });
     if (state.selected === 'all' || targets.includes('body')) {
       state.plating = color;
-      outline.setAttribute('stroke', color);
+      if (state.outlineFx && state.outlineFx.finish === 'gradient') state.outlineFx.finish = 'solid';
+      applyOutlineFx();
     }
     syncPlatingSwatchSelection(color);
+    syncFxControlsFor(state.selected || 'body');
   }
 
   function updateBubbleFills(){
@@ -1727,6 +2402,15 @@ window.addEventListener('DOMContentLoaded',()=>{
         stroke: getPartStroke(key),
         wire: getPartWire(key),
         glitterGrad: getPartGlitterGrad(key),
+        glowIntensity: st?.glowIntensity ?? 14,
+        staticRoughness: st?.staticRoughness ?? 35,
+        chromeReflectiveness: st?.chromeReflectiveness ?? 50,
+        gradientId: st?.gradientId || 'rainbow',
+        gradientDirection: st?.gradientDirection || 'lr',
+        imageUrl: st?.imageUrl || null,
+        strokeFinish: st?.strokeFinish || 'solid',
+        strokeGradientId: st?.strokeGradientId || 'rainbow',
+        strokeGradientDirection: st?.strokeGradientDirection || 'lr',
         transform: {
           x: roundNum((srcT.x || 0) + 42),
           y: roundNum((srcT.y || 0) + 32),
@@ -1822,11 +2506,15 @@ window.addEventListener('DOMContentLoaded',()=>{
     finishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', Boolean(st && n.dataset.finish===st.finish)));
     ctxFinishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', Boolean(st && n.dataset.finish===st.finish)));
     updateGlitterUiFor(key);
+    syncFxControlsFor(key);
     const nextCol = (st && st.color) || '#7b5cff';
     wheel.value = nextCol;
     const wh = document.getElementById('wheelHex');
     if (wh) wh.textContent = nextCol.toUpperCase();
-    wireW.value = getPartWire(key);
+    const curWire = getPartWire(key);
+    wireW.value = curWire;
+    if (wireWNum) wireWNum.value = String(curWire);
+    if (outlineWNum) outlineWNum.value = String(state.outlineW || 8);
     syncPlatingSwatchSelection(getPartStroke(key));
     syncTransformControls();
     renderPiecesTracker();
@@ -1911,11 +2599,33 @@ window.addEventListener('DOMContentLoaded',()=>{
       BASE_REGION_KEYS.forEach((k) => { state.transforms[k] = defTransform(); });
       if (stageRoot) stageRoot.removeAttribute('transform');
       if (outline) outline.removeAttribute('transform');
-      const outlinePath = doc.querySelector('[data-region="outline"], #outline-plating, svg > path');
+      const cloudHelper = getDesignerCloudApi();
+      const isCorruptArm = (d) => cloudHelper && cloudHelper.isCorruptedArmOutline
+        ? cloudHelper.isCorruptedArmOutline(d)
+        : (typeof d === 'string' && /^M\s*103\.60\s+1227\.30/i.test(d.trim()));
+      const findOutlinePath = (sourceDoc) => {
+        const explicit =
+          sourceDoc.querySelector('[data-region="outline"]') ||
+          sourceDoc.querySelector('#outline-plating') ||
+          sourceDoc.querySelector('#outline');
+        if (explicit && explicit.getAttribute('d') && !isCorruptArm(explicit.getAttribute('d'))) {
+          return explicit;
+        }
+        const candidates = Array.from(sourceDoc.querySelectorAll('svg > path')).filter((p) => {
+          const id = p.getAttribute('id') || '';
+          const d = p.getAttribute('d') || '';
+          if (!d || /^(left|right)(Arm|Leg)$/i.test(id) || isCorruptArm(d)) return false;
+          return true;
+        });
+        return candidates.find((p) => p.getAttribute('stroke') && (!p.getAttribute('fill') || p.getAttribute('fill') === 'none'))
+          || candidates[0]
+          || null;
+      };
+      const outlinePath = findOutlinePath(doc);
       if(outlinePath && outlinePath.getAttribute('d')){
         outline.setAttribute('d', outlinePath.getAttribute('d'));
         const outStroke = outlinePath.getAttribute('stroke');
-        if (outStroke && outStroke !== 'none' && outStroke !== 'transparent') {
+        if (outStroke && outStroke !== 'none' && outStroke !== 'transparent' && !outStroke.startsWith('url(')) {
           state.plating = outStroke;
         }
         const outHadNonScaling = outlinePath.getAttribute('vector-effect') === 'non-scaling-stroke';
@@ -1935,19 +2645,26 @@ window.addEventListener('DOMContentLoaded',()=>{
         eyeR:  q('[data-region="eyeR"], #eyeR, #right-eye, #fill-eyeR, path#eyeR-fill'),
         mouth: q('[data-region="mouth"], #mouth, #fill-mouth, path#mouth-fill')
       };
+      // Auto-heal: if outline was missing or matched the legacy #leftArm stub, use body silhouette path
+      if ((!outlinePath || isCorruptArm(outline.getAttribute('d'))) && map.body && map.body.getAttribute('d')) {
+        outline.setAttribute('d', map.body.getAttribute('d'));
+      }
       Object.keys(map).forEach((key)=>{
         state.glitterGrads[key] = null;
         placeInto(key, map[key] || null);
         if (!state.regions[key]) {
           state.regions[key] = {
             finish: 'solid',
-            color: defaultRegionColors[key] || randomColors[Math.floor(Math.random() * randomColors.length)] || '#ffffff'
+            color: defaultRegionColors[key] || randomColors[Math.floor(Math.random() * randomColors.length)] || '#ffffff',
+            ...defaultRegionFx(key),
           };
+        } else {
+          state.regions[key] = { ...defaultRegionFx(key), ...state.regions[key] };
         }
         const active = regions[key];
         if (active) {
           const sourceFill = active.getAttribute('fill');
-          if (sourceFill && sourceFill !== 'none' && sourceFill !== 'transparent') {
+          if (sourceFill && sourceFill !== 'none' && sourceFill !== 'transparent' && !sourceFill.startsWith('url(')) {
             state.regions[key].finish = 'solid';
             state.regions[key].color = sourceFill;
           }
@@ -2234,8 +2951,14 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
 
   function hasCustomTransformsOrExtras(){
+    if (state.accessory && state.accessory !== 'none') return true;
+    if (state.outlineFx && state.outlineFx.finish && state.outlineFx.finish !== 'solid') return true;
     if (state.wholeFlip && (state.wholeFlip.flipX === -1 || state.wholeFlip.flipY === -1)) return true;
     if (state.extraParts && state.extraParts.some((p) => p.visible !== false && p.sourceRegion !== 'body')) return true;
+    if (BASE_REGION_KEYS.some((k) => {
+      const st = state.regions[k];
+      return st && (st.finish === 'static' || st.finish === 'gradient' || st.finish === 'image' || (st.strokeFinish && st.strokeFinish !== 'solid'));
+    })) return true;
     return ['face','eyeL','eyeR','mouth'].some((k) => !isIdentityTransform(state.transforms[k]));
   }
 
@@ -2269,7 +2992,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let hasBounds = false;
-    const facePaths = clone.querySelectorAll('#region-face path, #region-eyeL path, #region-eyeR path, #region-mouth path, #region-extras path');
+    const facePaths = clone.querySelectorAll('#region-face path, #region-eyeL path, #region-eyeR path, #region-mouth path, #region-extras path, #errl-accessories-layer *');
     const cSvgCtm = clone.getCTM && clone.getCTM();
     facePaths.forEach((child) => {
       if (child.closest && child.closest('[style*="display: none"]')) return;
@@ -2341,21 +3064,34 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
 
   async function applyDesignSnapshot(snapshot){
-    if (!snapshot || (snapshot.version !== 1 && snapshot.version !== 2)) {
+    if (!snapshot || (snapshot.version !== 1 && snapshot.version !== 2 && snapshot.version !== 3)) {
       throw new Error('Unsupported design format');
     }
     const incomingState = snapshot.state || {};
-    const doc = new DOMParser().parseFromString(snapshot.svg, 'image/svg+xml');
-    await importFromDoc(doc);
+    if (snapshot.svg && snapshot.svg.includes('<svg')) {
+      const doc = new DOMParser().parseFromString(snapshot.svg, 'image/svg+xml');
+      await importFromDoc(doc);
+    }
     // Re-apply snapshot state over importFromDoc defaults
     if (incomingState.plating) state.plating = incomingState.plating;
     if (incomingState.strokes) state.strokes = Object.assign({}, state.strokes, incomingState.strokes);
     if (incomingState.glitterGrads) state.glitterGrads = Object.assign({}, state.glitterGrads, incomingState.glitterGrads);
     if (incomingState.wires) state.wires = Object.assign({}, state.wires, incomingState.wires);
+    state.outlineFx = incomingState.outlineFx
+      ? { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr', ...incomingState.outlineFx }
+      : { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr' };
+    state.accessory = incomingState.accessory || 'none';
     if (incomingState.regions) {
       Object.keys(incomingState.regions).forEach((key)=>{
         const src = incomingState.regions[key];
-        if (src) state.regions[key] = { finish: src.finish, color: src.color };
+        if (src) {
+          state.regions[key] = {
+            ...defaultRegionFx(key),
+            ...src,
+            finish: src.finish || 'solid',
+            color: src.color || defaultRegionColors[key] || '#ffffff',
+          };
+        }
       });
     }
     state.wholeFlip = incomingState.wholeFlip
@@ -2367,11 +3103,18 @@ window.addEventListener('DOMContentLoaded',()=>{
         : defTransform();
     });
     state.extraParts = Array.isArray(incomingState.extraParts)
-      ? incomingState.extraParts.map((p) => ({
-          ...p,
-          transform: { ...defTransform(), ...(p.transform || {}) },
-          visible: p.visible !== false,
-        }))
+      ? incomingState.extraParts.map((p) => {
+          const fallbackD = (!p.d && p.sourceRegion && regions[p.sourceRegion])
+            ? (regions[p.sourceRegion].getAttribute('d') || '')
+            : (p.d || '');
+          return {
+            ...defaultRegionFx(p.sourceRegion || 'eyeL'),
+            ...p,
+            d: fallbackD,
+            transform: { ...defTransform(), ...(p.transform || {}) },
+            visible: p.visible !== false,
+          };
+        })
       : [];
     const outlineStroke = (snapshot.outline && snapshot.outline.stroke) || outline.getAttribute('stroke') || state.plating;
     const rawOutW = (incomingState.outlineW) || (snapshot.outline && snapshot.outline.strokeWidth) || '8';
@@ -2379,11 +3122,22 @@ window.addEventListener('DOMContentLoaded',()=>{
     const outSliderVal = (Number.isFinite(parsedOutW) && parsedOutW > 20)
       ? fromSvgStrokeWidth(rawOutW, false, 2, 20, 8)
       : (Number.isFinite(parsedOutW) ? parsedOutW : 8);
-    outline.setAttribute('stroke', outlineStroke);
+    // Auto-heal corrupted #leftArm outline in older snapshots
+    const cloudHelper = getDesignerCloudApi();
+    const curOutD = (snapshot.outline && snapshot.outline.d) || outline.getAttribute('d') || '';
+    const isCorruptArm = cloudHelper && cloudHelper.isCorruptedArmOutline
+      ? cloudHelper.isCorruptedArmOutline(curOutD)
+      : /^M\s*103\.60\s+1227\.30/i.test(curOutD.trim());
+    if (isCorruptArm && regions.body && regions.body.getAttribute('d')) {
+      outline.setAttribute('d', regions.body.getAttribute('d'));
+    } else if (snapshot.outline && snapshot.outline.d && !isCorruptArm) {
+      outline.setAttribute('d', snapshot.outline.d);
+    }
+    if (!String(outlineStroke).startsWith('url(')) {
+      outline.setAttribute('stroke', outlineStroke);
+    }
     applyOutlineWidth(outSliderVal);
     BASE_REGION_KEYS.forEach((key)=>{
-      const g = regionGs[key];
-      if (g) g.querySelectorAll('*').forEach(el => el.setAttribute('stroke', state.strokes[key] || state.plating));
       applyRegionStrokeWidth(key, state.wires[key] || 6);
       applyPartTransform(key);
     });
@@ -2391,12 +3145,14 @@ window.addEventListener('DOMContentLoaded',()=>{
     applyAll();
     computeWholeCenter();
     applyWholeFlip();
+    syncAccessoryButtons();
     const nextSel = Array.isArray(incomingState.selectedRegions) && incomingState.selectedRegions.length
       ? incomingState.selectedRegions
       : [incomingState.selected || 'body'];
     setSelectedRegions(nextSel, incomingState.selected || nextSel[0]);
     fitView();
     currentAssetName = (snapshot.meta && snapshot.meta.name) || currentAssetName;
+    updateActiveDesignBadge();
     captureInitialSnapshot();
   }
 
@@ -2507,12 +3263,20 @@ window.addEventListener('DOMContentLoaded',()=>{
           const st = getPartStyle(r);
           if (!st) return;
           st.finish=val;
-          applyPaint(r);
+          if (val === 'gradient' && !st.gradientId) {
+            st.gradientId = 'rainbow';
+            st.gradientDirection = st.gradientDirection || 'lr';
+          }
+          if (val === 'image' && !st.imageUrl && imageFillInput) {
+            // Leave image panel open so user can pick a file right away
+          }
         });
+        applyAll();
         finishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===val));
         ctxFinishRow.querySelectorAll('.finish').forEach(n=> n.classList.toggle('active', n.dataset.finish===val));
         const key = (state.selected==='all') ? 'body' : state.selected;
         updateGlitterUiFor(key);
+        syncFxControlsFor(key);
         updateBubbleFills();
         renderPiecesTracker();
       });
@@ -2598,15 +3362,436 @@ window.addEventListener('DOMContentLoaded',()=>{
   });
 
   wireW.addEventListener('input', ()=>{
+    if (wireWNum) wireWNum.value = String(wireW.value);
     targetsFor(state.selected).forEach(r=>{ applyRegionStrokeWidth(r, wireW.value); });
   });
+  wireWNum?.addEventListener('change', ()=>{
+    const v = Math.max(2, Math.min(16, Math.round(Number(wireWNum.value) || 6)));
+    pushUndoHistory();
+    wireWNum.value = String(v);
+    wireW.value = String(v);
+    targetsFor(state.selected).forEach(r=>{ applyRegionStrokeWidth(r, v); });
+  });
+  wireWDec?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    const v = Math.max(2, (Number(wireW.value) || 6) - 1);
+    wireW.value = String(v);
+    if (wireWNum) wireWNum.value = String(v);
+    targetsFor(state.selected).forEach(r=>{ applyRegionStrokeWidth(r, v); });
+  });
+  wireWInc?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    const v = Math.min(16, (Number(wireW.value) || 6) + 1);
+    wireW.value = String(v);
+    if (wireWNum) wireWNum.value = String(v);
+    targetsFor(state.selected).forEach(r=>{ applyRegionStrokeWidth(r, v); });
+  });
+
   outlineW.addEventListener('input', ()=>{ applyOutlineWidth(outlineW.value); });
+  outlineWNum?.addEventListener('change', ()=>{
+    const v = Math.max(2, Math.min(20, Math.round(Number(outlineWNum.value) || 8)));
+    pushUndoHistory();
+    applyOutlineWidth(v);
+  });
+  outlineWDec?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    applyOutlineWidth(Math.max(2, (Number(outlineW.value) || 8) - 1));
+  });
+  outlineWInc?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    applyOutlineWidth(Math.min(20, (Number(outlineW.value) || 8) + 1));
+  });
+
+  partScaleDec?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    const next = Math.max(25, (Number(partScaleInput?.value) || 100) - 5);
+    if (partScaleInput) partScaleInput.value = String(next);
+    if (partScaleVal) partScaleVal.textContent = `${next}%`;
+    targetsFor(state.selected).forEach((k) => { getPartTransform(k).scale = next / 100; applyPartTransform(k); });
+    renderSelectionOverlay();
+  });
+  partScaleInc?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    const next = Math.min(250, (Number(partScaleInput?.value) || 100) + 5);
+    if (partScaleInput) partScaleInput.value = String(next);
+    if (partScaleVal) partScaleVal.textContent = `${next}%`;
+    targetsFor(state.selected).forEach((k) => { getPartTransform(k).scale = next / 100; applyPartTransform(k); });
+    renderSelectionOverlay();
+  });
+  partRotateDec?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    const next = Math.max(-180, (Number(partRotateInput?.value) || 0) - 5);
+    if (partRotateInput) partRotateInput.value = String(next);
+    if (partRotateVal) partRotateVal.textContent = `${next}°`;
+    targetsFor(state.selected).forEach((k) => { getPartTransform(k).rotate = next; applyPartTransform(k); });
+    renderSelectionOverlay();
+  });
+  partRotateInc?.addEventListener('click', ()=>{
+    pushUndoHistory();
+    const next = Math.min(180, (Number(partRotateInput?.value) || 0) + 5);
+    if (partRotateInput) partRotateInput.value = String(next);
+    if (partRotateVal) partRotateVal.textContent = `${next}°`;
+    targetsFor(state.selected).forEach((k) => { getPartTransform(k).rotate = next; applyPartTransform(k); });
+    renderSelectionOverlay();
+  });
+
   resetWiresBtn.addEventListener('click', ()=>{
     const wireMin = +wireW.min; const outMin = +outlineW.min;
     regionKeys.forEach(r=>{ applyRegionStrokeWidth(r, wireMin); });
+    state.extraParts.forEach(p=>{ applyRegionStrokeWidth(p.id, wireMin); });
     applyOutlineWidth(outMin);
     wireW.value = wireMin;
+    if (wireWNum) wireWNum.value = String(wireMin);
   });
+
+  function setAppearanceTab(tab){
+    const isOutline = tab === 'outline';
+    if (tabFillBtn) {
+      tabFillBtn.classList.toggle('active', !isOutline);
+      tabFillBtn.setAttribute('aria-selected', isOutline ? 'false' : 'true');
+    }
+    if (tabOutlineBtn) {
+      tabOutlineBtn.classList.toggle('active', isOutline);
+      tabOutlineBtn.setAttribute('aria-selected', isOutline ? 'true' : 'false');
+    }
+    if (appearanceFillPane) appearanceFillPane.hidden = isOutline;
+    if (appearanceOutlinePane) appearanceOutlinePane.hidden = !isOutline;
+  }
+  tabFillBtn?.addEventListener('click', () => setAppearanceTab('fill'));
+  tabOutlineBtn?.addEventListener('click', () => setAppearanceTab('outline'));
+
+  function syncAccessoryButtons(){
+    if (!accessoriesRow) return;
+    const cur = state.accessory || 'none';
+    accessoriesRow.querySelectorAll('[data-accessory]').forEach((btn) => {
+      const active = btn.dataset.accessory === cur;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function renderAccessoryControls(){
+    const fx = getDesignerFxApi();
+    if (!accessoriesRow || !fx || !Array.isArray(fx.ACCESSORIES)) return;
+    accessoriesRow.innerHTML = '';
+    fx.ACCESSORIES.forEach((acc) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip';
+      btn.dataset.accessory = acc.id;
+      btn.textContent = acc.label;
+      btn.setAttribute('aria-pressed', (state.accessory || 'none') === acc.id ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        pushUndoHistory();
+        state.accessory = acc.id;
+        syncAccessoryButtons();
+        fx.renderAccessoryLayer(svgEl, acc.id);
+        renderSelectionOverlay();
+      });
+      accessoriesRow.appendChild(btn);
+    });
+    syncAccessoryButtons();
+  }
+
+  function renderGradientControls(){
+    const fx = getDesignerFxApi();
+    if (!fx) return;
+    if (fillGradientGrid) {
+      fillGradientGrid.innerHTML = '';
+      fx.GRADIENTS.forEach((g) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'grad-swatch';
+        b.dataset.fillGrad = g.id;
+        b.style.background = g.preview;
+        b.title = `${g.name} gradient`;
+        b.setAttribute('aria-label', `${g.name} gradient`);
+        b.addEventListener('click', () => {
+          pushUndoHistory();
+          targetsFor(state.selected).forEach((k) => {
+            const st = getPartStyle(k);
+            if (!st) return;
+            st.finish = 'gradient';
+            st.gradientId = g.id;
+            st.gradientDirection = st.gradientDirection || 'lr';
+          });
+          applyAll();
+          syncFxControlsFor(state.selected || 'body');
+          updateBubbleFills();
+          renderPiecesTracker();
+        });
+        fillGradientGrid.appendChild(b);
+      });
+    }
+    if (fillGradientDirs) {
+      fillGradientDirs.innerHTML = '';
+      fx.GRADIENT_DIRECTIONS.forEach((d) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'step-btn';
+        b.dataset.fillGradDir = d.id;
+        b.textContent = d.label;
+        b.title = `Gradient direction ${d.label}`;
+        b.addEventListener('click', () => {
+          pushUndoHistory();
+          targetsFor(state.selected).forEach((k) => {
+            const st = getPartStyle(k);
+            if (!st) return;
+            st.finish = 'gradient';
+            st.gradientId = st.gradientId || 'rainbow';
+            st.gradientDirection = d.id;
+          });
+          applyAll();
+          syncFxControlsFor(state.selected || 'body');
+        });
+        fillGradientDirs.appendChild(b);
+      });
+    }
+    if (outlineGradientGrid) {
+      outlineGradientGrid.innerHTML = '';
+      fx.GRADIENTS.forEach((g) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'grad-swatch';
+        b.dataset.outlineGrad = g.id;
+        b.style.background = g.preview;
+        b.title = `${g.name} outline gradient`;
+        b.setAttribute('aria-label', `${g.name} outline gradient`);
+        b.addEventListener('click', () => {
+          pushUndoHistory();
+          targetsFor(state.selected).forEach((k) => {
+            const st = getPartStyle(k);
+            if (!st) return;
+            st.strokeFinish = 'gradient';
+            st.strokeGradientId = g.id;
+            st.strokeGradientDirection = st.strokeGradientDirection || 'lr';
+          });
+          if (state.selected === 'all' || targetsFor(state.selected).includes('body')) {
+            state.outlineFx = {
+              ...(state.outlineFx || {}),
+              finish: 'gradient',
+              gradientId: g.id,
+              gradientDirection: (state.outlineFx && state.outlineFx.gradientDirection) || 'lr',
+            };
+          }
+          applyAll();
+          syncFxControlsFor(state.selected || 'body');
+        });
+        outlineGradientGrid.appendChild(b);
+      });
+    }
+    if (outlineGradientDirs) {
+      outlineGradientDirs.innerHTML = '';
+      fx.GRADIENT_DIRECTIONS.forEach((d) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'step-btn';
+        b.dataset.outlineGradDir = d.id;
+        b.textContent = d.label;
+        b.title = `Outline gradient direction ${d.label}`;
+        b.addEventListener('click', () => {
+          pushUndoHistory();
+          targetsFor(state.selected).forEach((k) => {
+            const st = getPartStyle(k);
+            if (!st) return;
+            st.strokeFinish = 'gradient';
+            st.strokeGradientId = st.strokeGradientId || 'rainbow';
+            st.strokeGradientDirection = d.id;
+          });
+          if (state.selected === 'all' || targetsFor(state.selected).includes('body')) {
+            state.outlineFx = {
+              ...(state.outlineFx || {}),
+              finish: 'gradient',
+              gradientId: (state.outlineFx && state.outlineFx.gradientId) || 'rainbow',
+              gradientDirection: d.id,
+            };
+          }
+          applyAll();
+          syncFxControlsFor(state.selected || 'body');
+        });
+        outlineGradientDirs.appendChild(b);
+      });
+    }
+  }
+
+  function syncFxControlsFor(key){
+    const st = getPartStyle(key) || state.regions.body;
+    const fin = st ? st.finish : 'solid';
+    if (glowIntensitySection) glowIntensitySection.style.display = fin === 'glow' ? 'grid' : 'none';
+    if (staticRoughnessSection) staticRoughnessSection.style.display = fin === 'static' ? 'grid' : 'none';
+    if (fillGradientSection) fillGradientSection.style.display = fin === 'gradient' ? 'grid' : 'none';
+    if (imageFillSection) imageFillSection.style.display = fin === 'image' ? 'grid' : 'none';
+    if (chromeReflectSection) chromeReflectSection.style.display = (fin === 'gradient' && st?.gradientId === 'chrome') ? 'block' : 'none';
+
+    const gVal = Math.max(4, Math.min(48, Math.round(Number(st?.glowIntensity ?? 14))));
+    if (glowIntensityInput) glowIntensityInput.value = String(gVal);
+    if (glowIntensityVal) glowIntensityVal.textContent = String(gVal);
+
+    const sVal = Math.max(10, Math.min(80, Math.round(Number(st?.staticRoughness ?? 45))));
+    if (staticRoughnessInput) staticRoughnessInput.value = String(sVal);
+    if (staticRoughnessVal) staticRoughnessVal.textContent = `${sVal}%`;
+
+    const cVal = Math.max(10, Math.min(100, Math.round(Number(st?.chromeReflectiveness ?? 55))));
+    if (chromeReflectInput) chromeReflectInput.value = String(cVal);
+    if (chromeReflectVal) chromeReflectVal.textContent = `${cVal}%`;
+
+    if (fillGradientGrid) {
+      fillGradientGrid.querySelectorAll('[data-fill-grad]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.fillGrad === (st?.gradientId || 'rainbow'));
+      });
+    }
+    if (fillGradientDirs) {
+      fillGradientDirs.querySelectorAll('[data-fill-grad-dir]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.fillGradDir === (st?.gradientDirection || 'lr'));
+      });
+    }
+    const oFin = (key === 'body' && state.outlineFx?.finish) ? state.outlineFx.finish : (st?.strokeFinish || 'solid');
+    if (outlineFinishRow) {
+      outlineFinishRow.querySelectorAll('[data-outline-finish]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.outlineFinish === oFin);
+      });
+    }
+    if (outlineGradientSection) outlineGradientSection.style.display = oFin === 'gradient' ? 'grid' : 'none';
+    const oGradId = (key === 'body' && state.outlineFx?.gradientId) ? state.outlineFx.gradientId : (st?.strokeGradientId || 'rainbow');
+    const oGradDir = (key === 'body' && state.outlineFx?.gradientDirection) ? state.outlineFx.gradientDirection : (st?.strokeGradientDirection || 'lr');
+    if (outlineGradientGrid) {
+      outlineGradientGrid.querySelectorAll('[data-outline-grad]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.outlineGrad === oGradId);
+      });
+    }
+    if (outlineGradientDirs) {
+      outlineGradientDirs.querySelectorAll('[data-outline-grad-dir]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.outlineGradDir === oGradDir);
+      });
+    }
+    finishRow.querySelectorAll('.finish').forEach((n) => n.classList.toggle('active', n.dataset.finish === fin));
+    ctxFinishRow.querySelectorAll('.finish').forEach((n) => n.classList.toggle('active', n.dataset.finish === fin));
+  }
+
+  function updateFxNumber(prop, min, max, nextVal){
+    const clamped = Math.max(min, Math.min(max, Math.round(Number(nextVal) || min)));
+    targetsFor(state.selected).forEach((k) => {
+      const st = getPartStyle(k);
+      if (st) st[prop] = clamped;
+    });
+    applyAll();
+    syncFxControlsFor(state.selected || 'body');
+  }
+
+  glowIntensityInput?.addEventListener('pointerdown', () => pushUndoHistory(), { capture: true });
+  glowIntensityInput?.addEventListener('input', () => updateFxNumber('glowIntensity', 4, 48, glowIntensityInput.value));
+  glowDecBtn?.addEventListener('click', () => { pushUndoHistory(); updateFxNumber('glowIntensity', 4, 48, (Number(glowIntensityInput?.value) || 14) - 2); });
+  glowIncBtn?.addEventListener('click', () => { pushUndoHistory(); updateFxNumber('glowIntensity', 4, 48, (Number(glowIntensityInput?.value) || 14) + 2); });
+
+  staticRoughnessInput?.addEventListener('pointerdown', () => pushUndoHistory(), { capture: true });
+  staticRoughnessInput?.addEventListener('input', () => updateFxNumber('staticRoughness', 10, 80, staticRoughnessInput.value));
+  staticDecBtn?.addEventListener('click', () => { pushUndoHistory(); updateFxNumber('staticRoughness', 10, 80, (Number(staticRoughnessInput?.value) || 45) - 5); });
+  staticIncBtn?.addEventListener('click', () => { pushUndoHistory(); updateFxNumber('staticRoughness', 10, 80, (Number(staticRoughnessInput?.value) || 45) + 5); });
+
+  chromeReflectInput?.addEventListener('pointerdown', () => pushUndoHistory(), { capture: true });
+  chromeReflectInput?.addEventListener('input', () => updateFxNumber('chromeReflectiveness', 10, 100, chromeReflectInput.value));
+  chromeDecBtn?.addEventListener('click', () => { pushUndoHistory(); updateFxNumber('chromeReflectiveness', 10, 100, (Number(chromeReflectInput?.value) || 55) - 5); });
+  chromeIncBtn?.addEventListener('click', () => { pushUndoHistory(); updateFxNumber('chromeReflectiveness', 10, 100, (Number(chromeReflectInput?.value) || 55) + 5); });
+
+  outlineColorWheel?.addEventListener('pointerdown', () => pushUndoHistory(), { capture: true });
+  outlineColorWheel?.addEventListener('input', () => {
+    setPlating(outlineColorWheel.value);
+    if (outlineColorHex) outlineColorHex.textContent = outlineColorWheel.value.toUpperCase();
+  });
+
+  outlineFinishRow?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-outline-finish]');
+    if (!btn) return;
+    const val = btn.dataset.outlineFinish;
+    pushUndoHistory();
+    targetsFor(state.selected).forEach((k) => {
+      const st = getPartStyle(k);
+      if (!st) return;
+      st.strokeFinish = val;
+      if (val === 'gradient' && !st.strokeGradientId) {
+        st.strokeGradientId = 'rainbow';
+        st.strokeGradientDirection = st.strokeGradientDirection || 'lr';
+      }
+    });
+    if (state.selected === 'all' || targetsFor(state.selected).includes('body')) {
+      state.outlineFx = {
+        finish: val,
+        gradientId: (state.outlineFx && state.outlineFx.gradientId) || 'rainbow',
+        gradientDirection: (state.outlineFx && state.outlineFx.gradientDirection) || 'lr',
+      };
+    }
+    applyAll();
+    syncFxControlsFor(state.selected || 'body');
+  });
+
+  uploadImageFillBtn?.addEventListener('click', () => imageFillInput?.click());
+  clearImageFillBtn?.addEventListener('click', () => {
+    pushUndoHistory();
+    targetsFor(state.selected).forEach((k) => {
+      const st = getPartStyle(k);
+      if (!st) return;
+      st.imageUrl = null;
+      if (st.finish === 'image') st.finish = 'solid';
+    });
+    if (imageFillHint) imageFillHint.textContent = 'PNG/JPG/WebP auto-resized for Cloud Errls (256 KB max SVG).';
+    applyAll();
+    syncFxControlsFor(state.selected || 'body');
+    updateBubbleFills();
+  });
+  imageFillInput?.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const fx = getDesignerFxApi();
+    if (!fx || !fx.processImageFillFile) return;
+    try {
+      const res = await fx.processImageFillFile(file);
+      pushUndoHistory();
+      targetsFor(state.selected).forEach((k) => {
+        const st = getPartStyle(k);
+        if (!st) return;
+        st.imageUrl = res.dataUrl;
+        st.finish = 'image';
+      });
+      if (imageFillHint) {
+        imageFillHint.textContent = res.warning || `Image loaded (~${Math.max(1, Math.round((res.bytes || 0) / 1024))} KB).`;
+      }
+      applyAll();
+      syncFxControlsFor(state.selected || 'body');
+      updateBubbleFills();
+      if (res.warning) showToast(res.warning, { duration: 4800 });
+    } catch (err) {
+      showToast((err && err.message) || 'Could not load image.');
+    }
+  });
+
+  function randomizeSelectedParts(){
+    const keys = targetsFor(state.selected);
+    if (!keys.length) return;
+    pushUndoHistory();
+    const finishes = ['solid', 'glow', 'glitter', 'static', 'gradient'];
+    const fx = getDesignerFxApi();
+    keys.forEach((key) => {
+      const st = getPartStyle(key);
+      if (!st) return;
+      st.finish = randomChoice(finishes) || 'solid';
+      st.color = randomChoice(palette) || '#7b5cff';
+      if (st.finish === 'gradient' && fx) {
+        st.gradientId = (randomChoice(fx.GRADIENTS) || fx.GRADIENTS[0]).id;
+        st.gradientDirection = (randomChoice(fx.GRADIENT_DIRECTIONS) || fx.GRADIENT_DIRECTIONS[0]).id;
+      }
+      const pOpt = randomChoice(platingOpts);
+      if (pOpt) setPartStroke(key, pOpt.stroke);
+      applyRegionStrokeWidth(key, randomInt(2, 14));
+      setPartGlitterGrad(key, null);
+    });
+    applyAll();
+    syncFxControlsFor(state.selected || 'body');
+    updateBubbleFills();
+    renderPiecesTracker();
+    showToast(`Randomized ${formatSelectionBadge(keys)} 🎲`);
+  }
+  randPartBtn?.addEventListener('click', randomizeSelectedParts);
 
   function randomizeDesign(){
     const platingOpt = randomChoice(platingOpts);
@@ -2616,19 +3801,26 @@ window.addEventListener('DOMContentLoaded',()=>{
     const nextOutline = randomInt(outlineMin, outlineMax);
     applyOutlineWidth(nextOutline);
 
-    const finishes = ['solid','glow','glitter'];
+    const finishes = ['solid','glow','glitter','static','gradient'];
+    const fx = getDesignerFxApi();
     const wireMin = +wireW.min || 2;
     const wireMax = +wireW.max || 16;
+    state.outlineFx = { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr' };
     regionKeys.forEach((key)=>{
       const finish = randomChoice(finishes) || 'solid';
       const color = randomChoice(palette) || '#7b5cff';
       state.regions[key].finish = finish;
       state.regions[key].color = color;
+      state.regions[key].strokeFinish = 'solid';
+      if (finish === 'gradient' && fx) {
+        state.regions[key].gradientId = (randomChoice(fx.GRADIENTS) || fx.GRADIENTS[0]).id;
+        state.regions[key].gradientDirection = (randomChoice(fx.GRADIENT_DIRECTIONS) || fx.GRADIENT_DIRECTIONS[0]).id;
+      }
       state.glitterGrads[key] = null;
       const width = randomInt(wireMin, wireMax);
       applyRegionStrokeWidth(key, width);
-      applyPaint(key);
     });
+    applyAll();
     selectRegion('body');
     updateBubbleFills();
     fitView();
@@ -2749,15 +3941,18 @@ window.addEventListener('DOMContentLoaded',()=>{
   };
   function applyPreset(name){
     const p = presets[name]; if(!p) return;
+    state.outlineFx = { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr' };
     setAllPlating(p.plating);
     applyOutlineWidth(p.outlineW);
     regionKeys.forEach(k=>{
       const cfg = p.regions[k]; if(!cfg) return;
-      state.regions[k].finish = cfg.finish; state.regions[k].color = cfg.color;
+      state.regions[k].finish = cfg.finish;
+      state.regions[k].color = cfg.color;
+      state.regions[k].strokeFinish = 'solid';
       state.glitterGrads[k] = null;
       applyRegionStrokeWidth(k, cfg.wire);
-      applyPaint(k);
     });
+    applyAll();
     selectRegion(state.selected || 'body');
     updateBubbleFills();
   }
@@ -2799,15 +3994,20 @@ window.addEventListener('DOMContentLoaded',()=>{
     });
     const nextState = JSON.parse(JSON.stringify(snapshot.state));
     nextState.wholeFlip = nextState.wholeFlip || { flipX: 1, flipY: 1 };
+    nextState.outlineFx = nextState.outlineFx || { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr' };
+    nextState.accessory = nextState.accessory || 'none';
     nextState.extraParts = Array.isArray(nextState.extraParts) ? nextState.extraParts : [];
     nextState.transforms = nextState.transforms || {};
     BASE_REGION_KEYS.forEach((k) => { if (!nextState.transforms[k]) nextState.transforms[k] = defTransform(); });
     Object.assign(state, nextState);
     if (outlineW && state.outlineW) outlineW.value = String(state.outlineW);
+    if (outlineWNum && state.outlineW) outlineWNum.value = String(state.outlineW);
     BASE_REGION_KEYS.forEach(applyPartTransform);
     renderExtraParts();
+    applyAll();
     computeWholeCenter();
     applyWholeFlip();
+    syncAccessoryButtons();
     svgEl.setAttribute('viewBox', snapshot.viewBox);
     selectRegion(state.selected || 'body');
     updateBubbleFills();
@@ -2970,19 +4170,15 @@ window.addEventListener('DOMContentLoaded',()=>{
       selected: state.selected,
       selectedRegions: [...(state.selectedRegions || [state.selected || 'body'])],
       outlineW: state.outlineW || 8,
+      outlineFx: state.outlineFx ? { ...state.outlineFx } : { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr' },
+      accessory: state.accessory || 'none',
       wholeFlip: { flipX: state.wholeFlip?.flipX === -1 ? -1 : 1, flipY: state.wholeFlip?.flipY === -1 ? -1 : 1 },
       transforms: JSON.parse(JSON.stringify(state.transforms)),
       extraParts: JSON.parse(JSON.stringify(state.extraParts)),
       strokes: { ...state.strokes },
       wires: { ...state.wires },
       glitterGrads: { ...state.glitterGrads },
-      regions: {
-        body: { ...state.regions.body },
-        face: { ...state.regions.face },
-        eyeL: { ...state.regions.eyeL },
-        eyeR: { ...state.regions.eyeR },
-        mouth: { ...state.regions.mouth },
-      },
+      regions: JSON.parse(JSON.stringify(state.regions)),
     };
   }
   function updateUndoButtons(){
@@ -3001,6 +4197,8 @@ window.addEventListener('DOMContentLoaded',()=>{
     isApplyingHistory = true;
     try {
       state.plating = snap.plating;
+      state.outlineFx = snap.outlineFx ? { ...snap.outlineFx } : { finish: 'solid', gradientId: 'rainbow', gradientDirection: 'lr' };
+      state.accessory = snap.accessory || 'none';
       if (outline) outline.setAttribute('stroke', snap.plating);
       applyOutlineWidth(snap.outlineW || 8);
       state.wholeFlip = snap.wholeFlip ? { ...snap.wholeFlip } : { flipX: 1, flipY: 1 };
@@ -3008,18 +4206,17 @@ window.addEventListener('DOMContentLoaded',()=>{
       state.extraParts = Array.isArray(snap.extraParts) ? JSON.parse(JSON.stringify(snap.extraParts)) : [];
       BASE_REGION_KEYS.forEach((k) => {
         if (!state.transforms[k]) state.transforms[k] = defTransform();
-        if (snap.regions[k]) state.regions[k] = { ...snap.regions[k] };
+        if (snap.regions[k]) state.regions[k] = { ...defaultRegionFx(k), ...snap.regions[k] };
         state.glitterGrads[k] = (snap.glitterGrads && snap.glitterGrads[k]) || null;
         const stCol = (snap.strokes && snap.strokes[k]) || snap.plating;
         state.strokes[k] = stCol;
-        const g = regionGs[k];
-        if (g) g.querySelectorAll('*').forEach(el => el.setAttribute('stroke', stCol));
         if (snap.wires && snap.wires[k]) applyRegionStrokeWidth(k, snap.wires[k]);
-        applyPaint(k);
         applyPartTransform(k);
       });
       renderExtraParts();
+      applyAll();
       applyWholeFlip();
+      syncAccessoryButtons();
       setSelectedRegions(snap.selectedRegions || [snap.selected || 'body'], snap.selected);
       updateBubbleFills();
     } finally {
@@ -3101,6 +4298,32 @@ window.addEventListener('DOMContentLoaded',()=>{
         applyPartTransform(k);
       });
       renderSelectionOverlay();
+      return;
+    }
+    if (!mod && e.key === '[') {
+      e.preventDefault();
+      partScaleDec?.click();
+      return;
+    }
+    if (!mod && e.key === ']') {
+      e.preventDefault();
+      partScaleInc?.click();
+      return;
+    }
+    if (!mod && e.key === '{') {
+      e.preventDefault();
+      partRotateDec?.click();
+      return;
+    }
+    if (!mod && e.key === '}') {
+      e.preventDefault();
+      partRotateInc?.click();
+      return;
+    }
+    if (!mod && e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      randomizeSelectedParts();
+      return;
     }
   });
   // Record undo checkpoints on palette/plating/finish/preset/randomize interactions
@@ -3174,7 +4397,9 @@ window.addEventListener('DOMContentLoaded',()=>{
       const fullSvg = buildFullSvgRestoringHidden();
       const extracted = syncApi ? syncApi.extractFaceFromFullSvg(fullSvg, { source: 'errl-designer' }) : null;
       const svgPayload = (hasCustomTransformsOrExtras() || !extracted) ? buildFaceOnlySVG() : extracted.svg;
-      const statePayload = extracted ? extracted.avatarState : { source: 'errl-designer' };
+      const statePayload = extracted
+        ? { ...extracted.avatarState, accessory: state.accessory || extracted.avatarState.accessory || 'none' }
+        : { source: 'errl-designer', accessory: state.accessory || 'none' };
       const res = await sessionApi.uploadForumAvatar({ svg: svgPayload, state: statePayload });
       setSyncMsg(res.ok ? 'Forum Avatar updated ✓ (previous backed up)' : (res.error || 'Upload failed.'));
       return Boolean(res.ok);
@@ -3279,6 +4504,54 @@ window.addEventListener('DOMContentLoaded',()=>{
     closeLivePreviewDialog();
   });
 
+  function applyMergedFaceStyles(merged){
+    if (!merged || !merged.faceStyles) return;
+    ['face','eyeL','eyeR','mouth'].forEach((k)=>{
+      const st = merged.faceStyles[k];
+      if(!st) return;
+      state.regions[k] = {
+        ...defaultRegionFx(k),
+        ...state.regions[k],
+        color: st.color || state.regions[k].color,
+        finish: st.finish || 'solid',
+        gradientId: st.gradientId || state.regions[k].gradientId || 'rainbow',
+        gradientDirection: st.gradientDirection || state.regions[k].gradientDirection || 'lr',
+        glowIntensity: Number.isFinite(Number(st.glowIntensity)) ? Number(st.glowIntensity) : state.regions[k].glowIntensity,
+        staticRoughness: Number.isFinite(Number(st.staticRoughness)) ? Number(st.staticRoughness) : state.regions[k].staticRoughness,
+        chromeReflectiveness: Number.isFinite(Number(st.chromeReflectiveness)) ? Number(st.chromeReflectiveness) : state.regions[k].chromeReflectiveness,
+        imageUrl: st.imageUrl || (st.finish === 'image' ? state.regions[k].imageUrl : null),
+        strokeFinish: st.strokeFinish || 'solid',
+        strokeGradientId: st.strokeGradientId || 'rainbow',
+        strokeGradientDirection: st.strokeGradientDirection || 'lr',
+      };
+      state.glitterGrads[k] = null;
+      if (st.stroke && st.stroke !== 'none' && !String(st.stroke).startsWith('url(')) {
+        state.strokes[k] = st.stroke;
+      }
+      if (st.strokeWidth) {
+        applyRegionStrokeWidth(k, fromSvgStrokeWidth(st.strokeWidth, false, 2, 16, state.wires[k] || 6));
+      }
+      if (Number.isFinite(st.x) || Number.isFinite(st.y) || Number.isFinite(st.scale) || Number.isFinite(st.rotation)) {
+        state.transforms[k] = {
+          x: Number(st.x) || 0,
+          y: Number(st.y) || 0,
+          scale: Number.isFinite(Number(st.scale)) ? Number(st.scale) : 1,
+          rotate: Number(st.rotation) || 0,
+          flipX: Number(st.flipX) === -1 ? -1 : 1,
+          flipY: Number(st.flipY) === -1 ? -1 : 1,
+        };
+        applyPartTransform(k);
+      }
+    });
+    if (merged.accessory !== undefined) {
+      state.accessory = merged.accessory || 'none';
+      syncAccessoryButtons();
+    }
+    applyAll();
+    selectRegion(state.selected || 'body');
+    updateBubbleFills();
+  }
+
   document.getElementById('syncPullForum')?.addEventListener('click', async ()=>{
     const sessionApi = getHostSession();
     const syncApi = getHostSync();
@@ -3309,25 +4582,8 @@ window.addEventListener('DOMContentLoaded',()=>{
         return;
       }
       pushUndoHistory();
-      ['face','eyeL','eyeR','mouth'].forEach((k)=>{
-        const st = merged.faceStyles[k];
-        if(!st) return;
-        state.regions[k].color = st.color || state.regions[k].color;
-        state.regions[k].finish = st.finish || 'solid';
-        state.glitterGrads[k] = null;
-        if (st.stroke && st.stroke !== 'none') {
-          state.strokes[k] = st.stroke;
-          const g = regionGs[k];
-          if (g) g.querySelectorAll('*').forEach(el => el.setAttribute('stroke', st.stroke));
-        }
-        if(st.strokeWidth) {
-          applyRegionStrokeWidth(k, fromSvgStrokeWidth(st.strokeWidth, false, 2, 16, state.wires[k] || 6));
-        }
-        applyPaint(k);
-      });
-      selectRegion(state.selected || 'body');
-      updateBubbleFills();
-      setSyncMsg('Forum face applied (body preserved) ✓');
+      applyMergedFaceStyles(merged);
+      setSyncMsg('Forum face & FX applied (body preserved) ✓');
     } catch(_) {
       setSyncMsg('Could not pull Forum avatar.');
     }
@@ -3335,10 +4591,27 @@ window.addEventListener('DOMContentLoaded',()=>{
 
   renderPlating();
   renderPalette();
+  renderGradientControls();
+  renderAccessoryControls();
   bindFinishRow(finishRow);
   bindFinishRow(ctxFinishRow);
   selectRegion('body');
   updateBubbleFills();
+  refreshCloudStatusBar();
+
+  const cloudBridge = getDesignerCloudApi();
+  if (cloudBridge && typeof cloudBridge.subscribeSessionUpdates === 'function') {
+    cloudBridge.subscribeSessionUpdates(async () => {
+      await refreshCloudStatusBar();
+      if (pinAssetBridge.listWithMeta) {
+        try {
+          const res = await pinAssetBridge.listWithMeta();
+          if (res?.meta) updateLibraryCountBadge(res.meta.savedCount);
+        } catch (_) {}
+      }
+      if (isLibraryOpen()) refreshLibrary();
+    });
+  }
 
   const initialModeParam = (() => {
     try {
@@ -3376,6 +4649,8 @@ window.addEventListener('DOMContentLoaded',()=>{
             await applyDesignSnapshot(snapshot);
             currentAssetId = payload.id || initialDesignParam;
             currentAssetName = payload.name || '';
+            currentAssetIsCloud = Boolean(payload.cloud);
+            updateActiveDesignBadge();
             setSyncMsg(`Loaded "${currentAssetName || 'saved Errl'}" ✓`);
             showToast(`Loaded "${currentAssetName || 'saved Errl'}"`);
           }
@@ -3385,6 +4660,14 @@ window.addEventListener('DOMContentLoaded',()=>{
       }
       if (initialModeParam === 'face' || initialModeParam === 'avatar') {
         setDesignerViewMode('face');
+      }
+      // Hydrate Cloud Errl count into toolbar badge once ready
+      if (pinAssetBridge.listWithMeta) {
+        try {
+          const res = await pinAssetBridge.listWithMeta();
+          if (res?.meta) updateLibraryCountBadge(res.meta.savedCount);
+          refreshCloudStatusBar();
+        } catch (_) {}
       }
     });
 });
