@@ -60,7 +60,7 @@ const DEFAULT_TARGETS = {
   boombox: false,
 };
 
-export const VALID_SNAKE_GROWTH_MODES = new Set(['manual', 'timeOfDay', 'hyper60s']);
+export const VALID_SNAKE_GROWTH_MODES = new Set(['manual', 'perSecond', 'perMinute', 'timeOfDay', 'hyper60s']);
 
 const DEFAULT_SNAKE_TARGETS = {
   header: false,
@@ -445,7 +445,7 @@ function ensureStyles() {
   height: calc(100% + 32px);
   pointer-events: none;
   overflow: visible;
-  z-index: 8;
+  z-index: 22;
 }
 
 .errl-audio-wave-svg--inset {
@@ -453,7 +453,7 @@ function ensureStyles() {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  z-index: 26;
+  z-index: 24;
 }
 
 .errl-audio-wave-svg--header {
@@ -461,7 +461,7 @@ function ensureStyles() {
   width: 100%;
   height: calc(100% + 16px);
   overflow: visible;
-  z-index: 26;
+  z-index: 24;
 }
 
 .errl-portal-bg-border-frame {
@@ -514,7 +514,7 @@ html[data-bfx-background="0"][data-snake-bg="1"] .errl-portal-bg-border-frame::b
   height: calc(100% + 32px);
   pointer-events: none;
   overflow: visible;
-  z-index: 26;
+  z-index: 30;
 }
 
 .errl-portal-snake-layer.errl-snake-target--header {
@@ -1452,7 +1452,13 @@ function startBubbleSnakeOverlay(getState) {
     let fillFrac = Math.max(0.015, Math.min(1, Number(st.snakeCount ?? 25) / 100));
     let effSpeed = Math.max(0.05, Number(st.snakeSpeed || 0.22));
     const nowMs = Date.now();
-    if (growthMode === 'timeOfDay') {
+    if (growthMode === 'perSecond') {
+      const sec = new Date(nowMs).getSeconds();
+      fillFrac = 0.04 + 0.96 * ((sec + 1) / 60);
+    } else if (growthMode === 'perMinute') {
+      const min = new Date(nowMs).getMinutes();
+      fillFrac = 0.04 + 0.96 * ((min + 1) / 60);
+    } else if (growthMode === 'timeOfDay') {
       const d = new Date(nowMs);
       fillFrac = 0.045 + 0.955 * ((d.getHours() * 60 + d.getMinutes()) / 1440);
     } else if (growthMode === 'hyper60s') {

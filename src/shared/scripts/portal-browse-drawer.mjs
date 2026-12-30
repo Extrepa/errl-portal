@@ -182,8 +182,10 @@ const MOBILE_SLIDER_LOCK_KEY = 'errl_mobile_slider_lock_v1';
 const MOBILE_LOCK_QUERY = '(max-width: 640px), (pointer: coarse)';
 const SNAKE_GROWTH_MODES = [
   { value: 'manual', label: 'Manual', title: 'Set a fixed tail length percentage' },
-  { value: 'timeOfDay', label: '24h Clock', title: 'Mirrors progress through the day' },
-  { value: 'hyper60s', label: '60s Cycle', title: 'Smooth 60-second growth cycle' },
+  { value: 'perSecond', label: 'Every Sec', title: 'Grows +1 step every second, resets each minute' },
+  { value: 'perMinute', label: 'Every Min', title: 'Grows +1 step every minute, resets each hour' },
+  { value: 'timeOfDay', label: '24h Clock', title: 'Mirrors progress through the 24-hour day' },
+  { value: 'hyper60s', label: '60s Cycle', title: 'Smooth 60-second grow & speed burst' },
 ];
 const SNAKE_HEAD_OPTIONS = [
   { value: 'auto', label: 'Auto (Avatar / Errl)' },
@@ -501,7 +503,7 @@ function buildDisplayStylePanelHtml(prefs, user) {
     <div class="errl-style-lock-card">
       <div class="errl-style-lock-card__icon" aria-hidden="true">🔒</div>
       <h3>Sign in for Advanced FX</h3>
-      <p>Sign in with your Errl account to unlock <strong>Border FX</strong>, <strong>Bubble Snake Orbit</strong>, custom <strong>Backdrop Bubbles</strong>, and synced presets across Portal &amp; Forum.</p>
+      <p>Sign in with your Errl account to unlock <strong>Border FX</strong>, <strong>Bubble Snake</strong>, custom <strong>Backdrop Bubbles</strong>, and synced presets across Portal &amp; Forum.</p>
       <div class="errl-style-lock-card__actions">
         <a class="errl-browse-style__lab-link" href="${escapeHtml(getForumLoginUrl())}">Sign in / Join</a>
         <a class="errl-browse-style__lab-link errl-browse-style__lab-link--subtle" href="/?dev=1">Explore Errl Phone</a>
@@ -582,11 +584,11 @@ function buildDisplayStylePanelHtml(prefs, user) {
             inner = `
               <div class="errl-browse-toggles">
                 <label class="errl-browse-toggle-row">
-                  <span>CRT backdrop overlay</span>
+                  <span>CRT backdrop overlay <span class="errl-gpu-hint">GPU heavy</span></span>
                   <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-crt${bfx.staticCrt ? ' checked' : ''} />
                 </label>
                 <label class="errl-browse-toggle-row">
-                  <span>Animate static</span>
+                  <span>Animate static <span class="errl-gpu-hint">GPU heavy</span></span>
                   <input type="checkbox" class="errl-browse-switch" data-errl-bfx-static-anim${bfx.staticAnimated ? ' checked' : ''} />
                 </label>
               </div>
@@ -640,7 +642,7 @@ function buildDisplayStylePanelHtml(prefs, user) {
           return `
             <details class="errl-browse-subfold" id="errl-browse-bfx-fold"${bfxFoldOpen ? ' open' : ''}>
               <summary class="errl-browse-subfold__summary">
-                <span>Customize ${escapeHtml(modeName)}</span>
+                <span>Customize ${escapeHtml(modeName)}${bfx.mode === 'audio' ? ' <span class="errl-gpu-hint">GPU heavy</span>' : ''}</span>
                 <span class="errl-browse-subfold__badge">${isPaused ? 'Paused' : 'Live'}</span>
               </summary>
               <div class="errl-browse-subfold__body">${inner}</div>
@@ -650,22 +652,22 @@ function buildDisplayStylePanelHtml(prefs, user) {
       ` : ''}
       <div class="errl-browse-toggles">
         <label class="errl-browse-toggle-row">
-          <span>Backdrop &amp; rising bubbles</span>
+          <span>Backdrop &amp; rising bubbles <span class="errl-gpu-hint">GPU heavy</span></span>
           <input type="checkbox" class="errl-browse-switch" data-errl-bubbles-toggle${bubblesOn ? ' checked' : ''} />
         </label>
         <label class="errl-browse-toggle-row">
-          <span>Bubble Snake Orbit</span>
+          <span>Bubble Snake <span class="errl-gpu-hint">GPU heavy</span></span>
           <input type="checkbox" class="errl-browse-switch" data-errl-snake-toggle${bfx.snakeEnabled ? ' checked' : ''} />
         </label>
       </div>
       ${bfx.snakeEnabled ? `
         <details class="errl-browse-subfold" id="errl-browse-snake-fold"${snakeFoldOpen ? ' open' : ''}>
           <summary class="errl-browse-subfold__summary">
-            <span>Bubble Snake Orbit</span>
+            <span>Bubble Snake</span>
             <span class="errl-browse-subfold__badge">${escapeHtml(snakeBadge)}</span>
           </summary>
           <div class="errl-browse-subfold__body">
-            <div class="errl-browse-style__sublabel">Orbit on</div>
+            <div class="errl-browse-style__sublabel">Show on</div>
             <div class="errl-browse-bfx-targets" role="group" aria-label="Bubble Snake targets">
               ${SNAKE_TARGETS.map((t) => {
                 const checked = Boolean(bfx.snakeTargets?.[t.key]);
@@ -673,8 +675,8 @@ function buildDisplayStylePanelHtml(prefs, user) {
               }).join('')}
             </div>
             <div class="errl-browse-style__select-row">
-              <span class="errl-browse-style__sublabel">Orbit head</span>
-              ${buildCustomSelectHtml('errl-browse-snake-head', 'Orbit head', bfx.snakeHead || 'auto', SNAKE_HEAD_OPTIONS)}
+              <span class="errl-browse-style__sublabel">Snake head</span>
+              ${buildCustomSelectHtml('errl-browse-snake-head', 'Snake head', bfx.snakeHead || 'auto', SNAKE_HEAD_OPTIONS)}
             </div>
             <div class="errl-browse-style__sublabel">Growth / fill</div>
             <div class="errl-browse-style__pills" role="group" aria-label="Bubble Snake growth mode">
